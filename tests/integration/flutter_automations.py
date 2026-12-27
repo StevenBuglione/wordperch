@@ -3,6 +3,7 @@ import re
 import time
 from uuid import uuid4
 
+from answers import answered
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, account_page, click, focus_field, open_reader, reading_server
@@ -19,7 +20,7 @@ def verify(engine, width, height):
             return page.get_by_role("button", name=re.compile(text)).first
 
         def toggle():
-            with page.expect_response(lambda r: r.request.method == "PATCH" and r.url == target) as updated:
+            with answered(page, lambda r: r.request.method == "PATCH" and r.url == target) as updated:
                 page.get_by_role("switch", name=re.compile("Paused")).click()
             assert updated.value.ok
             return updated.value.json().get("paused", False)
@@ -38,14 +39,14 @@ def verify(engine, width, height):
             page.wait_for_timeout(700)
             focus_field(page, field)
             page.keyboard.type("Stories")
-            with page.expect_response(lambda r: r.request.method == "POST" and r.url == path) as add:
+            with answered(page, lambda r: r.request.method == "POST" and r.url == path) as add:
                 click(page, WORDS.settingsAddAutomation)
             assert add.value.status == 201, add.value.status
             automation = add.value.json()["automation"]
             assert automation["folder"] == "Stories"
             assert set(automation["events"]) == {"highlight.created", "note.created"}
             target = path + "/" + automation["id"]
-            with page.expect_response(target + "/test") as checked:
+            with answered(page, lambda r: r.url == target + "/test") as checked:
                 row("Send a test").click()
             assert checked.value.json()["state"] == "delivered"
             assert toggle()
@@ -67,7 +68,7 @@ def verify(engine, width, height):
             sends = target.removeprefix(wp.origin + "/api/v2/") + "/deliveries"
             while wp.request(sends, session=reader)[0]["deliveries"][0]["state"] != "delivered" and time.monotonic() < end:
                 page.wait_for_timeout(250)
-            with page.expect_response(target + "/deliveries") as recent:
+            with answered(page, lambda r: r.url == target + "/deliveries") as recent:
                 row("Recent sends").click()
             assert recent.value.json()["deliveries"][0]["state"] == "delivered"
             expect(page.get_by_text(re.compile("Wrote .*md")).first).to_be_attached()

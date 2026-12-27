@@ -168,6 +168,7 @@ why = "a stand-in service, a fixture or shared code that the checks import or st
 files = [
   "tests/integration/FlutterPushKeys.java",
   "tests/integration/android_emulator.py",
+  "tests/integration/answers.py",
   "tests/integration/app_versions.py",
   "tests/integration/browser.py",
   "tests/integration/contract_reader.py",

@@ -2,6 +2,7 @@
 from contextlib import closing
 import re
 import sqlite3
+from answers import answered
 from browser import expect, sync_playwright
 from flutter_reader import button, click, open_reader, reading_server
 from wording import WORDS
@@ -29,7 +30,7 @@ def verify(engine, width, height):
         switch = page.get_by_role("switch", name=re.compile("^" + WORDS.libraryMenuKeepPrivate))
 
         def expect_change(blocked, perform):
-            with page.expect_response(lambda r: r.url == privacy and r.request.method == "PUT") as response:
+            with answered(page, lambda r: r.url == privacy and r.request.method == "PUT") as response:
                 perform()
             reply = response.value
             assert reply.ok and reply.request.headers.get("x-wordperch-reader")
