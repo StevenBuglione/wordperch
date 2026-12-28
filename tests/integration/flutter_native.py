@@ -24,6 +24,7 @@ class Device:
         self.adb = adb
         self.wp = wp
         self.app = APP + (".preview" if preview and not household else "")
+        self.seen = []
         self.captures = NATIVE / ("tv-household" if household else "emulator")
         port = "tcp:" + wp.origin.split(":")[-1]
         adb("reverse", "--no-rebind", port, port)
@@ -37,7 +38,7 @@ class Device:
 
     def wait(self, label, pattern=None):
         # Flutter builds a semantics tree in response to the first request.
-        deadline = time.monotonic() + 30
+        deadline, shown = time.monotonic() + 30, []
         while time.monotonic() < deadline:
             try:
                 if b"dumped to:" not in self.shell("uiautomator", "dump", "/data/local/tmp/wp.xml"):
@@ -46,15 +47,20 @@ class Device:
             except (ElementTree.ParseError, subprocess.SubprocessError):
                 time.sleep(.3)
                 continue
+            shown = [words for node in tree.iter("node") if (words := node.get("text") or node.get("content-desc"))]
             for node in tree.iter("node"):
                 for value in (node.get("text"), node.get("content-desc"), node.get("hint")):
                     # Android reads a control's hint after its name.
                     if value and (f"{value}, ".startswith(f"{label}, ") if not pattern else re.fullmatch(pattern, value)):
                         return value, node
-        raise AssertionError("Did not reach " + label)
+        raise AssertionError(f"Did not reach {label}, but {shown[:30]}")
 
     def tap(self, label, pattern=None):
-        _, node = self.wait(label, pattern)
+        # A menu that is still sliding in would take the tap somewhere else.
+        node, before = self.wait(label, pattern)[1], None
+        while node.get("bounds") != before:
+            before = node.get("bounds")
+            node = self.wait(label, pattern)[1]
         x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
         center = ((x + right) // 2, (y + bottom) // 2)
         self.shell("input", "tap", *center)
@@ -92,7 +98,7 @@ class Device:
                    "'test ! -e shared_prefs/wordperch.xml && echo " + base64.b64encode(preset).decode() +
                    " | base64 -d > shared_prefs/wordperch.xml'")
         self.launch()
-        self.tap("books.example.com")
+        self.tap("Server address", r"(?s).*(Server address|books\.example\.com).*")
         self.enter(self.wp.origin)
         self.sign_in()
         self.shell("am", "force-stop", self.app)
@@ -106,7 +112,7 @@ class Device:
         self.wait("Library")
         self.language()
         self.alerts(db, book, reader)
-        self.tap("The Lantern")
+        self.tap("The Lantern", r"The Lantern\s[\s\S]*")
         self.tap("Details")
         self.tap("Keep on this device", r"Keep on this device[\s\S]*")
         self.wait("Available offline", r"[\s\S]*Available offline[\s\S]*")
@@ -115,35 +121,28 @@ class Device:
         contents = self.shell("run-as", APP, "cat", "files/saved/book-" + entry["bookId"])
         saved = json.loads(contents)
         assert saved["texts"] and saved["editionId"] == entry["editionId"]
-        self.tap("Chapters", r"Chapters(?:\s+1)?")
+        self.keys("BACK")
         self.tap("Start")
-        self.tap("Reading mode")
+        self.tap("More")
         self.tap("Ask")
         self.wait("Connect an AI account")
         self.keys("BACK")
-        width, height = map(int, self.shell("wm", "size").split()[-1].split("x"))
-        self.shell("input", "tap", str(width // 2), str(height // 2))
-        self.wait("Reading mode")
+        self.wait("Page, Reading mode")
         print("Verified the chat opens over the book and Back returns to it", flush=True)
-        self.tap("Reading mode")
-        self.tap("Listen")
+        self.way("Listen")
         self.wait("Next sentence")
         self.wait("Play")
-        self.tap("1.0×")
+        self.tap("Playback speed, 1×")
         self.tap("1.5×")
-        self.wait("1.5×")
-        self.tap("Voice")
-        self.wait("Device default")
+        self.wait("Playback speed, 1.5×")
+        self.way("Focus")
+        self.wait("Play", r"350 wpm, Play")
+        self.tap("Playback speed, 350 wpm")
+        self.tap("Faster")
+        label, _ = self.wait("a faster pace", r"(?!350)\d+ wpm, Playback speed.*")
+        pace = label.split()[0]
         self.keys("BACK")
-        self.tap("Reading mode")
-        self.tap("Focus")
-        self.wait("Play")
-        self.tap("More")
-        self.wait("Read aloud, On")
-        self.keys("BACK")
-        self.wait("Play")
-        self.tap("350 wpm", r"(?:Playback speed,?\s+)?350 wpm(?:,?\s+Playback speed)?")
-        self.wait("400 wpm", r"(?:Playback speed,?\s+)?400 wpm(?:,?\s+Playback speed)?")
+        self.wait(f"Playback speed, {pace} wpm")
         self.tap("Close book")
         prefs = ElementTree.fromstring(self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml"))
         if prefs.findtext("string[@name='a11y.solid']") != "on":
@@ -153,7 +152,7 @@ class Device:
         if not any(item.get("name", "").startswith("reader.mode.") and item.text == "focus"
                    for item in prefs.iter("string")):
             raise AssertionError("The reading mode was not stored")
-        if prefs.findtext("string[@name='reader.focusWpm']") != "400":
+        if prefs.findtext("string[@name='reader.focusWpm']") != pace:
             raise AssertionError("Focus speed was not stored")
         if prefs.findtext("string[@name='reader.focusVoice']") != "on":
             raise AssertionError("Focus read-aloud preference was lost")
@@ -168,8 +167,14 @@ class Device:
         print("Verified phone settings, saved book and reading modes", flush=True)
         self.review_offline()
 
+    def way(self, name):
+        """Read the open book another way, from the button in its lower corner."""
+        self.tap("Reading mode", r"(?:Page|Listen|Focus), Reading mode")
+        self.tap(name)
+        self.wait(name + ", Reading mode")
+
     def language(self):
-        self.tap("Account")
+        self.tap("Account", r"(?:\d+ new, )?Account")
         self.tap("Settings")
         self.tap("Theme & text")
         self.tap("Language", r"Language\s+Device language")
@@ -258,75 +263,114 @@ class Device:
         path = self.captures / ("focus-" + name + ".png")
         path.write_bytes(self.adb("exec-out", "screencap", "-p"))
 
-    def listen(self, reported):
-        self.keys("DPAD_DOWN", "DPAD_LEFT", "DPAD_LEFT", "DPAD_CENTER")
-        self.wait("Play")
-        first = reported(lambda n: n.get("mode") == "listen" and not n.get("playing"))
-        self.capture("listen")
-        self.keys("DPAD_DOWN", "DPAD_RIGHT")
-        self.wait("Reading position", r"(?s).*Reading position.*")
-        self.capture("listen-seek")
+    def lit(self):
+        """What the remote stands on, or nothing while the page is changing."""
+        try:
+            # Without this answer the file still holds an earlier page.
+            if b"dumped to:" not in self.shell("uiautomator", "dump", "/data/local/tmp/wp.xml"):
+                return ""
+            tree = ElementTree.fromstring(self.adb("exec-out", "cat", "/data/local/tmp/wp.xml"))
+        except (ElementTree.ParseError, subprocess.SubprocessError):
+            return ""
+        nodes = [(node, node.get("text") or node.get("content-desc") or "") for node in tree.iter("node")]
+        self.seen = [text for _, text in nodes if text]
+        return next((text for node, text in nodes if text and node.get("focused") == "true"), "")
+
+    def on(self, label):
+        """Wait until the remote stands on label. A busy computer starts the app slowly."""
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            if re.match(re.escape(label) + r"\b", self.lit()):
+                return
+            time.sleep(.3)
+        self.capture("failure")
+        raise AssertionError(f"The remote isn't on {label} but on {self.lit()!r}. On screen: {self.seen[:20]}")
+
+    def go(self, label, key, most=8):
+        """Press one key until the remote stands on label."""
+        seen = []
+        for _ in range(most):
+            seen.append(self.lit())
+            if re.match(re.escape(label) + r"\b", seen[-1]):
+                return
+            self.keys(key)
+        raise AssertionError(f"{key} never reached {label}: {seen}")
+
+    def choose(self, label, key, most=8):
+        self.go(label, key, most)
+        self.keys("DPAD_CENTER")
+
+    def menu(self, page):
+        """Back opens the menu on Home and stands on the page that is open."""
         self.keys("BACK")
-        self.wait("Play")
-        # Move one sentence from the original word, with no dependency on
-        # whether the system image comes with a text-to-speech voice.
+        self.on("Home")
+        self.choose(page, "DPAD_UP" if page == "Search" else "DPAD_DOWN")
+
+    def home(self):
+        self.launch()
+        self.on("Listen")
+
+    def paper(self):
+        """The printed page, which names the book, the chapter and what is left."""
+        self.wait("the printed page", r"The Lantern\nChapter 1\n\d+ pages? left")
+
+    def as_page(self, reported):
+        """From a paused Focus or Listen to the printed page."""
+        self.keys("DPAD_DOWN")
+        self.go("More", "DPAD_RIGHT")
+        self.choose("Read as a page", "DPAD_DOWN")
+        reported(lambda n: n["mode"] == "pages")
+        self.paper()
+
+    def sentence(self, paused, resting, reported):
+        """Look one sentence ahead: Back forgets it, Select reads on from there."""
+        way = paused["mode"]
+        self.keys("DPAD_RIGHT")
+        self.wait("Read from here")
+        self.capture(way + "-ahead")
+        self.keys("BACK")
+        self.wait(resting)
+        now = reported(lambda n: n["mode"] == way and n["playing"] is False)
+        assert now["offset"] == paused["offset"], (paused, now)
         self.keys("DPAD_RIGHT", "DPAD_CENTER")
-        reported(lambda n: n.get("mode") == "listen" and not n.get("playing")
-                 and n.get("offset", 0) > first["offset"])
-        self.keys("DPAD_RIGHT", "DPAD_RIGHT", "DPAD_CENTER")
-        self.wait("Sleep timer", r"(?s).*Sleep timer.*")
-        self.capture("listen-more")
-        self.keys("BACK", "DPAD_DOWN", "DPAD_DOWN", "DPAD_RIGHT", "DPAD_CENTER")
-        self.wait("Select for controls", r"(?s).*Select for controls.*")
-        reported(lambda n: n.get("mode") == "pages")
-        print("Verified TV Listen starts paused, seek Back, sentence, menu and Page", flush=True)
+        # The image may come without a text-to-speech voice. Then Listen stops again at the new sentence.
+        reported(lambda n: n["mode"] == way and n["offset"] > paused["offset"])
+        if way == "focus" or reported(lambda n: n["mode"] == way)["playing"]:
+            self.keys("DPAD_CENTER")
+        reported(lambda n: n["mode"] == way and n["playing"] is False)
+        self.wait(resting)
 
     def focus(self, reported):
-        self.wait("Select for controls", r"(?s).*Select for controls.*")
-        self.capture("page")
-        self.keys("DPAD_DOWN")
-        self.wait("Contents")
-        self.capture("controls")
-        self.keys("BACK")
-        self.wait("Select for controls", r"(?s).*Select for controls.*")
-        self.keys("DPAD_CENTER")
-        self.wait("Contents")
-        self.keys("DPAD_LEFT", "DPAD_LEFT", "DPAD_LEFT", "DPAD_CENTER")
-        self.wait("Play")
-        self.wait("Reading position", r"(?s).*Reading position.*")
-        reported(lambda n: n.get("mode") == "focus" and not n.get("playing"))
-
+        self.choose("Focus", "DPAD_RIGHT")
+        opened = reported(lambda n: n["mode"] == "focus")
+        assert opened["playing"] is False, opened
+        self.wait("Listen from here")
+        self.wait("Speed, 350 words a minute")
         self.capture("paused")
         self.keys("DPAD_CENTER")
-        reported(lambda n: n.get("mode") == "focus" and n.get("playing"))
+        reported(lambda n: n["mode"] == "focus" and n["playing"] and n["offset"] > opened["offset"])
         self.capture("playing")
-        self.keys("DPAD_DOWN")
-        self.wait("Play")
-
-        def position():
-            value, item = self.wait("Reading position", r"(?s).*Reading position.*")
-            match = re.search(r"(\d+)%", item.get("text") or value)
-            if not match:
-                raise AssertionError("Missing chapter percent on TV position")
-            return int(match.group(1))
-
-        paused = position()
-        self.keys("DPAD_DOWN", "DPAD_RIGHT")
-        self.capture("seek")
-        pending = position()
+        self.keys("DPAD_CENTER")
+        paused = reported(lambda n: n["mode"] == "focus" and n["playing"] is False)
+        self.sentence(paused, "Listen from here", reported)
+        self.as_page(reported)
+        self.capture("page")
+        self.go("Page", "DPAD_DOWN")  # The row hides again after some seconds, so this may have to ask twice.
+        assert {"Focus", "Listen", "Contents", "Ask"} <= set(self.seen), self.seen
+        self.capture("controls")
         self.keys("BACK")
-        self.capture("returned")
-        self.wait("Play")
-        restored = position()
-        if pending - paused not in (2, 3) or restored != paused:
-            raise AssertionError(("TV seek preview or cancellation", paused, pending, restored))
-        self.keys("DPAD_RIGHT", "DPAD_RIGHT", "DPAD_RIGHT", "DPAD_CENTER")
-        self.wait("Speed, 350 wpm")
-        self.capture("more")
-        self.keys("BACK", "DPAD_DOWN", "DPAD_DOWN", "DPAD_RIGHT", "DPAD_RIGHT", "DPAD_CENTER")
-        self.wait("Select for controls", r"(?s).*Select for controls.*")
-        reported(lambda n: n.get("mode") == "pages")
-        print("Verified TV Focus playback, remote seek cancellation, menu and page return", flush=True)
+        self.paper()
+        print("Verified TV Focus: opens paused, play, pause, a sentence ahead and Back, and the printed page", flush=True)
+
+    def listen(self, reported):
+        # The row opens on Page, with Listen left of it.
+        self.keys("DPAD_DOWN", "DPAD_LEFT", "DPAD_CENTER")
+        first = reported(lambda n: n["mode"] == "listen")
+        assert not first["playing"], first
+        self.capture("listen")
+        self.sentence(first, "Focus from here", reported)
+        self.as_page(reported)
+        print("Verified TV Listen: opens paused from a page, a sentence ahead and Back, and the printed page", flush=True)
 
     def pair(self, book):
         self.launch()
@@ -347,98 +391,93 @@ class Device:
         payload = {"code": code}
         candidate, _ = wp.request("pairings/review", body=payload, session=reader)
         wp.request("pairings/" + candidate["id"] + "/approve", body=payload, session=reader, status=204)
-        self.wait("Start reading")
-        self.keys("DPAD_DOWN", "DPAD_CENTER")
-        self.wait("Select for controls", r"(?s).*Select for controls.*")
-        self.keys("DPAD_RIGHT")
-        time.sleep(.6)
-        self.keys("BACK")
-        self.wait("Continue reading")
-        edition, _ = wp.request(f"books/{book}/prepare", method="POST", session=reader)
-        location, _ = wp.request(f"editions/{edition['editionId']}/progress", session=reader)
-        if location["offset"] <= 0:
-            raise AssertionError("The remote did not advance the saved checkpoint")
-        self.launch()
-        self.wait("Continue reading")
+        self.on("Listen")
         devices, _ = wp.request("devices", session=reader)
         device, = devices
         remote = "devices/" + device["id"]
 
         def reported(predicate):
             deadline = time.monotonic() + 22
+            now = None
             while time.monotonic() < deadline:
                 now, _ = wp.request(remote + "/now", session=reader)
-                if now["live"] and predicate(now):
+                if now["live"] and predicate({"playing": None, "offset": 0, "mode": None, **now}):
                     return now
                 time.sleep(.35)
-            raise AssertionError("TV did not report the expected state")
+            raise AssertionError(f"TV did not report the expected state, but {now}")
 
         def command(action):
             wp.request(remote + "/commands", body={"action": action}, session=reader, status=202)
 
-        reported(lambda n: n.get("mode") == "home")
+        reported(lambda n: n["mode"] == "home")
+        self.choose("Focus", "DPAD_RIGHT")
+        reported(lambda n: n["mode"] == "focus" and n["playing"] is False)
+        self.as_page(reported)
+        self.keys("DPAD_RIGHT")
+        turned = reported(lambda n: n["mode"] == "pages" and n["offset"] > 0)
+        self.keys("BACK")
+        reported(lambda n: n["mode"] == "home")
+        edition, _ = wp.request(f"books/{book}/prepare", method="POST", session=reader)
+        location, _ = wp.request(f"editions/{edition['editionId']}/progress", session=reader)
+        assert location["offset"] == turned["offset"], (location, turned)
+        self.home()
+        print("Verified pairing, a page turned with the remote and its saved place", flush=True)
+
         command("open:" + book)
-        first = reported(lambda n: n.get("mode") == "pages" and n["bookId"] == book)
-        assert first["offset"] == location["offset"] and first.get("passage")
+        first = reported(lambda n: n["mode"] == "pages" and n["bookId"] == book)
+        assert first["offset"] == location["offset"] and first.get("passage"), first
         command("next")
-        later = reported(lambda n: n.get("mode") == "pages" and n["offset"] > first["offset"])
+        later = reported(lambda n: n["mode"] == "pages" and n["offset"] > first["offset"])
         command("previous")
-        reported(lambda n: n.get("mode") == "pages" and n["offset"] < later["offset"])
+        reported(lambda n: n["mode"] == "pages" and n["offset"] < later["offset"])
         self.keys("BACK")
-        reported(lambda n: n.get("mode") == "home")
+        reported(lambda n: n["mode"] == "home")
         print("Verified phone open, TV passage, next and previous, and return home", flush=True)
-        # The filter strip is between main navigation and the first cover.
-        # Return to the grid from Details without losing the selected book.
-        self.launch()
-        self.wait("Continue reading")
-        self.keys("DPAD_RIGHT", "DPAD_CENTER")
-        self.wait("The Lantern")
-        self.keys("DPAD_DOWN", "DPAD_DOWN", "DPAD_CENTER")
-        self.wait("Book actions")
-        self.wait("Listen")
+
+        self.home()
+        self.menu("Library")
+        self.on("Recently Added")
+        self.choose("The Lantern", "DPAD_RIGHT")
+        self.on("Listen")
+        self.wait("Chapters")
         self.keys("BACK")
-        self.wait("The Lantern")
+        self.on("The Lantern")
         self.keys("DPAD_CENTER")
-        self.wait("Book actions")
-        self.keys("DPAD_CENTER")
-        self.wait("Select for controls", r"(?s).*Select for controls.*")
+        self.on("Listen")
         self.focus(reported)
         self.listen(reported)
         self.keys("BACK")
-        self.wait("Book actions")
+        self.on("Focus")
         print("Verified TV remote Library, details, cover return and reading", flush=True)
-        self.launch()
-        self.wait("Continue reading")
-        self.keys("DPAD_RIGHT", "DPAD_CENTER")
-        self.wait("Search")
-        self.keys("DPAD_DOWN", "DPAD_RIGHT", "DPAD_CENTER")
-        self.wait("Space")
-        # From a, select l on the second row, then move right to the first result.
-        self.keys(*(["DPAD_RIGHT"] * 5), "DPAD_DOWN", "DPAD_CENTER")
+
+        self.home()
+        self.menu("Search")
+        self.on("a")
+        self.go("g", "DPAD_DOWN")
+        self.choose("l", "DPAD_RIGHT")
         self.wait("The Lantern")
-        self.keys("DPAD_RIGHT", "DPAD_CENTER")
-        self.wait("Book actions")
+        self.choose("The Lantern", "DPAD_RIGHT")
+        self.on("Listen")
         self.keys("BACK")
+        self.on("The Lantern")
         self.wait("Space")
-        self.wait("The Lantern")
         print("Verified remote search, ranked book, details and return to results", flush=True)
-        # A fresh launch starts on Home. Follow only the remote, never tap
-        # a coordinate, to open the fixture highlight and return to Notes.
-        self.launch()
-        self.wait("Continue reading")
-        # Library, Series, Authors, Chats, Notebook.
-        self.keys(*(["DPAD_RIGHT"] * 5), "DPAD_CENTER")
-        self.wait("Notebook tools")
-        self.keys("DPAD_DOWN", "DPAD_CENTER")
-        self.wait("Any time")
-        self.wait("first highlight", r"(?s)The Lantern.*Jory.*")
+
+        self.home()
+        self.menu("Notebook")
+        self.on("The Lantern")
+        self.keys("DPAD_RIGHT")
+        self.on("Mara left the old iron key")
         self.keys("DPAD_CENTER")
-        self.wait("Select for controls", r"(?s).*Select for controls.*")
+        self.on("Open in book")
+        self.keys("DPAD_CENTER")
+        reported(lambda n: n["mode"] == "pages" and n["offset"] != location["offset"])
         self.keys("BACK")
-        self.wait("Any time")
+        self.on("Open in book")
         self.keys("BACK")
-        self.wait("Notebook tools")
-        print("Verified TV remote opens a highlight and returns to Highlights and Notes", flush=True)
+        self.on("Mara left the old iron key")
+        print("Verified TV remote opens a highlight in the book and returns to it", flush=True)
+
         wp.request(remote, method="DELETE", session=reader, status=204)
         self.launch()
         self.wait("Scan to sign in")

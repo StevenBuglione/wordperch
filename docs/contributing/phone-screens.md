@@ -132,4 +132,6 @@ The sample server is one set for every phone, whatever branch its app comes from
 tools/dev/phone/machine sample target/release/wordperch apps/flutter/build/reader
 ```
 
+`tools/dev/look open` prints which commit the sample server is from. Replace it when an app needs something newer: a page that "can't be loaded right now" on a phone may only be missing from an old sample server.
+
 A `local.env` in the machine's folder can set what its graphics driver needs, and `install` leaves it alone. `VK_ADD_DRIVER_FILES` or `VK_DRIVER_FILES` names the Vulkan driver, `LOOK_DRIVER_LIBS` a folder with its libraries, and `LOOK_FEATURES` more emulator features, such as `,VulkanAllocateHostMemory`.
