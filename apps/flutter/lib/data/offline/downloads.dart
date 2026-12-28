@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../domain/waiting_writes.dart';
 import '../api.dart';
 import '../asked_place.dart';
 import '../audiobooks.dart';
@@ -591,8 +592,6 @@ class Downloads {
     } on ApiFailure catch (failure) {
       later(failure);
     } on Object catch (_) {}
-    if (_active) _tries.after(refusal);
-    if (refusal case final answer? when _active) held?.call(answer);
     var waiting = const <SavedEntry>[];
     try {
       waiting = (await books.list()).where((e) => e.waiting).toList();
@@ -602,9 +601,12 @@ class Downloads {
       try {
         if (await _sendPlace(entry)) sent++;
       } on ApiFailure catch (failure) {
-        if (_unanswered(failure)) return sent;
+        if (!neverStorable(failure)) later(failure);
+        if (_unanswered(failure)) break;
       } on Object catch (_) {}
     }
+    if (_active) _tries.after(refusal);
+    if (refusal case final answer? when _active) held?.call(answer);
     return sent;
   }
 

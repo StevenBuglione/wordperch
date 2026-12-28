@@ -106,6 +106,7 @@ class LibraryAccounts extends StatelessWidget {
                       _LinkForm(account, row),
                     );
                     if (result == null) return;
+                    session.sendWaiting();
                     await update(() async => result);
                     if (returnOnLink && context.mounted) {
                       leavePage(context, true);
