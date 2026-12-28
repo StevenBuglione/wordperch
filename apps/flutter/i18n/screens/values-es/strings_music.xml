@@ -19,7 +19,7 @@
     </plurals>
     <string name="music_none">Aún no hay música</string>
     <string name="music_none_owner">Elige las carpetas de tu servidor donde está tu música.</string>
-    <string name="music_none_reader">Pide a quien lleva tu servidor que añada alguna.</string>
+    <string name="music_none_reader">Pide al administrador de tu servidor que añada alguna.</string>
     <string name="music_choose_folders">Elegir carpetas</string>
     <string name="music_pause">Pausar la música</string>
     <string name="music_play">Poner la música</string>

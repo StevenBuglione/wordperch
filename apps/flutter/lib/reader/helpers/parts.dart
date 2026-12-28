@@ -198,7 +198,7 @@ class HelperQuoteFace extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       text(
-        '“$words”',
+        context.words.quoted(words),
         words.length > 170 || giantText(context)
             ? PhoneText.lead.size
             : PhoneText.title.size,

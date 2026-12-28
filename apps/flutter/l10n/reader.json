@@ -213,7 +213,7 @@
   },
   "clientCouldnTLoadYourNotesTryAgain": {
     "en": "Couldn’t load your notes. Try again in a moment.",
-    "es": "No se pudieron cargar tus notas. Vuelve a intentarlo en un momento."
+    "es": "No se pudieron cargar tus notas. Inténtalo de nuevo en un momento."
   },
   "clientCouldnTOpenTheLink": {
     "en": "Couldn’t open the link.",
@@ -809,7 +809,7 @@
   },
   "clientSignInAsTheOwnerToManage": {
     "en": "Sign in as the owner to manage this server.",
-    "es": "Inicia sesión como propietario para administrar este servidor."
+    "es": "Inicia sesión como administrador para gestionar este servidor."
   },
   "clientSlower": {
     "en": "Slower",
@@ -833,7 +833,7 @@
   },
   "clientStillLoadingYourCardsTryAgainIn": {
     "en": "Still loading your cards. Try again in a moment.",
-    "es": "Tus tarjetas aún se están cargando. Vuelve a intentarlo en un momento."
+    "es": "Tus tarjetas aún se están cargando. Inténtalo de nuevo en un momento."
   },
   "clientSystemHealth": {
     "en": "System health",
@@ -933,7 +933,7 @@
   },
   "clientTurnOnPluginsYourServerSOwner": {
     "en": "Turn on plugins your server’s owner allowed.",
-    "es": "Activa los complementos autorizados por el propietario del servidor."
+    "es": "Activa los complementos autorizados por el administrador del servidor."
   },
   "clientUnavailableOnThisDevice": {
     "en": "Unavailable on this device.",
@@ -997,7 +997,7 @@
   },
   "clientWhenYourServerSOwnerAllowsA": {
     "en": "When your server’s owner allows a plugin, it appears here for you to turn on.",
-    "es": "Cuando el propietario del servidor autorice un complemento, aparecerá aquí para que lo actives."
+    "es": "Cuando el administrador del servidor autorice un complemento, aparecerá aquí para que lo actives."
   },
   "clientWhilePausedNothingIsSentNewEvents": {
     "en": "While paused, nothing is sent. New events are sent in order when you resume.",
@@ -1061,7 +1061,7 @@
   },
   "clientYourServerSOwnerHasTurnedLending": {
     "en": "Your server’s owner has turned lending off.",
-    "es": "El propietario del servidor ha desactivado los préstamos."
+    "es": "El administrador del servidor ha desactivado los préstamos."
   },
   "clientZoomIn": {
     "en": "Zoom in",
@@ -1097,7 +1097,7 @@
   },
   "accessAskOwner": {
     "en": "Ask the server owner to share a library with you.",
-    "es": "Pide al propietario del servidor que comparta una biblioteca contigo."
+    "es": "Pide al administrador del servidor que comparta una biblioteca contigo."
   },
   "accessNoBooks": {
     "en": "Books will appear here when they’re added to your library.",
@@ -1165,7 +1165,7 @@
   },
   "accessLibraryMissing": {
     "en": "Your notebook is ready. Ask the server owner to share a library with you.",
-    "es": "Tu cuaderno está listo. Pide al propietario del servidor que comparta una biblioteca contigo."
+    "es": "Tu cuaderno está listo. Pide al administrador del servidor que comparta una biblioteca contigo."
   },
   "accessLibraryError": {
     "en": "Couldn’t check your libraries. Try again.",
@@ -1205,7 +1205,7 @@
   },
   "listenServerPaidOwner": {
     "en": "Your server’s owner covers any cost.",
-    "es": "El propietario del servidor asume cualquier coste."
+    "es": "El administrador del servidor asume cualquier coste."
   },
   "listenServerPaidReader": {
     "en": "You pay for what you listen to.",
@@ -1413,7 +1413,7 @@
   },
   "talkNoAgents": {
     "en": "No voice agent is set up on this server yet. The server’s owner can add one.",
-    "es": "Este servidor aún no tiene un agente de voz. El propietario del servidor puede añadir uno."
+    "es": "Este servidor aún no tiene un agente de voz. El administrador del servidor puede añadir uno."
   },
   "talkTurnedOff": {
     "en": "Talk is turned off in your settings.",
@@ -1669,7 +1669,7 @@
   },
   "voiceMicNeeded": {
     "en": "Microphone access was denied, and this voice only hears speech. Allow the microphone for WordPerch, then try again.",
-    "es": "Se denegó el acceso al micrófono y esta voz solo escucha. Permite el micrófono para WordPerch y vuelve a intentarlo."
+    "es": "Se denegó el acceso al micrófono y esta voz solo escucha. Permite el micrófono para WordPerch e inténtalo de nuevo."
   },
   "voiceBookPrivate": {
     "en": "You keep this book private from AI. Change that in the book’s AI settings to talk about it.",
@@ -2189,7 +2189,7 @@
   },
   "ownerCodeAbout": {
     "en": "Administration is for the server’s owner. Run a command on the computer that runs your server, then enter the one-time code it prints.",
-    "es": "La administración es para el propietario del servidor. Ejecuta un comando en el ordenador donde está tu servidor y escribe el código de un solo uso que aparece."
+    "es": "La administración es para el administrador del servidor. Ejecuta un comando en el ordenador donde está tu servidor y escribe el código de un solo uso que aparece."
   },
   "ownerCodeGet": {
     "en": "Get a code",
@@ -2249,7 +2249,7 @@
   },
   "ownerRememberNote": {
     "en": "Lasts 30 days, or 8 hours when off. Signing in here ends the owner’s other sessions.",
-    "es": "Dura 30 días, u 8 horas si está desactivado. Al iniciar sesión aquí se cierran las demás sesiones del propietario."
+    "es": "Dura 30 días, u 8 horas si está desactivado. Al iniciar sesión aquí se cierran las demás sesiones del administrador."
   },
   "ownerCodeHint": {
     "en": "Enter code",
@@ -2685,7 +2685,7 @@
   },
   "lockIntro": {
     "en": "Ask for a password when WordPerch opens on this phone. It’s separate from your account’s password.",
-    "es": "Pide una contraseña al abrir WordPerch en este teléfono. Es distinta de la contraseña de tu cuenta."
+    "es": "Pide un código al abrir WordPerch en este teléfono. Es distinto de la contraseña de tu cuenta."
   },
   "lockAlways": {
     "en": "Always ask",
@@ -2701,11 +2701,11 @@
   },
   "lockChange": {
     "en": "Change password",
-    "es": "Cambiar contraseña"
+    "es": "Cambiar código"
   },
   "lockChangeNote": {
     "en": "The password stays on this phone. If you forget it, you can sign in to your account again.",
-    "es": "La contraseña se queda en este teléfono. Si la olvidas, puedes volver a iniciar sesión en tu cuenta."
+    "es": "El código se queda en este teléfono. Si lo olvidas, puedes volver a iniciar sesión en tu cuenta."
   },
   "lockWithFaceId": {
     "en": "Unlock with Face ID",
@@ -2729,7 +2729,7 @@
   },
   "lockBiometricsChangedPrompt": {
     "en": "The faces or fingerprints on this phone changed. Enter your password.",
-    "es": "Las caras o huellas de este teléfono han cambiado. Escribe tu contraseña."
+    "es": "Las caras o huellas de este teléfono han cambiado. Escribe tu código."
   },
   "lockOpenReason": {
     "en": "Open WordPerch",
@@ -2745,15 +2745,15 @@
   },
   "lockEnter": {
     "en": "Enter your password",
-    "es": "Escribe tu contraseña"
+    "es": "Escribe tu código"
   },
   "lockUsePassword": {
     "en": "Use password",
-    "es": "Usar contraseña"
+    "es": "Usar código"
   },
   "lockPassword": {
     "en": "Password",
-    "es": "Contraseña"
+    "es": "Código"
   },
   "lockOpen": {
     "en": "Open",
@@ -2761,15 +2761,15 @@
   },
   "lockForgot": {
     "en": "Forgot password?",
-    "es": "¿Has olvidado la contraseña?"
+    "es": "¿Has olvidado el código?"
   },
   "lockWrong": {
     "en": "That password isn’t right.",
-    "es": "Esa contraseña no es correcta."
+    "es": "Ese código no es correcto."
   },
   "lockFailed": {
     "en": "Couldn’t check that password. Try again.",
-    "es": "No se pudo comprobar la contraseña. Inténtalo de nuevo."
+    "es": "No se pudo comprobar el código. Inténtalo de nuevo."
   },
   "lockWaitSecond": {
     "en": "Try again in 1 second",
@@ -2797,7 +2797,7 @@
   },
   "lockChoose": {
     "en": "Choose a password",
-    "es": "Elige una contraseña"
+    "es": "Elige un código"
   },
   "lockChooseCode": {
     "en": "6 digits to open WordPerch",
@@ -2809,7 +2809,7 @@
   },
   "lockUseLonger": {
     "en": "Use a longer password",
-    "es": "Usar una contraseña más larga"
+    "es": "Usar un código más largo"
   },
   "lockUseCode": {
     "en": "Use 6 digits",
@@ -2817,7 +2817,7 @@
   },
   "lockRepeat": {
     "en": "Type it again",
-    "es": "Escríbela otra vez"
+    "es": "Escríbelo otra vez"
   },
   "lockDifferent": {
     "en": "Those didn’t match. Start again.",
@@ -3957,7 +3957,7 @@
   },
   "phoneKeepNotes": {
     "en": "Keep my notes for me",
-    "es": "Llevar mis notas por mí"
+    "es": "Tomar notas por mí"
   },
   "phoneKeepNotesNote": {
     "en": "When you stop reading, your AI turns what you highlighted, wrote and asked into notes. You can change any of them.",
@@ -3985,7 +3985,7 @@
   },
   "phoneAiOff": {
     "en": "AI is turned off for you. Your server’s admin can turn it on.",
-    "es": "La IA está desactivada para ti. Quien administra el servidor puede activarla."
+    "es": "La IA está desactivada para ti. El administrador del servidor puede activarla."
   },
   "phoneAiOffline": {
     "en": "Connect to your server to use AI.",
@@ -4021,7 +4021,7 @@
   },
   "phoneContactAdmin": {
     "en": "Contact your server’s admin",
-    "es": "Contactar con quien administra tu servidor"
+    "es": "Contactar con el administrador de tu servidor"
   },
   "phoneLicenses": {
     "en": "Licenses",
@@ -4545,7 +4545,7 @@
   },
   "signInWrong": {
     "en": "Check your username and password, then try again.",
-    "es": "Revisa tu nombre de usuario y contraseña, y vuelve a intentarlo."
+    "es": "Revisa tu nombre de usuario y contraseña e inténtalo de nuevo."
   },
   "signInPasskey": {
     "en": "Use a passkey",
@@ -4553,7 +4553,7 @@
   },
   "signInPasskeyFailed": {
     "en": "The passkey didn’t work. Try again or use your password.",
-    "es": "La llave de acceso no funcionó. Vuelve a intentarlo o usa tu contraseña."
+    "es": "La llave de acceso no funcionó. Inténtalo de nuevo o usa tu contraseña."
   },
   "signInHelp": {
     "en": "Can’t sign in?",
@@ -4689,7 +4689,7 @@
   },
   "kavitaRefused": {
     "en": "Kavita didn’t accept that. Check it and try again.",
-    "es": "Kavita no lo aceptó. Revísalo y vuelve a intentarlo."
+    "es": "Kavita no lo aceptó. Revísalo e inténtalo de nuevo."
   },
   "kavitaOtherAccount": {
     "en": "That’s a different Kavita account from the one you used here before.",
@@ -4733,7 +4733,7 @@
   },
   "readerFindRead": {
     "en": "Search what you’ve read so far",
-    "es": "Busca en lo que has leído hasta ahora"
+    "es": "Buscar en lo que has leído hasta ahora"
   },
   "readerFindSearching": {
     "en": "Searching…",
@@ -4989,11 +4989,11 @@
   },
   "diagnosticsCollectorOffer": {
     "en": "Your server can send errors, times and failed requests to a program you run. It never sends what development mode records.",
-    "es": "Tu servidor puede enviar errores, tiempos y peticiones fallidas a un programa tuyo. Nunca envía lo que registra el modo de desarrollo."
+    "es": "Tu servidor puede enviar errores, tiempos y solicitudes fallidas a un programa tuyo. Nunca envía lo que registra el modo de desarrollo."
   },
   "diagnosticsCollectorDetail": {
     "en": "Your server sends errors, times and failed requests to a program you run. It never sends what development mode records.",
-    "es": "Tu servidor envía errores, tiempos y peticiones fallidas a un programa tuyo. Nunca envía lo que registra el modo de desarrollo."
+    "es": "Tu servidor envía errores, tiempos y solicitudes fallidas a un programa tuyo. Nunca envía lo que registra el modo de desarrollo."
   },
   "diagnosticsCollectorHint": {
     "en": "The address of your OpenTelemetry collector. It starts with https, unless it’s on your own network.",
@@ -5049,7 +5049,7 @@
   },
   "diagnosticsNote": {
     "en": "Your devices tell your own server about errors, crashes, slow moments and failed requests. Its owner sees whose device it was, but not what you read, write or ask.",
-    "es": "Tus dispositivos informan a tu propio servidor de errores, cierres inesperados, momentos lentos y peticiones fallidas. Quien lo administra ve de quién es el dispositivo, pero no lo que lees, escribes o preguntas."
+    "es": "Tus dispositivos informan a tu propio servidor de errores, cierres inesperados, momentos lentos y solicitudes fallidas. Su administrador ve de quién es el dispositivo, pero no lo que lees, escribes o preguntas."
   },
   "diagnosticsNoteOn": {
     "en": "Your server is recording what you do, read and ask on all your devices. Something secret you type into a chat may be kept. A small purple mark shows while this is on.",
@@ -5085,7 +5085,7 @@
   },
   "diagnosticsWhoBody": {
     "en": "Each record is deleted within 3 days. Your server’s owner can see that this is on. WordPerch doesn’t show them what it recorded.",
-    "es": "Todo se elimina en un plazo de 3 días. Quien administra el servidor puede ver que está activado. WordPerch no le muestra lo registrado."
+    "es": "Todo se elimina en un plazo de 3 días. El administrador del servidor puede ver que está activado. WordPerch no le muestra lo registrado."
   },
   "diagnosticsTurnOn": {
     "en": "Turn On",
@@ -5365,7 +5365,7 @@
   },
   "voiceAiOff": {
     "en": "AI is turned off for you on this server. Its owner can turn it on for you.",
-    "es": "La IA está desactivada para ti en este servidor. Quien lo administra puede activártela."
+    "es": "La IA está desactivada para ti en este servidor. Su administrador puede activártela."
   },
   "voiceSignInAgain": {
     "en": "Sign in again, then start Talk again.",
@@ -5653,7 +5653,7 @@
   },
   "pagesFull": {
     "en": "This page is full. Your words are kept on this phone. Move some lines to another page, then try again.",
-    "es": "Esta página está llena. Tus palabras se conservan en este teléfono. Lleva algunas líneas a otra página y vuelve a intentarlo."
+    "es": "Esta página está llena. Tus palabras se conservan en este teléfono. Lleva algunas líneas a otra página e inténtalo de nuevo."
   },
   "pagesCrowded": {
     "en": "Your notebook is full. Your words are kept on this phone. Delete pages you don’t need, then try again.",
@@ -5749,7 +5749,7 @@
   },
   "pagesFindOrName": {
     "en": "Find a page or name a new one",
-    "es": "Busca o crea una página"
+    "es": "Buscar o crear una página"
   },
   "pagesNewNamed": {
     "en": "New page: %1$s",
@@ -6029,7 +6029,7 @@
   },
   "libraryBooksFailedNote": {
     "en": "Try again, or ask the person who runs your server.",
-    "es": "Inténtalo de nuevo o pregunta a quien administra tu servidor."
+    "es": "Inténtalo de nuevo o pregunta al administrador de tu servidor."
   },
   "marketTurnOffTitle": {
     "en": "Turn off %1$s?",
@@ -6077,7 +6077,7 @@
   },
   "partNowhere": {
     "en": "Your server can’t offer this plugin right now. Try again in a moment.",
-    "es": "Tu servidor no puede ofrecer este complemento ahora. Vuelve a intentarlo en un momento."
+    "es": "Tu servidor no puede ofrecer este complemento ahora. Inténtalo de nuevo en un momento."
   },
   "partMissing": {
     "en": "%1$s isn’t installed",
@@ -6565,7 +6565,7 @@
   },
   "serverUnreachableNote": {
     "en": "Check that it’s on and connected, then try again.",
-    "es": "Comprueba que esté encendido y conectado, y vuelve a intentarlo."
+    "es": "Comprueba que esté encendido y conectado e inténtalo de nuevo."
   },
   "serverReady": {
     "en": "Your server is ready",
@@ -6921,7 +6921,7 @@
   },
   "ownerLibraryKeyNote": {
     "en": "Each reader connects with a personal key. The administrator key verifies the server.",
-    "es": "Cada lector se conecta con su propia clave. La clave de administración verifica el servidor."
+    "es": "Cada lector se conecta con su propia clave. La clave de administrador verifica el servidor."
   },
   "ownerLibraryFind": {
     "en": "Find a title or author",
@@ -6977,7 +6977,7 @@
   },
   "ownerLibraryNoFolder": {
     "en": "There’s no folder to choose yet. Put one inside library-files on the server, then try again.",
-    "es": "Aún no hay ninguna carpeta que elegir. Pon una dentro de library-files en el servidor y vuelve a intentarlo."
+    "es": "Aún no hay ninguna carpeta que elegir. Pon una dentro de library-files en el servidor e inténtalo de nuevo."
   },
   "ownerLibraryAddTo": {
     "en": "Add %1$s to",
@@ -8033,7 +8033,7 @@
   },
   "couchNews": {
     "en": "What’s new",
-    "es": "Novedades"
+    "es": "Bandeja de entrada"
   },
   "couchNewsNote": {
     "en": "New books and finished X-Rays. Messages about your account stay on your phone.",
@@ -8241,7 +8241,7 @@
   },
   "tvGuestGoOn": {
     "en": "Go on",
-    "es": "Seguir"
+    "es": "Continuar"
   },
   "tvGuestClose": {
     "en": "Close",
@@ -8281,7 +8281,7 @@
   },
   "withTvGoOnChat": {
     "en": "Go on with the chat",
-    "es": "Seguir con el chat"
+    "es": "Continuar con el chat"
   },
   "withTvOnlyHere": {
     "en": "Only here",
@@ -8410,10 +8410,6 @@
   "testMeLeft": {
     "en": "Left out",
     "es": "Lo que faltó"
-  },
-  "testMeLine": {
-    "en": "“%1$s”",
-    "es": "«%1$s»"
   },
   "testMeListens": {
     "en": "Tap when you’re done",
@@ -8621,11 +8617,11 @@
   },
   "wideLockBiometricsChangedPrompt": {
     "en": "The faces or fingerprints on this device changed. Enter your password.",
-    "es": "Las caras o huellas de este dispositivo han cambiado. Escribe tu contraseña."
+    "es": "Las caras o huellas de este dispositivo han cambiado. Escribe tu código."
   },
   "wideLockChangeNote": {
     "en": "The password stays on this device. If you forget it, you can sign in to your account again.",
-    "es": "La contraseña se queda en este dispositivo. Si la olvidas, puedes volver a iniciar sesión en tu cuenta."
+    "es": "El código se queda en este dispositivo. Si lo olvidas, puedes volver a iniciar sesión en tu cuenta."
   },
   "wideLockForgotBody": {
     "en": "This removes the app lock, saved books and reading settings from this device. Nothing on your server is deleted.",
@@ -8637,7 +8633,7 @@
   },
   "wideLockIntro": {
     "en": "Ask for a password when WordPerch opens on this device. It’s separate from your account’s password.",
-    "es": "Pide una contraseña al abrir WordPerch en este dispositivo. Es distinta de la contraseña de tu cuenta."
+    "es": "Pide un código al abrir WordPerch en este dispositivo. Es distinto de la contraseña de tu cuenta."
   },
   "wideLockSignOutFailed": {
     "en": "Couldn’t remove everything from this device. Try again.",
@@ -8649,7 +8645,7 @@
   },
   "widePagesFull": {
     "en": "This page is full. Your words are kept on this device. Move some lines to another page, then try again.",
-    "es": "Esta página está llena. Tus palabras se conservan en este dispositivo. Lleva algunas líneas a otra página y vuelve a intentarlo."
+    "es": "Esta página está llena. Tus palabras se conservan en este dispositivo. Lleva algunas líneas a otra página e inténtalo de nuevo."
   },
   "widePagesNotSaved": {
     "en": "Your server couldn’t save this page. Your words are kept on this device.",
@@ -8733,7 +8729,7 @@
   },
   "listenReadInstead": {
     "en": "Read instead",
-    "es": "Leer en su lugar"
+    "es": "Mejor leer"
   },
   "listenElsewhere": {
     "en": "Another device is further on in this book.",
@@ -9677,7 +9673,7 @@
   },
   "findTheseBooks": {
     "en": "Search these books",
-    "es": "Busca en estos libros"
+    "es": "Buscar en estos libros"
   },
   "findTheseFilms": {
     "en": "Search films and series",
@@ -9685,7 +9681,7 @@
   },
   "findTheseCollections": {
     "en": "Search these collections",
-    "es": "Busca en estas colecciones"
+    "es": "Buscar en estas colecciones"
   },
   "findNothingIn": {
     "en": "Nothing in %1$s for “%2$s”.",

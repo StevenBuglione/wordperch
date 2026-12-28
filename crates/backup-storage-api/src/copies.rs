@@ -84,20 +84,20 @@ impl Problem {
                 language.pick("The backup on the server couldn't be read, so it wasn't copied. The next backup is copied instead.", "No se pudo leer la copia de seguridad del servidor, así que no se envió. Se enviará la siguiente.")
             }
             Self::NoSpaceHere => {
-                language.pick("There isn't enough free space on the server. Free some space, or delete a backup you no longer need, then try again.", "No hay suficiente espacio libre en el servidor. Libera espacio o elimina una copia de seguridad que ya no necesites y vuelve a intentarlo.")
+                language.pick("There isn't enough free space on the server. Free some space, or delete a backup you no longer need, then try again.", "No hay suficiente espacio libre en el servidor. Libera espacio o elimina una copia de seguridad que ya no necesites e inténtalo de nuevo.")
             }
             Self::NotWritten => {
-                language.pick("The server couldn't write to its data folder. Check the server's disk, then try again.", "El servidor no pudo escribir en su carpeta de datos. Revisa el disco del servidor y vuelve a intentarlo.")
+                language.pick("The server couldn't write to its data folder. Check the server's disk, then try again.", "El servidor no pudo escribir en su carpeta de datos. Revisa el disco del servidor e inténtalo de nuevo.")
             }
             Self::Damaged => language.pick("This copy is damaged or incomplete, so nothing was restored. Choose another copy.", "Esta copia está dañada o incompleta, así que no se restauró nada. Elige otra copia."),
             Self::KeyNotAdded => {
-                language.pick("The server couldn't add the old server's encryption key to its own key file, so nothing was restored. Let WordPerch write to that file, then try again.", "El servidor no pudo añadir la clave de cifrado del servidor anterior a su propio archivo de clave, así que no se restauró nada. Deja que WordPerch escriba en ese archivo y vuelve a intentarlo.")
+                language.pick("The server couldn't add the old server's encryption key to its own key file, so nothing was restored. Let WordPerch write to that file, then try again.", "El servidor no pudo añadir la clave de cifrado del servidor anterior a su propio archivo de clave, así que no se restauró nada. Deja que WordPerch escriba en ese archivo e inténtalo de nuevo.")
             }
             Self::NoCopies => {
                 language.pick("This recovery key opens no copies in this bucket. Check the bucket, and that the recovery key belongs to these copies.", "Esta clave de recuperación no abre ninguna copia de este bucket. Comprueba el bucket y que la clave de recuperación sea la de estas copias.")
             }
             Self::NewerCopy => {
-                language.pick("This copy was made by a newer WordPerch than this server runs. Update the server, then try again.", "Esta copia se hizo con un WordPerch más nuevo que el de este servidor. Actualiza el servidor y vuelve a intentarlo.")
+                language.pick("This copy was made by a newer WordPerch than this server runs. Update the server, then try again.", "Esta copia se hizo con un WordPerch más nuevo que el de este servidor. Actualiza el servidor e inténtalo de nuevo.")
             }
             Self::NoPlugin => language.pick("The plugin for this storage isn't running. Open Plugins to see what it needs.", "El complemento de este almacenamiento no está en marcha. Abre Complementos para ver qué necesita."),
         }

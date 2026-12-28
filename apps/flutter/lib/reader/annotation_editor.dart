@@ -510,7 +510,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
           WritingQuote(quote, limit: 3, prominent: displayOf(context).mobile)
         else
           text(
-            '“$quote”',
+            context.words.quoted(quote),
             20,
             book: true,
             color: muted,

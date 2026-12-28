@@ -1,3 +1,6 @@
 final _opens = RegExp('^[“"«‘]');
 
-String inQuotes(String words) => _opens.hasMatch(words) ? words : '“$words”';
+bool opensWithQuote(String words) => _opens.hasMatch(words);
+
+String quotedIn(String language, String words) =>
+    language == 'es' ? '«$words»' : '“$words”';

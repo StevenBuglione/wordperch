@@ -386,7 +386,7 @@ class _HelperPageState extends State<HelperPage> {
     final line = switch (helper.next) {
       _ when helper.stopped != null => helper.stopped,
       _ when !on => words.helpersPaused,
-      final next? => words.helpersNext(next),
+      final next? => words.helpersNext(words.midway(next)),
       null => null,
     };
     return PhoneGroup([

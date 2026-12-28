@@ -75,7 +75,7 @@
         <item quantity="other">%1$s · esperando su turno, %2$d por delante</item>
     </plurals>
     <string name="ai_stopped_restart">Se detuvo al reiniciarse tu servidor</string>
-    <string name="ai_stopped_by_owner">Detenida por el propietario de tu servidor · %1$s</string>
+    <string name="ai_stopped_by_owner">Detenida por el administrador de tu servidor · %1$s</string>
     <string name="ai_stopped_by_you">Detenida por ti · %1$s</string>
     <string name="ai_failed">No terminó</string>
     <string name="ai_failed_busy">El modelo estaba ocupado. No se envió nada</string>
@@ -106,7 +106,7 @@
     <string name="ai_refused_credit">El crédito de tu clave de OpenRouter está agotado. Súbelo en openrouter.ai</string>
     <string name="ai_refused_router_account">OpenRouter no ejecuta este modelo con tu clave. Revisa sus ajustes de privacidad en openrouter.ai</string>
     <string name="ai_refused_busy">El modelo estaba ocupado. Inténtalo de nuevo en breve</string>
-    <string name="ai_refused_owner">El propietario de tu servidor no te lo ha permitido</string>
+    <string name="ai_refused_owner">El administrador de tu servidor no te lo ha permitido</string>
     <string name="ai_refused_read_first">Lee un poco de este libro primero</string>
     <string name="ai_refused_not_sent">No enviado</string>
     <string name="ai_refused_other">Tu servidor no lo permitió. No se envió nada</string>
@@ -191,7 +191,7 @@
     <string name="ai_paid_router_cost">Se cobra a tu propia clave de OpenRouter, dentro de los límites que fijes.</string>
     <string name="ai_paid_router_privacy">Solo modelos sin retención de datos. Envía a OpenRouter el pasaje que elijas y tu pregunta.</string>
     <string name="ai_connect_title">Conectar una cuenta</string>
-    <string name="ai_connect_none">El propietario de tu servidor no ha activado Claude, ChatGPT ni OpenRouter.</string>
+    <string name="ai_connect_none">El administrador de tu servidor no ha activado Claude, ChatGPT ni OpenRouter.</string>
 
     <!-- Before a chat first uses a free model -->
     <string name="ai_free_title">Antes de usar un modelo gratuito</string>
@@ -297,7 +297,7 @@
     <string name="ai_problem_plan_other">Tu cuenta de IA</string>
     <string name="ai_problem_account_inside">tu cuenta de IA</string>
     <string name="ai_problem_too_long">Tu mensaje es demasiado largo. Envía como máximo %1$s caracteres cada vez. No se envió nada.</string>
-    <string name="ai_problem_turned_off">La IA está desactivada para ti en este servidor. Su propietario puede activártela. No se envió nada.</string>
+    <string name="ai_problem_turned_off">La IA está desactivada para ti en este servidor. Su administrador puede activártela. No se envió nada.</string>
     <string name="ai_problem_too_many_projects">Tienes 50 proyectos. Elimina primero uno que ya no uses.</string>
     <string name="ai_problem_project_gone">Ese proyecto ya no existe.</string>
     <string name="ai_problem_chat_busy">Aquí todavía se está respondiendo un chat. Inténtalo de nuevo cuando termine.</string>
@@ -329,12 +329,12 @@
     <string name="ai_problem_unsupported">%1$s no puede hacer esto en WordPerch. Elige otro modelo.</string>
     <string name="ai_problem_agreement">Antes de que %1$s pueda responder, lee lo que conserva y acéptalo en Ajustes, en Cuentas de IA. No se envió nada.</string>
     <string name="ai_problem_adults_only">%1$s es solo para mayores de 18 años. Elige otro modelo.</string>
-    <string name="ai_problem_owner_only">Aquí solo el propietario de tu servidor puede usar %1$s. Elige otro modelo.</string>
+    <string name="ai_problem_owner_only">Aquí solo el administrador de tu servidor puede usar %1$s. Elige otro modelo.</string>
     <string name="ai_told_restarted">El servidor se reinició antes de escribir la respuesta. Inténtalo de nuevo.</string>
     <string name="ai_told_comparisons">Ya usaste tus comparaciones por ahora. No se envió nada.</string>
     <string name="ai_told_confirmation">Confirma lo que cuesta antes de que WordPerch lo envíe. No se envió nada.</string>
     <string name="ai_told_study_consent">Tu servidor ya no pide preguntas de estudio de esta forma. No se envió nada.</string>
-    <string name="ai_told_owner">El propietario de tu servidor no te lo ha permitido. No se envió nada.</string>
+    <string name="ai_told_owner">El administrador de tu servidor no te lo ha permitido. No se envió nada.</string>
     <string name="ai_told_question">Pregunta en pocas palabras, con 300 caracteres como máximo.</string>
     <string name="ai_told_word">Elige una palabra o una frase corta.</string>
     <string name="ai_told_no_book">Ese libro ya no está en tu biblioteca.</string>
@@ -349,7 +349,7 @@
     <string name="ai_told_no_provider">Tu servidor ya no ofrece esta cuenta de IA. Elige otra en Ajustes.</string>
     <string name="ai_told_no_library">Tu cuenta todavía no tiene biblioteca. Añade libros o conecta una biblioteca primero.</string>
     <string name="ai_told_sign_in">Tu sesión terminó antes de que la respuesta estuviera lista. Vuelve a iniciar sesión.</string>
-    <string name="ai_told_voice_off">La voz está desactivada en tu servidor. Pide a su propietario que la active.</string>
+    <string name="ai_told_voice_off">La voz está desactivada en tu servidor. Pide a su administrador que la active.</string>
     <string name="ai_told_voice_unavailable">La voz no está disponible ahora mismo. Inténtalo de nuevo en unos minutos.</string>
     <string name="ai_told_server">Algo falló en tu servidor antes de que la respuesta estuviera lista. Inténtalo de nuevo.</string>
     <string name="ai_thread_unsent">No se envió nada.</string>
@@ -435,7 +435,7 @@
     <string name="ai_look_kept">Guardado</string>
     <string name="ai_look_removed">Quitado</string>
     <string name="ai_look_left">Se quedó como estaba</string>
-    <string name="ai_look_waits">Espera a que elijas «Quedármelo»</string>
+    <string name="ai_look_waits">Espera a que elijas «Conservar»</string>
     <string name="ai_look_kept_book">Guardado para los chats de este libro</string>
     <string name="ai_look_kept_project">Guardado para los chats de este proyecto</string>
     <string name="ai_look_forgotten_book">Olvidado en los chats de este libro</string>

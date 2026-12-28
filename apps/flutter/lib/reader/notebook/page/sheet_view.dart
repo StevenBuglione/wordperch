@@ -84,7 +84,7 @@ class PageSheetView extends StatelessWidget {
 
   List<Widget> _sheet(BuildContext context, NotePage page, PageLook look) {
     final w = context.words;
-    final sheet = pageSheet(page, place: w.placeOf);
+    final sheet = pageSheet(page, place: w.placeOf, language: w.language);
     return [
       NoteSheetView(
         note: SheetNote(id: sheet.id, title: '', points: sheet.points),

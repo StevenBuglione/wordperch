@@ -458,7 +458,9 @@ class ReaderWords extends StatelessWidget {
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 56, end: 4),
               child: text(
-                '“${quote.trim().replaceAll(RegExp(r'^[“"]|[”"]$'), '')}”',
+                context.words.quoted(
+                  quote.trim().replaceAll(RegExp(r'^[“"«]|[”"»]$'), ''),
+                ),
                 17,
                 book: true,
                 height: 1.36,

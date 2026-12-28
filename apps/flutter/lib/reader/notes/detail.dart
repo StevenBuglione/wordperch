@@ -323,7 +323,7 @@ class NoteContent extends StatelessWidget {
         ? readingCopy(n.entry.back)
         : n.prose;
     final quote = n.quote.trim();
-    final excerpt = quote.replaceAll(RegExp(r'^“|”$'), '');
+    final excerpt = quote.replaceAll(RegExp(r'^[“«]|[”»]$'), '');
     final marker = n.entry.format == EntryFormat.note
         ? null
         : n.entry.format.name;

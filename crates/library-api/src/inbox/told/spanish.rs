@@ -63,7 +63,7 @@ fn loan_ended(title: &str, why: &LoanEnd) -> Words {
     let body = match why {
         LoanEnd::WentBack(to) => format!("Volvió a {}. {YOURS}", to.as_deref().unwrap_or("otro lector")),
         LoanEnd::LenderLostIt(lender) => format!("{} ya no puede abrirlo. {YOURS}", reader(lender.as_deref())),
-        LoanEnd::LendingOff => format!("Quien administra tu servidor desactivó los préstamos. {YOURS}"),
+        LoanEnd::LendingOff => format!("El administrador de tu servidor desactivó los préstamos. {YOURS}"),
     };
     Words::new(format!("Tu préstamo de {title} ha terminado"), body)
 }
@@ -116,7 +116,7 @@ fn account(by: &By, change: &AccountChange) -> Words {
     };
     Words::new(
         title,
-        format!("{body} Si no lo esperabas, pregunta a quien administra tu servidor."),
+        format!("{body} Si no lo esperabas, pregunta al administrador de tu servidor."),
     )
 }
 
@@ -269,7 +269,7 @@ fn looked(about: &Matter, done: bool, said: &str) -> Words {
     };
     let did = if done { "ya se ha ocupado de" } else { "ha leído" };
     Words::new(
-        format!("Quien administra tu servidor {did} {what}"),
+        format!("El administrador de tu servidor {did} {what}"),
         format!("«{said}»"),
     )
 }
@@ -326,7 +326,7 @@ pub(super) fn words(told: &Told) -> Words {
         } => alert(kind, name).unwrap_or_else(|| Words::new(title, cause)),
         Told::BooksAdded { count, first } => Words::new(
             format!("{count} libros nuevos en tu servidor"),
-            format!("Entre ellos, {first}. Los ha añadido quien administra tu servidor."),
+            format!("Entre ellos, {first}. Los ha añadido el administrador de tu servidor."),
         ),
         Told::BookAdded { title } => Words::new(format!("{title} está en tu biblioteca"), "Añadido a tu servidor."),
         Told::XrayReady { title } => Words::new(

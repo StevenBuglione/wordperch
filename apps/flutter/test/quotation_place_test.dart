@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:wordperch_playground/domain/quotation.dart';
 import 'package:wordperch_playground/domain/text_anchor.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/notebook/page/view.dart';
@@ -17,8 +16,19 @@ void main() {
   setUpAll(PhoneTour.loadFonts);
 
   test('words that begin with a mark get no second one', () {
-    expect(inQuotes('Mara laughed.'), '“Mara laughed.”');
-    expect(inQuotes('“I do,” said Jory.'), '“I do,” said Jory.');
+    const english = ReaderStrings('en'), spanish = ReaderStrings('es');
+    expect(english.quotedOnce('Mara laughed.'), '“Mara laughed.”');
+    expect(english.quotedOnce('“I do,” said Jory.'), '“I do,” said Jory.');
+    expect(spanish.quotedOnce('Mara se rio.'), '«Mara se rio.»');
+    expect(spanish.quotedOnce('«Sí», dijo Jory.'), '«Sí», dijo Jory.');
+  });
+
+  test('a day in the middle of a Spanish sentence begins small', () {
+    const english = ReaderStrings('en'), spanish = ReaderStrings('es');
+    expect(spanish.midway('Hoy, 19:21'), 'hoy, 19:21');
+    expect(spanish.midway('27 dic, 4:00'), '27 dic, 4:00');
+    expect(spanish.midway(''), '');
+    expect(english.midway('Today, 19:21'), 'Today, 19:21');
   });
 
   for (final (name, screen) in [

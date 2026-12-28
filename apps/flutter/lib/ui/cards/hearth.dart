@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/quotation.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../typography.dart';
@@ -87,7 +88,12 @@ class Hearth extends StatelessWidget {
               ),
               const SizedBox(height: 5),
               Reveal(
-                quoted ? '“$words”' : words,
+                quoted
+                    ? quotedIn(
+                        Localizations.localeOf(context).languageCode,
+                        words,
+                      )
+                    : words,
                 style: type(
                   words.length > 120 ? 20 : 23,
                   book: true,

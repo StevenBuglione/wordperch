@@ -454,7 +454,7 @@ void main() {
         final more = find.widgetWithIcon(CouchButton, Icons.more_horiz);
         expect(tester.getTopRight(more).dx, lessThan(1250 / 2));
         await _down(couch, 'Donde te quedaste');
-        await _down(couch, '“$_quote”');
+        await _down(couch, '«$_quote»');
         await couch.press(Remote.arrowDown, 6);
         expect(find.text('Tu semana'), findsOneWidget);
         expect(tester.takeException(), isNull);

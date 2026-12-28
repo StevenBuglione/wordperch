@@ -336,8 +336,13 @@ class _EdgePictureState extends State<EdgePicture>
       whole.width - StageLook.margin * 2,
       math.max(0, above - least - 22),
     );
-    EdgeSet put(EdgeSaying saying) =>
-        setSaying(saying, free, scope.look, scaler);
+    EdgeSet put(EdgeSaying saying) => setSaying(
+      saying,
+      free,
+      scope.look,
+      scaler,
+      Localizations.localeOf(context).languageCode,
+    );
     final said = _saying;
     final set = said == null ? null : put(said);
     final deepest = set?.tall ?? 0;
