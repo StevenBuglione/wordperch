@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/ui/opened_picture.dart';
+import 'package:wordperch_playground/ui/opened_picture_web.dart';
 import 'package:wordperch_playground/ui/sendable_picture.dart';
 
 const _photo =
@@ -57,9 +57,9 @@ void main() {
     expect(await sendablePicture(Uint8List.fromList([1, 2, 3])), isNull);
   });
 
-  test('a picture knows its shape', () async {
+  test('a picture knows its size', () async {
     for (final picture in [await _drawn(60, 90), base64Decode(_photo)]) {
-      expect(await pictureShape(picture), closeTo(2 / 3, .001));
+      expect(await pictureSize(picture), (width: 60, height: 90));
     }
   });
 }

@@ -9,7 +9,8 @@ import '../../data/cover_size.dart';
 import '../../kit.dart';
 import '../../ui/book_cloth.dart';
 import '../../ui/cover_colors.dart';
-import '../../ui/opened_picture.dart';
+import '../../ui/opened_picture.dart'
+    if (dart.library.js_interop) '../../ui/opened_picture_web.dart';
 import '../library_session.dart';
 
 class CoverFace {
@@ -75,8 +76,8 @@ class CoverFaces {
       return;
     }
     try {
-      final shape = await pictureShape(cover.bytes);
-      face.value = CoverFace(shape: shape.clamp(.2, 5));
+      final (:width, :height) = await pictureSize(cover.bytes);
+      face.value = CoverFace(shape: (width / height).clamp(.2, 5));
     } on Object catch (_) {
       face.value = const CoverFace(missing: true);
     }

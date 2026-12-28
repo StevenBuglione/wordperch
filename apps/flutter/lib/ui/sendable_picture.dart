@@ -1,30 +1,28 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
-import 'opened_picture.dart';
+import 'opened_picture.dart'
+    if (dart.library.js_interop) 'opened_picture_web.dart';
 
 const _most = 10 * 1024 * 1024;
 const _longest = 1600;
 
 Future<Uint8List?> sendablePicture(Uint8List bytes) async {
-  ui.Codec? codec;
-  ui.Image? image;
   try {
-    final picture = await openPicture(bytes, longest: _longest);
-    codec = picture.codec;
-    final fits = math.max(picture.width, picture.height) <= _longest;
-    if (fits && bytes.length <= _most && _known(bytes)) return bytes;
-    image = (await codec.getNextFrame()).image;
-    final drawn = await image.toByteData(format: ui.ImageByteFormat.png);
-    return drawn?.buffer.asUint8List();
+    final (:width, :height) = await pictureSize(bytes);
+    final scale = _longest / math.max(width, height);
+    if (scale >= 1 && bytes.length <= _most && _known(bytes)) return bytes;
+    return await drawnPicture(bytes, (
+      width: _part(width, scale),
+      height: _part(height, scale),
+    ));
   } on Object catch (_) {
     return null;
-  } finally {
-    image?.dispose();
-    codec?.dispose();
   }
 }
+
+int _part(int side, double scale) =>
+    math.max(1, (side * math.min(scale, 1)).round());
 
 bool _known(Uint8List bytes) {
   bool at(int start, List<int> marks) =>

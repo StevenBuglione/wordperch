@@ -1,32 +1,34 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-typedef OpenedPicture = ({int width, int height, ui.Codec codec});
+typedef PictureSize = ({int width, int height});
 
-Future<OpenedPicture> openPicture(Uint8List bytes, {int? longest}) async {
-  var width = 0, height = 0;
-  final codec = await ui.instantiateImageCodecWithSize(
-    await ui.ImmutableBuffer.fromUint8List(bytes),
-    getTargetSize: (wide, high) {
-      width = wide;
-      height = high;
-      final scale = longest == null ? 1.0 : longest / math.max(wide, high);
-      return scale >= 1
-          ? const ui.TargetImageSize()
-          : ui.TargetImageSize(
-              width: _part(wide, scale),
-              height: _part(high, scale),
-            );
-    },
-  );
-  return (width: width, height: height, codec: codec);
+Future<PictureSize> pictureSize(Uint8List bytes) async {
+  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+  ui.ImageDescriptor? seen;
+  try {
+    seen = await ui.ImageDescriptor.encoded(buffer);
+    return (width: seen.width, height: seen.height);
+  } finally {
+    seen?.dispose();
+    buffer.dispose();
+  }
 }
 
-Future<double> pictureShape(Uint8List bytes) async {
-  final picture = await openPicture(bytes);
-  picture.codec.dispose();
-  return picture.width / picture.height;
+Future<Uint8List?> drawnPicture(Uint8List bytes, PictureSize size) async {
+  ui.Codec? codec;
+  ui.Image? image;
+  try {
+    codec = await ui.instantiateImageCodecWithSize(
+      await ui.ImmutableBuffer.fromUint8List(bytes),
+      getTargetSize: (_, _) =>
+          ui.TargetImageSize(width: size.width, height: size.height),
+    );
+    image = (await codec.getNextFrame()).image;
+    final drawn = await image.toByteData(format: ui.ImageByteFormat.png);
+    return drawn?.buffer.asUint8List();
+  } finally {
+    image?.dispose();
+    codec?.dispose();
+  }
 }
-
-int _part(int side, double scale) => math.max(1, (side * scale).round());

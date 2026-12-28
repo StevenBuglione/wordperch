@@ -12,7 +12,8 @@ import '../../data/picker.dart'
 import '../../domain/own_cover.dart';
 import '../../kit.dart';
 import '../../ui/leave_page.dart';
-import '../../ui/opened_picture.dart';
+import '../../ui/opened_picture.dart'
+    if (dart.library.js_interop) '../../ui/opened_picture_web.dart';
 import '../../ui/sendable_picture.dart';
 import '../../ui/wp_glyph.dart';
 import '../front/cover_faces.dart';
@@ -31,7 +32,8 @@ class CoverPicture {
 
   static Future<CoverPicture?> read(Uint8List bytes) async {
     try {
-      return CoverPicture(bytes, (await pictureShape(bytes)).clamp(.2, 5));
+      final (:width, :height) = await pictureSize(bytes);
+      return CoverPicture(bytes, (width / height).clamp(.2, 5));
     } on Object catch (_) {
       return null;
     }

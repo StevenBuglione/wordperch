@@ -93,6 +93,7 @@ daily = [
   "tests/integration/flutter_music_browser.py",
   "tests/integration/flutter_note_way.py",
   "tests/integration/flutter_notebook_whole.py",
+  "tests/integration/flutter_own_cover.py",
   "tests/integration/flutter_owner.py",
   "tests/integration/flutter_pages.py",
   "tests/integration/flutter_pair.py",
