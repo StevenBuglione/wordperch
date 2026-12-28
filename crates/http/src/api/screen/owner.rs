@@ -58,5 +58,5 @@ pub(super) async fn readers<S: Services>(api: &Arc<Api<S>>, call: &mut Call, sou
     if !known {
         return Err(not_found());
     }
-    sources(api).await
+    sources(api, &call.parts).await
 }

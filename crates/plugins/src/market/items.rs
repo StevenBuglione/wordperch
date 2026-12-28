@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use wordperch_contract::types::{
-    MarketplaceCategory, MarketplaceItem, MarketplaceProgram, MarketplaceState, PluginInfo, PluginNeed, PluginStatus,
-    PluginUpdate, PluginUpdateKind,
+    MarketplaceCategory, MarketplaceItem, MarketplaceProgram, MarketplaceState, PluginData, PluginInfo, PluginNeed,
+    PluginStatus, PluginUpdate, PluginUpdateKind,
 };
 use wordperch_core::language::Language;
 use wordperch_plugins_api::market::{Decision, Offer, Offers};
