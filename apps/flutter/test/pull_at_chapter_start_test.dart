@@ -121,6 +121,25 @@ void main() {
     }
   }
 
+  testWidgets('The chapter before joins while something keeps moving', (
+    tester,
+  ) async {
+    var beats = true;
+    void beat(Duration _) {
+      if (beats) tester.binding.scheduleFrameCallback(beat);
+    }
+
+    tester.binding.scheduleFrameCallback(beat);
+    await read(tester, 'b', (tour, r) async {
+      await tour.settle(120);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      await pullDown(tester, tour);
+      expect(find.byType(BookScroll), findsOneWidget);
+      expect(r.section, 0);
+      beats = false;
+    });
+  });
+
   testWidgets('A pull at the start of the book closes it', (tester) async {
     await read(tester, 'a', (tour, r) async {
       await pullDown(tester, tour);

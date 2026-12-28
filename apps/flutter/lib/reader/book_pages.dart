@@ -19,6 +19,8 @@ class BookPages extends ChangeNotifier {
   static const _layoutRules = 1;
   static const _slice = Duration(microseconds: 2500);
   static const _rest = Duration(milliseconds: 12);
+  static const _glance = Duration(milliseconds: 60);
+  static const _lasting = Duration(seconds: 3);
   static const _settle = Duration(milliseconds: 1500);
 
   final asked = ChangeSignal();
@@ -178,15 +180,18 @@ class BookPages extends ChangeNotifier {
     bool lines = false,
   }) async {
     bool done() => layout.counted && (!lines || layout.geometry.complete);
+    var moved = Duration.zero;
     while (!done()) {
-      if (SchedulerBinding.instance.transientCallbackCount > 0) {
-        await _wait(const Duration(milliseconds: 60));
+      final moving = SchedulerBinding.instance.transientCallbackCount > 0;
+      moved = moving ? moved + _glance : Duration.zero;
+      if (moving && moved < _lasting) {
+        await _wait(_glance);
       } else {
         final watch = Stopwatch()..start();
         while (!done() && watch.elapsed < _slice) {
           layout.counted ? layout.geometry.extend() : layout.countPage();
         }
-        await _wait(_rest);
+        await _wait(moving ? _glance : _rest);
       }
       if (!current()) return false;
     }
