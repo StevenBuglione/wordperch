@@ -129,7 +129,6 @@ void main() {
         expect(shown(tester, small), 1);
         expect(beside.length, greaterThanOrEqualTo(2));
         for (final glass in beside) {
-          debugPrint('T $title G $glass');
           expect(title.overlaps(glass), isFalse);
         }
       });
