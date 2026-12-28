@@ -344,6 +344,14 @@ def forget(target, where, files):
 CHECKOUT = ".wordperch-remote-checkout"
 
 
+def tidy(target, base):
+    """Let the copies nobody has used for days go. The job doesn't depend on it, so it goes on whatever happens here."""
+    with open(Path(__file__).resolve().parent / "remote-tidy", "rb") as script, contextlib.suppress(subprocess.TimeoutExpired):
+        done = subprocess.run([*at(target), f"python3 - {shlex.quote(base)} --keep {shlex.quote(REPO.name)}"], stdin=script,
+                              text=True, capture_output=True, timeout=60)
+        sys.stderr.write(done.stdout + done.stderr)
+
+
 def building(target, where):
     """Whether a process on that machine still works in the folder, also one whose connection here is gone."""
     folder = shlex.quote(where)
@@ -367,7 +375,9 @@ def claimed(name, target, where):
     mark = f"{shlex.quote(where)}/{CHECKOUT}"
 
     def owner():
-        return subprocess.run([*at(target), f"cat {mark} 2>/dev/null; true"], text=True, capture_output=True, check=True).stdout.strip()
+        # The new time keeps the copy from going (tools/dev/remote-tidy) while its files are being sent.
+        look = f"touch -c {mark}; cat {mark} 2>/dev/null; true"
+        return subprocess.run([*at(target), look], text=True, capture_output=True, check=True).stdout.strip()
 
     LOCK.LOCKS.mkdir(parents=True, exist_ok=True)
     with open(LOCK.LOCKS / f"folder-{name}-{REPO.name}.lock", "a+") as use:
@@ -413,6 +423,8 @@ def run(arg):
                  "Run it on a machine with the build role.")
     target, base = place(m)
     where = f"{base}/{REPO.name}"
+    if "build" in roles:
+        tidy(target, base)
     if not frees(command, arg.sent):
         room(arg.machine, m)
     far, over = (f"{target}:", ["-e", " ".join(SSH)]) if target else ("", [])

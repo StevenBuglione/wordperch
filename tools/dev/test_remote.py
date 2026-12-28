@@ -171,12 +171,19 @@ class Limits(unittest.TestCase):
             start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
                      "main.__globals__['SLICE'] = 'wordperchtest.slice'; sys.argv = sys.argv[1:]; main()")
             env = {**SESSION, "WORDPERCH_MACHINES": str(inventory), "HOME": tmp}
+            for name, days in (("repo", 9), ("unused", 9), ("used", 1)):
+                (big / name).mkdir(parents=True)
+                (big / name / remote["MANIFEST"]).touch()
+                os.utime(big / name / remote["MANIFEST"], (time.time() - days * 86400,) * 2)
+            (big / "repo/built-before").touch()
             build = "mkdir -p out && cat kept.txt web/page > out/result && echo hers > /tmp/scratch && pwd"
             done = subprocess.run([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), "run", "here", "--back", "out", "--with", "web",
                                    "--", "sh", "-c", build], cwd=repo, env=env, text=True, capture_output=True, timeout=60)
             self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, str(big / "repo")), done.stderr)
             self.assertEqual((repo / "out/result").read_text(), "keptbuilt")
             self.assertEqual((big / "tmp/scratch").read_text(), "hers\n")
+            self.assertTrue((big / "repo/built-before").exists() and (big / "used").exists())
+            self.assertFalse((big / "unused").exists())
 
     def test_a_machine_short_of_room_still_runs_the_clean_up(self):
         with tempfile.TemporaryDirectory() as tmp:

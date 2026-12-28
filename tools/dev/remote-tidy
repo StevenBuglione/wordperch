@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Remove the copies of checkouts nobody uses any more.
+
+    python3 - FOLDER [--keep NAME] [--now | --dry-run] < tools/dev/remote-tidy
+
+tools/dev/remote starts it on every machine that builds, before a job and at most once an hour. FOLDER is where that
+machine keeps the copies, and NAME the one the job is about to use. A copy goes when no job has used it for three days (COPY_IDLE_DAYS). The next job of that
+checkout sends its files again and builds from the start.
+
+Only a folder with a mark of tools/dev/remote goes: the list of the files it sent, or the checkout the folder belongs to.
+Everything else in FOLDER stays, whatever its age, and so do the main gate's copy and one a process still works in.
+Without --now it does nothing if it ran within the last hour. --dry-run says what would go and removes nothing.
+"""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+
+HOUR = 3600
+# tools/dev/remote writes both. It sends the list again with every job, so its time is when the copy was last used.
+MARKS = (".wordperch-remote-files", ".wordperch-remote-checkout")
+NEVER = {"main-gate"}
+TRASH = ".wordperch-remote-trash-"
+
+
+def last_used(folder):
+    """When a job last came to the folder, or nothing when tools/dev/remote didn't make it."""
+    times = [mark.lstat().st_mtime for mark in (folder / name for name in MARKS) if mark.is_file()]
+    return max(times, default=None)
+
+
+def worked_in():
+    """The folders that processes work in. None when this machine can't tell, and then nothing may go."""
+    seen = set()
+    for link in Path("/proc").glob("[0-9]*/cwd"):
+        try:
+            seen.add(os.readlink(link))
+        except OSError:
+            pass
+    return seen or None
+
+
+def unused(base, idle, never):
+    """The copies that may go, longest unused first."""
+    now, seen = time.time(), worked_in()
+    if seen is None:
+        return []
+    found = {}
+    for folder in base.iterdir():
+        if folder.name in never or folder.name.startswith(".") or folder.is_symlink() or not folder.is_dir():
+            continue
+        used, real = last_used(folder), str(folder.resolve())
+        if used is not None and now - used > idle and not any(at == real or at.startswith(real + "/") for at in seen):
+            found[folder] = used
+    return sorted(found, key=found.get)
+
+
+def due(stamp):
+    if stamp.exists() and time.time() - stamp.stat().st_mtime < HOUR:
+        return False
+    stamp.touch()
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder")
+    parser.add_argument("--keep", action="append", default=[])
+    when = parser.add_mutually_exclusive_group()
+    when.add_argument("--now", action="store_true")
+    when.add_argument("--dry-run", action="store_true")
+    arg = parser.parse_args()
+    base = Path(arg.folder).expanduser()
+    if not base.is_dir() or not (arg.now or arg.dry_run or due(base / ".wordperch-remote-tidied")):
+        return
+    idle = float(os.environ.get("COPY_IDLE_DAYS") or 3) * 24 * HOUR
+    copies = unused(base, idle, NEVER | set(arg.keep))
+    if arg.dry_run:
+        for folder in copies:
+            print(f"remote-tidy: would remove {folder.name}")
+        return
+    trash = Path(tempfile.mkdtemp(prefix=TRASH, dir=base))
+    for folder in copies:
+        used = last_used(folder)
+        aside = folder.rename(trash / folder.name)
+        # A job may have come to it while the others were moved.
+        if last_used(aside) != used:
+            aside.rename(folder)
+            continue
+        print(f"remote-tidy: removed {folder.name}")
+    # Deleting takes a while and nobody has to wait for it. What an interrupted one left goes too.
+    left = [str(path) for path in base.glob(TRASH + "*") if path.is_dir() and not path.is_symlink()]
+    subprocess.Popen(["nice", "rm", "-rf", "--", *left], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+if __name__ == "__main__":
+    main()
