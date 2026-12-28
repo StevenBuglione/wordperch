@@ -47,7 +47,11 @@ class _Typefaces extends State<Typefaces> {
       final bytes = await picker.pickFont();
       if (!mounted || bytes == null) return;
       await widget.fonts.upload(bytes);
-      if (mounted) setState(() => result = widget.fonts.ensure());
+      if (mounted) {
+        setState(() {
+          result = widget.fonts.ensure();
+        });
+      }
     } on Object catch (e) {
       if (mounted) toast(context, _problem(context.words, e));
     } finally {
@@ -57,7 +61,11 @@ class _Typefaces extends State<Typefaces> {
 
   Future<void> show(String family) async {
     await openPreference<void>(context, _Family(widget.fonts, family));
-    if (mounted) setState(() => result = widget.fonts.ensure());
+    if (mounted) {
+      setState(() {
+        result = widget.fonts.ensure();
+      });
+    }
   }
 
   String summary(List<ReaderFont> group) {
@@ -155,7 +163,9 @@ class _Typefaces extends State<Typefaces> {
                   ),
           ),
         ),
-        retry: () => setState(() => result = widget.fonts.refresh()),
+        retry: () => setState(() {
+          result = widget.fonts.refresh();
+        }),
       ),
     );
   }

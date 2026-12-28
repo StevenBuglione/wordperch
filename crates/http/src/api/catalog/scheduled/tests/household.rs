@@ -13,7 +13,7 @@ impl Shelves {
         reply.body
     }
 
-    async fn starts(&self, name: &str, cookie: &str, title: &str) -> String {
+    pub(super) async fn starts(&self, name: &str, cookie: &str, title: &str) -> String {
         let books = self.books(cookie).await;
         let book = books.into_iter().find(|(known, _)| known == title).unwrap().1;
         let opened = self.prepares(cookie, &book).await;
@@ -32,7 +32,7 @@ impl Shelves {
         book
     }
 
-    fn let_go(&self) -> i64 {
+    pub(super) fn let_go(&self) -> i64 {
         self.house
             .count("SELECT count(*) FROM offline_original WHERE evicted_at IS NOT NULL")
     }

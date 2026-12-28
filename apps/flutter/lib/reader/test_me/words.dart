@@ -20,8 +20,7 @@ class TestWords {
 
   String line(TestQuestion question) => quoted(question.line);
 
-  String quoted(String line) =>
-      RegExp('^[“"«‘]').hasMatch(line) ? line : words.testMeLine(line);
+  String quoted(String line) => words.quotedOnce(line);
 
   String verdict(TestTurn turn) =>
       turn.right ? words.testMeRight : words.testMeWrong;

@@ -1205,7 +1205,8 @@ def fixture_server(*, compare=False):
                    WORDPERCH_SHELF_DIR=str(ROOT / "plugins/shelf"),
                    WORDPERCH_KEY_FILE=str(tmp / "key"), WORDPERCH_BIND_ADDRESS="127.0.0.1",
                    WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port),
-                   WORDPERCH_ALLOW_PRIVATE_HTTP="true", WORDPERCH_KAVITA_URL="http://127.0.0.1:%d" % books.server_port)
+                   WORDPERCH_ALLOW_PRIVATE_HTTP="true", WORDPERCH_OUTSIDE_SOURCES="off",
+                   WORDPERCH_KAVITA_URL="http://127.0.0.1:%d" % books.server_port)
         server = str(rust)
 
         wp = WordPerch(port)

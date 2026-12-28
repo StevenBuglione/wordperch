@@ -125,6 +125,18 @@ At the memory limit, the kernel stops the largest process, which is normally the
 
 Stopping `tools/dev/remote`, with Ctrl+C or from the program that started it, also ends that job on the other machine, and no other job there. When the network drops for a moment, the job goes on and its output arrives late. After five silent minutes the connection counts as lost and the command fails. It then tries to end the job too, which works only if the machine can be reached again.
 
+### Copies leave by themselves
+
+`tools/dev/remote` keeps a copy of each checkout on the builder, with the builds in it. Before a job, at most once an hour, it removes the copies no job has used for three days (`tools/dev/remote-tidy`). The next job of such a checkout sends its files again and builds from the start, so bring results home with `--back`. The copy of a running job stays, and so does the main gate's.
+
+It removes only folders that `tools/dev/remote` made and marked. Your own folders beside them stay. Don't keep anything in a copy that you want to have later.
+
+To see what would go on a builder, without removing anything:
+
+```bash
+ssh builder 'python3 - wordperch-remote --dry-run' < tools/dev/remote-tidy
+```
+
 ### Keep the Mac for iPhone and iPad builds
 
 A Mac is the only machine that can build the iPhone and iPad app, so give it the `ios` role and not `build`. `tools/dev/remote` then refuses to send it server, plugin, web or Android builds. Build those on another machine, and copy a finished web reader or server to the Mac if a test there needs one.

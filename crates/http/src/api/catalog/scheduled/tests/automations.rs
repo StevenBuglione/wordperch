@@ -5,8 +5,9 @@ use wordperch_crypto::tokens::automation_folder;
 use wordperch_testkit::library::data::{OWNER, RESTRICTED};
 
 use super::Shelves;
+use super::lending::REFUSED;
 use crate::api::automations::round;
-use crate::api::browse::tests::linked::{bind, connect};
+use crate::api::browse::tests::linked::{bind, connect, sync};
 
 impl Shelves {
     async fn finishes(&self, name: &str, cookie: &str, book: &str) -> String {
@@ -18,17 +19,21 @@ impl Shelves {
         });
         let made = self.house.call("POST", "me/automations", cookie, notes).await;
         assert!((200..300).contains(&made.status), "{}", made.body);
-        let id = self.id(name);
         let event = format!("finish-{name}");
+        self.happens(name, &event, book);
+        event
+    }
+
+    fn happens(&self, name: &str, event: &str, book: &str) {
+        let id = self.id(name);
         self.change(
-            "INSERT INTO automation_event(id,principal_id,kind,subject,book_id,data,at) VALUES(?1,?2,'book.finished',?3,?3,'{}',1)",
-            [&event, &id, book],
+            "INSERT INTO automation_event(id,principal_id,kind,subject,book_id,data,at) VALUES(?1,?2,'book.finished',?1,?3,'{}',1)",
+            [event, &id, book],
         );
         self.change(
             "INSERT INTO automation_delivery(automation_id,event_id,state,next_at) SELECT id,?,'pending',0 FROM automation WHERE principal_id=?",
-            [&event, &id],
+            [event, &id],
         );
-        event
     }
 
     fn delivery(&self, event: &str) -> String {
@@ -102,4 +107,58 @@ async fn an_automation_keeps_the_age_limit_and_waits_for_a_library_that_is_away(
     drop(north);
     assert!(Box::pin(round(&home.house.server)).await.is_ok());
     assert_eq!(home.delivery(&event), "pending", "the library that is away may have it");
+}
+
+#[tokio::test]
+async fn an_automation_waits_until_the_library_is_linked_again() {
+    for beside_a_folder in [true, false] {
+        let (home, _north) = Shelves::reaching(connect);
+        home.enroll("ada").await;
+        let hers = home.id("ada");
+        home.library("Attic", "The Lantern Road", (!beside_a_folder).then_some(&hers));
+        let bea = home.enroll("bea").await;
+        bind(&home.house, &home.id("bea"), &OWNER);
+        sync(&home.house, &[&bea]).await;
+        let books = home.books(&bea).await;
+        let (_, riverside) = books.iter().find(|(title, _)| title == "Riverside Tales").unwrap();
+        let event = home.finishes("bea", &bea, riverside).await;
+
+        home.happens("bea", "again", riverside);
+        if beside_a_folder {
+            let (_, lantern) = books.iter().find(|(title, _)| title == "The Lantern Road").unwrap();
+            home.happens("bea", "another-book", lantern);
+        }
+
+        bind(&home.house, &home.id("bea"), &REFUSED);
+        for _ in 0..12 {
+            home.change("UPDATE automation_delivery SET next_at=0 WHERE state='pending'", []);
+            assert!(Box::pin(round(&home.house.server)).await.is_ok());
+            assert!(Box::pin(round(&home.house.server)).await.is_ok());
+            assert_eq!(home.delivery(&event), "pending", "{beside_a_folder}");
+            assert_eq!(home.delivery("again"), "pending", "{beside_a_folder}");
+        }
+        if beside_a_folder {
+            assert_eq!(home.delivery("another-book"), "delivered");
+        }
+        let automation = home
+            .house
+            .call("GET", "me/automations", &bea, serde_json::Value::Null)
+            .await;
+        assert!(
+            automation
+                .body
+                .to_string()
+                .contains("until you link your library again"),
+            "{}",
+            automation.body
+        );
+
+        bind(&home.house, &home.id("bea"), &OWNER);
+        home.change("UPDATE automation_delivery SET next_at=0", []);
+        assert!(Box::pin(round(&home.house.server)).await.is_ok());
+        assert_eq!(home.delivery(&event), "delivered", "{beside_a_folder}");
+        assert_eq!(home.delivery("again"), "pending", "one after the other");
+        assert!(Box::pin(round(&home.house.server)).await.is_ok());
+        assert_eq!(home.delivery("again"), "delivered", "{beside_a_folder}");
+    }
 }

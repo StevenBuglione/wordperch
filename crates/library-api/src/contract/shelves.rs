@@ -5,7 +5,7 @@ use std::path::Path;
 use wordperch_core::db::Db;
 
 use super::{BOOK, DAY, NOW, OTHER, READER, SOURCE, TITLE, empty, held, nothing, refused, some, strings};
-use crate::offline::Offline;
+use crate::offline::{Candidate, Offline};
 use crate::shelves::{BooksChange, COLLECTION, Input, JavaDouble, Order, Rules, SMART, Shelves};
 
 const FIRST: &str = "book-one";
@@ -307,9 +307,33 @@ where
             .collect::<Vec<_>>(),
         [(LATER, NOW + 100), (KEPT, NOW + 1_000)]
     );
-    let oldest = some("oldest", moved.first())?;
+    let oldest = &opened_after_it_was_chosen::<D, L>(db, some("oldest", moved.first())?)?;
     assert!(held("evict", <L as Offline<D>>::evict(db, oldest, NOW + 2_000))?);
+    held(
+        "open again after the eviction",
+        <L as Offline<D>>::opened_again(db, LATER, NOW + 3_000),
+    )?;
+    assert!(!held("held after the eviction", <L as Offline<D>>::held(db, LATER))?);
     assert!(!held("evict again", <L as Offline<D>>::evict(db, oldest, NOW + 2_001))?);
     assert_eq!(held("used after the eviction", <L as Offline<D>>::used(db))?, 10);
     Ok(())
+}
+
+fn opened_after_it_was_chosen<D, L>(db: &D::Conn, chosen: &Candidate) -> Result<Candidate, String>
+where
+    D: Db,
+    D::Error: Debug,
+    L: Offline<D>,
+{
+    assert!(held("held", L::held(db, LATER))?);
+    held("open again", L::opened_again(db, LATER, NOW + 101))?;
+    assert!(
+        !held("evict what was opened since", L::evict(db, chosen, NOW + 2_000))?,
+        "a file opened after it was chosen stays"
+    );
+    held("open again earlier", L::opened_again(db, LATER, NOW))?;
+    let mut now = held("candidates after opening", L::candidates(db, &HashSet::new()))?.into_iter();
+    let oldest = some("oldest", now.next())?;
+    assert_eq!((oldest.sha256.as_str(), oldest.last_read_at), (LATER, NOW + 101));
+    Ok(oldest)
 }

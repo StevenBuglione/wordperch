@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/remote.dart';
 import '../../kit.dart';
+import '../../ui/button_width.dart';
 import '../../ui/haptics.dart';
 import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
@@ -378,10 +379,12 @@ class _TvTurnPageState extends State<TvTurnPage> {
                     ),
                   ),
                 ),
-              PhoneSignInButton(
-                busy: _busy,
-                submit: () => unawaited(_answer(yes: true)),
-                label: w.tvTurnYes,
+              ButtonWidth(
+                PhoneSignInButton(
+                  busy: _busy,
+                  submit: () => unawaited(_answer(yes: true)),
+                  label: w.tvTurnYes,
+                ),
               ),
               gap(6),
               TextButton(

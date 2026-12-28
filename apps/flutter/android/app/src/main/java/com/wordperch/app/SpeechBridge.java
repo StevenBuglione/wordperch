@@ -9,14 +9,12 @@ import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
-import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import java.io.File;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -25,12 +23,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 final class SpeechBridge extends UtteranceProgressListener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final HandlerThread thread = new HandlerThread("voice");
     private final Handler work;
-    private final MethodChannel events;
+    private final BiConsumer<String, Map<String, Object>> events;
+    private volatile boolean gone;
     private final Context context;
     private final List<MethodChannel.Result> requests = new ArrayList<>();
     private TextToSpeech engine;
@@ -45,7 +45,6 @@ final class SpeechBridge extends UtteranceProgressListener {
     private boolean streams, away;
     private static final long LETS_GO = 3_000;
     private final Runnable letGo = this::letGo;
-    private static final long ANSWERS = 6_000;
     private final Runnable unanswered = this::unanswered;
     private int sounding;
     private int made;
@@ -54,24 +53,17 @@ final class SpeechBridge extends UtteranceProgressListener {
     private final Set<Integer> turns = new HashSet<>();
     private static final long STAYS_WARM = 5 * 60_000;
 
-    SpeechBridge(Context context, BinaryMessenger messenger) {
+    SpeechBridge(Context context, BiConsumer<String, Map<String, Object>> events) {
         this.context = context.getApplicationContext();
-        events = new MethodChannel(messenger, "wordperch/speech");
+        this.events = events;
         thread.start();
         work = new Handler(thread.getLooper());
-        events.setMethodCallHandler((call, result) -> work.post(() -> handle(call, reply(result))));
         work.post(this::forget);
     }
 
-    private MethodChannel.Result reply(MethodChannel.Result result) {
-        return new MethodChannel.Result() {
-            @Override public void success(Object value) { main.post(() -> result.success(value)); }
-            @Override public void error(String code, String message, Object details) {
-                main.post(() -> result.error(code, message, details));
-            }
-            @Override public void notImplemented() { main.post(result::notImplemented); }
-        };
-    }
+    void take(MethodCall call, MethodChannel.Result result) { work.post(() -> handle(call, result)); }
+
+    void ping(Runnable answer) { work.post(answer); }
 
     private void handle(MethodCall call, MethodChannel.Result result) {
         if (closed) return;
@@ -139,7 +131,7 @@ final class SpeechBridge extends UtteranceProgressListener {
 
     private void expect() {
         work.removeCallbacks(unanswered);
-        if (active != null && sounding != (Integer) active.argument("turn")) work.postDelayed(unanswered, ANSWERS);
+        if (active != null && sounding != (Integer) active.argument("turn")) work.postDelayed(unanswered, VoicePulse.ANSWERS);
     }
 
     private void unanswered() {
@@ -194,33 +186,23 @@ final class SpeechBridge extends UtteranceProgressListener {
         }
     }
 
+    private Map<VoiceChoice.Offer, Voice> offers() {
+        Map<VoiceChoice.Offer, Voice> offers = new HashMap<>();
+        Set<Voice> all = ready ? engine.getVoices() : null;
+        if (all != null) for (Voice v : all) offers.put(offer(v), v);
+        return offers;
+    }
+
+    private static VoiceChoice.Offer offer(Voice v) {
+        return new VoiceChoice.Offer(v.getName(), v.getLocale(), v.getQuality(), v.isNetworkConnectionRequired(),
+            v.getFeatures() != null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
+    }
+
     private List<Voice> available() {
-        String language = Locale.getDefault().getLanguage();
-        List<Voice> list = installed();
-        list.removeIf(v -> !v.getLocale().getLanguage().equals(language));
-        return list;
-    }
-
-    private List<Voice> installed() {
+        Map<VoiceChoice.Offer, Voice> offers = offers();
         List<Voice> list = new ArrayList<>();
-        if (!ready) return list;
-        Locale locale = Locale.getDefault();
-        Set<Voice> all = engine.getVoices();
-        if (all != null) for (Voice v : all) if (onDevice(v)) list.add(v);
-        list.sort(Comparator.<Voice>comparingInt(v -> distance(v.getLocale(), locale))
-            .thenComparingInt(v -> -v.getQuality()).thenComparing(Voice::getName));
+        for (VoiceChoice.Offer offer : VoiceChoice.listed(offers.keySet(), Locale.getDefault())) list.add(offers.get(offer));
         return list;
-    }
-
-    private static boolean onDevice(Voice v) {
-        return !v.isNetworkConnectionRequired()
-            && (v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
-    }
-
-    private static int distance(Locale voice, Locale reader) {
-        if (voice.equals(reader)) return 0;
-        if (voice.getLanguage().equals(reader.getLanguage())) return 1;
-        return voice.getLanguage().equals("en") ? 2 : 3;
     }
 
     private void flush() {
@@ -257,7 +239,7 @@ final class SpeechBridge extends UtteranceProgressListener {
         Object asked = Arrays.asList(name, local, words, Locale.getDefault());
         if (words && asked.equals(chosen)) return true;
         chosen = null;
-        if (!settle(name, local)) return false;
+        if (!settle(name, local) || gone) return false;
         chosen = asked;
         return true;
     }
@@ -273,9 +255,10 @@ final class SpeechBridge extends UtteranceProgressListener {
         }
         engine.setLanguage(Locale.getDefault());
         Voice usual = engine.getVoice();
-        if (usual != null && onDevice(usual)) return true;
-        List<Voice> own = installed();
-        return !own.isEmpty() && engine.setVoice(own.get(0)) == TextToSpeech.SUCCESS;
+        VoiceChoice.Offer own = usual == null ? null : offer(usual);
+        Map<VoiceChoice.Offer, Voice> offers = offers();
+        VoiceChoice.Offer pick = VoiceChoice.instead(own, offers.keySet(), Locale.getDefault());
+        return pick != null && (pick == own || engine.setVoice(offers.get(pick)) == TextToSpeech.SUCCESS);
     }
 
     private void begin() {
@@ -450,7 +433,7 @@ final class SpeechBridge extends UtteranceProgressListener {
                 }
             }
             info.put("turn", turn);
-            main.post(() -> events.invokeMethod(event, info));
+            main.post(() -> { if (!gone) events.accept(event, info); });
             if (active == null) leave();
         });
     }
@@ -523,7 +506,7 @@ final class SpeechBridge extends UtteranceProgressListener {
         if (ready) engine.stop();
     }
     void dispose() {
-        events.setMethodCallHandler(null);
+        gone = true;
         work.post(() -> {
             closed = true;
             stop();

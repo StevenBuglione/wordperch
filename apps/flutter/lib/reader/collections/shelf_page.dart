@@ -220,7 +220,10 @@ class _ShelfPageView extends State<ShelfPageView> {
   Future<void> edit() async {
     final saved = await showPage<Json>(
       context,
-      ShelfEditor(widget.session, shelf!['kind'] == 'smart', original: shelf),
+      CollectionDock.beside(
+        context,
+        ShelfEditor(widget.session, shelf!['kind'] == 'smart', original: shelf),
+      ),
     );
     if (mounted && saved != null) await load();
   }
@@ -228,7 +231,10 @@ class _ShelfPageView extends State<ShelfPageView> {
   Future<void> arrange() async {
     await showPage<void>(
       context,
-      Arrange(widget.session, collection: widget.id),
+      CollectionDock.beside(
+        context,
+        Arrange(widget.session, collection: widget.id),
+      ),
     );
     if (mounted) await load();
   }

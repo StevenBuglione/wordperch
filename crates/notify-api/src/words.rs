@@ -83,14 +83,14 @@ pub fn token_unreadable(language: Language) -> &'static str {
 pub fn no_folder(language: Language) -> &'static str {
     language.pick(
         "The owner hasn't set a folder for exports on this server.",
-        "Quien administra el servidor no ha elegido una carpeta para exportar.",
+        "El administrador del servidor no ha elegido una carpeta para exportar.",
     )
 }
 
 pub fn folder_gone(language: Language) -> &'static str {
     language.pick(
         "The owner no longer exports to a folder on this server.",
-        "Quien administra el servidor ya no permite exportar a una carpeta.",
+        "El administrador del servidor ya no permite exportar a una carpeta.",
     )
 }
 
@@ -108,6 +108,13 @@ pub fn not_chosen(language: Language) -> &'static str {
 
 pub fn book_hidden(language: Language) -> &'static str {
     language.pick("You can no longer see this book.", "Ya no puedes ver este libro.")
+}
+
+pub fn library_unlinked(language: Language) -> &'static str {
+    language.pick(
+        "It waits until you link your library again.",
+        "Espera a que vuelvas a conectar tu biblioteca.",
+    )
 }
 
 pub fn book_private(language: Language) -> &'static str {
@@ -133,7 +140,7 @@ pub fn signed_webhook(language: Language) -> &'static str {
     language.pick("Signed webhook", "Webhook firmado")
 }
 
-const FIXED: [Words; 25] = [
+const FIXED: [Words; 26] = [
     plugin_off,
     plugin_stopped,
     plugin_failed,
@@ -154,6 +161,7 @@ const FIXED: [Words; 25] = [
     folder_closed,
     not_chosen,
     book_hidden,
+    library_unlinked,
     book_private,
     note_deleted,
     keys_closed,

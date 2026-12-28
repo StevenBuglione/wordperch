@@ -15,8 +15,10 @@ import '../reader/book_material.dart';
 import '../reader/chat/chat_words.dart';
 import '../reader/chat/composer.dart';
 import '../reader/chat/message.dart';
+import '../reader/composer/composer.dart';
 import '../reader/composer/hub.dart';
 import '../reader/corners/middles.dart';
+import '../reader/couch/notebook_page.dart';
 import '../reader/focus/pace_ruler.dart';
 import '../reader/focus/pace_scale.dart';
 import '../reader/focus/speed.dart';
@@ -40,8 +42,9 @@ import '../reader/resume_strip.dart';
 import '../reader/server/settings_list.dart';
 import '../reader/settings/phone_rows.dart';
 import '../reader/settings/phone_switch.dart';
-import '../reader/shelves.dart';
 import '../reader/study/phone_moment.dart';
+import '../reader/tv/playing.dart';
+import '../reader/tv/word.dart';
 import '../reader/tv_page.dart';
 import '../ui/editor/manuscript_view.dart';
 import '../ui/motion.dart';
@@ -119,8 +122,7 @@ class Driver {
           _ when label.startsWith('The River Gate, Mae Linden') =>
             'The River Gate',
           _ when label.startsWith('Mae Linden, ') => 'Mae Linden',
-          _ when label.startsWith('All highlights and notes. ') =>
-            '@olderNotes',
+          _ when label.startsWith('All highlights and notes') => '@olderNotes',
           _ when label.split(', ').first == 'The crossing' => 'Chapter 1',
           _ when label.startsWith('The missing bridge ') =>
             'The missing bridge The River Gate',
@@ -128,6 +130,12 @@ class Driver {
           _ when label.startsWith('Why Mara trusts the map. ') => '@notePage',
           _ when label.startsWith('Everything about tides. ') => '@longPage',
           _ when label.startsWith('The missing bridge, ') => '@bridgeChat',
+          _ when label.startsWith('The River Gate, Book ') => 'The River Gate',
+          _ when label.startsWith('Everything about tides, ') =>
+            'Everything about tides',
+          _ when label.startsWith('Why Mara trusts the map, ') =>
+            'Why Mara trusts the map',
+          _ when label.startsWith('Listen, ') => 'Listen',
           _ when label.startsWith('Quiz me on ') => '@quizStarter',
           _ when label == 'Choose a book' || label.endsWith(', Another book') =>
             '@book',
@@ -170,11 +178,17 @@ class Driver {
         if (w.reader.citedRange != null) found['@citation'] = e;
       }
       if (w is TvPage) found['@remote'] = e;
+      if (w is TvWord) {
+        found['@focus'] = e;
+        found[w.r.playing ? '@playing' : '@paused'] = e;
+      }
+      if (w is CouchNotebookPage) found['@notePage'] = e;
       if (w is ListenView) {
         found['@listen'] = e;
         found[w.reader.narrating?.call() == true ? '@speaking' : '@silent'] = e;
       }
       if (w is MiniPlayer) found['@mini'] = e;
+      if (w is TvPlaying) found['@nowPlaying'] = e;
       if (w is PhoneMoment) found['@moment${w.playback.cursor + 1}'] = e;
       if (w is ChatModel || w is ComposerChoice) found['@model'] = e;
       if (w is IconButton &&
@@ -193,6 +207,9 @@ class Driver {
         found['@input'] = e;
         if (e.findAncestorWidgetOfExactType<AnnotationEditor>() != null) {
           found['@annotationInput'] = e;
+        }
+        if (e.findAncestorWidgetOfExactType<Composer>() != null) {
+          found['@question'] = e;
         }
       }
       if (w is ResumeStrip) found['@nowReading'] = e;
@@ -301,27 +318,37 @@ class Driver {
     }
   }
 
-  bool get _asking => controls.containsKey('@questionComposer');
-
   Future<void> _write(String words) async {
     final draft = TextEditingValue(
       text: words,
       selection: TextSelection.collapsed(offset: words.length),
     );
-    if (controls['@questionComposer']?.widget
-        case final ChatComposer composer) {
-      composer.controller.draft.value = draft;
-    } else {
-      final input = await _wait('@input');
-      ((input as StatefulElement).state as EditableTextState)
-          .updateEditingValue(draft);
-    }
+    final input = await _wait('@question|@input');
+    ((input as StatefulElement).state as EditableTextState).updateEditingValue(
+      draft,
+    );
     await WidgetsBinding.instance.endOfFrame;
   }
 
   Future<void> _say(String words) async {
     await _write(words);
     await _tap('Send');
+  }
+
+  void _press(PhysicalKeyboardKey physical, LogicalKeyboardKey logical) {
+    final node = FocusManager.instance.primaryFocus;
+    if (node == null) throw StateError('Remote focus is missing');
+    _recording?.begin();
+    final event = KeyDownEvent(
+      physicalKey: physical,
+      logicalKey: logical,
+      timeStamp: Duration.zero,
+    );
+    for (final target in [node, ...node.ancestors]) {
+      if (target.onKeyEvent?.call(target, event) == KeyEventResult.handled) {
+        return;
+      }
+    }
   }
 
   Future<void> _settled() =>
@@ -379,11 +406,13 @@ class Driver {
       throw StateError('Choose a personal display to edit notes.');
     }
     final (_, action, expect) = journeys[name]![index];
-    if (preset(display()).mobile && privateJourneys.contains(name)) {
-      final (own, then) = phonePassageNote[index] ?? (action, expect);
-      return perform(own, then);
-    }
-    await perform(action, expect);
+    final other = display() == 'tv'
+        ? tvSteps[name]
+        : _panelTours
+        ? widerSteps[name]
+        : null;
+    final (own, then) = other?[index] ?? (action, expect);
+    return perform(own, then);
   }
 
   static const _picked =
@@ -424,7 +453,14 @@ class Driver {
 
   Future<void> _openOlderNotesFor(String action) async {
     await _wait('@olderNotes|$action');
-    if (controls.containsKey('@olderNotes')) await _olderNotes();
+    if (controls.containsKey(action)) return;
+    await _showOlderNotes();
+  }
+
+  Future<void> _showOlderNotes() async {
+    final all = controls;
+    if (all.containsKey('@notebook') || all.containsKey('@detail')) return;
+    if (all.containsKey('@olderNotes')) await _olderNotes();
   }
 
   Future<void> _olderNotes() async {
@@ -438,41 +474,37 @@ class Driver {
   Future<void> prepare(String scene) async {
     final tv = display() == 'tv';
     if (scene == 'profile' || scene == 'quick') {
-      await _wait('Account');
+      await _wait(tv ? 'More' : 'Account');
       await Future<void>.delayed(const Duration(milliseconds: 530));
-      if (preset(display()).mobile) {
-        return perform('Account', 'row:Theme & text');
+      if (tv) {
+        await perform('@back', 'Settings');
+        return perform('Settings', 'text:Reading look');
       }
-      await perform('Account', 'Quick settings');
-      if (scene == 'quick') await perform('Quick settings', 'text:Reading');
-      return;
+      return perform(
+        'Account',
+        preset(display()).mobile ? 'row:Theme & text' : 'row:Advanced',
+      );
     }
     if (const {'selection', 'source', 'passageDraft'}.contains(scene)) {
       if (tv) return;
       await _wait('@page');
       await Future<void>.delayed(const Duration(milliseconds: 500));
-      if (preset(display()).mobile) {
-        await (scene == 'passageDraft' ? noteSelection() : explainSelection());
-        await _wait(scene == 'passageDraft' ? '@annotation' : '@bookChat');
-        return;
-      }
-      await explainSelection();
-      await _wait('Selected passage');
-      await Future<void>.delayed(const Duration(milliseconds: 640));
-      if (scene != 'selection') await perform('Selected passage', 'Add note');
-      if (scene == 'passageDraft') await _tap('Add note');
+      await (scene == 'passageDraft' ? noteSelection() : explainSelection());
+      await _wait(scene == 'passageDraft' ? '@annotation' : '@bookChat');
       return;
     }
     if (scene == 'talk' && tv) return;
     if (scene.startsWith('listen') && scene != 'listen') {
       await _wait('@listen');
       await Future<void>.delayed(const Duration(milliseconds: 560));
+      if (tv) {
+        await _tap(scene == 'listenChapters' ? 'Chapters' : 'text:More');
+        if (scene != 'listenXray') return;
+        await _settled();
+        return _tap('text:X-Ray');
+      }
       if (scene == 'listenChapters') {
         await _tap('Contents');
-        return;
-      }
-      if (tv && scene == 'listenXray') {
-        await _tap('X-Ray');
         return;
       }
       await perform('More', 'Sleep timer');
@@ -488,6 +520,7 @@ class Driver {
       return;
     }
     if (const {'recapStory', 'quiz', 'quizReview'}.contains(scene)) {
+      if (tv) return;
       await _wait('@model');
       await Future<void>.delayed(const Duration(milliseconds: 660));
       if (scene == 'recapStory') {
@@ -499,9 +532,12 @@ class Driver {
       }
       return;
     }
+    if (scene == 'ask' && _panelTours) return perform('New chat', '@book');
     if (scene == 'models' || scene == 'picker') {
+      if (tv) return;
       await _wait('@model');
       await Future<void>.delayed(const Duration(milliseconds: 660));
+      if (_panelTours) await perform('New chat', '@book');
       await _tap(scene == 'picker' ? '@book' : '@model');
       return;
     }
@@ -545,11 +581,11 @@ class Driver {
       await _settled();
       return _tap('@notePage');
     }
-    if (const {'notesOlder', 'note', 'editor'}.contains(scene) &&
-        preset(display()).mobile) {
+    if (const {'notesOlder', 'note', 'editor'}.contains(scene) && !tv) {
       await _olderNotes();
     }
     if (scene == 'note' || scene == 'editor') {
+      if (tv) await _wait('Everything about tides');
       await step('Revisit a note', 1);
       if (scene == 'editor' && !tv) {
         await _tap('Edit note');
@@ -565,13 +601,14 @@ class Driver {
       'controls': '',
       'music': '',
       'pageMore': 'More',
-      'mode': 'Reading mode',
-      'askPane': tv ? 'Ask about this page' : 'Ask',
+      'mode': tv ? '' : 'Reading mode',
+      'askPane': 'Ask',
       'person': 'X-Ray',
       'talk': 'Talk',
       'chapters': 'Contents',
       'display': switch (preset(display())) {
-        final shape when shape.mobile && !shape.short => 'Themes & Settings',
+        final shape when shape.couch || shape.mobile && !shape.short =>
+          'Themes & Settings',
         _ => 'Display',
       },
       'xray': 'X-Ray',
@@ -583,7 +620,7 @@ class Driver {
       await perform('Themes & Settings', 'Customize');
       return;
     }
-    await perform('@center', 'Reading mode');
+    await perform('@center', tv ? 'More' : 'Reading mode');
     if (target.isNotEmpty) {
       await _tap(target);
       await Future<void>.delayed(const Duration(milliseconds: 430));
@@ -597,17 +634,11 @@ class Driver {
 
   Future<void> perform(String action, String expect) async {
     final tv = display() == 'tv';
-    if (tv &&
-        const {
-          '@center',
-          '@cancelPull',
-          'Reading mode',
-          '@library',
-        }.contains(action)) {
+    if (tv && const {'@center', '@cancelPull'}.contains(action)) {
       _recording?.begin();
     }
     switch (action) {
-      case _ when expect == '@notebook' && preset(display()).mobile:
+      case _ when expect == '@notebook' && !tv:
         await _tap(action);
         await _olderNotes();
       case 'Minimize' when _cornered:
@@ -622,7 +653,7 @@ class Driver {
         if (at < 0) throw StateError('Open Focus with the phone sample');
         _recording?.begin();
         stage.r.seek(at);
-      case '@paceUp' || '@paceDown' when preset(display()).mobile:
+      case '@paceUp' || '@paceDown' when !tv:
         final box = (await _wait('@paused')).findRenderObject()! as RenderBox;
         await drag(
           box.localToGlobal(Offset(box.size.width - 25, box.size.height / 2)),
@@ -668,12 +699,6 @@ class Driver {
       case '@catchUp':
         if (tv) {
           await _say(CatchUpAsk.recap.prompt(shownWords));
-        } else if (_asking) {
-          await _tap('@book');
-          await _settled();
-          await _tap('Catch me up');
-          await _settled();
-          await _tap('Send');
         } else {
           await _tap('Catch me up');
         }
@@ -686,17 +711,13 @@ class Driver {
       case '@quizReply':
         await _say('One was for the pilot and one was for the keeper.');
       case '@draftQuestion':
-        if (_asking) {
-          await _tap('Catch me up');
-        } else {
-          await _tap('The River Gate');
-          await _settled();
-          await _write('What did Mara miss on the map?');
-        }
-      case '@keepModel' when !_asking:
+        await _tap('The River Gate');
+        await _settled();
+        await _write('What did Mara miss on the map?');
+      case '@keepModel':
         await _tap('text:Verse');
       case '@resumeDraft':
-        await _tap(_asking ? 'Close' : 'text:New chat');
+        await _tap('text:New chat');
       case 'text:Save' when !tv:
         final note = ModalRoute.of(await _wait('@annotation'));
         await _tap(action);
@@ -744,15 +765,10 @@ class Driver {
         field.performAction(TextInputAction.search);
         FocusManager.instance.primaryFocus?.unfocus();
       case '@scroll' when tv:
-        final shelf = FocusManager.instance.rootScope.traversalDescendants
-            .where(
-              (n) =>
-                  n.context?.findAncestorWidgetOfExactType<BookShelf>() != null,
-            )
-            .firstOrNull;
-        if (shelf == null) throw StateError('No focusable TV shelf');
+        final node = FocusManager.instance.primaryFocus;
+        if (node == null) throw StateError('Remote focus is missing');
         _recording?.begin();
-        shelf.requestFocus();
+        node.focusInDirection(TraversalDirection.down);
         await WidgetsBinding.instance.endOfFrame;
       case '@scrollBook':
       case '@returnBook':
@@ -798,25 +814,8 @@ class Driver {
           settle: settleShelf,
         );
       case '@cancelPull':
-        final node = FocusManager.instance.primaryFocus;
-        if (node == null) throw StateError('Remote focus is missing');
-        const event = KeyDownEvent(
-          physicalKey: PhysicalKeyboardKey.arrowUp,
-          logicalKey: LogicalKeyboardKey.arrowUp,
-          timeStamp: Duration.zero,
-        );
-        for (final target in [node, ...node.ancestors]) {
-          if (target.onKeyEvent?.call(target, event) ==
-              KeyEventResult.handled) {
-            break;
-          }
-        }
+        _press(PhysicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowUp);
         await WidgetsBinding.instance.endOfFrame;
-      case '@library' when tv:
-        await Navigator.maybePop(await _wait('@page'));
-        await _wait('@notebook');
-        await Future<void>.delayed(const Duration(milliseconds: 430));
-        await _tap('Library');
       case '@library':
         if (!controls.containsKey('@notebook')) {
           final route = controls['@detail']!;
@@ -824,26 +823,20 @@ class Driver {
           await Future<void>.delayed(const Duration(milliseconds: 440));
         }
         await _tap('Library');
-      case '@back' || '@keepModel':
+      case '@back':
         _recording?.begin();
         final route = controls.values.first;
         if (!await Navigator.maybePop(route)) {
           throw StateError('No previous screen');
         }
-      case '@center' when display() == 'tv':
-        final node = FocusManager.instance.primaryFocus;
-        if (node == null) throw StateError('Remote focus is missing');
-        const event = KeyDownEvent(
-          physicalKey: PhysicalKeyboardKey.enter,
-          logicalKey: LogicalKeyboardKey.enter,
-          timeStamp: Duration.zero,
+      case '@center' when tv:
+        _press(PhysicalKeyboardKey.enter, LogicalKeyboardKey.enter);
+      case 'Play' || 'Pause'
+          when controls.keys.any(const {'@listen', '@focus'}.contains) && tv:
+        _press(
+          PhysicalKeyboardKey.mediaPlayPause,
+          LogicalKeyboardKey.mediaPlayPause,
         );
-        for (final target in [node, ...node.ancestors]) {
-          if (target.onKeyEvent?.call(target, event) ==
-              KeyEventResult.handled) {
-            break;
-          }
-        }
       case '@center'
           when controls.containsKey('@bars') && controls.containsKey(expect):
         if (_recording != null) {
@@ -856,9 +849,14 @@ class Driver {
       case '@note' when !tv:
         await noteSelection();
       case '@stay':
-        break;
+        _recording?.begin();
       case '@start':
         await _wait('@art');
+      case 'Home' || 'Library' || 'Search' || 'Notebook' || 'Chats'
+          when tv && !controls.containsKey(action):
+        await Navigator.maybePop(controls.values.first);
+        await _settled();
+        await _tap(action);
       default:
         await _tap(action);
     }
@@ -972,6 +970,10 @@ class Driver {
       await Future<void>.delayed(Duration(milliseconds: settling));
     }
     switch (parts.first) {
+      case 'where':
+        final box = (await _wait(parts.last)).findRenderObject()! as RenderBox;
+        final at = box.localToGlobal(box.size.center(Offset.zero));
+        return jsonEncode({'x': at.dx, 'y': at.dy});
       case 'accessSwitch':
         final element = await _wait('@accessSwitch');
         final view = Scrollable.maybeOf(element)?.position;
@@ -1106,6 +1108,8 @@ class Driver {
           'prompt' => ('@draftQuestion', 'Send'),
           'models' => ('@model', 'text:Swift|text:More from Studio'),
           'resume' => ('@keepModel', 'Send'),
+          'history' when _panelTours => ('@bridgeChat', '@cited'),
+          'return' when _panelTours => ('New chat', 'Send'),
           'history' => ('All chats', 'text:Chats'),
           'return' => ('@resumeDraft', 'Send'),
           _ => throw StateError('Unknown draft action'),
@@ -1115,7 +1119,7 @@ class Driver {
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
         }
-        if (controls.containsKey('@olderNotes')) await _olderNotes();
+        await _showOlderNotes();
         final (action, expected) = switch (parts.last) {
           'practice' => ('Practice', 'Reveal answer'),
           'reveal' => ('Reveal answer', 'Try again'),
@@ -1155,10 +1159,7 @@ class Driver {
           ),
           'list' => ('Chapters|Contents', 'text:The map room'),
           'dismiss' => ('Close', '@page'),
-          'reveal' => (
-            '@center',
-            preset(display()).mobile ? 'More' : 'Contents',
-          ),
+          'reveal' => ('@center', 'More'),
           _ => throw StateError('Unknown contents action'),
         };
         await perform(action, expected);
@@ -1193,12 +1194,16 @@ class Driver {
     }
     final c = controls;
     final page = c['@page']?.widget as PageBody?;
-    final stage = c['@focus']?.widget as FocusStage?;
+    final focus = switch (c['@focus']?.widget) {
+      FocusStage(:final r) || TvWord(:final r) => r,
+      _ => null,
+    };
     final dock = c['@mini']?.widget as MiniPlayer?;
+    final item = dock?.item ?? (c['@nowPlaying']?.widget as TvPlaying?)?.item;
     final player = c['@listen'];
     final route = player == null ? null : ModalRoute.of(player);
     final listening =
-        (c['@listen']?.widget as ListenView?)?.reader ?? dock?.item.voice?.r;
+        (c['@listen']?.widget as ListenView?)?.reader ?? item?.voice?.r;
     return jsonEncode({
       'display': display(),
       'controls': c.keys
@@ -1210,22 +1215,19 @@ class Driver {
               ModalRoute.of(value)?.isCurrent != false)
             key,
       ],
-      'href': page?.reader.href ?? stage?.r.href ?? listening?.href,
+      'href': page?.reader.href ?? focus?.href ?? listening?.href,
       if (page?.reader.citedRange case final range?)
         'citation': [range.start, range.end],
       if (page?.reader.visiblePage case final visible?)
         'visible': [visible.start, visible.end],
-      'offset': page?.reader.offset ?? stage?.r.offset ?? listening?.offset,
-      'narrating': dock?.item.player.playing ?? listening?.narrating?.call(),
+      'offset': page?.reader.offset ?? focus?.offset ?? listening?.offset,
+      'narrating': item?.player.playing ?? listening?.narrating?.call(),
       'compact': dock?.compact,
       'pull': inspection?.animation?.value,
       if (lift != null) 'lift': lift?.progress,
       if (route is ReaderRoute<Object?>) 'touchPull': route.displacement,
-      'speed': stage?.r.look.speedIndex,
-      if (stage != null && preset(display()).mobile) ...{
-        'wpm': stage.r.wpm,
-        'word': stage.r.word,
-      },
+      'speed': focus?.look.speedIndex,
+      if (focus != null) ...{'wpm': focus.wpm, 'word': focus.word},
       if (page != null) ...{
         'pageTone': page.reader.look.theme.name,
         'pageSerif': page.reader.look.serif,

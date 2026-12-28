@@ -81,7 +81,7 @@ class _CouchHelperState extends State<CouchHelper> {
   }
 
   Widget _quote(HelperQuote quote) {
-    final said = '“${quote.text}”';
+    final said = context.words.quoted(quote.text);
     final book = quote.book;
     final from = [?book?.title, ?book?.author];
     return MomentCard(

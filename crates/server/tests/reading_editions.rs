@@ -92,9 +92,61 @@ fn stored(db: &Connection, id: &str, book: &str, texts: &[(String, String)]) -> 
     prepared::store(db, id, book, &hash(id), "wp-epub-text-1", &contents).unwrap()
 }
 
+fn kept(db: &Connection) -> Vec<String> {
+    [
+        "SELECT json_group_array(json_array(id,book_id,edition_id,href,start_offset,end_offset,quote,placement,updated_at)) FROM reader_note",
+        "SELECT json_group_array(json_array(id,book_id,edition_id,href,utf16_offset)) FROM reader_bookmark",
+        "SELECT json_group_array(json_array(edition_id,href,utf16_offset,revision,saved_at,section_only)) FROM reading_checkpoint",
+        "SELECT json_group_array(json_array(edition_id,href,start_utf16,end_utf16)) FROM confirmed_reading_range",
+        "SELECT json_group_array(json_array(book_id,edition_id)) FROM reader_open_edition",
+    ]
+    .iter()
+    .map(|all| db.query_row(all, [], |row| row.get(0)).unwrap())
+    .collect()
+}
+
 fn open(db: &Connection, book: &str, edition: &str, at: i64) -> Carried {
+    let settled = prepared::settled(db, "ann", book, edition).unwrap();
+    let before = kept(db);
     prepared::carry_over::<Library>(db, "ann", book, edition, at, true).unwrap();
-    prepared::carry_places::<Library>(db, "ann", book, edition).unwrap()
+    let carried = prepared::carry_places::<Library>(db, "ann", book, edition).unwrap();
+    if settled {
+        assert_eq!((&carried, kept(db)), (&Carried::default(), before));
+    }
+    carried
+}
+
+#[test]
+fn only_a_book_opened_as_it_was_left_has_nothing_to_save() {
+    check(|db, old, new| {
+        let settled = |edition| prepared::settled(db, "ann", "book", edition).unwrap();
+        assert!(!settled(old), "never opened");
+        open(db, "book", old, NOW);
+        assert!(settled(old));
+        read_to(db, old, "old-2.xhtml", 12);
+        open(db, "book", old, NOW + 1);
+        assert!(settled(old));
+        note(db, "book", old, "old-2.xhtml", 0, "A");
+        assert!(settled(old), "its own note stays where it is");
+
+        assert!(!settled(new), "another edition was open");
+        open(db, "book", new, NOW + 2);
+        assert!(!settled(old), "going back to the first edition");
+    });
+}
+
+#[test]
+fn the_time_a_book_was_opened_only_moves_forward_and_only_for_the_open_edition() {
+    check(|db, old, new| {
+        open(db, "book", old, NOW);
+        for (edition, at, expected) in [(old, NOW + 5, NOW + 5), (old, NOW, NOW + 5), (new, NOW + 9, NOW + 5)] {
+            prepared::opened_again(db, "ann", "book", edition, at).unwrap();
+            let opened: i64 = db
+                .query_row("SELECT opened_at FROM reader_open_edition", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(opened, expected);
+        }
+    });
 }
 
 fn read_to(db: &Connection, edition: &str, href: &str, offset: i32) {

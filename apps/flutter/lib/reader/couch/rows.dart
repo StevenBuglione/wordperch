@@ -66,6 +66,8 @@ class CouchRow extends StatelessWidget {
 
   static const inset = 26.0;
 
+  double get _corner => filled ? UiCorner.floating : UiCorner.group;
+
   @override
   Widget build(BuildContext context) => Press(
     [title, ?value, ?detail].join(', '),
@@ -79,7 +81,7 @@ class CouchRow extends StatelessWidget {
             decoration: (here || filled) && !Standing.of(context)
                 ? BoxDecoration(
                     color: tone.ink.withValues(alpha: here ? .1 : .08),
-                    borderRadius: BorderRadius.circular(UiCorner.group),
+                    borderRadius: BorderRadius.circular(_corner),
                   )
                 : null,
             padding: const EdgeInsets.symmetric(
@@ -140,7 +142,7 @@ class CouchRow extends StatelessWidget {
     focusNode: focusNode,
     focusChanged: focusChanged,
     onLongPress: hold,
-    radius: UiCorner.group,
+    radius: _corner,
     grow: false,
   );
 }

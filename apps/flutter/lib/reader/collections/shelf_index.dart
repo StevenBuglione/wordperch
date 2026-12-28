@@ -72,7 +72,10 @@ class ShelfIndex extends StatelessWidget {
     const inside = EdgeInsets.symmetric(horizontal: UiEdge.page);
     const corner = BorderRadius.all(Radius.circular(UiCorner.cell));
     Future<void> create(bool smart) async {
-      final row = await showPage<Json>(context, ShelfEditor(session, smart));
+      final row = await showPage<Json>(
+        context,
+        CollectionDock.beside(context, ShelfEditor(session, smart)),
+      );
       if (row != null && context.mounted) {
         openShelf(
           context,
@@ -156,7 +159,10 @@ class ShelfIndex extends StatelessWidget {
                     action(
                       context.words.libraryShelfArrangeShelves,
                       Icons.swap_vert,
-                      () => showPage<void>(context, Arrange(session)),
+                      () => showPage<void>(
+                        context,
+                        CollectionDock.beside(context, Arrange(session)),
+                      ),
                     ),
                 ],
               ),

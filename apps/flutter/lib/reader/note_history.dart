@@ -133,7 +133,7 @@ class _NoteHistory extends State<NoteHistory> {
                     ] else ...[
                       gap(10),
                       ReadableText(
-                        '“${v["quote"]}”',
+                        context.words.quoted('${v["quote"]}'),
                         style: type(
                           20,
                           book: true,

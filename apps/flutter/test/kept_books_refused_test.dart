@@ -36,6 +36,7 @@ class _Phone {
   final String signedIn, owner;
   final MemoryStore store;
   int revision = 3;
+  http.Response? Function()? placeAnswer;
   Json current = _place;
   Map<String, String> get stored => {
     for (final MapEntry(:key, :value) in store.data.entries) key: ?value,
@@ -56,6 +57,7 @@ class _Phone {
         });
       }
       if (path.endsWith('/progress')) {
+        if (placeAnswer?.call() case final refusal?) return refusal;
         if (request.method != 'GET') written.add('$path ${request.body}');
         return _json({
           ...current,
@@ -171,6 +173,27 @@ void main() {
       expect(await phone.seen('harbor'), {'text', coverPath, 'map.png'});
     });
   }
+
+  testWidgets('the place of a kept book is tried again by itself after its '
+      'library refused the key', (tester) async {
+    var refuses = true;
+    http.Response answer() => refuses
+        ? _json({'code': 'upstream_key_rejected'}, 401)
+        : _json({'id': 'harbor'});
+    final phone = await _shared(answer, waiting: true)
+      ..placeAnswer = (() => refuses ? answer() : null);
+    addTearDown(phone.downloads.dispose);
+    ApiFailure? told;
+    phone.downloads.held = (refusal) => told = refusal;
+    await phone.downloads.reached();
+    expect(told?.code, 'upstream_key_rejected');
+    expect(phone.written, isEmpty);
+    refuses = false;
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(minutes: 16));
+    expect(phone.written, hasLength(1));
+    expect((await phone.books.open('harbor'))!.waiting, isFalse);
+  });
 
   test('nothing goes when the answer was for another reader', () async {
     final phone = await _shared(_refusal, signedIn: 'ann');

@@ -142,7 +142,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
     return DateUtils.isSameDay(at, DateUtils.addDaysToDate(now, 1))
         ? w.diagnosticsUntilTomorrow(time)
         : w.diagnosticsUntil(
-            dateAt(context, until ~/ Duration.millisecondsPerSecond)!,
+            w.midway(dateAt(context, until ~/ Duration.millisecondsPerSecond)!),
           );
   }
 

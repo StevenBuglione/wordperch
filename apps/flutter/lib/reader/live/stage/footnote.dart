@@ -287,7 +287,7 @@ class DeedChoices extends StatelessWidget {
           ],
           if (deed.quote case final quote?) ...[
             gap(14),
-            BesideGlass(WritingQuote('“$quote”', limit: 3)),
+            BesideGlass(WritingQuote(context.words.quoted(quote), limit: 3)),
           ],
           gap(14),
           Wrap(

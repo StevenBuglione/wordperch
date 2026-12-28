@@ -302,6 +302,8 @@ void main() {
     await _list(tour);
     await tour.tapStarting('Sunday pick');
     await tour.tap('Which day: Sunday');
+    expect(tour.labels, contains('Every day'));
+    expect(tour.labels, isNot(contains('day')));
     await tour.tap('Friday');
     expect(tour.labels, contains('Which day: Friday'));
     expect(tour.labels, contains('Friday pick'));

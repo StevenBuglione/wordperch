@@ -200,11 +200,14 @@ class EvidenceState extends State<Evidence> {
             if (categories.length <= 3)
               StudyChoice(categories, group, choose)
             else
-              Options(
-                categories,
-                group,
-                choose,
-                semantics: {'Contrast': w.clientEarlierPassages},
+              OptionsRow(
+                edge: inBook ? 0 : 17,
+                Options(
+                  categories,
+                  group,
+                  choose,
+                  semantics: {'Contrast': w.clientEarlierPassages},
+                ),
               ),
             gap(6),
           ],

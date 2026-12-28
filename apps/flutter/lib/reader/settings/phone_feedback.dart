@@ -63,7 +63,7 @@ class _PhoneFeedbackState extends State<PhoneFeedback> {
         widget.report ? w.clientReportABookIssue : w.settingsFeedback,
         (context) => ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: accountInsets(context) + HeadingRoom.inset(context),
+          padding: formInsets(context),
           children: [
             if (!widget.report) ...[
               AbsorbPointer(

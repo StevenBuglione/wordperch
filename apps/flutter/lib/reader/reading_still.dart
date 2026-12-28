@@ -93,7 +93,11 @@ class _ReadingStill extends State<ReadingStill> {
         ? const SizedBox.expand()
         : PageBody(r, (_) {}, still: true, end: const SizedBox.shrink());
     final page = r == null
-        ? OpeningPage(spot.book.title, resuming: true, chapter: spot.chapter)
+        ? OpeningPage(
+            spot.book.title,
+            resuming: true,
+            chapter: spot.chapterSaid,
+          )
         : ColoredBox(
             color: PageTone.of(context, r).palette(context).background,
             child: SafeArea(

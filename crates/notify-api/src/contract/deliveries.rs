@@ -107,6 +107,38 @@ where
     Ok(())
 }
 
+pub fn a_waiting_delivery_never_gives_up_and_goes_before_later_ones_of_its_book<D, N>(
+    db: &D::Conn,
+) -> Result<(), String>
+where
+    D: Db,
+    D::Failure: Debug,
+    N: Automations<D>,
+{
+    let waits = Outcome::Waits("not yet".to_owned());
+    let mut at = NOW;
+    for _ in 0..20 {
+        let due = held("due", N::due(db, at, 10, true))?;
+        let first = some("the waiting delivery", due.into_iter().next())?;
+        assert_eq!((first.event.as_str(), first.attempts), (FINISHED_EVENT, 0));
+        held("wait", N::finish(db, &first, &waits, at, 0.0))?;
+        let waiting = of(&history::<D, N>(db)?, FINISHED_EVENT)?;
+        assert_eq!(
+            (waiting.state.as_str(), waiting.next_at, waiting.detail.as_deref()),
+            ("pending", Some(at + 300), Some("not yet"))
+        );
+        let last = some("last", held("view", N::view(db, KEEPER, FEED))?.last)?;
+        assert_eq!(last.state, "retrying");
+        assert!(held("the same book waits", N::due(db, at + 299, 10, true))?.is_empty());
+        at += 300;
+    }
+    let first = only::<D, N>(db, at)?;
+    assert_eq!(first.event, FINISHED_EVENT);
+    held("deliver", N::finish(db, &first, &Outcome::Delivered(None), at, 0.0))?;
+    assert_eq!(only::<D, N>(db, at)?.event, HIGHLIGHT_EVENT);
+    Ok(())
+}
+
 pub fn a_failed_delivery_is_retried_skipped_and_dropped_with_its_automation<D, N>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,

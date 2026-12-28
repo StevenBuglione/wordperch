@@ -38,7 +38,7 @@ Listen, Focus and the voice samples read with a voice that speaks on the device.
 | --- | --- |
 | Browser | A browser can offer voices that are made online by its maker, and may even prefer one. WordPerch picks a voice the browser marks as its own (`localService`). If there is none, or the reader picks one marked **Online** in the list, it asks once: "This voice is made by your browser's maker. The text you listen to is sent there." |
 | iPhone and iPad | The system's voices speak on the device. |
-| Android and TV | Voices that need a connection aren't listed. If the system's usual voice is one, or it has none for the device's language, an installed voice reads instead: first in that language, then in English. If nothing is installed, the voice engine isn't asked at all, and Listen says that the device couldn't read aloud. It says the same if the engine shows no sign of starting for six seconds. |
+| Android and TV | Voices that need a connection aren't listed. If the system's usual voice is one, or it has none for the device's language, an installed voice reads instead: first in that language, then in English. If nothing is installed, the voice engine isn't asked at all, and Listen says that the device couldn't read aloud. It says the same if the engine shows no sign of starting for six seconds, or hangs while it is asked for its voices. The next Play tries again. |
 
 - A yes is kept in that browser for that reader. **Not now** sends nothing, and the question comes back the next time it is needed. If the browser has a voice of its own, that one reads. If it has only online ones, Listen says in one line why it is silent. A [voice from the server](#connecting-a-speech-service) reads there too.
 - Focus never goes silent without a word. After **Not now**, or when a voice fails, it shows the same line once as a small message, which a screen reader speaks. Its voice is then off, and the words go on at the reader's pace.
@@ -46,7 +46,7 @@ Listen, Focus and the voice samples read with a voice that speaks on the device.
 - A browser says itself which voices are its own. WordPerch can't check that.
 - Dictation in a browser asks once in the same way before the microphone opens: "Your browser's maker turns your words into text. What you say is sent there."
 
-`lib/speech/online.dart` holds the rule and `WebSpeaker` refuses an online voice unless it gets a yes, so a new caller is covered without doing anything. `test/online_voice_test.dart`, `test/focus_silent_test.dart` and `test/browser/online_voice_test.dart` check it with made-up voices. No service is used.
+`lib/speech/online.dart` holds the rule and `WebSpeaker` refuses an online voice unless it gets a yes, so a new caller is covered without doing anything. `test/online_voice_test.dart`, `test/focus_silent_test.dart` and `test/browser/online_voice_test.dart` check it with made-up voices. On Android, `VoiceChoice` picks the voice and `SpeechWatch` gives up on an engine that hangs. `VoiceChoiceTest.java` and `VoicePulseTest.java` check the rules. No service is used.
 
 ## What a reader agrees to
 

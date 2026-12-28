@@ -31,6 +31,7 @@ class SampleHelpers {
     'saturday': 'Saturday',
     'sunday': 'Sunday',
   };
+  static final _dayChoices = {..._days, 'every-day': 'Every day'};
   static const _evenings = {
     '120': '2 hours',
     '180': '3 hours',
@@ -461,7 +462,7 @@ class SampleHelpers {
               'Which day',
               one.chosen['day']!,
               'one',
-              options: _days,
+              options: _dayChoices,
             ),
             _says(' at '),
             _word(
@@ -517,7 +518,7 @@ class SampleHelpers {
               'Which day',
               'every-day',
               'one',
-              options: _days,
+              options: _dayChoices,
             ),
             _says(' at '),
             _word(

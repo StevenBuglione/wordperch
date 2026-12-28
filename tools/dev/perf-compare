@@ -4,7 +4,9 @@
 Counts user-space instructions with perf over a fixed replay (tests/integration/conformance.py --replay) on three
 servers and keeps the middle one. While a server's threads wait for a processor the same requests take about 5% fewer
 instructions, so the replay counts in short windows and makes those again. What is left agrees within about 0.4%
-between servers. The baseline is kept per processor model, since library code picks instruction sets at run time.
+between servers. It says every five minutes how many it threw away and why. On a few processors of a larger machine the
+requests also take about 5% fewer, so there it refuses to count. tools/dev/flutter-gate counts once all else has ended.
+The baseline is kept per processor model, since library code picks instruction sets at run time.
 Usage:
 
     tools/dev/perf-compare            check against the baseline (records one for a processor it hasn't seen)
@@ -45,23 +47,25 @@ def measure():
 
     def once(_):
         run = subprocess.run([sys.executable, str(ROOT / "tests/integration/conformance.py"), "--replay", str(PASSES)],
-                             cwd=ROOT, env=env, capture_output=True, text=True)
+                             cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
         if run.returncode:
-            sys.exit(f"perf-compare: a count stopped with exit code {run.returncode}:\n{run.stderr.strip()[-3000:]}")
-        return json.loads(run.stdout.strip().splitlines()[-1])["per_request"]
+            sys.exit(f"perf-compare: a count stopped with exit code {run.returncode}, for the reason above")
+        told = json.loads(run.stdout.strip().splitlines()[-1])
+        return told["per_request"], told["made_again"]
 
     with ThreadPoolExecutor(RUNS) as pool:
-        counts = sorted(pool.map(once, range(RUNS)))
-    return round(statistics.median(counts)), counts
+        counts, again = zip(*sorted(pool.map(once, range(RUNS))))
+    return round(statistics.median(counts)), counts, sum(again)
 
 
 def main():
     record = "--record" in sys.argv[1:]
     key = processor()
     baselines = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
-    measured, runs = measure()
+    measured, runs, again = measure()
     known = baselines.get(key)
-    print(json.dumps({"processor": key, "per_request": measured, "runs": runs, "baseline": known}))
+    print(json.dumps({"processor": key, "per_request": measured, "runs": runs, "made_again": again,
+                      "baseline": known}))
     if known is None or record:
         baselines[key] = measured
         BASELINE.write_text(json.dumps(baselines, indent=2, sort_keys=True) + "\n")

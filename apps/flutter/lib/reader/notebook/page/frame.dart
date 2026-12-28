@@ -10,6 +10,9 @@ import '../../../ui/unbroken.dart';
 import '../../composer/book_tint.dart';
 import '../../i18n/language.dart';
 import '../../live/talk.dart';
+import '../../wide/beside.dart';
+import '../../wide/column.dart';
+import '../../wide/nested.dart';
 import '../doors.dart';
 import '../light.dart';
 import 'look.dart';
@@ -89,6 +92,12 @@ class _PageFrameState extends State<PageFrame> {
     (context, tint) => _page(context, PageLook.of(context, tint)),
   );
 
+  static bool _framed(BuildContext context) =>
+      BesideList.of(context) == null && WideBody.of(context) != null;
+
+  static List<Widget> _column(BuildContext context, List<Widget> slivers) =>
+      _framed(context) ? WideColumn.slivers(context, slivers) : slivers;
+
   Widget _page(BuildContext context, PageLook look) {
     final edge = MediaQuery.paddingOf(context);
     final live = this.live;
@@ -98,6 +107,7 @@ class _PageFrameState extends State<PageFrame> {
       backgroundColor: look.tone.navigationCanvas,
       body: Stack(
         fit: StackFit.expand,
+        clipBehavior: Clip.none,
         children: [
           NotesLight(widget.doors.session, widget.book, strength: .5),
           SafeArea(
@@ -114,7 +124,7 @@ class _PageFrameState extends State<PageFrame> {
                       physics: const AlwaysScrollableScrollPhysics(
                         parent: BouncingScrollPhysics(),
                       ),
-                      slivers: [
+                      slivers: _column(context, [
                         SliverPadding(
                           padding: EdgeInsets.fromLTRB(
                             UiEdge.page,
@@ -142,13 +152,13 @@ class _PageFrameState extends State<PageFrame> {
                             height: PageTalk.orbRoom(context) + 40,
                           ),
                         ),
-                      ],
+                      ]),
                     ),
                   ),
                 ),
                 Positioned(
                   top: edge.top + 8,
-                  left: 16,
+                  left: _framed(context) ? WideColumn.side(context) : 16,
                   child: SpokenTurn(
                     0,
                     child: GlassSurface(

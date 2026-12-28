@@ -15,6 +15,10 @@ impl wordperch_library_api::works::Works<Sqlite> for crate::Library {
         super::group::bind(db, copy, edition)
     }
     #[inline]
+    fn settled(db: &Connection, copy: &str, digest: &str, edition: &str) -> Result<Option<String>> {
+        super::group::settled(db, copy, digest, edition)
+    }
+    #[inline]
     fn canonical(db: &Connection, work: &str) -> rusqlite::Result<String> {
         super::canonical(db, work)
     }

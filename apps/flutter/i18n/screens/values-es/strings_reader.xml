@@ -311,6 +311,10 @@
         <item quantity="one">Queda %1$d min del capítulo</item>
         <item quantity="other">Quedan %1$d min del capítulo</item>
     </plurals>
+    <plurals name="reader_minutes_left_in_part">
+        <item quantity="one">Queda %1$d min de esta parte</item>
+        <item quantity="other">Quedan %1$d min de esta parte</item>
+    </plurals>
     <plurals name="reader_listening_left">
         <item quantity="one">Queda %1$d min de escucha</item>
         <item quantity="other">Quedan %1$d min de escucha</item>

@@ -55,7 +55,7 @@ class _NoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quote = withoutGaps(note.quote).trim();
-    final marked = quote.isEmpty ? '' : '“$quote”';
+    final marked = quote.isEmpty ? '' : context.words.quoted(quote);
     final light = note.category == NoteCategory.highlight;
     final own = light ? '' : note.brief.trim();
     final place = [

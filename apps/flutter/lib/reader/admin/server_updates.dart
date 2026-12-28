@@ -195,7 +195,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
       else
         _heading(
           w.updatesFine,
-          '${w.updatesVersion(update.current)}\n${w.updatesCheckedAt(checked)}',
+          '${w.updatesVersion(update.current)}\n${w.updatesCheckedAt(w.midway(checked))}',
           glyph: Icons.check_circle_outline,
         ),
       if (update.returned > 0)
@@ -225,7 +225,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
     final since = dateAt(context, back.since);
     return PhoneGroup([
       _action(w.updatesBack(back.version), () => _goBack(back)),
-    ], footer: since == null ? null : w.updatesBackSince(since));
+    ], footer: since == null ? null : w.updatesBackSince(w.midway(since)));
   }
 
   List<Widget> _content() {

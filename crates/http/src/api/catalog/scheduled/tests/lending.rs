@@ -13,7 +13,7 @@ use crate::api::browse::tests::linked::{bind, connect, sync};
 use crate::api::catalog::scheduled;
 use crate::api::signed_in::tests::{ORIGIN, Reply};
 
-const REFUSED: Account = Account {
+pub(super) const REFUSED: Account = Account {
     secret: "a-key-this-library-does-not-know",
     ..OWNER
 };

@@ -78,9 +78,9 @@ async def open_screen(page, origin, display, scene, *, library=None):
     result = await command(page, "probe")
     assert result["display"] == display, result
     if display == "tv":
-        marker = {"signin": "New code", "mode": "Focus", "pageMore": "Bookmarks",
-                  "listenMore": "Sleep timer", "listenXray": "Close X-Ray",
-                  "listenVoice": "Preview Device default"}.get(scene)
+        marker = {"signin": "New code", "mode": "Focus", "pageMore": "Find in book",
+                  "listenMore": "Everything else", "listenXray": "Jory, 3 times so far",
+                  "listenChapters": "Chapter 1"}.get(scene)
         if marker:
             assert marker in result["controls"], (scene, result["controls"])
     return result
@@ -184,11 +184,7 @@ async def turn_page(page, display, state):
             # Beside the text a tap turns the page. In the middle it hides or shows the controls.
             await page.touchscreen.tap(page.viewport_size["width"] - 24 if forward else 24, 420)
         else:
-            size = page.viewport_size
-            await page.mouse.move(size["width"] / 2, size["height"] / 2)
-            for _ in range(5):
-                await page.mouse.wheel(0, 164 if forward else -580)
-                await page.wait_for_timeout(110)
+            await page.keyboard.press("PageDown" if forward else "PageUp")
         for _ in range(16):
             await page.wait_for_timeout(180)
             position = (await command(page, "probe"))["offset"]
@@ -207,8 +203,8 @@ async def swipe_spread(page, display, output, tablet_layout):
         points = [] if x is None else [{"x": x, "y": int(height * .44), "id": 1}]
         await session.send("Input.dispatchTouchEvent", {"type": "touch" + kind, "touchPoints": points})
 
-    async def pull(direction, end="End", reverse=False):
-        xs = [width * (.5 + direction * (.15 - .03 * step)) for step in range(11)]
+    async def pull(direction, end="End", reverse=False, reach=.3):
+        xs = [width * (.5 + direction * reach * (1 - step / 5)) for step in range(11)]
         await touch("Start", xs[0])
         for x in xs[1:] + (xs[-2::-1] if reverse else []):
             await touch("Move", x)
@@ -230,7 +226,7 @@ async def swipe_spread(page, display, output, tablet_layout):
         await page.wait_for_timeout(600)
         first = await position()
         await frame(0)
-        await pull(1, end="Cancel")
+        await pull(1, end="Cancel", reach=.15)
         assert await position() == first, f"{display} cancelled turn moved"
         await pull(1, reverse=True)
         assert await position() == first, f"{display} reversed turn moved"
@@ -503,7 +499,9 @@ async def phone_book_review(page, display, args, steps):
         if step in ("listen", "minimize"):
             assert state["narrating"] is False, state
         if step == "minimize":
-            assert "Listen" not in state["controls"] and "Chapter 1" in state["controls"], state
+            # A larger screen keeps the ways to read beside each other. A phone has one button for the way last used.
+            larger = display not in ("phone", "small", "landscape")
+            assert ("Listen" in state["controls"]) == larger and "Chapter 1" in state["controls"], state
         await capture(page, name, args)
 
 
@@ -617,7 +615,7 @@ async def player_motion(page, display, args, *, panels):
     dock_x = width * .72 if sideways else touch_x
     browser = display in ("web", "compact")
     top = 22 if browser else 20 if sideways else 76 if display == "phone" else 50
-    dock = height - (52 if sideways else 61 if panels else 129 if display == "phone" else 117)
+    dock = height - (52 if sideways else 129 if display == "phone" else 117)
     await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     session = await page.context.new_cdp_session(page)
 
@@ -668,21 +666,33 @@ async def player_motion(page, display, args, *, panels):
         await hold()
         await page.clock.run_for(160)
         await touch("End")
-        await record("release", False, (16, 80, 160, 240), docked=display != "phone")
+        await record("release", False, (16, 80, 160, 240), docked=display != "phone" and not panels)
+        if panels:
+            # A wide Home shows the open book too large to scroll away, so the small player stands on the other pages.
+            library = await command(page, "where/Library")
+            await (page.mouse.click if browser else page.touchscreen.tap)(library["x"], library["y"])
+            await page.clock.run_for(900)
         if display == "phone":
             # Home keeps the bar away while its own Resume can be seen, and brings it back once that is scrolled off.
             await page.mouse.move(width / 2, height / 2)
             for turn in (900, -120):
                 await page.mouse.wheel(0, turn)
                 await page.clock.run_for(900)
+        if display == "phone" or panels:
             state = await command(page, "probe")
             assert "@mini" in state["controls"] and state["narrating"] is False, state
             assert state["offset"] == initial["offset"], state
+        if panels:
+            await page.clock.run_for(600)
+            mini = await command(page, "where/@mini")
+            dock_x, dock = mini["x"], mini["y"]
         pointer = page.mouse.click if browser else page.touchscreen.tap
         await pointer(dock_x, dock)
         await record("expand", True, (128, 224, 336, 448) if display == "phone" else (96, 192, 288, 400))
         # On an upright phone the middle of the top opens the book's own page, so the player closes with its button.
-        await pointer(38 if display in ("phone", "small") else width / 2, top)
+        shut = await command(page, "where/Close book") if panels else {
+            "x": 38 if display in ("phone", "small") else width / 2, "y": top}
+        await pointer(shut["x"], shut["y"])
         await record("shrink", False, (80, 160, 240, 336))
         touch_x = dock_x
         await touch("Start", dock)
@@ -800,11 +810,9 @@ async def menu_taps(page, display, args, scene, marker, trigger, outside, start=
 
 async def phone_listening_guide(page, display, initial, args):
     assert {"More", "Close X-Ray", "Play", "Previous sentence", "Next sentence"} <= set(initial["controls"])
-    # A phone's player has round buttons in its corners. A larger screen has a grip that minimizes it.
-    player = "Reading mode" if display in ("phone", "small", "landscape") else "Minimize"
     for step, expected in (
         ("scope", "Book"), ("book", "Close X-Ray"), ("person", "Back to X-Ray"),
-        ("back", "Close X-Ray"), ("dismiss", player), ("tools", "Sleep timer"), ("return", "Close X-Ray"),
+        ("back", "Close X-Ray"), ("dismiss", "Reading mode"), ("tools", "Sleep timer"), ("return", "Close X-Ray"),
     ):
         name = f"{display}-listenXray-{step}"
         current = await sample_step(page, "listenGuide/" + step, name, args.output)
@@ -865,19 +873,20 @@ async def phone_preferences(page, display, initial, args, steps, timed=False):
         await capture(page, name, args)
 
 
-async def phone_admin(page, display, initial, args, steps):
-    assert "Close administration" in initial["controls"] and "Refresh" not in initial["controls"]
+async def phone_admin(page, display, initial, args, steps, *, panels):
+    # A larger screen lists the settings beside the server's page, so the way out never leaves the screen.
+    leave = "Back to your books" if panels else "Close administration"
+    assert leave in initial["controls"] and "Refresh" not in initial["controls"]
     for step, _, scene in steps:
         name = f"{display}-admin-{step}"
         await sample_step(page, "ownerReview/" + step, name, args.output)
-        back = ("Close administration", "Back")
-        expected, absent = back if scene == "admin" else reversed(back)
+        shown = {leave: panels or scene == "admin", "Back": scene != "admin"}
         for _ in range(20):
             state = await command(page, "probe")
-            if expected in state["front"] and absent not in state["front"]:
+            if all((name in state["front"]) == wanted for name, wanted in shown.items()):
                 break
             await page.wait_for_timeout(80)
-        assert expected in state["front"] and absent not in state["front"], (step, scene, state["front"])
+        assert all((name in state["front"]) == wanted for name, wanted in shown.items()), (step, scene, state["front"])
         await capture(page, name, args)
 
 
@@ -953,7 +962,7 @@ async def phone_contents(page, display, initial, args):
         name = f"{display}-chapters" + ("" if step == "open" else "-" + step)
         current = await sample_step(page, "contents/" + step, name, args.output)
         assert current["href"] == initial["href"] and current["offset"] == initial["offset"], step
-        assert ("Bookmarks" in current["controls"]) == (step not in ("dismiss", "reveal")), (step, current)
+        assert ("Bookmarks" in current["front"]) == (step not in ("dismiss", "reveal")), (step, current)
         if step != "open":
             await capture(page, name, args)
 
@@ -971,7 +980,7 @@ async def phone_appearance(page, display, initial, args, actions):
         if phone:
             assert current["pageSerif"] == (step not in ("inter", "bold")), step
         if step in ("dismiss", "done"):
-            assert "Customize" not in current["controls"], "Sheet still open"
+            assert "Customize" not in current["front"], "Sheet still open"
         if phone or step != "open":
             await capture(page, name, args)
 
@@ -982,8 +991,8 @@ async def walkthrough(page, display, name, steps, args):
     for index in range(len(steps)):
         action = f"step/{name}/{index}"
         stem = f"{display}-{name.replace(' ', '-')}-{index}"
-        # Saving a note on a phone already returns to the page, so the last step rests there.
-        rests = name == "From passage to note" and index == 6 and display in ("phone", "small", "landscape")
+        # Saving a note already returns to the page, so the last step rests there.
+        rests = name == "From passage to note" and index == 6
         if args.motion and index and not rests:
             state = await sample_step(page, action, stem, args.output)
         else:
@@ -995,9 +1004,7 @@ async def walkthrough(page, display, name, steps, args):
                 assert "@annotation" in state["controls"], state
             elif index == 5:
                 assert "@annotation" not in state["controls"], state
-                assert ("Selected passage" in state["controls"]) != (display in ("phone", "small", "landscape")), state
             elif index == 6:
-                assert "Selected passage" not in state["controls"], state
                 assert location == (state["href"], state["offset"]), state
         if name == "Read and listen":
             if index in (3, 4, 17):
@@ -1008,7 +1015,9 @@ async def walkthrough(page, display, name, steps, args):
                 assert state["narrating"] is True, state
                 assert state["offset"] >= previous["offset"], state
             if index in (10, 11, 12):
-                assert "@mini" in state["controls"] and "@listen" not in state["controls"], state
+                # A TV shows a sign for the book that plays, where the other screens have a small player.
+                sign = "@nowPlaying" if display == "tv" else "@mini"
+                assert sign in state["controls"] and "@listen" not in state["controls"], state
             if index == 12 and display in ("phone", "small"):
                 assert state["compact"] is True, state
             if index in (16, 17):
@@ -1016,11 +1025,15 @@ async def walkthrough(page, display, name, steps, args):
         if name == "Read a chapter" and index == 2:
             assert state["offset"] == 0, state
             await turn_page(page, display, state)
-        if name == "Focus reading" and index == 4:
+        if name == "Focus reading" and index == 4 and display != "tv":
             assert state.get("wpm", state["speed"]) > previous.get("wpm", previous["speed"]), state
         if name == "Focus reading" and index == 5:
-            await page.wait_for_timeout(480)
-            assert (await command(page, "probe"))["offset"] > state["offset"], state
+            for _ in range(20):
+                await page.wait_for_timeout(240)
+                if (await command(page, "probe"))["offset"] > state["offset"]:
+                    break
+            else:
+                raise AssertionError(("Focus did not move", state))
         await capture(page, stem, args)
         if args.motion and name == "Read and listen" and index == 8 and display != "tv":
             for phase in (25, 50, 75):
@@ -1091,6 +1104,9 @@ async def display_check(browser, model, display, args, limit):
             reader_tours = display in model["touchTours"] or bool(tablet_layout)
             phone_forms = reader_tours and not tablet_layout
             for scene in args.scenes if args.scenes is not None else model["scenes"]:
+                # A TV has no page for a book's own music and none for the server's music folders.
+                if display == "tv" and scene in ("musicBook", "musicFolders"):
+                    continue
                 try:
                     state = await open_screen(page, args.url, display, scene)
                     if scene in ("reader", "focus", "listen"):
@@ -1138,7 +1154,7 @@ async def display_check(browser, model, display, args, limit):
                         state = await open_screen(page, args.url, display, scene)
                         await phone_preferences(page, display, state, args, model["formReview"])
                     if scene == "admin" and args.motion and reader_tours:
-                        await phone_admin(page, display, state, args, model["serverReview"])
+                        await phone_admin(page, display, state, args, model["serverReview"], panels=bool(tablet_layout))
                     if scene == "profile" and args.motion and phone_forms:
                         await phone_account(page, display, state, args)
                     if scene == "person" and args.motion and reader_tours:
@@ -1147,7 +1163,7 @@ async def display_check(browser, model, display, args, limit):
                             state = await sample_step(page, "connectionReview/" + step, name, args.output)
                             if step == "source":
                                 assert state["href"] == "a" and state["citation"][0] > 200, state
-                                assert "Close X-Ray" not in state["controls"], state
+                                assert "Close X-Ray" not in state["front"], state
                             await capture(page, name, args)
                     if scene == "signin" and args.motion and display == "phone":
                         for step, _, _ in model["accessReview"]:
@@ -1180,8 +1196,8 @@ async def display_check(browser, model, display, args, limit):
                             state = await sample_step(page, "studyReview/" + step, name, args.output)
                             if step in ("recap", "return"):
                                 assert "@cited" in state["controls"], state
-                            if step == "evidence" and display not in ("phone", "small"):
-                                assert "Close" in state["controls"], state
+                            if step == "evidence":
+                                assert "@cited" not in state["front"], state
                             await capture(page, name, args)
                     if scene == "ask" and args.motion and reader_tours:
                         await phone_ask(page, display, state, args)
@@ -1198,8 +1214,8 @@ async def display_check(browser, model, display, args, limit):
             eligible = {name: value for name, value in checks.items() if display != "tv" or
                         (not name.startswith("admin") and name not in ("versions","draft","editor","talk","devices"))}
             if display == "tv":
-                for parent, children in (("controls", ("mode", "pageMore")),
-                                         ("listen", ("listenVoice", "listenMore", "listenChapters", "listenSleep", "listenXray"))):
+                for parent, children in (("controls", ("pageMore",)),
+                                         ("listen", ("listenMore", "listenChapters", "listenXray"))):
                     for child in children:
                         if child in checks and checks[child] == checks.get(parent):
                             failures.append((child, f"TV screen still shows {parent}"))

@@ -72,7 +72,7 @@ void main() {
     book,
   ) async {
     await meet(sofa, book, chapter: 2);
-    expect(find.text('Kitchen iPad is in chapter 3'), findsOneWidget);
+    expect(find.text('Kitchen iPad is further on'), findsOneWidget);
     expect(find.text('Lights · 6 min ago'), findsOneWidget);
     expect(Couch(sofa.tester).lit, [_w.readerChromeGoThere]);
     await sofa.press(_select);
@@ -86,6 +86,21 @@ void main() {
     await back(sofa);
     expect(find.byType(HeardPage), findsNothing);
   });
+
+  sofa(
+    'a file without a title is a part, and a printed number stays',
+    () => Recording(names: const ['Harbour', null, 'Chapter 7'])
+      ..chapterHere = 0
+      ..playing = true,
+    (sofa, book) async {
+      await meet(sofa, book, chapter: 1);
+      expect(find.text('Kitchen iPad is further on'), findsOneWidget);
+      expect(find.text('Part 2 of 3 · 6 min ago'), findsOneWidget);
+      await back(sofa);
+      await meet(sofa, book, chapter: 2);
+      expect(find.text('Kitchen iPad is in chapter 7'), findsOneWidget);
+    },
+  );
 
   sofa('a book started again is asked about until there is an answer', named, (
     sofa,

@@ -82,7 +82,7 @@ class _ChaptersState extends State<_Chapters> {
                 itemCount: book.chapters.length,
                 separatorBuilder: (_, _) => const ContentsLine(),
                 itemBuilder: (context, i) => ChapterRow(
-                  book.chapterNamed(words, book.chapters[i]),
+                  book.chapterNamed(words, i),
                   book.playsChapter(i)
                       ? book.lengthOf(words, book.chapters[i])
                       : words.libraryChapterUnheard,

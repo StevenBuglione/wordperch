@@ -100,6 +100,33 @@ void main() {
     }, novel: SampleNovel(place: SampleNovel.near(4, 'current,')));
   });
 
+  testWidgets('an audiobook’s files without a title are parts of it', (
+    tester,
+  ) async {
+    await TvSofa.run(tester, (sofa) async {
+      final session =
+          (tester.state(find.byType(Workspace)) as dynamic).session
+              as LibrarySession;
+      session.playRecording!(
+        Recording(names: const ['Harbour', null, 'Chapter 7: Lights'])
+          ..chapterHere = 0
+          ..playing = false,
+      );
+      await sofa.tour.settle(20);
+      await sofa.press(Remote.arrowDown, 2);
+      await sofa.press(Remote.arrowUp);
+      await sofa.press(Remote.arrowRight);
+      await sofa.tour.settle(20);
+      final cards = tester
+          .widgetList<PauseChapterCard>(find.byType(PauseChapterCard))
+          .map((card) => (card.chapter.number, card.chapter.name));
+      expect(
+        cards,
+        containsAll([(null, 'Harbour'), (2, 'Part 2 of 3'), (7, 'Lights')]),
+      );
+    });
+  });
+
   testWidgets(
     'an audiobook has the same Info, and its menus at their buttons',
     (tester) async {

@@ -474,8 +474,18 @@ class ChatDesk extends ChangeNotifier {
     _publish();
   }
 
+  List<ChatAttachment>? _refusedBeside;
+
+  bool get full => attachments.length >= ChatAttachment.most;
+  bool get refused => full && identical(_refusedBeside, attachments);
+
+  void refuse() {
+    _refusedBeside = attachments;
+    _publish();
+  }
+
   void attach(ChatAttachment item) {
-    if (attachments.length >= ChatAttachment.most) return;
+    if (full) return refuse();
     attachments = [...attachments, item];
     writing.value = true;
     _wrote();

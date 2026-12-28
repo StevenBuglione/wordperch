@@ -1891,16 +1891,19 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             light: WorkspaceLight(session, selected, homeScroll),
             seat: chats && selected == Destination.ask ? WideChats.seat : null,
             composer: writing && selected == Destination.ask
-                ? ListenableBuilder(
-                    listenable: Listenable.merge([rooms, hub.desk, calling]),
-                    builder: (context, _) => ChatDock(
-                      hub.desk,
-                      active: true,
-                      safeBottom: 0,
-                      bar: _filmBar,
-                      headed: _heardBar,
-                      talk: hub.talk,
-                      live: hub.live,
+                ? CollectionChrome(
+                    collectionBar,
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([rooms, hub.desk, calling]),
+                      builder: (context, _) => ChatDock(
+                        hub.desk,
+                        active: true,
+                        safeBottom: 0,
+                        bar: _filmBar,
+                        headed: _heardBar,
+                        talk: hub.talk,
+                        live: hub.live,
+                      ),
                     ),
                   )
                 : null,

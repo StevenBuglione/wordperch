@@ -2,11 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/reader_automations.dart';
-import '../../ui/unbroken.dart';
 import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/item.dart';
+import '../settings/phone_rows.dart';
 import 'activity.dart';
 import 'destinations.dart';
 
@@ -25,7 +26,7 @@ class Automations extends StatelessWidget {
           Destinations(store, snapshot, change),
           if (snapshot.entries.isEmpty)
             AccountGroup(context.words.settingsYourAutomations, [
-              ListTile(title: Text(context.words.settingsNoneYet)),
+              PhoneRow(context.words.settingsNoneYet),
             ]),
           _Sends(store, snapshot, change),
         ],
@@ -86,32 +87,32 @@ class _SendsState extends State<_Sends> {
   Widget group(Json entry, String id, String label) {
     final last = entry['last'] as Json?;
     return AccountGroup(label, [
-      ListTile(
-        title: Text(deliverySummary(context.words, entry)),
-        subtitle: last?['detail'] == null
-            ? null
-            : Text(last!['detail'] as String),
+      PhoneRow(
+        deliverySummary(context.words, entry),
+        subtitle: last?['detail'] as String?,
       ),
-      SwitchListTile.adaptive(
-        title: Text(context.words.settingsPaused),
-        subtitle: Text(context.words.clientWhilePausedNothingIsSentNewEvents),
-        value: entry['paused'] == true,
-        onChanged: (v) => widget.change(() => widget.store.pause(id, v)),
+      PhoneToggle(
+        context.words.settingsPaused,
+        entry['paused'] == true,
+        (v) => widget.change(() => widget.store.pause(id, v)),
+        subtitle: context.words.clientWhilePausedNothingIsSentNewEvents,
       ),
-      ListTile(
-        title: Text(context.words.settingsSendTest),
-        subtitle: Text(
-          context.words.clientCheckTheDestinationWithoutSendingYourReading,
-        ),
+      SettingsItem(
+        context.words.settingsSendTest,
+        detail:
+            context.words.clientCheckTheDestinationWithoutSendingYourReading,
+        action: SettingAction.perform,
         onTap: () => test(id),
       ),
       if (last?['state'] == 'failed')
-        ListTile(
-          title: Text(context.words.settingsRetryFailed),
+        SettingsItem(
+          context.words.settingsRetryFailed,
+          action: SettingAction.perform,
           onTap: () => widget.change(() => widget.store.retry(id)),
         ),
-      ListTile(
-        title: Text(context.words.settingsRecentSends),
+      PhoneRow(
+        context.words.settingsRecentSends,
+        disclosure: false,
         trailing: WpGlyph(id == open ? Icons.expand_less : Icons.expand_more),
         onTap: () => toggle(id),
       ),
@@ -120,36 +121,28 @@ class _SendsState extends State<_Sends> {
           recent!,
           (rows) => Column(
             children: [
-              if (rows.isEmpty)
-                ListTile(title: Text(context.words.settingsNothingSent)),
+              if (rows.isEmpty) PhoneRow(context.words.settingsNothingSent),
               for (final send in rows)
-                ListTile(
-                  title: Text(
-                    eventLabel(context.words, send['kind'] as String),
-                  ),
-                  subtitle: Text(
-                    [
-                      switch (send['state']) {
-                        'delivered' => context.words.settingsSendSent,
-                        'skipped' => context.words.settingsSendSkipped,
-                        'pending' => context.words.settingsWaiting,
-                        _ => context.words.settingsSendStopped,
-                      },
-                      ago(context.words, send['happenedAt'] as int),
-                      if (send['detail'] != null) send['detail'],
-                    ].join(' · '),
-                  ),
+                PhoneRow(
+                  eventLabel(context.words, send['kind'] as String),
+                  subtitle: [
+                    switch (send['state']) {
+                      'delivered' => context.words.settingsSendSent,
+                      'skipped' => context.words.settingsSendSkipped,
+                      'pending' => context.words.settingsWaiting,
+                      _ => context.words.settingsSendStopped,
+                    },
+                    ago(context.words, send['happenedAt'] as int),
+                    if (send['detail'] != null) send['detail'],
+                  ].join(' · '),
                 ),
             ],
           ),
           retry: () => setState(() => recent = widget.store.recent(id)),
         ),
-      ListTile(
-        title: Unbroken.of(
-          context,
-          Text(context.words.settingsDeleteAutomation),
-        ),
-        trailing: const WpGlyph(Icons.delete_outline),
+      SettingsItem(
+        context.words.settingsDeleteAutomation,
+        action: SettingAction.destructive,
         onTap: () => remove(id, label),
       ),
     ]);

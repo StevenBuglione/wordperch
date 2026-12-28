@@ -100,7 +100,8 @@ class _ChaptersPageState extends State<ChaptersPage> {
           final details = await widget.session.catalog.details(choices.book);
           for (final part
               in (details['sections'] as List? ?? []).cast<Json>()) {
-            if (part['title'] as String? ?? firstWordsOf(part)
+            if (part['title'] as String? ??
+                    firstWordsOf(part, shownWords.language)
                 case final title?) {
               titles[part['href'] as String] = title;
             }

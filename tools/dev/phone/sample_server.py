@@ -175,7 +175,8 @@ def until_input_ends():
 
 
 threading.Thread(target=until_input_ends, daemon=True).start()
-with flutter_contract.reading_server(owner=True, web_root=SAMPLE / "checkout/apps/flutter/build/reader", series=len(SERIES)) as (wp, book, owner):
+with flutter_contract.reading_server(owner=True, web_root=SAMPLE / "checkout/apps/flutter/build/reader",
+                                     series=len(SERIES), settings=dict(WORDPERCH_OUTSIDE_SOURCES="off")) as (wp, book, owner):
     shelve_recordings(wp, owner)
     found = dict(origin=wp.origin, port=int(wp.origin.rsplit(":", 1)[1]), book=book, username="reader",
                  password=flutter_contract.PASSPHRASE, pid=os.getpid(), reader=wp.reader_session, owner=owner)

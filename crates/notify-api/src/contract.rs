@@ -122,6 +122,8 @@ macro_rules! notify_contract {
         $crate::notify_contract!(@check $db, $notify, $fresh,
             deliveries::a_delivery_backs_off_in_order_then_gives_up);
         $crate::notify_contract!(@check $db, $notify, $fresh,
+            deliveries::a_waiting_delivery_never_gives_up_and_goes_before_later_ones_of_its_book);
+        $crate::notify_contract!(@check $db, $notify, $fresh,
             deliveries::a_failed_delivery_is_retried_skipped_and_dropped_with_its_automation);
         $crate::notify_contract!(@check $db, $notify, $fresh,
             targets::built_in_targets_follow_the_servers_options);

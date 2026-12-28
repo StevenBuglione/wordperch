@@ -4,7 +4,7 @@
     <!-- Shared across the notebook -->
     <string name="notes_chapter">Capítulo %1$d</string>
     <string name="notes_highlight_only">Solo el resaltado</string>
-    <string name="notes_read_passage">Leer el pasaje</string>
+    <string name="notes_read_passage">Leer pasaje</string>
     <string name="notes_open_book">Abrir el libro</string>
     <string name="notes_related">Notas relacionadas</string>
     <string name="notes_new_note">Nueva nota</string>
@@ -17,8 +17,8 @@
     <string name="notes_review_notes">Repasar notas</string>
     <string name="notes_suggest_changes">Sugerir cambios</string>
     <string name="notes_saved_offline">Guardada en este dispositivo. Irá a tu servidor cuando vuelva a estar disponible.</string>
-    <string name="notes_not_saved">No se pudo guardar este cambio. Revisa el almacenamiento del dispositivo y vuelve a intentarlo.</string>
-    <string name="notes_reveal_answer">Mostrar la respuesta</string>
+    <string name="notes_not_saved">No se pudo guardar este cambio. Revisa el almacenamiento del dispositivo e inténtalo de nuevo.</string>
+    <string name="notes_reveal_answer">Mostrar respuesta</string>
     <string name="notes_flashcard_saved">Tarjeta guardada</string>
     <plurals name="notes_entries_count">
         <item quantity="one">%1$d entrada</item>
@@ -324,7 +324,7 @@
     <string name="notes_highlights_no_matches">Sin resultados</string>
     <string name="notes_highlights_none_yet">Aún ninguno</string>
     <string name="notes_highlights_export_label">Exportar resaltados</string>
-    <string name="notes_highlights_search">Busca pasajes, notas o libros</string>
+    <string name="notes_highlights_search">Buscar pasajes, notas o libros</string>
     <string name="notes_highlights_all_tags">Todas las etiquetas</string>
     <string name="notes_highlights_empty_title">Aún no hay resaltados</string>
     <string name="notes_highlights_empty">Mantén pulsado un pasaje mientras lees para resaltarlo. Aquí se reúnen los resaltados de todos tus libros.</string>

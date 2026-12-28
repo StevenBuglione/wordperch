@@ -11,6 +11,7 @@ import 'components.dart';
 import 'connections/credentials.dart' show connectReaderLibrary;
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'settings/phone_rows.dart';
 
 Future<void> linkLibrariesAgain(
   BuildContext context,
@@ -38,26 +39,26 @@ class LibraryAccounts extends StatelessWidget {
         return ListView(
           padding: flowInsets(context, const EdgeInsets.all(20)),
           children: [
-            text(
-              context.words.clientLinkYourOwnAccountToSeeIts,
-              17,
-              color: muted,
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 18),
+              child: text(
+                context.words.clientLinkYourOwnAccountToSeeIts,
+                PhoneType.detail,
+                color: muted,
+                height: 1.3,
+              ),
             ),
-            gap(12),
             FutureBuilder<VaultList>(
               future: primary,
               builder: (context, snapshot) {
                 final shownByPhone = displayOf(context).mobile && !returnOnLink;
                 if (snapshot.data?.acceptsKavita == true && !shownByPhone) {
                   return AccountGroup('Kavita', [
-                    ListTile(
+                    PhoneRow(
+                      snapshot.data?.kavita == null
+                          ? context.words.kavitaConnect
+                          : context.words.kavitaReconnect,
                       leading: const WpGlyph(Icons.key),
-                      title: Text(
-                        snapshot.data?.kavita == null
-                            ? context.words.kavitaConnect
-                            : context.words.kavitaReconnect,
-                      ),
-                      trailing: const WpGlyph(Icons.chevron_right),
                       onTap: () async {
                         if (await connectReaderLibrary(context, session) &&
                             context.mounted) {
@@ -87,25 +88,25 @@ class LibraryAccounts extends StatelessWidget {
             ),
             for (final row in list)
               AccountGroup(row.name, [
-                ListTile(
-                  title: Text(switch (row.state) {
+                PhoneRow(
+                  switch (row.state) {
                     'linked' =>
                       row.account ?? context.words.settingsKeyConnected,
                     'needs_relink' => context.words.connectRelinkLibrary,
                     _ => context.words.connectLinkLibrary,
-                  }),
+                  },
                   leading: WpGlyph(
                     row.state == 'linked'
                         ? Icons.link
                         : Icons.library_books_outlined,
                   ),
-                  trailing: const WpGlyph(Icons.chevron_right),
                   onTap: () async {
                     final result = await showPanel<List<LinkedLibrary>>(
                       context,
                       _LinkForm(account, row),
                     );
                     if (result == null) return;
+                    session.sendWaiting();
                     await update(() async => result);
                     if (returnOnLink && context.mounted) {
                       leavePage(context, true);
@@ -115,9 +116,14 @@ class LibraryAccounts extends StatelessWidget {
                   },
                 ),
                 if (row.state != 'not_linked')
-                  ListTile(
-                    title: Text(context.words.settingsDisconnect),
-                    leading: const WpGlyph(Icons.link_off),
+                  PhoneRow(
+                    context.words.settingsDisconnect,
+                    leading: WpGlyph(
+                      Icons.link_off,
+                      color: destructiveTint(context),
+                    ),
+                    tint: destructiveTint(context),
+                    disclosure: false,
                     onTap: () async {
                       if (await confirmChange(
                         context,

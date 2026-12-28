@@ -4,7 +4,6 @@ import '../../domain/notebook/block.dart';
 import '../../domain/notebook/editing.dart' show numberOf;
 import '../../domain/notebook/note_page.dart';
 import '../../domain/notebook/picture_words.dart' show pictureOf;
-import '../../domain/quotation.dart';
 import '../../kit.dart';
 import '../../ui/couch/standing.dart';
 import '../../ui/wp_glyph.dart';
@@ -37,7 +36,12 @@ class CouchPassage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 10,
               children: [
-                text(inQuotes(quote), 34, book: true, height: 1.38),
+                text(
+                  context.words.quotedOnce(quote),
+                  34,
+                  book: true,
+                  height: 1.38,
+                ),
                 if (where case final line?)
                   text(line, CouchText.small, color: muted, lines: 1),
               ],

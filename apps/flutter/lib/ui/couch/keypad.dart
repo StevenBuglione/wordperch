@@ -243,7 +243,7 @@ class CouchKeypadState extends State<CouchKeypad> {
                       switch (cap.act) {
                         KeypadAct.write => 46,
                         KeypadAct.space || KeypadAct.clear => 27,
-                        _ => 23,
+                        _ => 25,
                       },
                       weight: lit || chosen
                           ? FontWeight.w600

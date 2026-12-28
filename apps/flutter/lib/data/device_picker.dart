@@ -5,11 +5,10 @@ import 'package:file_picker/file_picker.dart';
 import '../domain/reader_font.dart';
 import 'device_files.dart';
 
-Future<Uint8List?> pickFont() => _pick(
-  ['ttf', 'otf', 'woff', 'woff2'],
-  FontCatalog.maxFileBytes,
-  'font_too_large',
-);
+const fontExtensions = ['ttf', 'otf', 'woff', 'woff2'];
+
+Future<Uint8List?> pickFont() =>
+    _pick(fontExtensions, FontCatalog.maxFileBytes, 'font_too_large');
 Future<Uint8List?> pickArchive() =>
     _pick(['zip', 'json'], 32 * 1024 * 1024, 'request_too_large');
 

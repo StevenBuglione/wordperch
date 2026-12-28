@@ -136,7 +136,7 @@ void main() {
     await tour.settle();
 
     await tour.visit(['admin', 'libraries']);
-    expect(find.textContaining('Kavita is turned off'), findsNWidgets(2));
+    expect(find.textContaining('Kavita is turned off'), findsOneWidget);
     await photograph('12-library-off');
     await tour.tap('Turn on');
     expect(find.text('Turn on Kavita first'), findsOneWidget);

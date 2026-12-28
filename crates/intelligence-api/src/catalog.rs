@@ -366,7 +366,7 @@ fn free_keeps(language: Language) -> &'static str {
 pub fn hint(status: &str, language: Language) -> Option<String> {
     let said = match status {
         "ready" => return None,
-        "needs_sign_in" => language.pick("Sign in again in Settings", "Inicia sesión otra vez en Ajustes"),
+        "needs_sign_in" => language.pick("Sign in again in Settings", "Vuelve a iniciar sesión en Ajustes"),
         _ => language.pick("Not reachable now", "Ahora no se puede contactar"),
     };
     Some(said.to_owned())

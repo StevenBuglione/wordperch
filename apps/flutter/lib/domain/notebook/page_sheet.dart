@@ -1,4 +1,5 @@
 import '../notebook_visuals/note_sheet.dart';
+import '../quotation.dart';
 import 'block.dart';
 import 'note_page.dart';
 
@@ -33,6 +34,7 @@ SheetNote pageSheet(
   NotePage page, {
   List<PageBlock>? blocks,
   String? Function(int? chapter, String? title)? place,
+  String language = 'en',
 }) {
   final points = <SheetPoint>[];
   String? heading;
@@ -54,7 +56,7 @@ SheetNote pageSheet(
         block.id,
         switch (block.kind) {
           LineKind.prompt => block.answer.trim(),
-          LineKind.passage => '“${block.text.trim()}”',
+          LineKind.passage => quotedIn(language, block.text.trim()),
           _ => block.text.trim(),
         },
         question: question,

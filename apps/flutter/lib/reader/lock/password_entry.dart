@@ -37,6 +37,7 @@ class PasswordEntry extends StatefulWidget {
 }
 
 class PasswordEntryState extends State<PasswordEntry> {
+  static const _roomForLargerText = 140;
   final field = TextEditingController();
   final focus = FocusNode();
   String digits = '';
@@ -92,8 +93,10 @@ class PasswordEntryState extends State<PasswordEntry> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
-      final room = HeadingRoom.inset(context);
-      final height = math.max(0.0, bounds.maxHeight - room.top);
+      final room =
+          HeadingRoom.inset(context) +
+          EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom);
+      final height = math.max(0.0, bounds.maxHeight - room.vertical);
       final wide = bounds.maxWidth > height && bounds.maxWidth >= 520;
       final intro = Column(
         mainAxisSize: MainAxisSize.min,
@@ -202,8 +205,13 @@ class PasswordEntryState extends State<PasswordEntry> {
   }
 
   Widget _pad(BuildContext context, double height) {
-    final short = height < 600;
-    final size = short ? 62.0 : 76.0, space = short ? 10.0 : 16.0;
+    final larger = LockLink.grown(context) - 1;
+    final needed = larger * _roomForLargerText;
+    final (size, space) = larger > 0 && height < 520 + needed
+        ? (52.0, 8.0)
+        : height < 600 + needed
+        ? (62.0, 10.0)
+        : (76.0, 16.0);
     Widget key(String value) => _PadButton(
       value,
       size,
@@ -348,13 +356,23 @@ class LockLink extends StatelessWidget {
   final String label;
   final VoidCallback? run;
 
+  static const _largest = 1.8, _size = 17.0;
+  static double grown(BuildContext context) =>
+      (MediaQuery.textScalerOf(context).scale(_size) / _size).clamp(
+        1,
+        _largest,
+      );
+
   @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: run,
-    child: Text(
-      label,
-      textAlign: TextAlign.center,
-      style: type(17, color: Tones.of(context).accent),
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: _largest,
+    child: TextButton(
+      onPressed: run,
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: type(_size, color: Tones.of(context).accent),
+      ),
     ),
   );
 }

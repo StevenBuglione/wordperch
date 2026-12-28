@@ -657,6 +657,13 @@ class LibrarySession extends ChangeNotifier {
     return (bytes: bytes, size: CoverSize.whole);
   }
 
+  void sendWaiting() {
+    if (_disposed || offline) return;
+    unawaited(downloads?.reached());
+    unawaited(notes.queue?.wake());
+    unawaited(notebook.reviews?.wake());
+  }
+
   void refresh() {
     if (_disposed) return;
     elsewhere.marks.caughtUp();

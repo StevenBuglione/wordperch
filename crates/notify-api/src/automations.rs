@@ -172,6 +172,7 @@ pub enum Outcome {
     Delivered(Option<String>),
     Skipped(String),
     Retry(String, Option<i64>),
+    Waits(String),
     Failed(String),
 }
 
@@ -179,7 +180,7 @@ impl Outcome {
     pub fn detail(&self) -> Option<&str> {
         match self {
             Self::Delivered(detail) => detail.as_deref(),
-            Self::Skipped(detail) | Self::Retry(detail, _) | Self::Failed(detail) => Some(detail),
+            Self::Skipped(detail) | Self::Retry(detail, _) | Self::Waits(detail) | Self::Failed(detail) => Some(detail),
         }
     }
 
@@ -187,7 +188,7 @@ impl Outcome {
         match self {
             Self::Delivered(_) => "delivered",
             Self::Skipped(_) => "skipped",
-            Self::Retry(..) => "retrying",
+            Self::Retry(..) | Self::Waits(_) => "retrying",
             Self::Failed(_) => "failed",
         }
     }

@@ -17,6 +17,7 @@ import 'i18n/language.dart';
 import 'settings/heading.dart';
 import 'settings/pane.dart';
 import 'settings/phone_rows.dart';
+import 'wide/column.dart';
 
 EdgeInsets accountInsets(BuildContext context, {double other = 20}) =>
     displayOf(context).mobile
@@ -27,6 +28,15 @@ EdgeInsets accountInsets(BuildContext context, {double other = 20}) =>
         16 + MediaQuery.paddingOf(context).bottom,
       )
     : EdgeInsets.all(other);
+
+EdgeInsets formInsets(BuildContext context) =>
+    accountInsets(context) +
+    HeadingRoom.inset(context) +
+    EdgeInsets.symmetric(
+      horizontal: displayOf(context).roomy && SettingsPane.of(context) == null
+          ? WideColumn.side(context, most: WideColumn.words) - 16
+          : 0,
+    );
 
 typedef AccountUpdate<T> = Future<void> Function(Future<T> Function());
 

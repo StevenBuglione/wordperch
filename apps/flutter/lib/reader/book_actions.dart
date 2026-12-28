@@ -21,6 +21,7 @@ import 'adding/desk.dart';
 import 'adding/shared.dart';
 import 'book_keep.dart';
 import 'book_menu_answers.dart';
+import 'collection_chrome.dart';
 import 'collections/membership.dart';
 import 'components.dart';
 import 'download_controls.dart';
@@ -258,7 +259,10 @@ class _BookActions extends State<BookActions> {
   void membership(bool lists) {
     final session = widget.session, book = widget.book.id;
     final page = Membership(session, book, lists: lists);
-    open((context) => showPage<Null>(context, page));
+    open(
+      (context) =>
+          showPage<Null>(context, CollectionDock.beside(context, page)),
+    );
   }
 
   void openLoans(Lending lending, BookLoans loans) {

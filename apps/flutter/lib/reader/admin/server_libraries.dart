@@ -87,10 +87,13 @@ class _Shelves extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pluginsAway = <String>{};
     final head = [
       _card(context),
       for (final library in libraries)
-        if (library.troubled)
+        if (library.troubled &&
+            (library.health != LibraryHealth.pluginAway ||
+                pluginsAway.add(library.need!.id)))
           LibraryTrouble(page, library, again: again, openPlugins: openPlugins),
     ];
     final shelves = [

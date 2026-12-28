@@ -102,8 +102,11 @@ pub(in crate::api) async fn evict<S: Services>(api: &Arc<Api<S>>, keep: Option<&
                     break;
                 }
                 let _guard = lock(&state.prepare.originals_lock);
-                total -= candidate.bytes;
-                store.write(|tx| let_go::<S>(tx, dirs, &candidate))?;
+                let let_go = || store.write(|tx| let_go::<S>(tx, dirs, &candidate));
+                if let Some(gone) = state.prepare.openings.unless_opening(&candidate.sha256, let_go) {
+                    gone?;
+                    total -= candidate.bytes;
+                }
             }
             Ok(())
         })

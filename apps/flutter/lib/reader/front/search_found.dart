@@ -507,7 +507,7 @@ class _FoundNote extends StatelessWidget {
       ?note['bookTitle'] as String?,
       if (chapter.isNotEmpty) chapter,
     ].join(', ');
-    final marked = quote.isEmpty ? '' : '“$quote”';
+    final marked = quote.isEmpty ? '' : context.words.quoted(quote);
     final title = note['title'] as String? ?? '';
     final lead = own.isNotEmpty || marked.isNotEmpty ? own : title;
     final child = Padding(

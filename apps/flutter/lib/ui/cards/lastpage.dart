@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/quotation.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../typography.dart';
@@ -338,7 +339,7 @@ class ThenNow extends StatelessWidget {
             child: child,
           ),
           child: Text(
-            '“$then”',
+            quotedIn(Localizations.localeOf(context).languageCode, then),
             style: type(
               20,
               book: true,

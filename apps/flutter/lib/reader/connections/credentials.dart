@@ -308,7 +308,9 @@ Future<bool> connectReaderLibrary(
   try {
     final current = await vault.list();
     if (!context.mounted || !current.acceptsKavita) return false;
-    return await openKavitaForm(context, vault, current);
+    final linked = await openKavitaForm(context, vault, current);
+    if (linked) session.sendWaiting();
+    return linked;
   } on Object catch (error) {
     if (context.mounted) toast(context, humanError(error));
     return false;

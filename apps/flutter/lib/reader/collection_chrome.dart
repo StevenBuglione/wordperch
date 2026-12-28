@@ -64,6 +64,24 @@ class CollectionClearance extends StatelessWidget {
   }
 }
 
+class _AboveBar extends StatelessWidget {
+  const _AboveBar(this.page);
+  final Widget page;
+
+  @override
+  Widget build(BuildContext context) {
+    final around = MediaQuery.of(context);
+    return MediaQuery(
+      data: around.copyWith(
+        padding: around.padding.copyWith(
+          bottom: PhoneChrome.clearanceOf(context),
+        ),
+      ),
+      child: page,
+    );
+  }
+}
+
 class CollectionDock extends StatefulWidget {
   static Widget browse(
     BuildContext context,
@@ -77,8 +95,26 @@ class CollectionDock extends StatefulWidget {
         : CollectionDock(dock, seat: seat, child: child);
   }
 
-  const CollectionDock(this.bar, {required this.child, this.seat, super.key});
+  static Widget beside(
+    BuildContext context,
+    Widget child, {
+    WidgetBuilder? bar,
+  }) {
+    final dock = bar ?? CollectionChrome.of(context);
+    return dock == null || !displayOf(context).mobile
+        ? child
+        : CollectionDock(dock, wideOnly: true, child: child);
+  }
+
+  const CollectionDock(
+    this.bar, {
+    required this.child,
+    this.seat,
+    this.wideOnly = false,
+    super.key,
+  });
   final WidgetBuilder bar;
+  final bool wideOnly;
   final HeldSeat? seat;
   final Widget child;
 
@@ -93,7 +129,8 @@ class _CollectionDockState extends State<CollectionDock> {
   @override
   Widget build(BuildContext context) {
     final display = displayOf(context);
-    final child = SaidAfresh(key: _page, child: widget.child);
+    final page = SaidAfresh(key: _page, child: widget.child);
+    final child = widget.wideOnly && display.roomy ? _AboveBar(page) : page;
     if (display.roomy) {
       return CollectionChrome(
         bar,
@@ -105,6 +142,7 @@ class _CollectionDockState extends State<CollectionDock> {
         ),
       );
     }
+    if (widget.wideOnly) return child;
     final visible =
         display.mobile && MediaQuery.viewInsetsOf(context).bottom == 0;
     final safe = MediaQuery.paddingOf(context);

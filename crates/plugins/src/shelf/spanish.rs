@@ -68,7 +68,7 @@ const SAID: &[(&str, &str)] = &[
     ),
     (
         "Live voice conversations, for the server's owner",
-        "Conversaciones de voz en directo, para el propietario del servidor",
+        "Conversaciones de voz en directo, para el administrador del servidor",
     ),
     (
         "It uses your own Antigravity plan. WordPerch charges nothing.",
@@ -80,7 +80,7 @@ const SAID: &[(&str, &str)] = &[
     ),
     (
         "Google's terms let other apps run its own program. They don't mention starting live voice this way, so voice is a trial for the server's owner only.",
-        "Las condiciones de Google permiten que otras apps usen su programa. No mencionan que la voz en directo se inicie así, por lo que la voz es una prueba solo para el propietario del servidor.",
+        "Las condiciones de Google permiten que otras apps usen su programa. No mencionan que la voz en directo se inicie así, por lo que la voz es una prueba solo para el administrador del servidor.",
     ),
     (
         "Read the books on your Stump server",

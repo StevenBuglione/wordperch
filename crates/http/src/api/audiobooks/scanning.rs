@@ -11,6 +11,7 @@ use wordperch_store::{Error, now};
 
 use crate::Services;
 use crate::api::Api;
+use crate::api::catalog::native;
 
 const AT_ONCE: usize = 128;
 const RESTS: u32 = 4;
@@ -80,7 +81,21 @@ impl Rounds {
     }
 }
 
+#[derive(Debug, Default, Clone, Copy)]
+pub(in crate::api) struct Looked {
+    pub(in crate::api) changed: bool,
+    more: bool,
+}
+
 pub(in crate::api) async fn look<S: Services>(api: &Arc<Api<S>>, library: String) -> bool {
+    let found = looked(api, library).await;
+    if found.changed {
+        native::arrived(api).await;
+    }
+    found.more
+}
+
+pub(in crate::api) async fn looked<S: Services>(api: &Arc<Api<S>>, library: String) -> Looked {
     let state = Arc::clone(api);
     let named = library.clone();
     let looked = api
@@ -96,20 +111,21 @@ pub(in crate::api) async fn look<S: Services>(api: &Arc<Api<S>>, library: String
     match looked {
         Ok(Some(report)) => {
             if report.changed {
-                api.folders.clear();
-                api.home.libraries_changed();
                 tracing::info!(
                     library = named,
                     files = report.found,
                     "the audiobooks of a library changed"
                 );
             }
-            report.remaining > 0
+            Looked {
+                changed: report.changed,
+                more: report.remaining > 0,
+            }
         }
-        Ok(None) | Err(Error::Failure(_)) => false,
+        Ok(None) | Err(Error::Failure(_)) => Looked::default(),
         Err(error) => {
             tracing::warn!(library = named, %error, "the audiobooks of a library could not be read");
-            false
+            Looked::default()
         }
     }
 }

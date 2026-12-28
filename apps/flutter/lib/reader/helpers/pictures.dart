@@ -6,6 +6,7 @@ import '../../domain/sent_elsewhere.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../front/seated_cover.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import 'parts.dart';
 
@@ -185,7 +186,7 @@ class _Diary extends StatelessWidget {
             if (quote case final words?)
               Expanded(
                 child: text(
-                  '“$words”',
+                  context.words.quoted(words),
                   PhoneText.second.size,
                   book: true,
                   height: 1.25,
@@ -273,7 +274,7 @@ class _Line extends StatelessWidget {
           ),
           const Spacer(),
           text(
-            '“$words”',
+            context.words.quoted(words),
             (words.length > 26 ? PhoneText.lead : PhoneText.title).size,
             book: true,
             optical: true,
