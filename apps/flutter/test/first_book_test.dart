@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/empty_library.dart';
+import 'package:wordperch_playground/reader/notebook.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 
 import 'support/phone_tour.dart';
@@ -18,21 +20,42 @@ class _Server {
   _Server({this.mayAdd = true});
   final bool mayAdd;
   String state = 'checking';
-  int asked = 0;
+  int asked = 0, looks = 0;
+  Completer<void> news = Completer();
+  String mark = 'boot-0-0';
+
+  void letIn() {
+    state = 'added';
+    mark = 'boot-1-0';
+    news.complete();
+  }
+
+  Future<http.Response?> _now(http.BaseRequest request) async {
+    if (request.url.queryParameters['known'] == mark) await news.future;
+    return _json({
+      'version': 'boot-1--',
+      'devices': <Object>[],
+      'changed': mark,
+    });
+  }
 
   Map<String, Object> get replies => {
     'me': _me,
+    'devices/now': _now,
     'me/added-books': _books,
     'me/added-books/a1': () => _json(_item()),
   };
 
-  http.Response _me() => _json({
-    'id': 'noor',
-    'name': 'Noor',
-    'role': 'reader',
-    'libraryAvailable': state == 'added',
-    'wordPerchAccount': true,
-  });
+  http.Response _me() {
+    looks++;
+    return _json({
+      'id': 'noor',
+      'name': 'Noor',
+      'role': 'reader',
+      'libraryAvailable': state == 'added',
+      'wordPerchAccount': true,
+    });
+  }
 
   Map<String, Object?> _item() => {
     'id': 'a1',
@@ -70,8 +93,64 @@ class _Server {
   }
 }
 
+Future<void> _seconds(WidgetTester tester, int count) async {
+  for (var second = 0; second < count; second++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+  }
+}
+
 void main() {
   setUpAll(PhoneTour.loadFonts);
+
+  testWidgets('a library someone else adds opens by itself', (tester) async {
+    final server = _Server(mayAdd: false);
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 874),
+      state: 'independent',
+      replies: server.replies,
+      (tour) async {
+        await _seconds(tester, 3);
+        expect(find.byType(EmptyLibrary), findsOneWidget);
+        final looks = server.looks;
+        await _seconds(tester, 10);
+        expect(server.looks, looks, reason: 'it waits without asking again');
+        server.letIn();
+        await _seconds(tester, 2);
+        await tour.settle();
+        expect(find.byType(EmptyLibrary), findsNothing);
+        expect(find.byType(DiscoveryView), findsOneWidget);
+      },
+    );
+  });
+
+  testWidgets('a page opened from there stays until it is closed', (
+    tester,
+  ) async {
+    final server = _Server(mayAdd: false);
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 874),
+      state: 'independent',
+      replies: server.replies,
+      (tour) async {
+        await _seconds(tester, 3);
+        await tester.tap(find.text('Open Notebook'));
+        await tour.settle();
+        server.letIn();
+        await _seconds(tester, 5);
+        expect(find.byType(NotebookPage), findsOneWidget);
+        expect(find.byType(DiscoveryView), findsNothing);
+        await tester.tap(find.bySemanticsLabel('Back').first);
+        await _seconds(tester, 3);
+        await tour.settle();
+        expect(find.byType(DiscoveryView), findsOneWidget);
+      },
+    );
+  });
 
   testWidgets('a first book opens the library by itself', (tester) async {
     final server = _Server();
@@ -88,12 +167,7 @@ void main() {
           findsOneWidget,
         );
         server.state = 'added';
-        for (var second = 0; second < 6; second++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 40)),
-          );
-          await tester.pump(const Duration(seconds: 1));
-        }
+        await _seconds(tester, 6);
         expect(server.asked, greaterThan(1));
         await tour.settle();
         expect(find.byType(EmptyLibrary), findsNothing);
@@ -112,6 +186,8 @@ void main() {
       (tour) async {
         expect(server.asked, greaterThan(0));
         expect(find.byType(EmptyLibrary), findsOneWidget);
+        server.news.complete();
+        await _seconds(tester, 1);
         expect(find.text('Add books'), findsNothing);
       },
     );

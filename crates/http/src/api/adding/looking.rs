@@ -246,6 +246,7 @@ async fn tell<S: Services>(api: &Arc<Api<S>>, sources: &[Source], book: Listed) 
             catalog::native::list(api, reader).await?;
         }
         api.home.catalog_changed();
+        api.it_changed_by_itself(book.reader.as_deref(), book.audience);
     }
     api.adding.looking.advice.nudge();
     Ok(())

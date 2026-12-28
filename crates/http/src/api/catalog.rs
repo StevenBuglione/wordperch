@@ -1,11 +1,13 @@
 mod arriving;
 mod components;
+mod listings;
 pub(super) mod native;
 mod reached;
 mod refresh;
 mod sources;
 pub(super) use arriving::{FirstSync, Reach, Silent, arriving, out_of_reach, unanswered};
 pub(super) use components::{connection, endpoint, plugin_of, present};
+pub(super) use listings::{Listings, fingerprint};
 pub(super) use reached::Reached;
 use refresh::refresh;
 #[cfg(test)]

@@ -350,3 +350,17 @@ async fn a_join_tells_nothing_to_someone_who_does_not_see_the_other_library() {
         assert_eq!(home.undoes(&joined.body["done"][0]).await.status, 200);
     }
 }
+
+#[tokio::test]
+async fn joining_and_undoing_are_told_to_everybody() {
+    let (home, _kavita) = Home::with_some_twice().await;
+    let lantern = about(&home.tidy().await, "series")[0].clone();
+    let before = home.mark("bea");
+    let joined = home.joins(json!([{ "id": lantern["id"] }])).await;
+    assert_eq!(joined.status, 200, "{}", joined.body);
+    let one = home.mark("bea");
+    assert_ne!(one, before);
+    let undone = home.undoes(&joined.body["done"][0]).await;
+    assert_eq!(undone.status, 200, "{}", undone.body);
+    assert_ne!(home.mark("bea"), one);
+}

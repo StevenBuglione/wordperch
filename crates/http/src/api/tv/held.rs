@@ -6,6 +6,7 @@ use axum::response::Response;
 use rusqlite::Connection;
 use tokio::time::Instant;
 use wordperch_accounts_api::display::{Display as _, Lent};
+use wordperch_accounts_api::reader::Grant;
 use wordperch_contract::types::{
     DisplayPhone, DisplayStateInput, DisplayWaiting, RemoteCommand, RemoteFilm, RemoteHandoff, RemoteScreen,
     RemoteScreens, RemoteTrack,
@@ -14,13 +15,14 @@ use wordperch_reading_api::remote::{Now, Remote as _, Report, Request};
 use wordperch_store::Error;
 
 use super::super::Api;
-use super::super::account::{Call, Stop, act, no_content, ok, token, trusted, untrusted};
+use super::super::account::{Call, Stop, act, no_content, ok, personal, token, trusted, untrusted};
 use super::super::catalog::reader;
 use super::super::diagnostics::Waited;
 use super::super::support::query;
 use super::live::{Line, Live};
 use super::{book_known, invalid};
 use crate::Services;
+use crate::api::access::Token;
 use crate::api::book::in_edition;
 
 const TV_WAITS: u64 = 15;
@@ -334,6 +336,25 @@ fn screen(now: Now, state: Option<Arc<DisplayStateInput>>, (asks, ask_first, ai,
     }
 }
 
+async fn around<S: Services>(api: &Arc<Api<S>>, parts: &Parts, token: Option<Token>) -> Result<Screens, Stop> {
+    let look = || {
+        let server = Arc::clone(api);
+        move |db: &Connection, grant: &Grant, now: i64| {
+            if grant.key {
+                return Err(Error::Failure("sign_in_required"));
+            }
+            let seen = server.live.reader(&grant.id).version();
+            screens::<S>(db, &grant.id, seen, now)
+        }
+    };
+    match act(api, token, false, false, look()).await {
+        Err(Stop::Fail(Error::Failure("no_library" | "upstream_key_rejected"))) => {
+            personal(api, parts, false, false, look()).await
+        }
+        found => found,
+    }
+}
+
 pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
     let Wait { after, known, until } = wait(parts, PHONE_WAITS)?;
@@ -343,15 +364,7 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
     let phone = query(&parts.uri, "input").as_deref() == Some("1");
     let mut here = None;
     loop {
-        let server = Arc::clone(api);
-        let found = act(api, token.clone(), false, false, move |db, grant, now| {
-            if grant.key {
-                return Err(Error::Failure("sign_in_required"));
-            }
-            let seen = server.live.reader(&grant.id).version();
-            screens::<S>(db, &grant.id, seen, now)
-        })
-        .await?;
+        let found = around(api, parts, token.clone()).await?;
         let lives: String = found.all.iter().map(|tv| if tv.live { '1' } else { '0' }).collect();
         let asked = found
             .all

@@ -175,13 +175,20 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
         .await
         .map_err(|_| Stop::Unexpected)?;
     let synced = sync_now(api, syncing, &libraries, limit).await;
+    let synced = synced.map(|listed| {
+        let anew = api.listings.moved_on(&run.subject, listed.fingerprint);
+        anew.unwrap_or(listed.stale || !browsed)
+    });
     if browsed && synced.is_ok() {
         super::home::catalog_refreshed(api).await;
     } else {
         api.home.catalog_changed();
     }
     match synced {
-        Ok(()) => {
+        Ok(anew) => {
+            if anew {
+                let _nobody_waits = api.live.changed(&principal, Change::Shelf);
+            }
             api.silent.answered(connection);
             let view = super::cover_checks::view_of(connection, &principal, &libraries, limit);
             super::adding::fit_again(api, &principal, view.clone()).await;
@@ -398,12 +405,17 @@ impl<K> Clone for Syncing<'_, K> {
 
 impl<K> Copy for Syncing<'_, K> {}
 
+struct Synced {
+    fingerprint: u64,
+    stale: bool,
+}
+
 async fn sync_now<S: Services, K: Client>(
     api: &Arc<Api<S>>,
     syncing: Syncing<'_, K>,
     libraries: &[String],
     limit: Option<AgeLimit>,
-) -> Result<(), SyncStop> {
+) -> Result<Synced, SyncStop> {
     let Syncing {
         kavita,
         connection,
@@ -472,7 +484,10 @@ async fn sync_now<S: Services, K: Client>(
     })
     .await?;
     tracing::info!(series = listed.len(), again = stale.len(), "Catalog sync finished");
-    Ok(())
+    Ok(Synced {
+        fingerprint: super::catalog::fingerprint(&listed),
+        stale: !stale.is_empty(),
+    })
 }
 
 async fn read_again<S: Services, K: Client>(

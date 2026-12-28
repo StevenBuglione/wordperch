@@ -9,6 +9,7 @@ import '../domain/menu_rise.dart';
 import '../domain/submenu_step.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'closes_over_hints.dart';
 import 'glass_hold.dart';
 import 'glass_ink.dart';
 import 'glass_layer.dart' show GlassBend;
@@ -23,7 +24,8 @@ import 'motion.dart';
 import 'spoken_barrier.dart';
 import 'tokens.dart';
 
-class MenuRoute<T> extends RawDialogRoute<T> with SpokenBarrier<T> {
+class MenuRoute<T> extends RawDialogRoute<T>
+    with SpokenBarrier<T>, ClosesOverHints<T> {
   MenuRoute({
     required super.pageBuilder,
     required super.barrierLabel,

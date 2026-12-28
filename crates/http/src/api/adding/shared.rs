@@ -15,6 +15,7 @@ use wordperch_store::{Error, Result};
 use super::super::Api;
 use super::super::access;
 use super::super::account::{Private, Stop, finish, no_content, ok, trusted, untrusted};
+use super::super::changes::Change;
 use super::{fitting, gone};
 use crate::Services;
 
@@ -109,5 +110,6 @@ async fn remove<S: Services>(
         })
         .await?;
     gone(api, admin.or(by).as_deref().unwrap_or_default()).await;
+    api.live.changed_for_all_but(None, Change::Shelf);
     Ok(no_content())
 }

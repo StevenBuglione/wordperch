@@ -27,6 +27,7 @@ use wordperch_store::{Error, now};
 
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
 use super::account_changes::{self, Change};
+use super::changes::Change as Shown;
 use super::support::{error, failure_after_private};
 use super::{Api, access};
 use crate::Ports;
@@ -269,6 +270,7 @@ async fn change_permissions<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id:
         })
     })
     .await?;
+    let _nobody_waits = api.live.changed(&id, Shown::Shelf);
     page(api, id).await
 }
 
@@ -292,6 +294,7 @@ async fn group_permissions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: St
         })
     })
     .await?;
+    let _nobody_waits = api.live.changed(&id, Shown::Shelf);
     page(api, id).await
 }
 

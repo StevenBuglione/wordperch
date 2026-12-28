@@ -19,6 +19,7 @@ use wordperch_store::Error;
 use super::Api;
 use super::access::{self, Admitted};
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here, untrusted};
+use super::changes::Change;
 use super::support::{error, library_failure, private};
 use crate::Services;
 
@@ -147,6 +148,7 @@ async fn administrator(kavita: &impl Client, key: &str) -> Result<(String, Strin
 
 fn rebuild<S: Services>(api: &Api<S>) {
     api.home.libraries_changed();
+    api.live.changed_for_all_but(None, Change::Shelf);
 }
 
 async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {

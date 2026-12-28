@@ -1,6 +1,7 @@
 use super::{
     Api, Arc, Call, Deserialize, Error, Method, Parts, Response, Services, StatusCode, Stop, ok, sent_from_here,
 };
+use crate::api::changes::Change;
 use crate::api::support::{error, language, query};
 use serde::Serialize;
 use wordperch_folders_api::{Correction, Folders as _, UPLOAD_LIMIT};
@@ -132,6 +133,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, actio
             .await?;
             api.folders.clear();
             api.home.libraries_changed();
+            api.live.changed_for_all_but(None, Change::Shelf);
             Ok(ok(&Done { ok: true }))
         }
     }
