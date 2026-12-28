@@ -22,11 +22,21 @@ fn blocked(db: &Connection, a: &str, b: &str) -> rusqlite::Result<bool> {
     )
 }
 
+fn oldest_first(db: &Connection, a: &str, b: &str) -> rusqlite::Result<Vec<String>> {
+    db.prepare_cached("SELECT id FROM library_series WHERE id IN (?,?) ORDER BY rowid")?
+        .query_map(params![a, b], |r| r.get(0))?
+        .collect()
+}
+
+pub(super) fn refused(db: &Connection, a: &str, b: &str) -> rusqlite::Result<bool> {
+    match oldest_first(db, a, b)?.as_slice() {
+        [first, later] => blocked(db, later, first),
+        _ => Ok(true),
+    }
+}
+
 pub(super) fn confirm(db: &Connection, a: &str, b: &str, now: i64) -> Result<()> {
-    let works = db
-        .prepare_cached("SELECT id FROM library_series WHERE id IN (?,?) ORDER BY rowid")?
-        .query_map(params![a, b], |r| r.get::<_, String>(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let works = oldest_first(db, a, b)?;
     let [first, later] = works.as_slice() else {
         return Err(Error::Failure("book_not_found"));
     };

@@ -36,6 +36,7 @@ use wordperch_store::{Error, now};
 
 use super::access::{self, Admitted};
 use super::account::{Call, Private, Stop, finish, no_content, ok, personal, token, trusted, untrusted};
+use super::changes::{self, Change};
 use super::support::{error, language, query};
 use super::{Api, catalog};
 use crate::Services;
@@ -135,6 +136,26 @@ impl<S: Services> Api<S> {
     fn added_changed(&self) {
         self.folders.clear();
         self.home.libraries_changed();
+    }
+
+    pub(super) fn corrected(&self) {
+        self.home.catalog_changed();
+        self.live.changed_for_all_but(None, Change::Shelf);
+    }
+
+    pub(super) fn tell_the_others(&self, reader: &str, audience: Audience) {
+        changes::by(reader);
+        if audience == Audience::Everyone {
+            self.live.changed_for_all_but(Some(reader), Change::Shelf);
+        }
+    }
+
+    fn it_changed_by_itself(&self, owner: Option<&str>, audience: Audience) {
+        match (audience, owner) {
+            (Audience::Everyone, _) => self.live.shelves_change_by_themselves(),
+            (Audience::Private, Some(owner)) => self.live.shelf_changes_by_itself(owner),
+            (Audience::Private, None) => {}
+        }
     }
 }
 
@@ -281,7 +302,7 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> R
     let who = access::of(&call.parts)?.clone();
     let wanted = audience(input.audience);
     let (places, item, language) = (api.places(), id.clone(), language(&call.parts));
-    personal(api, &call.parts, false, true, move |db, grant, now| {
+    let (reader, moved) = personal(api, &call.parts, false, true, move |db, grant, now| {
         if !may_share::<S>(db, &who)? {
             return Err(Error::Failure("sharing_denied"));
         }
@@ -292,6 +313,7 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> R
         };
         let known = S::Adding::item(db, at, &item)?;
         let moved = known.entry.filter(|_| known.audience != wanted);
+        let changes = moved.is_some();
         if let Some(entry) = &moved {
             fitting::lift::<S>(db, entry, wanted, Lifted::Shown, now)?;
         }
@@ -302,10 +324,14 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> R
         }
         S::Adding::show_to(db, at, &item, wanted, &|db, audience| {
             library::<S>(db, &grant.id, audience, now, language)
-        })
+        })?;
+        Ok((grant.id.clone(), changes))
     })
     .await?;
     api.added_changed();
+    if moved {
+        api.live.changed_for_all_but(Some(&reader), Change::Shelf);
+    }
     let shown = shown::one(api, &call.parts, id).await?;
     if let (Audience::Private, Some(book)) = (wanted, &shown.book) {
         let (assets, book) = (api.config.assets.clone(), book.id.clone());
@@ -320,26 +346,32 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> R
 
 async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     let places = api.places();
-    let reader = personal(api, parts, false, true, move |db, grant, now| {
+    let (reader, shared) = personal(api, parts, false, true, move |db, grant, now| {
         let at = At {
             places: &places,
             reader: &grant.id,
             now,
         };
+        let mut shared = false;
         if let Added {
             state: State::Added,
             entry: Some(entry),
+            audience,
             ..
         } = S::Adding::item(db, at, &id)?
         {
+            shared = audience == Audience::Everyone;
             fitting::leave::<S>(db, &entry, now)?;
             S::LibraryOwnCovers::removed(db, &entry)?;
         }
         S::Adding::remove(db, at, &id)?;
-        Ok(grant.id.clone())
+        Ok((grant.id.clone(), shared))
     })
     .await?;
     gone(api, &reader).await;
+    if shared {
+        api.live.changed_for_all_but(Some(&reader), Change::Shelf);
+    }
     Ok(no_content())
 }
 

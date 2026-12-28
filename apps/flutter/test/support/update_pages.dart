@@ -123,6 +123,7 @@ PhonePage _page(
   },
   state: state,
   replies: {_path: ?reply},
+  admin: true,
 );
 
 final updatePages = [

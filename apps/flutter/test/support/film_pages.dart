@@ -63,11 +63,15 @@ const Map<String, Object> _linked = {
   },
 };
 
-PhonePage _page(String name, [List<String> then = const []]) =>
-    PhonePage(name, (tour) async {
-      await tour.visit(['book', 'test']);
-      await tour.steps(['Details', 'Film or series', ...then]);
-    }, replies: _linked);
+PhonePage _page(String name, [List<String> then = const []]) => PhonePage(
+  name,
+  (tour) async {
+    await tour.visit(['book', 'test']);
+    await tour.steps(['Details', 'Film or series', ...then]);
+  },
+  replies: _linked,
+  admin: true,
+);
 
 PhonePage _watch(
   String name, {
@@ -109,5 +113,6 @@ final filmPages = [
     'Films and trailers on the server',
     (tour) => tour.visit(['admin', 'video']),
     replies: _linked,
+    admin: true,
   ),
 ];

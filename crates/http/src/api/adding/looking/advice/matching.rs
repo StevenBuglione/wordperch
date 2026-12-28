@@ -107,16 +107,17 @@ impl Matching {
         let Some(chosen) = pick(answer, &self.question.candidates).cloned() else {
             return Ok(());
         };
-        let reader = listed.reader.clone();
+        let (reader, audience) = (listed.reader.clone(), listed.audience);
         let renamed = api
             .db(move |store| store.write(|tx| placed::<S>(tx, &listed, &self.asked, &chosen, now())))
             .await?;
         let Some(renamed) = renamed else { return Ok(()) };
-        if let Some(reader) = reader.filter(|_| renamed) {
-            catalog::native::list(api, &reader).await?;
+        if let Some(reader) = reader.as_ref().filter(|_| renamed) {
+            catalog::native::list(api, reader).await?;
         }
         api.added_changed();
         api.home.catalog_changed();
+        api.it_changed_by_itself(reader.as_deref(), audience);
         Ok(())
     }
 }

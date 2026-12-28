@@ -4,7 +4,7 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use rusqlite::Connection;
 use wordperch_contract::types as t;
-use wordperch_folders_api::adding::{Adding as _, Listed};
+use wordperch_folders_api::adding::{Adding as _, Audience, Listed};
 use wordperch_sources_api::Sources as _;
 use wordperch_sources_api::books::{Books as _, Choice, Offer};
 use wordperch_sources_api::records::{BookQuery, BookRecord, Identifier, Question};
@@ -57,28 +57,29 @@ pub(in crate::api::adding) async fn answered<S: Services>(
     let done = change(api, parts, id, move |db, listed, now| {
         let book = named(&listed.entry);
         match S::SourceBooks::choose(db, book, &offer, candidate.as_deref(), now)? {
-            Choice::NoSuchOffer => Ok(false),
+            Choice::NoSuchOffer => Ok(None),
             Choice::NotOffered => Err(INVALID),
             Choice::Done => {
                 let introductions = super::introductions(&asking);
                 settle::<S>(db, listed, &introductions, now)?;
-                Ok(true)
+                Ok(Some(listed.audience))
             }
         }
     })
     .await?;
-    if done {
-        refresh(api, parts).await?;
+    if let Some(audience) = done {
+        refresh(api, parts, audience).await?;
     }
-    Ok(done)
+    Ok(done.is_some())
 }
 
-async fn refresh<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Changed<()> {
+async fn refresh<S: Services>(api: &Arc<Api<S>>, parts: &Parts, audience: Audience) -> Changed<()> {
     api.added_changed();
     api.adding.looking.nudge();
     let reader = personal(api, parts, false, false, |_, grant, _| Ok(grant.id.clone())).await?;
     catalog::native::list(api, &reader).await?;
     api.home.catalog_changed();
+    api.tell_the_others(&reader, audience);
     Ok(())
 }
 
@@ -104,7 +105,7 @@ pub(in crate::api::adding) async fn leave<S: Services>(
     parts: &Parts,
     id: String,
 ) -> Changed<Response> {
-    change(api, parts, &id, |db, listed, now| {
+    let audience = change(api, parts, &id, |db, listed, now| {
         for field in details::EDITABLE {
             S::Adding::take_back(db, &listed.entry, field, now)?;
         }
@@ -117,10 +118,11 @@ pub(in crate::api::adding) async fn leave<S: Services>(
             listed.audience,
             wordperch_library_api::fitting::Lifted::Edited(None),
             now,
-        )
+        )?;
+        Ok(listed.audience)
     })
     .await?;
-    refresh(api, parts).await?;
+    refresh(api, parts, audience).await?;
     Ok(ok(&shown::one(api, parts, id).await?))
 }
 

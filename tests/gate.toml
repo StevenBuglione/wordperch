@@ -296,6 +296,10 @@ why = "reads the archived Playground, which no build ships"
 files = ["apps/flutter/tool/playground_semantics_test.dart"]
 
 [[by_hand]]
+why = "before each release: opens a page anew for each of its buttons, about 700 times, which takes minutes and rarely tells anything new"
+files = ["apps/flutter/tool/admin_buttons_test.dart"]
+
+[[by_hand]]
 why = "checks the WordPerch Preview install, which holds a real library, from tools/release/preview"
 files = ["tests/integration/preview_checks.py"]
 

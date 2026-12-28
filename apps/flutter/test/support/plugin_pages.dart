@@ -112,10 +112,15 @@ PhonePage _page(
   String section, [
   List<String> steps = const [],
   Map<String, Object> replies = const {},
-]) => PhonePage(name, (tour) async {
-  await tour.visit(['admin', section]);
-  await tour.steps(steps);
-}, replies: replies);
+]) => PhonePage(
+  name,
+  (tour) async {
+    await tour.visit(['admin', section]);
+    await tour.steps(steps);
+  },
+  replies: replies,
+  admin: true,
+);
 
 Map<String, Object> _market(Object items) => {'GET admin/marketplace': items};
 
@@ -127,7 +132,7 @@ PhonePage _off(String name, String section, [List<String> steps = const []]) =>
       await tour.settle();
       await tour.visit(['admin', section]);
       await tour.steps(steps);
-    });
+    }, admin: true);
 
 final pluginPages = [
   _page('The Kavita plugin', 'plugins', ['Kavita']),

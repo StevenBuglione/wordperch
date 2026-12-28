@@ -360,7 +360,7 @@ pub(super) async fn answer<S: Services>(
     }
     let who = access::of(&call.parts)?.clone();
     let (places, item) = (api.places(), id.clone());
-    personal(api, &call.parts, false, true, move |db, grant, now| {
+    let (reader, audience) = personal(api, &call.parts, false, true, move |db, grant, now| {
         let own = own::<S>(db, at(&places, &grant.id, now), &who, &item)?;
         if !own.editable {
             return Err(Error::Failure("permission_denied"));
@@ -386,10 +386,12 @@ pub(super) async fn answer<S: Services>(
         if let Some(view) = &view {
             credit::<S>(db, view, &listed, &said.book.authors, &placement)?;
         }
-        write_authors::<S>(db, &own.entry, &said.book.authors, &placement, now)
+        write_authors::<S>(db, &own.entry, &said.book.authors, &placement, now)?;
+        Ok((grant.id.clone(), own.audience))
     })
     .await?;
     api.added_changed();
+    api.tell_the_others(&reader, audience);
     Ok(ok(&shown::one(api, &call.parts, id).await?))
 }
 
@@ -400,16 +402,18 @@ pub(super) async fn undo<S: Services>(
 ) -> std::result::Result<Response, Stop> {
     let who = access::of(parts)?.clone();
     let (places, item) = (api.places(), id.clone());
-    personal(api, parts, false, true, move |db, grant, now| {
+    let (reader, audience) = personal(api, parts, false, true, move |db, grant, now| {
         let own = own::<S>(db, at(&places, &grant.id, now), &who, &item)?;
         if !own.editable {
             return Err(Error::Failure("permission_denied"));
         }
         let listed = listed::<S>(db, &own.entry, own.audience, now)?.ok_or(Error::Failure("nothing_to_undo"))?;
         S::LibraryPlacing::undo(db, listed.copy())?;
-        S::Adding::fitted(db, &own.entry, &[], now)
+        S::Adding::fitted(db, &own.entry, &[], now)?;
+        Ok((grant.id.clone(), own.audience))
     })
     .await?;
     api.added_changed();
+    api.tell_the_others(&reader, audience);
     Ok(ok(&shown::one(api, parts, id).await?))
 }

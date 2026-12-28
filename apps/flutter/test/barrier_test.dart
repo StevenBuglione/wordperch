@@ -136,6 +136,20 @@ void main() {
       state(null);
       expect(await reach.barrier(server), isNull);
     });
+    testWidgets('a device that never answers is not waited for', (
+      tester,
+    ) async {
+      messenger.setMockMethodCallHandler(
+        DeviceReach.channel,
+        (call) => Completer<Object?>().future,
+      );
+      var ended = false;
+      final asked = const DeviceReach().barrier(server);
+      unawaited(asked.whenComplete(() => ended = true));
+      await tester.pump(DeviceReach.patience);
+      expect(ended, isTrue);
+      expect(await asked, isNull);
+    });
     test('a tunnel address from the TV counts as connected', () async {
       state({
         ...working,

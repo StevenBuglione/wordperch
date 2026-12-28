@@ -80,13 +80,17 @@ void forget(Bucket bucket, List<String> keys) {
 
 void forgetSearches(Bucket bucket) => forget(bucket, searchKeys);
 
+const _ownerPatience = Duration(seconds: 5);
+
 Future<void> rememberOwner(QueueStore store, String? owner) async {
   try {
-    await store.access([...searchKeys, 'notes.lastReader'], (bucket) {
-      if (owner == null || bucket['notes.lastReader'] != owner) {
-        forgetSearches(bucket);
-      }
-      bucket['notes.lastReader'] = owner;
-    });
+    await store
+        .access([...searchKeys, 'notes.lastReader'], (bucket) {
+          if (owner == null || bucket['notes.lastReader'] != owner) {
+            forgetSearches(bucket);
+          }
+          bucket['notes.lastReader'] = owner;
+        })
+        .timeout(_ownerPatience);
   } on Object catch (_) {}
 }

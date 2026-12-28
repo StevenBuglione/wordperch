@@ -73,14 +73,14 @@ pub(super) async fn serve<S: Services>(
             if !undone {
                 return Err(Stop::Fail(NOT_FOUND));
             }
-            api.home.catalog_changed();
+            api.corrected();
             Vec::new()
         }
     };
     if !wanted.is_empty() {
         api.db(move |store| store.write(|tx| decide::<S>(tx, &wanted, now())))
             .await?;
-        api.home.catalog_changed();
+        api.corrected();
     }
     Ok(ok(&api.db(|store| store.read(shown::<S>)).await?))
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/data/recent_searches.dart';
@@ -48,6 +50,15 @@ void main() {
     expect(store.data['search.recent'], isNull);
   });
 
+  testWidgets('a store that never answers holds nobody up', (tester) async {
+    var ended = false;
+    unawaited(
+      rememberOwner(_SilentStore(), null).whenComplete(() => ended = true),
+    );
+    await tester.pump(const Duration(seconds: 5));
+    expect(ended, isTrue);
+  });
+
   test('signing out removes them from the device', () async {
     final store = MemoryStore();
     await rememberOwner(store, ada);
@@ -57,4 +68,10 @@ void main() {
     await rememberOwner(store, ada);
     expect(await seenBy(store, ada), isEmpty);
   });
+}
+
+class _SilentStore extends MemoryStore {
+  @override
+  Future<void> access(List<String> keys, Mutation change) =>
+      Completer<void>().future;
 }

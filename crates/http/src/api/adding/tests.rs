@@ -14,6 +14,7 @@ mod copies;
 mod covers;
 mod details;
 mod drawn;
+mod elsewhere;
 mod fitting;
 mod helped;
 mod keeping;

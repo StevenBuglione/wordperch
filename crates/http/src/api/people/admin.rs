@@ -16,6 +16,7 @@ use wordperch_store::{Error, now};
 
 use super::super::Api;
 use super::super::account::{Call, Stop, ok, sent_from_here};
+use super::super::changes::Change as Told;
 use super::super::support::error;
 use super::{Known, known, source};
 use crate::Services;
@@ -104,6 +105,9 @@ pub(in crate::api) async fn serve<S: Services>(
             })
             .await?;
         }
+    }
+    if change != Change::Look {
+        api.live.changed_for_all_but(None, Told::Shelf);
     }
     Ok(ok(&api
         .db(move |store| store.read(|db| shown::<S>(db, &connection, id)))

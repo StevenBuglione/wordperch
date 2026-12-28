@@ -7,6 +7,7 @@ use axum::response::Response;
 use rusqlite::Connection;
 use wordperch_content::picture::{LARGEST_FILE, portrait};
 use wordperch_contract::types::{BookFoundCover, BookFoundCoverKind, BookOwnCover};
+use wordperch_folders_api::adding::Audience;
 use wordperch_kavita_api::cover::Cover;
 use wordperch_library_api::own_covers::{OwnCovers as _, Picture, Seen, Target};
 use wordperch_library_api::showcase::Covers as _;
@@ -23,6 +24,10 @@ use super::support::error;
 use crate::Services;
 
 const DRAWN: &str = "image/jpeg";
+
+pub(super) const fn audience(private: bool) -> Audience {
+    if private { Audience::Private } else { Audience::Everyone }
+}
 
 fn may<S: Services>(who: Option<&Admitted>, target: &Target, lent: bool) -> bool {
     !lent && who.is_some_and(|who| target.private || who.may::<S>(Permission::EditDetails))
@@ -140,7 +145,7 @@ async fn change<S: Services>(
 ) -> Result<Response, Stop> {
     let who = access::of(parts)?.clone();
     let (assets, state) = (api.config.assets.clone(), Arc::clone(api));
-    let told = personal(api, parts, false, true, move |db, grant, _| {
+    let (told, reader, private) = personal(api, parts, false, true, move |db, grant, _| {
         let seen = Seen {
             principal: &grant.id,
             book: &book,
@@ -166,10 +171,12 @@ async fn change<S: Services>(
         S::LibraryShowcase::forget(&assets, &book)
             .and_then(|()| state.prepare.sized.forget(&work))
             .map_err(|_| Error::Internal("the cover before could not be taken away"))?;
-        told::<S>(db, seen, Some(&who), &place)
+        let told = told::<S>(db, seen, Some(&who), &place)?;
+        Ok((told, grant.id.clone(), target.private))
     })
     .await?;
     api.home.catalog_changed();
+    api.tell_the_others(&reader, audience(private));
     Ok(ok(&told))
 }
 
