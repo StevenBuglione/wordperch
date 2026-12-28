@@ -3,6 +3,7 @@ import pathlib
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+import fcntl
 import os
 import subprocess
 import tempfile
@@ -83,25 +84,49 @@ class Prune(TestCase):
         self.prune("--now", RUST_BUILD_MAX_GB=str(9 / 1024))
         self.assertEqual({"older", "newer"}, self.left())
 
-    def test_past_the_limit_folders_used_in_the_last_hour_stay(self):
-        self.folder("old", hours=1.2, megabytes=2)
-        self.folder("recent", hours=0.8, megabytes=2)
-        self.prune("--now", RUST_BUILD_MAX_GB="0.0001")
-        self.assertEqual({"recent"}, self.left())
+    def test_many_folders_of_the_same_hour_stay_within_the_limit(self):
+        for minutes in range(1, 9):
+            self.folder(f"minute-{minutes}", hours=minutes / 60, megabytes=2)
+        self.prune("--now", RUST_BUILD_MAX_GB=str(7 / 1024))
+        self.assertEqual({"minute-1", "minute-2", "minute-3"}, self.left())
+
+    def test_everything_beside_the_folders_counts_and_stays(self):
+        store = self.root / "forge/store"
+        store.mkdir(parents=True)
+        (store / "library").write_bytes(os.urandom(5 * MEGABYTE))
+        shares = self.folder("shares", hours=3)
+        os.link(store / "library", shares / "library")
+        os.utime(shares, (time.time() - 3 * HOUR,) * 2)
+        for name, hours in {"older": 2, "newer": 1}.items():
+            self.folder(name, hours=hours, megabytes=4)
+        self.prune("--now", RUST_BUILD_MAX_GB=str(15 / 1024))
+        self.assertEqual({"shares", "older", "newer"}, self.left())
+        self.prune("--now", RUST_BUILD_MAX_GB=str(10 / 1024))
+        self.assertEqual({"newer"}, self.left())
+        self.assertEqual(5 * MEGABYTE, (store / "library").stat().st_size)
+
+    def test_a_build_at_work_counts_for_what_it_will_grow_to(self):
+        for name, hours in {"older": 2, "newer": 1}.items():
+            self.folder(name, hours=hours, megabytes=4)
+        self.prune("--now", RUST_BUILD_MAX_GB=str(15 + 6 / 1024))
+        self.assertEqual({"older", "newer"}, self.left())
+        self.hold(self.folder("held", hours=90))
+        self.prune("--now", RUST_BUILD_MAX_GB=str(15 + 6 / 1024))
+        self.assertEqual({"held", "newer"}, self.left())
 
     def test_past_the_limit_the_main_gates_folder_goes_last(self):
         gate = self.home / "main-gate"
         gate.mkdir()
-        for name, hours, owner in (("gate-main", 11, gate), ("gate-task", 9, None), ("recent", 0.8, None), ("task", 3, None)):
+        for name, hours, owner in (("gate-main", 11, gate), ("gate-task", 9, None), ("newest", 0.8, None), ("task", 3, None)):
             self.folder(name, hours=hours, owner=owner, megabytes=4)
         self.prune("--now", RUST_BUILD_MAX_GB=str(13 / 1024))
-        self.assertEqual({"gate-main", "recent", "task"}, self.left())
+        self.assertEqual({"gate-main", "newest", "task"}, self.left())
         self.prune("--now", RUST_BUILD_MAX_GB="0.0001")
-        self.assertEqual({"gate-main", "recent"}, self.left())
+        self.assertEqual({"gate-main"}, self.left())
         for path in (self.root / "build/gate-main/.worktree", self.root / "build/gate-main"):
             os.utime(path, (time.time() - 13 * HOUR,) * 2)
         self.prune("--now", RUST_BUILD_MAX_GB="0.0001")
-        self.assertEqual({"recent"}, self.left())
+        self.assertEqual(set(), self.left())
 
     def test_a_folder_a_build_holds_stays_until_the_build_ends(self):
         folder = self.folder("held", hours=90)
@@ -115,14 +140,23 @@ class Prune(TestCase):
         self.assertEqual(set(), self.left())
         self.assertEqual([], list(self.root.glob(".trash-*")))
 
-    def test_it_runs_at_most_once_an_hour_by_itself(self):
+    def test_by_itself_it_looks_at_most_every_five_minutes(self):
         self.folder("first", hours=90)
         self.prune()
         self.assertEqual(set(), self.left())
         self.folder("second", hours=90)
         self.prune()
         self.assertEqual({"second"}, self.left())
-        os.utime(self.root / ".pruned", (0, 0))
+        os.utime(self.root / ".pruned-folders", (time.time() - 301,) * 2)
+        self.prune()
+        self.assertEqual(set(), self.left())
+
+    def test_two_never_work_at_once(self):
+        self.folder("idle", hours=90)
+        with open(self.root / ".pruning", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.prune()
+            self.assertEqual({"idle"}, self.left())
         self.prune()
         self.assertEqual(set(), self.left())
 
