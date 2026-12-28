@@ -32,7 +32,7 @@ FactCell? readingTimeFact(BuildContext context, List<CatalogBook> books) {
         ? null
         : left == 0
         ? words.libraryAllRead
-        : words.libraryTimeLeft(spelledTime(words, left, rounded: true)),
+        : timeLeft(words, spelledTime(words, left, rounded: true)),
   );
 }
 

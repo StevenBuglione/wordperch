@@ -29,14 +29,11 @@ class ChatComposer extends StatefulWidget {
     required this.models,
     required this.send,
     this.pick,
-    this.modelInHeader = false,
-    this.phoneAsk = false,
     super.key,
   });
   final AskController controller;
   final VoidCallback models, send;
   final VoidCallback? pick;
-  final bool modelInHeader, phoneAsk;
   @override
   State<ChatComposer> createState() => _ChatComposerState();
 }
@@ -56,17 +53,7 @@ class _ChatComposerState extends State<ChatComposer> {
     );
   }
 
-  String get prompt {
-    if (chat.messages.isEmpty && chat.selection != null) {
-      return context.words.aiPlaceholderExplain;
-    }
-    if (!widget.modelInHeader || chat.messages.isNotEmpty) {
-      return chatPrompt(context.words, chat);
-    }
-    return chat.bookContext == null
-        ? context.words.composerAskAnything
-        : context.words.studyAskAboutThisBook;
-  }
+  String get prompt => chatPrompt(context.words, chat);
 
   void changed(String s) {
     if (s == '@') {
@@ -134,7 +121,6 @@ class _ChatComposerState extends State<ChatComposer> {
         label: hint,
         child: TextField(
           autofocus: tv,
-          textAlignVertical: widget.phoneAsk ? TextAlignVertical.center : null,
           controller: chat.draft,
           enabled: !chat.busy,
           minLines: 1,
@@ -151,23 +137,12 @@ class _ChatComposerState extends State<ChatComposer> {
             border: InputBorder.none,
             isDense: true,
             hint: ExcludeSemantics(
-              child: Text(
-                hint,
-                style: widget.phoneAsk
-                    ? type(17, color: Tones.of(context).secondary)
-                    : null,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
             hintMaxLines: 1,
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: tv
-                  ? 28
-                  : widget.phoneAsk && widget.pick == null
-                  ? 12
-                  : 4,
-              vertical: tv ? 14 : 11.5,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 28,
+              vertical: 14,
             ),
           ),
         ),
@@ -204,8 +179,6 @@ class _ChatComposerState extends State<ChatComposer> {
   );
   @override
   Widget build(BuildContext context) {
-    final display = displayOf(context);
-    final tv = display.couch;
     final label = chat.bookContext?['label'] as String?;
     final send = chat.responding
         ? circle(
@@ -226,7 +199,7 @@ class _ChatComposerState extends State<ChatComposer> {
     return LayoutBuilder(
       builder: (c, box) {
         final cramped = box.maxHeight < 112;
-        final inline = widget.modelInHeader || box.maxWidth >= 620 || cramped;
+        final inline = box.maxWidth >= 620 || cramped;
         final canPick = widget.pick != null && !chat.busy;
         final pick = !canPick
             ? null
@@ -234,33 +207,33 @@ class _ChatComposerState extends State<ChatComposer> {
                 context.words.notesChooseBook,
                 Icons.add_rounded,
                 widget.pick!,
-                size: tv ? 62 : 44,
+                size: 62,
                 flat: true,
               );
         final mic = SpeechPrompt(
           context.words.settingsSpeakQuestion,
           hear,
-          tv: tv,
-          waveform: widget.phoneAsk || tv,
+          tv: true,
+          waveform: true,
         );
         final actions = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if ((!cramped || widget.phoneAsk) &&
+            if (!cramped &&
                 box.maxWidth >= 292 &&
                 !chat.responding &&
                 !chat.busy)
               mic,
-            if ((widget.phoneAsk || tv) && !chat.responding)
+            if (!chat.responding)
               ValueListenableBuilder(
                 valueListenable: chat.draft,
                 builder: (_, value, _) => chat.busy
                     ? const SizedBox.shrink()
-                    : value.text.trim().length >= (tv ? 1 : 2)
+                    : value.text.trim().isNotEmpty
                     ? send
                     : const SizedBox.shrink(),
               )
-            else if (!tv || chat.responding)
+            else if (chat.responding)
               send,
           ],
         );
@@ -268,16 +241,10 @@ class _ChatComposerState extends State<ChatComposer> {
           constraints: BoxConstraints(
             minHeight: 44,
             maxHeight:
-                (box.maxHeight -
-                        (label == null
-                            ? 0
-                            : tv
-                            ? 106
-                            : 56) -
-                        (inline ? 10 : 44))
+                (box.maxHeight - (label == null ? 0 : 106) - (inline ? 10 : 44))
                     .clamp(44.0, 156.0),
           ),
-          child: field(tv, cramped),
+          child: field(true, cramped),
         );
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -288,47 +255,38 @@ class _ChatComposerState extends State<ChatComposer> {
                 builder: (_, value, _) => nearLongest(value.text)
                     ? Padding(
                         padding: const EdgeInsets.only(bottom: 6),
-                        child: MessageLength(value.text, size: tv ? 24 : 13),
+                        child: MessageLength(value.text, size: 24),
                       )
                     : const SizedBox.shrink(),
               ),
-            if (label != null && !cramped && box.maxHeight >= (tv ? 190 : 148))
+            if (label != null && !cramped && box.maxHeight >= 190)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Align(widthFactor: 1, child: scope(label, tv)),
+                child: Align(widthFactor: 1, child: scope(label, true)),
               ),
             Flexible(
               child: Container(
                 padding: EdgeInsets.symmetric(
-                  horizontal: tv ? 12 : 6,
+                  horizontal: 12,
                   vertical: cramped ? 1 : 5,
                 ),
-                decoration: pane(
-                  radius: tv ? 40 : 29,
-                  fill: widget.phoneAsk && chat.origin != null
-                      ? Color.alphaBlend(
-                          Tones.of(context).control,
-                          Tones.of(context).raised,
-                        )
-                      : Tones.of(context).raised,
-                ),
+                decoration: pane(radius: 40, fill: Tones.of(context).raised),
                 child: inline
                     ? Row(
                         children: [
                           ?pick,
                           Expanded(child: editor),
-                          if (!widget.modelInHeader)
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: box.maxWidth * .28,
-                              ),
-                              child: ChatModel(
-                                chat,
-                                widget.models,
-                                tv: tv,
-                                quiet: widget.phoneAsk || tv,
-                              ),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: box.maxWidth * .28,
                             ),
+                            child: ChatModel(
+                              chat,
+                              widget.models,
+                              tv: true,
+                              quiet: true,
+                            ),
+                          ),
                           actions,
                         ],
                       )

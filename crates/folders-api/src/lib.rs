@@ -53,6 +53,7 @@ pub struct Entry {
     pub path: String,
     pub digest: String,
     pub metadata: Metadata,
+    pub corrected: bool,
     pub added_at: i64,
     pub changed_at: i64,
 }

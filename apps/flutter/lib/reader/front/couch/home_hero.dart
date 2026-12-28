@@ -133,10 +133,8 @@ class _HomeHeroState extends State<HomeHero> {
     return KeyEventResult.handled;
   }
 
-  static bool _begun(CatalogBook book, ReadingSpot? saved) {
-    final percent = saved?.percent ?? book.percent;
-    return book.status != 'finished' && percent > 0 && percent < 100;
-  }
+  static bool _begun(CatalogBook book, ReadingSpot? saved) =>
+      book.begunAt(saved?.percent ?? book.percent);
 
   List<String> _standing(CatalogBook book, ReadingSpot? saved, HereTime? here) {
     final onButton = widget.listen != null && here?.time != null;

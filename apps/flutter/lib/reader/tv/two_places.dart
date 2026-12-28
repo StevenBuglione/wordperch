@@ -38,10 +38,10 @@ Future<bool?> askWhichOfTwo(
 
 String placeTitle(ReaderStrings words, ReadingSession r, Checkpoint there) {
   if (r.journal.begun) return words.placeBegun;
-  final who = there.device ?? words.tvPlaceAnother;
+  final who = deviceSaid(words, there.device) ?? words.tvPlaceAnother;
   final place = (r.edition.chapters.indexOf(there.href), there.offset);
-  final number = place.$1 < 0 ? null : chapterNumber(r, place);
-  if (number != null && number != chapterNumber(r)) {
+  final number = place.$1 < 0 ? null : chapterHeard(r, place);
+  if (number != null && number != chapterHeard(r, (r.section, r.offset))) {
     return words.tvPlaceInChapter(who, number);
   }
   return r.ahead(there)
@@ -56,9 +56,10 @@ List<String> placeDetail(
   required DateTime now,
 }) {
   final place = (r.edition.chapters.indexOf(there.href), there.offset);
-  final number = place.$1 < 0 ? null : chapterNumber(r, place);
+  final number = place.$1 < 0 ? null : chapterHeard(r, place);
   final title = place.$1 < 0 ? '' : chapterTitleOf(r, place);
-  final name = number != null && number != chapterNumber(r)
+  final name =
+      number != null && number != chapterHeard(r, (r.section, r.offset))
       ? nameWithoutNumber(title, number)
       : title;
   final age = switch (there.at) {

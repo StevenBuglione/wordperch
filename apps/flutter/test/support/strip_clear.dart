@@ -65,4 +65,10 @@ class StripClear {
     await BarClear(tour).toTheEnd();
     return [...wrong, for (final found in resting) '$found at the end'];
   }
+
+  static Future<List<String>> after(PhoneTour tour, Size screen) async {
+    BarClear(tour).toTheStart();
+    await tour.becomes(screen, edges(screen));
+    return StripClear(tour, stripOf(screen)).check();
+  }
 }

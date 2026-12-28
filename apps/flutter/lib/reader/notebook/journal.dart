@@ -109,7 +109,7 @@ class _JournalPageState extends State<JournalPage> {
     final book = found;
     final spot = shelf.session.readingSpot.value;
     if (spot != null && spot.book.id == id) return spot.chapter;
-    if (book == null || book.percent >= 100) return null;
+    if (book == null || book.finished) return null;
     return book.percent > 0 ? book.chapter : null;
   }
 
@@ -407,10 +407,7 @@ class _JournalPageState extends State<JournalPage> {
             widget.book.title,
             style: type(
               34,
-              book: !displayOf(context).mobile,
-              weight: displayOf(context).mobile
-                  ? FontWeight.w700
-                  : FontWeight.w500,
+              weight: FontWeight.w700,
               height: 1.02,
               tracking: -.8,
               color: tone.ink,

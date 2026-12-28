@@ -176,12 +176,12 @@ void main() {
   test('what a model looks at is told in the reader’s language', () {
     const looks = {
       'Reading chapter 3 in “The River Lamp”':
-          'Leyendo el capítulo 3 en “The River Lamp”',
-      'Looked up Mara in “The River Lamp”': 'Buscó a Mara en “The River Lamp”',
+          'Leyendo el capítulo 3 en «The River Lamp»',
+      'Looked up Mara in “The River Lamp”': 'Buscó a Mara en «The River Lamp»',
       'Searching “The River Lamp” for “el libro”':
-          'Buscando “el libro” en “The River Lamp”',
+          'Buscando «el libro» en «The River Lamp»',
       'Went over “The River Lamp” up to chapter 4':
-          'Repasó “The River Lamp” hasta el capítulo 4',
+          'Repasó «The River Lamp» hasta el capítulo 4',
       'Wrote “People”': 'Escribió «People»',
       'Looked through your notebook': 'Buscó en tu cuaderno',
     };

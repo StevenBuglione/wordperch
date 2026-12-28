@@ -11,6 +11,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use songs::{Home, JPEG, MUSIC, home};
+use wordperch_core::language::Language;
 use wordperch_music_api::contract::{ALBUM, Bench, PLAYLIST, Provider, SONGS, Trouble, wav};
 use wordperch_music_api::{Failure, View, music_contract};
 
@@ -405,6 +406,14 @@ async fn a_folder_taken_away_takes_its_songs_along() {
 }
 
 #[tokio::test]
+async fn the_folders_are_named_in_the_owners_language() {
+    let home = shelf().await;
+    let told = |language| home.lab.host.folders(MUSIC, language).unwrap().unwrap().label;
+    assert_eq!(told(Language::English), "Music folders");
+    assert_eq!(told(Language::Spanish), "Carpetas de música");
+}
+
+#[tokio::test]
 async fn turned_off_or_removed_there_is_no_music_from_files() {
     let home = shelf().await;
     let before = home.items(View::Tracks).await;
@@ -416,7 +425,7 @@ async fn turned_off_or_removed_there_is_no_music_from_files() {
 
     home.lab.host.uninstall(MUSIC, false).await.unwrap();
     assert!(home.lab.host.plugin(MUSIC).is_none());
-    assert!(home.lab.host.folders(MUSIC).unwrap().is_none());
+    assert!(home.lab.host.folders(MUSIC, Language::English).unwrap().is_none());
     let left: i64 = home
         .lab
         .store

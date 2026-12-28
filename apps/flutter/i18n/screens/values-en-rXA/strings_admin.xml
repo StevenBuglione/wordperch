@@ -3,7 +3,6 @@
 <resources>
     <string name="admin_place_libraries">⟦Ļîƀŕåŕîéš ŏñé⟧</string>
     <string name="admin_place_plugins">⟦Þļûĝîñš ŏñ⟧</string>
-    <string name="admin_back_to_reading">⟦Ɓåçķ ţö ŕéåđîñĝ ŏñé⟧</string>
     <string name="admin_refresh">⟦Ŕéƒŕéšĥ ŏñ⟧</string>
     <plurals name="admin_uptime_days">
         <item quantity="one">⟦%1$d đåý ŏ⟧</item>
@@ -53,8 +52,8 @@
     <string name="admin_permissions_allowed">⟦Åļļöŵéđ ŏñ⟧</string>
     <string name="admin_permissions_download">⟦Đöŵñļöåđ ƀööķš ŏñé⟧</string>
     <string name="admin_permissions_upload">⟦Ûþļöåđ ƒîļéš ŏñé⟧</string>
-    <string name="admin_permissions_metadata">⟦Éđîţ ɱéţåđåţå ŏñé⟧</string>
-    <string name="admin_permissions_intelligence">⟦Îñţéļļîĝéñçé ŏñé⟧</string>
+    <string name="admin_permissions_metadata">⟦Éđîţ ƀööķ đéţåîļš ŏñé ţ⟧</string>
+    <string name="admin_permissions_intelligence">⟦Ûšé ÅÎ ŏñ⟧</string>
     <string name="admin_permissions_limits">⟦ÅÎ ŕéǫûéšţ ļîɱîţš ŏñé ţ⟧</string>
     <string name="admin_permissions_each_day">⟦Éåçĥ đåý ŏñ⟧</string>
     <string name="admin_permissions_each_month">⟦Éåçĥ ɱöñţĥ ŏñé⟧</string>
@@ -237,6 +236,27 @@
     <string name="admin_sandbox_rootless">⟦Ŕööţļéšš ŏñ⟧</string>
     <string name="admin_sandbox_machine">⟦Ṽîŕţûåļ ɱåçĥîñé ŏñé⟧</string>
     <string name="admin_proxy_counts">⟦%1$s åļļöŵéđ · %2$s ŕéƒûšéđ · %3$s ŕéšţåŕţš ŏñé ţŵŏ ţ⟧</string>
+    <string name="admin_run_status">⟦Åççöûñţ çĥéçķ ŏñé⟧</string>
+    <string name="admin_run_sign_in">⟦Šîĝñ-îñ ŏñ⟧</string>
+    <string name="admin_run_sign_out">⟦Šîĝñ-öûţ ŏñ⟧</string>
+    <string name="admin_run_answer">⟦Åñšŵéŕ ŏñ⟧</string>
+    <string name="admin_run_settings">⟦Šéţţîñĝš ŏñ⟧</string>
+    <string name="admin_run_credentials">⟦Šåʋîñĝ ţĥé šîĝñ-îñ ŏñé ţ⟧</string>
+    <string name="admin_run_other">⟦Öţĥéŕ ŏñ⟧</string>
+    <string name="admin_run_running">⟦Ŕûññîñĝ ŏñ⟧</string>
+    <string name="admin_run_completed">⟦Ƒîñîšĥéđ ŏñ⟧</string>
+    <string name="admin_run_failed">⟦Ƒåîļéđ ŏñ⟧</string>
+    <string name="admin_run_stopped">⟦Šţöþþéđ ŏñ⟧</string>
+    <string name="admin_run_refused">⟦Ŕéƒûšéđ ŏñ⟧</string>
+    <string name="admin_run_discarded">⟦Ñöţ ķéþţ ŏñ⟧</string>
+    <string name="admin_proxy_stopped">⟦Ñöţ ŕûññîñĝ ŏñé⟧</string>
+    <string name="admin_proxy_running">⟦Ŕûññîñĝ ŏñ⟧</string>
+    <string name="admin_proxy_restarting">⟦Ŕéšţåŕţîñĝ ŏñé⟧</string>
+    <string name="admin_proxy_failed">⟦Çöûļđ ñöţ šţåŕţ ŏñé⟧</string>
+    <string name="admin_filter_not_listed">⟦Ñöţ öñé öƒ îţš åđđŕéššéš ŏñé ţŵŏ⟧</string>
+    <string name="admin_filter_home">⟦Åñ åđđŕéšš îñ ýöûŕ öŵñ ñéţŵöŕķ ŏñé ţŵŏ ţ⟧</string>
+    <string name="admin_filter_unreached">⟦Ţĥé åđđŕéšš đîđñ’ţ åñšŵéŕ ŏñé ţŵŏ⟧</string>
+    <string name="admin_filter_not_web">⟦Ñöţ å šéçûŕé ŵéƀ åđđŕéšš ŏñé ţŵŏ⟧</string>
     <string name="admin_operator_named">⟦Öþéŕåţöŕ · %1$s ŏñé⟧</string>
     <string name="admin_operator_you">⟦Ýöû ŏ⟧</string>
     <string name="admin_free_model_exact">⟦Ûšé ţĥé éхåçţ ñåɱé éñđîñĝ îñ :ƒŕéé. ŏñé ţŵŏ ţĥ⟧</string>

@@ -27,6 +27,7 @@ class Discovery {
       readerName = result.readerName,
       deviceName = result.deviceName,
       noLibrary = result.noLibrary ?? false,
+      linkAgain = result.linkAgain ?? const [],
       lastReadAt = [result.featured, ...?result.reading]
           .map((book) => book?.lastReadAt)
           .nonNulls
@@ -52,8 +53,7 @@ class Discovery {
     final hero = result.featured;
     featured = hero == null ? null : CatalogBook.home(hero);
     returning = homeReturn(hero?.returning);
-    final percent = featured?.percent ?? 0;
-    askBook = percent > 0 && percent < 100 ? featured : reading.firstOrNull;
+    askBook = (featured?.begun ?? false) ? featured : reading.firstOrNull;
     final shelves = result.shelves ?? const <wire.HomeShelf>[];
     void add(
       String id,
@@ -110,6 +110,7 @@ class Discovery {
   final String? deviceName;
   final bool canRead, offline, noLibrary;
   final Arrival? arriving;
+  final List<String> linkAgain;
   final List<Json> notes, catchUp;
   final wire.HomeHighlight? highlight;
   final wire.HomeHelpers? helpers;
@@ -168,8 +169,7 @@ class Details {
   late final List<Json> chapters = switch (printed) {
     null => [
       for (final one in sections)
-        if (one['chapter'] case final int counted)
-          {...one, 'chapter': saidNumber(counted, one['title'] as String?)},
+        if (one['chapter'] is int) {...one, 'chapter': _said(one)},
     ],
     final printed => [
       for (final chapter in printed.all) _row(printed, chapter),
@@ -187,6 +187,13 @@ class Details {
       _ => printed.all.indexWhere((one) => one.holds(_reached(printed))),
     },
   };
+
+  int? _said(Json section) {
+    final title = (section['title'] as String?)?.trim() ?? '';
+    return title.isEmpty && book.recorded
+        ? section['chapter'] as int
+        : saidNumber(title);
+  }
 
   int get _filed {
     final here = sections

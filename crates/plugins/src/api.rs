@@ -214,8 +214,8 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     }
 
     #[inline]
-    fn folders(&self, id: &str) -> Result<Option<Overview>, Plain> {
-        Self::folders(self, id).map_err(Plain::Store)
+    fn folders(&self, id: &str, language: Language) -> Result<Option<Overview>, Plain> {
+        Self::folders(self, id, language).map_err(Plain::Store)
     }
 
     #[inline]

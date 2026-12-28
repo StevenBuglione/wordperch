@@ -6,7 +6,6 @@ import '../artwork.dart';
 import '../ask_controller.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
-import 'message.dart';
 
 class EmptyChat extends StatelessWidget {
   const EmptyChat(
@@ -36,10 +35,6 @@ class EmptyChat extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (chat.selection?['quote'] case final String quote) ...[
-              SelectionQuote(quote),
-              gap(10),
-            ],
             if (showArt) ...[
               Press(
                 context.words.notesChooseBook,

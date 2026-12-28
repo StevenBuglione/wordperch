@@ -152,13 +152,7 @@ class _SelectorState extends State<ReadingModeSelector> {
     return Center(
       heightFactor: 1,
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: d.w < 360
-              ? 168
-              : d.mobile
-              ? 216
-              : 258,
-        ),
+        constraints: BoxConstraints(maxWidth: d.w < 360 ? 168 : 216),
         child: GlassSurface(child: options),
       ),
     );

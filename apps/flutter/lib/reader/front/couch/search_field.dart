@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,7 +27,7 @@ class SearchField extends StatefulWidget {
 }
 
 class _SearchFieldState extends State<SearchField> {
-  static const _size = 58.0, _beside = 400.0;
+  static const _size = 58.0, _beside = 400.0, _grown = 1.15;
   final _never = FocusNode(
     debugLabel: 'Search text',
     canRequestFocus: false,
@@ -45,7 +47,13 @@ class _SearchFieldState extends State<SearchField> {
     final ink = Tones.of(context).ink;
     final style = type(_size, weight: FontWeight.w700, color: ink);
     return SizedBox(
-      height: 72,
+      height: math.max(
+        72,
+        MediaQuery.textScalerOf(
+              context,
+            ).clamp(maxScaleFactor: _grown).scale(_size) *
+            1.26,
+      ),
       child: Row(
         children: [
           WpGlyph(Icons.search, size: 60, color: ink.withValues(alpha: .55)),
@@ -106,7 +114,7 @@ class _SearchFieldState extends State<SearchField> {
         reverse: true,
         physics: const NeverScrollableScrollPhysics(),
         child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.15,
+          maxScaleFactor: _grown,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

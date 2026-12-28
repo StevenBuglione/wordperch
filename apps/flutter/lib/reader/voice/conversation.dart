@@ -49,7 +49,6 @@ class Conversation extends ChangeNotifier implements StageFeed {
     this._open,
     this._audio,
     this.agent, {
-    this.simulated = false,
     this.language = '',
     this.actions = const {},
     this.deeds,
@@ -59,7 +58,6 @@ class Conversation extends ChangeNotifier implements StageFeed {
   static int Function() _since(Stopwatch watch) =>
       () => watch.elapsedMilliseconds;
   final int Function() _now;
-  final bool simulated;
   final String language;
   final VoiceActions actions;
   final VoiceDeeds? deeds;

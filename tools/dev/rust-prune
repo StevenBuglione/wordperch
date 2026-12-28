@@ -4,17 +4,26 @@
 Removes a folder of ROOT/build when
   - its worktree no longer exists (each folder names its worktree in .worktree);
   - nothing has built in it for two days (RUST_BUILD_IDLE_HOURS);
-  - all of them together pass 150 GB (RUST_BUILD_MAX_GB): the longest unused go first.
+  - ROOT passes 150 GB (RUST_BUILD_MAX_GB): the longest unused go first. Everything in ROOT counts, also forge's store.
+    A folder that is being built in counts for at least 15 GB, because it is still growing.
 
-A build holds its folder's .in-use lock (tools/dev/rust-claim), and a held folder is never removed. Neither is one used in
-the last hour, which protects builds started by an older checkout that takes no lock.
+The main gate's folder (tools/dev/main-gate) is the last to go for its size, and not within twelve hours of its last build.
+It is the largest and rests between two rounds, so it was always the first, and the next gate compiled every crate again.
+
+A build holds its folder's .in-use lock (tools/dev/rust-claim), and a held folder is never removed. Nothing else is safe
+from the limit: with many worktrees at work, the folders of a single hour took 100 GB more than it allows.
 
 It also deletes the server's compiled dependencies (<hash>-wordperch-server-deps-<version>) from the Nix store, about
 half a gigabyte each. Every Nix build of the server with other dependencies leaves one, and nothing refers to it
 afterwards. The newest 3 stay, and so does any that another store path or a root still needs. It deletes them one by one
 by name and never collects other garbage.
 
-Without --now it does nothing if it ran within the last hour. --dry-run says what would go and removes nothing.
+A bundle's parts (<hash>-wordperch-bundle-...) go the same way, about 300 MB for each build: the compiled dependencies as
+above, the newest 3 for each processor, and everything else 12 hours after it was built (RUST_BUNDLE_IDLE_HOURS) unless
+tools/dev/bundle-round keeps it for one of the last three rounds.
+
+Every build starts it. Without --now it looks at the folders at most every five minutes and at the store at most once an
+hour, and does nothing while another one is at work. --dry-run says what would go and removes nothing.
 """
 import fcntl
 import os
@@ -27,9 +36,14 @@ import tempfile
 import time
 
 HOUR = 3600
-RECENT = HOUR
+FOLDERS_EVERY = 5 * 60
+GATE_RECENT = 12 * HOUR
 DEPS = re.compile(r"[0-9a-z]{32}-wordperch-server-deps-[0-9]+(\.[0-9]+)*")
+BUNDLE_DEPS = re.compile(r"[0-9a-z]{32}-wordperch-bundle-programs-(x86_64|aarch64)-deps-[0-9]+(\.[0-9]+)*")
+BUNDLE = re.compile(r"[0-9a-z]{32}-wordperch-bundle-((tree|licences|pdfium)-(x86_64|aarch64)|"
+                    r"programs-(x86_64|aarch64)-[0-9]+(\.[0-9]+)*)")
 DEPS_KEPT = 3
+GROWS_TO = 15 * 2**30
 MARKS = (".worktree", ".in-use", ".seed-lock", ".rustc_info.json", "*/.cargo-lock", "*/.cargo-build-lock",
          "*/*/.cargo-lock", "*/*/.cargo-build-lock")
 
@@ -53,25 +67,48 @@ def orphaned(folder):
     return not owner or not Path(owner).is_dir()
 
 
-def size(folder):
-    out = subprocess.run(["du", "-sxk", str(folder)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
-    return int(out.split()[0]) * 1024 if out else 0
+def of_the_gate(folder):
+    try:
+        return folder.name.startswith("gate-") and Path((folder / ".worktree").read_text().strip()).name == "main-gate"
+    except FileNotFoundError:
+        return False
+
+
+def sizes(root, folders):
+    """What each folder takes, and under the root itself everything else there. `du` counts a file with several names for
+    the first place it finds it in, so what a folder shares with forge's store isn't room that removing it would make."""
+    others = [path for path in root.iterdir() if path.name != "build" and not path.name.startswith(".trash-")]
+    out = subprocess.run(["du", "-sxk", "--", *map(str, others + folders)], stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, text=True).stdout
+    taken = {Path(name): int(kilobytes) * 1024 for kilobytes, name in (line.split("\t", 1) for line in out.splitlines())}
+    return {root: sum(taken.get(path, 0) for path in others), **{folder: taken.get(folder, 0) for folder in folders}}
+
+
+def held(folder):
+    """Whether a build is at work in the folder."""
+    try:
+        with open(folder / ".in-use") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except FileNotFoundError:
+        pass
+    return False
 
 
 def set_aside(folder, trash):
     """Moves the folder out of the way unless a build holds it. The caller holds the root's lock, so none can start."""
-    with open(folder / ".in-use", "a") as held:
+    with open(folder / ".in-use", "a") as lock:
         try:
-            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return False
         folder.rename(trash / folder.name)
     return True
 
 
-def due(root, now):
-    stamp = root / ".pruned"
-    if stamp.exists() and now - stamp.stat().st_mtime < HOUR:
+def due(stamp, every):
+    if stamp.exists() and time.time() - stamp.stat().st_mtime < every:
         return False
     stamp.touch()
     return True
@@ -89,14 +126,26 @@ def unneeded(path):
     return not set(referrers.stdout.split()) - {str(path)} and not roots.stdout.strip()
 
 
-def prune_deps(store, dry):
-    """The server's old compiled dependencies. Nix itself refuses one that a running build uses."""
+def prune_store(store, idle, dry):
+    """Old compiled dependencies and bundles. Nix itself refuses one that a running build uses."""
     if not store.is_dir() or not shutil.which("nix-store"):
         return []
     # Nix sets every modification time to 1970. The time of the last change to the folder itself is when it was added.
-    found = [path for path in store.iterdir() if DEPS.fullmatch(path.name) and path.is_dir() and not path.is_symlink()]
-    found.sort(key=lambda path: path.stat().st_ctime, reverse=True)
-    old = [path for path in found[DEPS_KEPT:] if unneeded(path)]
+    added = {path: path.stat().st_ctime for path in store.iterdir()
+             if (DEPS.fullmatch(path.name) or BUNDLE_DEPS.fullmatch(path.name) or BUNDLE.fullmatch(path.name))
+             and path.is_dir() and not path.is_symlink()}
+    old, kinds, now = [], {}, time.time()
+    for path in sorted(added, key=added.get, reverse=True):
+        if BUNDLE.fullmatch(path.name):
+            if now - added[path] > idle:
+                old.append(path)
+            continue
+        match = BUNDLE_DEPS.fullmatch(path.name)
+        kind = kinds.setdefault(match and match[1], [])
+        kind.append(path)
+        if len(kind) > DEPS_KEPT:
+            old.append(path)
+    old = [path for path in old if unneeded(path)]
     return [path for path in old if dry or nix_store("--delete", str(path)).returncode == 0]
 
 
@@ -105,14 +154,18 @@ def prune(root, idle, most, dry=False):
     folders = [f for f in (root / "build").iterdir() if f.is_dir() and not f.is_symlink()]
     used = {f: last_used(f) for f in folders}
     gone = [f for f in folders if orphaned(f) or now - used[f] > idle]
-    kept = sorted((f for f in folders if f not in gone), key=used.get)
-    sizes = {f: size(f) for f in kept}
-    total = sum(sizes.values())
+    gates = {f for f in folders if of_the_gate(f)}
+    kept = sorted((f for f in folders if f not in gone), key=lambda f: (f in gates, used[f]))
+    taken = sizes(root, kept)
+    busy = {f for f in kept if held(f)}
+    total = sum(max(took, GROWS_TO) if f in busy else took for f, took in taken.items())
     for folder in kept:
-        if total <= most or now - used[folder] < RECENT:
+        if total <= most:
             break
+        if folder in busy or folder in gates and now - used[folder] < GATE_RECENT:
+            continue
         gone.append(folder)
-        total -= sizes[folder]
+        total -= taken[folder]
     if dry:
         return [f.name for f in gone]
     trash = Path(tempfile.mkdtemp(prefix=".trash-", dir=root))
@@ -126,23 +179,40 @@ def prune(root, idle, most, dry=False):
     return removed
 
 
+def alone(root):
+    """The lock of the one prune that may be at work, or nothing if another has it."""
+    lock = open(root / ".pruning", "a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        return None
+    return lock
+
+
 def main():
     if not 2 <= len(sys.argv) <= 3 or sys.argv[2:] not in ([], ["--now"], ["--dry-run"]):
         sys.exit(__doc__)
-    root, dry = Path(sys.argv[1]), sys.argv[2:] == ["--dry-run"]
-    if not (root / "build").is_dir() or (len(sys.argv) == 2 and not due(root, time.time())):
+    root, dry, always = Path(sys.argv[1]), sys.argv[2:] == ["--dry-run"], len(sys.argv) == 3
+    if not (root / "build").is_dir():
+        return
+    lock = None if dry else alone(root)
+    if not lock and not always:
         return
     os.nice(10)
-    for left in root.glob(".trash-*"):
-        if not dry and time.time() - left.stat().st_mtime > HOUR:
-            shutil.rmtree(left, ignore_errors=True)
-    idle = float(os.environ.get("RUST_BUILD_IDLE_HOURS") or 48) * HOUR
-    most = float(os.environ.get("RUST_BUILD_MAX_GB") or 150) * 2**30
     did = "would remove" if dry else "removed"
-    for name in prune(root, idle, most, dry):
-        print(f"rust-prune: {did} build/{name}")
-    for path in prune_deps(Path(os.environ.get("NIX_STORE_DIR") or "/nix/store"), dry):
-        print(f"rust-prune: {did} {path}")
+    if always or due(root / ".pruned-folders", FOLDERS_EVERY):
+        for left in root.glob(".trash-*"):
+            if not dry and time.time() - left.stat().st_mtime > HOUR:
+                shutil.rmtree(left, ignore_errors=True)
+        idle = float(os.environ.get("RUST_BUILD_IDLE_HOURS") or 48) * HOUR
+        most = float(os.environ.get("RUST_BUILD_MAX_GB") or 150) * 2**30
+        for name in prune(root, idle, most, dry):
+            print(f"rust-prune: {did} build/{name}")
+    if always or due(root / ".pruned", HOUR):
+        bundles = float(os.environ.get("RUST_BUNDLE_IDLE_HOURS") or 12) * HOUR
+        for path in prune_store(Path(os.environ.get("NIX_STORE_DIR") or "/nix/store"), bundles, dry):
+            print(f"rust-prune: {did} {path}")
 
 
 if __name__ == "__main__":

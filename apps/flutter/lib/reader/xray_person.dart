@@ -412,7 +412,11 @@ class _Counts extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         itemBuilder: (c, i) {
           final (:number, :name) = chapterCalled(reader, i + 1);
-          final said = name ?? c.words.libraryChapter(number);
+          final said =
+              name ??
+              (number == null
+                  ? c.words.studyPassage
+                  : c.words.libraryChapter(number));
           return Semantics(
             label: '$said, ${c.words.readerXrayMentions(counts[i], counts[i])}',
             child: ExcludeSemantics(

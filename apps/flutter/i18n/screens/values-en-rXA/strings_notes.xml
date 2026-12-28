@@ -31,10 +31,6 @@
     <string name="notes_kind_questions">⟦Ǫûéšţîöñš ŏñé⟧</string>
     <string name="notes_kind_quote">⟦Ǫûöţé ŏñ⟧</string>
     <string name="notes_kind_quotes">⟦Ǫûöţéš ŏñ⟧</string>
-    <string name="notes_saved_explanation_shortcut">⟦Šåʋéđ éхþļåñåţîöñ ŏñé ţ⟧</string>
-    <string name="notes_saved_recap_title">⟦Ŕéçåþ ŏñ⟧</string>
-    <string name="notes_saved_recap_shortcut">⟦Šåʋéđ ŕéçåþ ŏñé⟧</string>
-    <string name="notes_saved_note_gone">⟦Ţĥåţ šåʋéđ ñöţé çĥåñĝéđ öŕ îš ñö ļöñĝéŕ åʋåîļåƀļé. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="notes_search">⟦Šéåŕçĥ ñöţéš, ƀööķš öŕ #ţåĝš ŏñé ţŵŏ⟧</string>
     <string name="notes_clear_search">⟦Çļéåŕ šéåŕçĥ ŏñé⟧</string>
     <plurals name="notes_due_count">
@@ -307,7 +303,6 @@
     <string name="notes_highlights_all_tags">⟦Åļļ ţåĝš ŏñ⟧</string>
     <string name="notes_highlights_empty_title">⟦Ñö ĥîĝĥļîĝĥţš ýéţ ŏñé ţ⟧</string>
     <string name="notes_highlights_empty">⟦Ĥöļđ å þåššåĝé ŵĥîļé ýöû ŕéåđ ţö ĥîĝĥļîĝĥţ îţ. Éʋéŕý ĥîĝĥļîĝĥţ ƒŕöɱ éʋéŕý ƀööķ ĝåţĥéŕš ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
-    <string name="notes_highlights_empty_tv">⟦Ĥîĝĥļîĝĥţš ýöû ɱåķé ŵĥîļé ŕéåđîñĝ öñ ýöûŕ þĥöñé, ţåƀļéţ öŕ çöɱþûţéŕ ĝåţĥéŕ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="notes_highlights_no_match_title">⟦Ñö ɱåţçĥîñĝ ĥîĝĥļîĝĥţš ŏñé ţŵŏ⟧</string>
     <string name="notes_highlights_no_match">⟦Ţŕý åñöţĥéŕ ŵöŕđ, öŕ šĥöŵ éʋéŕý ĥîĝĥļîĝĥţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="notes_highlights_waiting">⟦Ŵåîţîñĝ ƒöŕ îţš þļåçé îñ å çĥåñĝéđ ƀööķ ŏñé ţŵŏ ţĥŕé⟧</string>

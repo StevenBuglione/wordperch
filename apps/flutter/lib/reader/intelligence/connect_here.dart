@@ -18,7 +18,7 @@ Future<void> connectAnAccount(
   LibrarySession session, {
   String? reason,
 }) {
-  if (displayOf(context).touchTools) {
+  if (displayOf(context).mobile) {
     return showChatSheet<void>(
       context,
       (w) => w.composerConnect,

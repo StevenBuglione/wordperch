@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::types::{ModelOption, UsageSummary};
+use crate::types::{ModelOption, PluginPayer, UsageSummary};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -314,6 +314,27 @@ pub struct ModelReceipt {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub compares: Option<String>,
+    #[wire(
+        description = "Set only for read_aloud, a stretch of listening with a voice service outside this server, where model is the service's name and destination its address (#104)."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub aloud: Option<ReadAloudReceipt>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+#[wire(
+    description = "What a voice service was given to read aloud. It has no book text. The receipt's time is when the first passage was sent."
+)]
+pub struct ReadAloudReceipt {
+    #[wire(description = "The book's title")]
+    pub book: String,
+    #[wire(description = "Every character sent, including passages sent twice or not played")]
+    pub characters: i64,
+    #[wire(description = "When the last passage was sent")]
+    pub until: i64,
+    pub paid_by: PluginPayer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

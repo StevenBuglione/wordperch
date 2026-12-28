@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/reader_automations.dart';
+import '../../ui/unbroken.dart';
 import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
 import '../components.dart';
@@ -144,7 +145,10 @@ class _SendsState extends State<_Sends> {
           retry: () => setState(() => recent = widget.store.recent(id)),
         ),
       ListTile(
-        title: Text(context.words.settingsDeleteAutomation),
+        title: Unbroken.of(
+          context,
+          Text(context.words.settingsDeleteAutomation),
+        ),
         trailing: const WpGlyph(Icons.delete_outline),
         onTap: () => remove(id, label),
       ),

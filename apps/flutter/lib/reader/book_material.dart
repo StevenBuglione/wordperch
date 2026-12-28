@@ -513,7 +513,7 @@ class BookGuide extends StatelessWidget {
                   text(
                     info['valueText'] as String,
                     26,
-                    book: !displayOf(context).mobile,
+                    book: true,
                     height: 1.4,
                     lines: 6,
                     phone: PhoneText.heading,

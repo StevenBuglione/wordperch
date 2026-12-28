@@ -6,6 +6,7 @@ import 'package:wordperch_playground/data/native_settings.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/alert_policy.dart';
+import 'package:wordperch_playground/speech/online.dart';
 
 import 'support/phone_store.dart';
 
@@ -43,6 +44,7 @@ const _startsOfKeys = {
   'cards.waiting',
   'notebook.unsent',
   'notes.drafts',
+  'notes.words',
   'places.left',
   'reader.mode',
   'reader.offered',
@@ -71,6 +73,7 @@ Iterable<String>? _meanings(String key, String hole) {
     'k' => {...ReadingSettings.page, ...ReadingSettings.focus},
     'own' => ['reader-1.book-1'],
     'reader' => ['reader-1'],
+    'use.name' => OnlineUse.values.map((use) => use.name),
     'series' || '_series' => ['series:one', 'book:one'],
     'book' || 'id' || 'thread' => ['one-1'],
     _ => null,

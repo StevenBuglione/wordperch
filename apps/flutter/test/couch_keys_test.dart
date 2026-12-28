@@ -115,7 +115,7 @@ void main() {
       expect(page.book.percent, inExclusiveRange(0, 100));
       final line = find.descendant(
         of: hero,
-        matching: find.textContaining(RegExp(r'Chapter.*(to go|% read)')),
+        matching: find.textContaining(RegExp(r'to go|% read')),
       );
       expect(line, findsOneWidget);
       expect(

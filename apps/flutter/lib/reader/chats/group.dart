@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/pane_stack.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'actions.dart';
@@ -133,7 +134,7 @@ class ChatGroupView extends StatelessWidget {
                             14,
                             color: Tones.of(context).coverCaption,
                             tracking: -.1,
-                            lines: 1,
+                            lines: stacksRows(context) ? 2 : 1,
                             phone: PhoneText.note,
                           ),
                         ),

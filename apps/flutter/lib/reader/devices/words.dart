@@ -6,9 +6,19 @@ import '../../data/devices.dart';
 import '../../domain/device_groups.dart';
 import '../i18n/language.dart';
 
+String? deviceSaid(ReaderStrings w, String? name) =>
+    switch (browserAndSystem(name ?? '')) {
+      (final browser, final system) => w.hostBrowserOn(browser, system),
+      null => name,
+    };
+
 String deviceTitle(ReaderStrings w, String? name, SignedInDeviceKind kind) =>
     switch (name) {
       final given? when isEmulatorName(given) => w.devicesEmulator,
+      final given? when kind == SignedInDeviceKind.browser => deviceSaid(
+        w,
+        given,
+      ),
       final given? => given,
       null => null,
     } ??

@@ -252,7 +252,14 @@ class HomeShelf extends StatelessWidget {
             spacing: 18,
             children: [
               for (final book in shown)
-                _ShelfCover(session, book, open, led: led, timed: timed),
+                _ShelfCover(
+                  session,
+                  book,
+                  open,
+                  led: led,
+                  timed: timed,
+                  key: ValueKey(book.id),
+                ),
             ],
           ),
         ),
@@ -268,6 +275,7 @@ class _ShelfCover extends StatelessWidget {
     this.open, {
     required this.led,
     required this.timed,
+    super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
@@ -402,6 +410,7 @@ class SeasonFeature extends StatelessWidget {
                     children: [
                       for (final book in row.books.take(3))
                         CoverPress(
+                          key: ValueKey(book.id),
                           session,
                           book,
                           book.title,

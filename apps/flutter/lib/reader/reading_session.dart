@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/book_privacy.dart';
 import '../data/catalog.dart';
 import '../data/edition.dart';
 import '../data/notes.dart';
@@ -15,6 +16,7 @@ import '../data/reader_lookup.dart';
 import '../data/reading_journal.dart';
 import '../data/reading_settings.dart';
 import '../data/waiting_places.dart';
+import '../domain/book_outline.dart' show firstWordsOf;
 import '../domain/focus_line.dart';
 import '../domain/focus_turn.dart';
 import '../domain/note_facts.dart';
@@ -24,6 +26,7 @@ import '../domain/reader_citation.dart';
 import '../domain/reading_pace.dart';
 import '../domain/study_forms.dart';
 import '../domain/text_anchor.dart';
+import '../speech/online.dart';
 import '../ui/reader_preferences.dart';
 import 'book_pages.dart';
 import 'chapter_letters.dart';
@@ -261,9 +264,10 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
     for (final href in edition.chapters)
       (
         href: href,
-        title:
-            sections.where((s) => s['href'] == href).firstOrNull?['title']
-                as String?,
+        title: switch (sections.where((s) => s['href'] == href).firstOrNull) {
+          final section =>
+            section?['title'] as String? ?? firstWordsOf(section),
+        },
       ),
   ];
   VoidCallback? stopVoice;
@@ -301,8 +305,19 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
   final holding = ValueNotifier(false);
   final stretch = FocusStretch();
   VoidCallback? onFocusBoundary, onFocusEnd, cancelSeek;
+  void Function(OnlineAnswer? answer)? onFocusSilent;
+  Future<OnlineAnswer> mayReadOnline() => OnlineSpeech.voice(
+    private: () async => (await BookPrivacy(
+      editions.api,
+      journal.progress.reader,
+      bookId,
+    ).read()).blocked,
+  );
+
   late final playback = FocusPlayback(
     look,
+    mayGoOnline: mayReadOnline,
+    fellSilent: (answer) => onFocusSilent?.call(answer),
     changed: notifyListeners,
     done: () {
       if (offset < text.length || following != null) {
@@ -365,7 +380,8 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
       try {
         return await read(null);
       } on ApiFailure catch (e) {
-        if (!e.unavailable || api.isDisplay || downloads == null) rethrow;
+        final waits = e.unavailable || e.libraryRejected;
+        if (!waits || api.isDisplay || downloads == null) rethrow;
         final copy = await downloads.cached(id);
         if (copy == null) rethrow;
         return read(copy);
@@ -630,6 +646,7 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
     _pulse?.cancel();
     onFocusBoundary = null;
     onFocusEnd = null;
+    onFocusSilent = null;
     turns.dispose();
     playback.stop();
     prefs.dispose();

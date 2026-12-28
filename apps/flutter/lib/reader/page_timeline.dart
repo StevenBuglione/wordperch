@@ -67,7 +67,7 @@ class _PageTimeline extends State<PageTimeline> {
     final label = clock
         ? chapterClock(words, r, preview: preview)
         : pageProgressLabel(context, r, preview: preview);
-    final original = r.focus ? d.mobile : d.readerChrome && r.prefs.line == 0;
+    final original = r.focus ? d.mobile : d.mobile && r.prefs.line == 0;
     final track = LinearProgressIndicator(
       semanticsLabel: words.clientChapterProgress,
       semanticsValue: '$percent',

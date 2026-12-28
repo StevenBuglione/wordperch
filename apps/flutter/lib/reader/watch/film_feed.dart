@@ -25,6 +25,15 @@ class FilmFeed extends ChangeNotifier {
   bool get empty => _works.isEmpty;
   bool get waiting => empty && !_ended && problem == null;
   VideoCard at(int index) => _works[index];
+  String Function(int index) get shown {
+    final works = _works;
+    return (index) => works[index].work;
+  }
+
+  int? placeOf(Key key) {
+    final place = _works.indexWhere((card) => ValueKey(card.work) == key);
+    return place < 0 ? null : place;
+  }
 
   void reached(int index) {
     _wanted = index;

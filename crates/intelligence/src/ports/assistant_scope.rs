@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use crate::rules::ask::{SourceRequest, StudySource};
 use crate::rules::recap::RecapScopes;
 use crate::rules::scope::Scope;
 use rusqlite::Connection;
@@ -24,6 +25,15 @@ impl wordperch_intelligence_api::assistant::scope::ScopeCalls<wordperch_store::S
         book: &str,
     ) -> Result<Scope> {
         crate::assistant::read_scope::<C>(db, principal, edition, book)
+    }
+    #[inline]
+    fn sources<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        edition: &str,
+        scope: &Scope,
+        request: &SourceRequest,
+    ) -> Result<Vec<StudySource>> {
+        crate::assistant::sources::<C>(db, edition, scope, request)
     }
     #[inline]
     fn unread(db: &Connection, edition: &str, read: &BTreeMap<String, i32>) -> Result<String> {

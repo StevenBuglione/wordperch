@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../speech/dictation.dart';
-import 'components.dart';
 import 'i18n/language.dart';
 
 class NavigationAsk extends StatefulWidget {
@@ -49,7 +48,6 @@ class _NavigationAskState extends State<NavigationAsk> {
 
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context);
     return FutureBuilder<bool>(
       future: available,
       builder: (_, snapshot) => circle(
@@ -58,12 +56,7 @@ class _NavigationAskState extends State<NavigationAsk> {
             : context.words.appAskAboutBook(widget.book!.title),
         snapshot.data == true ? Icons.mic_none : Icons.auto_awesome_outlined,
         hear,
-        size: d.couch
-            ? 65
-            : d.mobile
-            ? 48
-            : 44,
-        flat: !d.mobile,
+        size: 48,
       ),
     );
   }

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_contract::types::{AdminVideo, AdminVideoSection, AdminVideoSource, VideoReaders};
 use wordperch_store::now;
@@ -10,10 +11,11 @@ use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, ok, sent_from_here};
 use crate::api::plugins;
+use crate::api::support::language;
 
 const MOST_READERS: usize = 1000;
 
-pub(super) async fn sources<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+pub(super) async fn sources<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let mut sources = Vec::new();
     for found in installed(api, None).await? {
         let id = found.id.clone();
@@ -26,7 +28,7 @@ pub(super) async fn sources<S: Services>(api: &Arc<Api<S>>) -> Result<Response, 
             readers: one.readers,
         });
         sources.push(AdminVideoSource {
-            folders: plugins::folders(api, &found.id).await?,
+            folders: plugins::folders(api, &found.id, language(parts)).await?,
             id: found.id,
             name: found.name,
             readers,
@@ -56,5 +58,5 @@ pub(super) async fn readers<S: Services>(api: &Arc<Api<S>>, call: &mut Call, sou
     if !known {
         return Err(not_found());
     }
-    sources(api).await
+    sources(api, &call.parts).await
 }

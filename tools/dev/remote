@@ -71,6 +71,8 @@ TOOLS_ENV = '[ -f "${WORDPERCH_TOOLS:-$HOME/wordperch-tools}/env.sh" ] && . "${W
 JOB_MEMORY, ALL_MEMORY, JOB_MINUTES = "60%", "85%", 180
 # On this computer, the share of a busy processor all jobs together get beside a person's own programs, which have 100.
 LOCAL_WEIGHT = 20
+# A job's share beside others is 100 unless it says so.
+FIRST_WEIGHT = 1000
 SLICE = "wordperch.slice"
 # What a machine with the ios role and no build role never runs: the server, plugins, the web reader and Android.
 NOT_IOS = re.compile(r"(?:^|[\s/;&|('\"])(?:cargo|rustc|rust-gate|rust-flake|flutter-gate|flutter-review|flutter-reader|main-gate|"
@@ -114,14 +116,16 @@ def apart(m, command):
     return shlex.join([*box, "bash", "-c", command])
 
 
-def limited(m, command, tty=False, unit=None):
+def limited(m, command, tty=False, unit=None, first=False):
     """The shell command that runs `command` under the machine's limits.
 
     Each job is a systemd scope with its own memory ceiling and no swap, inside one slice that caps every WordPerch
     job together. At the ceiling the kernel kills the largest process and OOMPolicy=continue leaves the rest of the
     job running, so the runaway test fails and the checks after it still report. The job as a whole never passes then:
     a program that lost a process can still end with 0. A Mac has no systemd and runs the command as it is. A Linux
-    machine that can't set the limits refuses the job. `unit` names the scope, so stopped() can end it.
+    machine that can't set the limits refuses the job. `unit` names the scope, so stopped() can end it. A job that goes
+    `first` gets ten times the others' share of the processors while they are all busy. `nice` can't do that: a job
+    started without it would take as much as the gate, and one with it as much as the gate's own patient lanes.
     """
     if m.get("memory_tmp"):
         # A new WordPerch database waits for the disk well over a hundred times, which takes many seconds on a busy
@@ -135,7 +139,8 @@ def limited(m, command, tty=False, unit=None):
     # Newer systemd rewrites ${...} in the command unless told not to.
     scope = ("systemd-run --user --scope --quiet --collect --expand-environment=no "
              f"--slice={SLICE} -p MemoryMax={shlex.quote(str(memory))} -p MemorySwapMax=0 -p OOMPolicy=continue"
-             + (f" -p CPUQuota={round(m['job_cpus'] * 100)}%" if "job_cpus" in m else ""))
+             + (f" -p CPUQuota={round(m['job_cpus'] * 100)}%" if "job_cpus" in m else "")
+             + (f" -p CPUWeight={FIRST_WEIGHT}" if first else ""))
     # In a terminal, timeout stays in the foreground group so that Ctrl-C still reaches the command.
     clock = f"timeout {'--foreground ' if tty else ''}-k 30 {round(minutes * 60)}"
     cap = f"systemctl --user set-property --runtime {SLICE} MemoryMax={ALL_MEMORY} MemorySwapMax=0"
@@ -237,7 +242,7 @@ def stopped(there, unit):
         subprocess.run([*there, f"bash -c {shlex.quote(end)}"], stdin=subprocess.DEVNULL, timeout=60)
 
 
-def execute(name, m, remote, stdin=None, wait=True):
+def execute(name, m, remote, stdin=None, wait=True, first=False):
     """Run a shell command on the machine, with its relay and lock, and return the exit code.
 
     When this process is told to stop, or the connection drops, the job ends on the machine too.
@@ -263,7 +268,7 @@ def execute(name, m, remote, stdin=None, wait=True):
                                               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
         unit, code = f"wordperch-job-{secrets.token_hex(8)}", None
         try:
-            script = f"bash -lc {shlex.quote(TOOLS_ENV + env + limited(m, remote, tty=bool(tty), unit=unit))}"
+            script = f"bash -lc {shlex.quote(TOOLS_ENV + env + limited(m, remote, tty=bool(tty), unit=unit, first=first))}"
             there = at(None) if m.get("local") else [*SSH, *tty, m["ssh"]]
             code = subprocess.run([*there, script], stdin=stdin).returncode
             return code
@@ -451,11 +456,14 @@ def send(arg, m, target, where, far, over, files):
         subprocess.run([*at(target), f"cd {shlex.quote(where)} && {remove}"], input=b"\0".join(stale), check=True)
     env = " ".join(f"{k}={shlex.quote(str(v))}" for k, v in m.get("env", {}).items())
     code = execute(arg.machine, m, f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}",
-                   wait=not arg.no_wait)
+                   wait=not arg.no_wait, first=arg.first)
     for path in arg.back:
         if stopped_by := bring_back(["rsync", "-a", *over, f"{far}{where}/{path}/", str(REPO / path) + "/"]):
             print(f"remote: couldn't copy {path} back: {stopped_by}", file=sys.stderr)
             code = code or 1
+    for path in arg.bring:
+        if stopped_by := bring_back(["rsync", "-a", *over, f"{far}{where}/{path}/", str(REPO / path) + "/"]):
+            print(f"remote: {path} stays there: {stopped_by}", file=sys.stderr)
     sys.exit(code)
 
 
@@ -477,9 +485,12 @@ def main():
     r.add_argument("machine")
     r.add_argument("--role", default="build", help="Role the machine must have (default build; \"\" for none, to try a new builder)")
     r.add_argument("--back", action="append", default=[], help="Path to copy back afterwards; repeatable")
+    r.add_argument("--bring", action="append", default=[], help="As --back, but the run is no failure without it")
     r.add_argument("--with", dest="sent", action="append", default=[], help="Ignored folder to send as well; repeatable")
     r.add_argument("--no-wait", action="store_true",
                    help="Exit with 75 when every place on the machine is taken, so a caller can try another one")
+    r.add_argument("--first", action="store_true",
+                   help="Go before the machine's other jobs whenever both want a processor (tools/dev/main-gate)")
     s = sub.add_parser("setup", help="Install the JDK and Android SDK on a Linux machine (tools/dev/builder-setup)")
     s.add_argument("machine")
     s.add_argument("--accept-android-license", action="store_true",

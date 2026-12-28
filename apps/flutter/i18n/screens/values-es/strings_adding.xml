@@ -27,7 +27,7 @@
     <string name="adding_nothing_found_note">Tiene lo que dice el archivo. Puedes escribir lo que sepas.</string>
     <string name="adding_lookup_unreached">No se pudo buscar en ningún sitio</string>
     <string name="adding_lookup_unreached_note">Sin respuesta de %1$s. Tu servidor volverá a intentarlo más tarde, o puedes probar ahora.</string>
-    <string name="adding_try_again">Probar otra vez</string>
+    <string name="adding_try_again">Reintentar</string>
     <string name="adding_look_yourself">Buscarlo a mano</string>
     <string name="adding_another_place">Añadir otro sitio donde buscar</string>
     <string name="adding_look_again">Buscarlo otra vez</string>
@@ -71,10 +71,10 @@
     <string name="adding_cant_keep">Tu servidor no puede guardar eso. Revisa lo que escribiste.</string>
     <string name="adding_details">Detalles del libro</string>
     <string name="adding_remove">Quitar de la biblioteca</string>
-    <string name="adding_remove_ask">¿Quitar “%1$s”?</string>
+    <string name="adding_remove_ask">¿Quitar «%1$s»?</string>
     <string name="adding_remove_yours">Saldrá de tu biblioteca. Si añades el mismo archivo otra vez, recuperas tu página y tus notas.</string>
     <string name="adding_remove_shared">Desaparecerá para todos. Si añades el mismo archivo otra vez, recuperas tu página y tus notas.</string>
-    <string name="adding_remove_all">Desaparece para todos. Si se añade el mismo archivo, vuelven el punto de lectura y las notas de cada persona.</string>
+    <string name="adding_remove_all">Desaparece para todos. Si se añade el mismo archivo, vuelven la posición de lectura y las notas de cada persona.</string>
     <string name="adding_remove_stays">El archivo compartido desaparece para todos. El libro se queda, porque también está en otra biblioteca.</string>
     <string name="adding_shared_by">Lo compartió %1$s.</string>
     <string name="adding_remove_reason">Quitar un libro compartido</string>

@@ -42,7 +42,7 @@ class _Round extends State<PracticeNotes> {
   });
   @override
   Widget build(BuildContext context) {
-    final w = context.words, tv = displayOf(context).couch;
+    final w = context.words;
     final size = widget.entries.length, step = size - queue.length + 1;
     if (queue.isEmpty) {
       return Subpage.flowing(
@@ -57,19 +57,13 @@ class _Round extends State<PracticeNotes> {
               mainAxisSize: MainAxisSize.min,
               spacing: 16,
               children: [
-                text(w.notesReviewComplete, tv ? 42 : 28, bold: true),
-                text(
-                  w.notesReviewRevisited(size, size),
-                  tv ? 27 : 17,
-                  color: muted,
-                ),
+                text(w.notesReviewComplete, 28, bold: true),
+                text(w.notesReviewRevisited(size, size), 17, color: muted),
                 action(
                   w.commonDone,
                   Icons.check,
                   () => Navigator.pop(context),
-                  tv: tv,
                   primary: true,
-                  first: tv,
                 ),
               ],
             ),
@@ -94,28 +88,24 @@ class _Round extends State<PracticeNotes> {
             EdgeInsets.all(onPhone(context, UiEdge.page, 24)),
           ),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: tv ? 1120 : 730),
+            constraints: const BoxConstraints(maxWidth: 730),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 22,
               children: [
-                text(
-                  w.notesReviewProgress(step, size),
-                  tv ? 22 : 15,
-                  color: muted,
-                ),
+                text(w.notesReviewProgress(step, size), 15, color: muted),
                 LinearProgressIndicator(value: step / size),
                 text(
                   [
                     card.book,
                     if (card.location.isNotEmpty) card.placeIn(context.words),
                   ].join('  ·  '),
-                  tv ? 26 : 17,
+                  17,
                   bold: true,
                 ),
                 text(
                   prompt,
-                  tv ? 40 : 27,
+                  27,
                   label: true,
                   height: 1.32,
                   phone: PhoneText.title,
@@ -128,9 +118,7 @@ class _Round extends State<PracticeNotes> {
                       reveal,
                       Icons.visibility_outlined,
                       () => setState(() => revealed = true),
-                      tv: tv,
                       primary: true,
-                      first: tv,
                     ),
                   )
                 else ...[
@@ -138,7 +126,7 @@ class _Round extends State<PracticeNotes> {
                     liveRegion: true,
                     child: text(
                       answer,
-                      tv ? 33 : 22,
+                      22,
                       color: muted,
                       label: true,
                       weight: FontWeight.w400,
@@ -154,21 +142,13 @@ class _Round extends State<PracticeNotes> {
                         w.notesGotIt,
                         Icons.check,
                         () => advance(false),
-                        tv: tv,
                         primary: true,
-                        first: tv,
                       ),
-                      action(
-                        w.notesAgain,
-                        Icons.refresh,
-                        () => advance(true),
-                        tv: tv,
-                      ),
+                      action(w.notesAgain, Icons.refresh, () => advance(true)),
                       action(
                         w.notesOpenNote,
                         Icons.menu_book_outlined,
                         () => Navigator.pop(context, card.note),
-                        tv: tv,
                       ),
                     ],
                   ),

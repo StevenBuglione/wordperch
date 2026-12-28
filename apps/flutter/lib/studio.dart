@@ -212,7 +212,7 @@ class _WithClockState extends State<_WithClock> {
       children: [
         ClockInk(
           resting: widget.paper ? Brightness.dark : Brightness.light,
-          show: (next) => ink.value = next,
+          show: (next, _) => ink.value = next,
           child: widget.app,
         ),
         PreviewStatus(ink),

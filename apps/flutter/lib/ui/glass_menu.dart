@@ -475,11 +475,7 @@ class _PanelState extends State<GlassMenuPanel> {
               primary: true,
               physics: const ClampingScrollPhysics(),
               padding: EdgeInsets.all(
-                phone
-                    ? MenuLook.inset
-                    : televisionOf(context)
-                    ? CouchMenuShape.inset
-                    : 8,
+                phone ? MenuLook.inset : CouchMenuShape.inset,
               ),
               child: MenuContent(child: Builder(builder: widget.builder)),
             )

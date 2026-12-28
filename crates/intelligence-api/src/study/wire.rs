@@ -13,6 +13,7 @@ impl Wire for StudySource {
             .put("quote", self.quote.as_str())
             .def("names", strings(&self.names), self.names.is_empty())
             .def("highlighted", self.highlighted, !self.highlighted)
+            .some("chapterTitle", self.chapter_title.as_deref())
             .done()
     }
 }
@@ -76,6 +77,7 @@ impl Wire for StudyPage {
             .opt("from", self.from)
             .opt("person", self.person.as_deref())
             .def("withheld", self.withheld, self.withheld == 0)
+            .only("numbered", self.numbered)
             .done()
     }
 }

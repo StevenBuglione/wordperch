@@ -3,7 +3,6 @@ const $ = id => document.getElementById(id);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fields = ['scene', 'device', 'state', 'theme', 'material', 'scale', 'flow'];
 const refs = new Map();
-const tabletTours = {};
 const readerTours = {
   listenXray: {name:'Explore while listening', command:'listenGuide', actions:[
     ['scope','Change the scope'],['book','Look across the book so far'],
@@ -51,10 +50,6 @@ function tourForDevice(id) {
   const tour=readerTours[$('scene').value];
   if(tour?.display && id!==tour.display)return null;
   if(tour?.larger && ['phone','small','landscape'].includes(id))return null;
-  if(model.reviewLayouts[id] && tabletTours[$('scene').value]){
-    if($('state').value!=='standard')return null;
-    return model.reviewLayouts[id]==='landscape' && $('scene').value==='library' ? tabletTours.landscapeNavigation : tabletTours[$('scene').value];
-  }
   return supportsTours(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
 }
 const chapterTrip = {name:'Study one chapter', command:'chapterJourney'};
@@ -357,7 +352,7 @@ async function gallery(){
   document.body.append(host);
   try{
     let f,previousReplay;
-    const sheet=tabletTours[$('scene').value] || readerTours[$('scene').value];
+    const sheet=readerTours[$('scene').value];
     for(const {id,w,h,card,image} of cards){
       if(ticket!==generation)return;
       const replayHere=canReplay(id);
@@ -438,11 +433,6 @@ async function init(){
   phoneAppearance.actions=model.appearanceReview;
   chapterTrip.actions=model.chapterJourney;
   phoneTrip.actions=model.phoneJourney;
-  for(const [scene,actions] of Object.entries(model.tabletReview||{})){
-    const name={library:'Navigate without losing your place',listenChapters:'Choose a chapter while listening',profile:'Explore the account menu',settings:'Review display preferences'}[scene];
-    tabletTours[scene]={name,command:'tabletReview/'+scene,actions};
-  }
-  tabletTours.landscapeNavigation={...tabletTours.library,actions:model.landscapeNavigation};
   forms.actions=model.formReview;
   for(const scene of ['pdf','scan','comic']) {
     readerTours[scene]={name:'Inspect original pages',command:'printReview',actions:model.printReview};
@@ -450,10 +440,8 @@ async function init(){
   readerTours.focus={name:'Resume across reading modes',display:'phone',command:'focusReview',actions:model.focusReview};
   readerTours.person={name:'Follow a connection',command:'connectionReview',actions:model.connectionReview};
   readerTours.signin={name:'Recover sign-in',display:'phone',command:'accessReview',actions:model.accessReview};
-  readerTours.talk={name:'Talk about the crossing',larger:true,command:'voiceReview',actions:model.voiceReview};
   readerTours.editor={name:'Edit and revisit a note',command:'writingReview',actions:model.writingReview};
   readerTours.bookAsk={name:'Recap and test yourself',command:'studyReview',actions:model.studyReview};
-  readerTours.selection={name:'Keep a question open',larger:true,command:'questionReview',actions:model.questionReview};
   readerTours.controls={name:'Read with X-Ray',command:'passageReview',actions:model.passageReview};
   readerTours.author={name:'Explore a large catalogue',display:'phone',state:'catalogue',command:'catalogueReview',actions:model.catalogueReview};
   readerTours.search={name:'Find a book by author',display:'phone',command:'discoveryReview',actions:model.discoveryReview};

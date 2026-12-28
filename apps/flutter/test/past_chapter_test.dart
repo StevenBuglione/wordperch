@@ -63,11 +63,13 @@ void main() {
           {'href': href, 'chapter': i + 1, 'length': 900, 'words': 150},
       ];
       expect(r.pastAt(1, 10), const PastChapter(2));
-      expect((r.pastAt(1, 10)!.number, r.pastAt(1, 10)!.at), (2, null));
+      expect((r.pastAt(1, 10)!.number, r.pastAt(1, 10)!.at), (null, null));
+      expect(r.pastAt(1, 10)!.asked, 2);
+      expect(r.pastAt(1, 10)!.name(_words), _words.studyRecapScopeChapter);
 
       r.chapters.told = _printed(r);
       final crossed = r.pastAt(1, 10)!;
-      expect((crossed.filed, crossed.number), (2, 6));
+      expect((crossed.filed, crossed.number, crossed.asked), (2, 6, 6));
       expect((crossed.at, crossed.name(_words)), ((second, 10), 'Chapter 6'));
       expect(r.pastAt(0, 20)!.name(_words), 'Chapter 5');
       expect(r.pastAt(1, 310)!.name(_words), 'An Interlude');
@@ -76,7 +78,8 @@ void main() {
       final link = crossed.location('b', _words);
       final opened = PastChapter.linked(ReaderLocation.parse(link.hash).parts)!;
       expect((opened, opened.name(_words)), (crossed, 'Chapter 6'));
-      expect(PastChapter.linked(['debrief', 'b', '3'])!.number, 3);
+      final counted = PastChapter.linked(['debrief', 'b', '3'])!;
+      expect((counted.filed, counted.number), (3, null));
       expect(PastChapter.linked(['debrief', 'b', 'x']), isNull);
 
       await tour.show(Debrief(session, tour.book, crossed, (_, _) {}));

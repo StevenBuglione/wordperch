@@ -27,7 +27,7 @@ function worker() {
             asked.push(request.url);
             return new Response(request.url.includes('missing') ? '' : 'letters', {status: request.url.includes('missing') ? 404 : 200});
         },
-        self: {registration: {scope}, location: {href: scope + 'sw.js'}, clients: {claim: async () => {}},
+        self: {registration: {scope}, navigator: {language: 'en'}, location: {href: scope + 'sw.js'}, clients: {claim: async () => {}},
             addEventListener: (name, run) => void (listeners[name] = run)},
     };
     vm.runInNewContext(readFileSync(new URL('sw.js', host), 'utf8').replaceAll('@LETTERS@', edition), context);

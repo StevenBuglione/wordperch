@@ -42,6 +42,9 @@ class OrbLight {
   static final program = ValueNotifier<ui.FragmentProgram?>(null);
   static bool _asked = false;
 
+  @visibleForTesting
+  static VoidCallback? leftToPictures;
+
   static void prepare() {
     if (_asked) return;
     _asked = true;
@@ -103,6 +106,17 @@ class OrbLight {
     final recorder = ui.PictureRecorder();
     Canvas(recorder).drawRect(whole, Paint()..shader = _shader);
     final picture = recorder.endRecording();
+    if (leftToPictures case final leave?) {
+      leave();
+      canvas
+        ..save()
+        ..translate(place.left, place.top)
+        ..scale(place.width / wide)
+        ..drawPicture(picture)
+        ..restore();
+      picture.dispose();
+      return;
+    }
     final drawn = picture.toImageSync(wide.toInt(), wide.toInt());
     picture.dispose();
     canvas.drawImageRect(

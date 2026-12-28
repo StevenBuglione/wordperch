@@ -48,7 +48,7 @@ use super::account::{Call, Private, Stop, early, finish, ok, token};
 use super::{Api, browse, changes, lists};
 use crate::Services;
 
-const KEY_REJECTED: &str = "upstream_key_rejected";
+pub(super) const KEY_REJECTED: &str = "upstream_key_rejected";
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -223,6 +223,7 @@ mod scheduled;
 #[cfg(test)]
 pub(super) use scheduled::tests;
 pub(super) use scheduled::{for_agent, on_behalf, scheduled};
+#[derive(Clone)]
 pub(super) struct Upstream<K> {
     pub(super) source: Reader,
     pub(super) others: Vec<query::Scope>,

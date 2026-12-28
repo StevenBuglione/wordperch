@@ -13,6 +13,7 @@ import re
 from time import time
 from uuid import uuid4
 
+from answers import answered
 from browser import expect, sync_playwright
 from flutter_folder_library import reader
 from flutter_independent_accounts import standalone
@@ -27,9 +28,7 @@ def submit(page, path, key, status):
     page.keyboard.press("Control+a")
     page.keyboard.press("Backspace")
     page.keyboard.insert_text(key)
-    with page.expect_response(
-        lambda r: r.request.method == "PUT" and r.url.endswith("/" + path)
-    ) as response:
+    with answered(page, lambda r: r.request.method == "PUT" and r.url.endswith("/" + path)) as response:
         click(page, WORDS.optionsAiConnectButton)
     assert response.value.status == status
     assert key not in response.value.text()
@@ -116,7 +115,7 @@ def check(browser, wp, invitation, owner, server):
     held = []
     page.route(NEITHER_START_NOR_NOTE, lambda route: route.continue_() if held is None else held.append(route))
     server.keys.remove("synthetic-reader")
-    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as refused:
+    with answered(page, lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as refused:
         page.goto(wp.origin + "/reader/")
         accessible(page)
     assert refused.value.status == 503, refused.value.status

@@ -149,7 +149,7 @@ const journeys = <String, List<(String, String, String)>>{
     ('Cancel a short pull', '@cancelPull', '@speaking'),
     ('Pause', 'Pause', '@silent'),
     ('Return to your shelf', '@back', 'Home|Navigation'),
-    ('Revisit your search', 'Search', 'The River Gate'),
+    ('Revisit your search', 'Search', 'Chapters'),
   ],
   'Read a chapter': [
     ('Home', '@start', 'Continue reading'),

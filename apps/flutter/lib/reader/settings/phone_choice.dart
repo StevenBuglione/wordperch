@@ -20,11 +20,12 @@ class PhoneChoice<T> extends StatefulWidget {
     this.change, {
     this.help,
     this.preview = false,
+    this.inset = true,
     this.fallback,
     super.key,
   });
   final String label;
-  final bool preview;
+  final bool preview, inset;
   final Map<T, String> values;
   final T? current;
   final ValueChanged<T> change;
@@ -70,6 +71,7 @@ class _PhoneChoiceState<T> extends State<PhoneChoice<T>> {
     value: widget.values[widget.current] ?? widget.fallback,
     disclosure: !widget.local,
     menu: widget.local,
+    inset: widget.inset,
     trailing: widget.local
         ? WpGlyph(
             Icons.unfold_more,

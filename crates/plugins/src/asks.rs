@@ -7,6 +7,7 @@ use crate::manifest::{
     EVENTS_PREFIX, FOLDERS, FactsAbout, FactsSpec, LIBRARY_READ, MODIFY, Manifest, PROVIDE, SERVICE, STORAGE,
     TEXT_READ, network_host,
 };
+use crate::shelf::said;
 
 pub(crate) struct Now<'a> {
     pub manifest: &'a Manifest,
@@ -56,10 +57,11 @@ fn data(old: Option<&DataUse>, new: &DataUse, language: Language) -> Vec<String>
     let mut out = Vec::new();
     if old.is_none_or(|old| old.to != new.to) {
         let send = language.pick("Send what it uses to", "Enviar lo que usa a");
-        out.push(format!("{send} {}", new.to));
+        out.push(format!("{send} {}", said(new.to.clone(), language)));
     }
     if old.is_none_or(|old| old.sends != new.sends) {
-        out.push(format!("{} {}", language.pick("Send this:", "Enviar esto:"), new.sends));
+        let sends = language.pick("Send this:", "Enviar esto:");
+        out.push(format!("{sends} {}", said(new.sends.clone(), language)));
     }
     if new.paid_by != Payer::Nobody && old.is_none_or(|old| old.paid_by != new.paid_by) {
         let pays = match new.paid_by {
@@ -180,7 +182,7 @@ pub(crate) fn asks(now: &Now<'_>, new: &Manifest, language: Language) -> Vec<Str
         .settings
         .iter()
         .filter(|setting| setting.required && unknown(&setting.key));
-    out.extend(added.map(|setting| format!("{fills} {}", setting.label)));
+    out.extend(added.map(|setting| format!("{fills} {}", said(setting.label.clone(), language))));
     out
 }
 
@@ -224,6 +226,19 @@ mod tests {
         assert_eq!(
             asked(|new| new["permissions"] = serde_json::json!([])),
             Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn what_our_own_plugins_ask_for_is_wholly_in_spanish() {
+        let spanish = |change: fn(&mut serde_json::Value)| asked_in(Language::Spanish, change);
+        assert_eq!(
+            spanish(|new| new["data"]["to"] = "Google, through Antigravity".into()),
+            ["Enviar lo que usa a Google, a través de Antigravity"]
+        );
+        assert_eq!(
+            spanish(|new| new["data"]["sends"] = "Your question and the passages it needs".into()),
+            ["Enviar esto: Tu pregunta y los pasajes que necesita"]
         );
     }
 

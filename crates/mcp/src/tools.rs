@@ -496,7 +496,13 @@ pub fn explain(reason: &str) -> String {
         "book_not_in_turn" => "This turn is about one book only. Leave book_id out.",
         "turn_budget_used" => "This turn has used its budget of tool calls or text. Answer from what you have.",
         "permission_denied" => "The server's owner has turned AI off for this reader.",
+        "loan_paused" => {
+            "This book is on loan to this reader and isn't available right now. The loan goes on, so try again another time."
+        }
         "no_library" => "This reader has no library yet, so there are no books to look in.",
+        "upstream_key_rejected" => {
+            "The library no longer accepts this reader's key, so none of its books can be looked in until they reconnect it in Settings."
+        }
         "sign_in_required" | "reader_unavailable" | "source_changed" => {
             "This token no longer opens the reader's library."
         }

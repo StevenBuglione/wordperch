@@ -11,6 +11,10 @@ from unittest import main, TestCase
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOOLS = ("tools/i18n/catalog", "tools/i18n/flutter_catalog.py", "tools/i18n/unused_texts.py")
+HOSTS = "strings_hosts.xml"
+OUTSIDE = ("apps/flutter/web_reader/index.html", "apps/flutter/web_reader/sw.js",
+           "apps/flutter/ios/Runner/LibraryShelf.swift",
+           *(f"apps/flutter/i18n/screens/{folder}/{HOSTS}" for folder in ("values", "values-es")))
 ENGLISH = """<?xml version="1.0" encoding="utf-8"?>
 <!-- Made up. -->
 <resources>
@@ -42,6 +46,8 @@ class UnusedTexts(TestCase):
         held = tempfile.TemporaryDirectory()
         self.addCleanup(held.cleanup)
         self.root = pathlib.Path(held.name)
+        for name in OUTSIDE:
+            self.place(name, (ROOT / name).read_text())
         for name in TOOLS:
             self.place(name, (ROOT / name).read_text())
             shutil.copymode(ROOT / name, self.root / name)
@@ -93,6 +99,26 @@ class UnusedTexts(TestCase):
                         ["tools/i18n/unused_texts.py"]):
             result = self.run_tool(*command)
             self.assertEqual((0, ""), (result.returncode, result.stderr))
+
+    def test_words_shown_without_the_app_reach_the_page_the_worker_and_the_iphone(self):
+        spanish = self.root / f"apps/flutter/i18n/screens/values-es/{HOSTS}"
+        spanish.write_text(spanish.read_text().replace(">Reintentar<", ">Otra vez<").replace(
+            ">Seguir leyendo en %1$s<", ">Leer en %1$s<").replace(">Novedades de tu servidor<", ">Hay novedades<"))
+        old = self.run_tool("tools/i18n/flutter_catalog.py", "--check")
+        self.assertIn("Update Flutter interface strings", old.stderr)
+        self.assertEqual(0, self.run_tool("tools/i18n/flutter_catalog.py").returncode)
+        app = self.root / "apps/flutter"
+        self.assertIn('"hostTryAgain": "Otra vez"', (app / "web_reader/index.html").read_text())
+        self.assertIn('"hostNews": "Hay novedades"', (app / "web_reader/sw.js").read_text())
+        self.assertIn('"Continue reading in ${applicationName}" = "Leer en ${applicationName}";\n',
+                      (app / "ios/Runner/es.lproj/AppShortcuts.strings").read_text())
+
+    def test_english_words_the_iphone_code_does_not_say_are_named(self):
+        shelf = self.root / "apps/flutter/ios/Runner/LibraryShelf.swift"
+        shelf.write_text(shelf.read_text().replace("Open my book in", "Open the book in"))
+        stopped = self.run_tool("tools/i18n/flutter_catalog.py", "--check")
+        self.assertEqual(1, stopped.returncode)
+        self.assertIn("Open my book in", stopped.stderr)
 
     def test_an_unknown_word_changes_nothing(self):
         before = (self.root / "apps/flutter/l10n/reader.json").read_text()

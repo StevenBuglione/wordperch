@@ -18,8 +18,11 @@ use crate::api::Api;
 use chapters::{Books, Chapters, Known};
 use numbers::keep_chapters;
 
+mod beginnings;
 mod chapters;
 mod numbers;
+
+pub(in crate::api) use beginnings::{Begins, beginnings};
 
 pub(super) use numbers::start;
 
@@ -31,6 +34,7 @@ pub(super) struct Kept {
     gate: tokio::sync::Semaphore,
     waiting: Mutex<HashSet<String>>,
     chapters: Mutex<Books>,
+    pictures: Mutex<Lru<Arc<HashSet<String>>>>,
 }
 
 impl Default for Kept {
@@ -40,6 +44,7 @@ impl Default for Kept {
             gate: tokio::sync::Semaphore::new(2),
             waiting: Mutex::default(),
             chapters: Mutex::default(),
+            pictures: Mutex::new(Lru::new(256)),
         }
     }
 }

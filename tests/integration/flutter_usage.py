@@ -2,6 +2,7 @@
 from contextlib import closing
 import re
 import sqlite3
+from answers import answered
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, open_reader, reading_server
 from wording import WORDS
@@ -28,7 +29,7 @@ def verify(engine, width, height):
                 if r.method != "GET" and "/intelligence" in r.url else None)
 
         def inspect(method, label):
-            with page.expect_response(lambda r: r.url == resource and r.request.method == method) as response:
+            with answered(page, lambda r: r.url == resource and r.request.method == method) as response:
                 click(page, label)
             receipt = response.value
             assert receipt.ok, receipt.status

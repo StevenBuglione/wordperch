@@ -104,8 +104,7 @@ class _HomeTrailerState extends State<HomeTrailer>
 
   bool get _reading {
     final book = widget.book;
-    return book.percent > 0 && book.percent < 100 ||
-        session.readingSpot.value?.book.id == book.id;
+    return book.begun || session.readingSpot.value?.book.id == book.id;
   }
 
   bool get _still =>

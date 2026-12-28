@@ -4,6 +4,7 @@ import 'dart:convert';
 import '../../domain/notebook/note_page.dart';
 import '../../domain/wire_values.dart' show Json;
 import '../offline/storage.dart';
+import '../unsent_words.dart';
 
 typedef KeptPage = ({NotePage base, Json steps, bool born});
 
@@ -11,6 +12,10 @@ class PageStore {
   PageStore(this.store, this.owner);
   final QueueStore? store;
   final String owner;
+  late final unsentWords = switch (store) {
+    final store? => UnsentWords(store, owner),
+    null => null,
+  };
 
   static String hintFor(String owner) => 'notebook.hint.$owner';
   static String indexFor(String owner) => 'notebook.unsent.$owner';

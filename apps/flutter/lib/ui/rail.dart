@@ -41,9 +41,7 @@ class _RailState extends State<Rail> {
   Display get d => widget.d;
   double get w =>
       widget.size ??
-      (d.couch
-          ? 182
-          : d.wide
+      (d.wide
           ? 158
           : d.split
           ? 136
@@ -119,23 +117,12 @@ class _RailState extends State<Rail> {
 
   @override
   Widget build(BuildContext context) {
-    final pad = widget.shelf
-        ? d.shelfGap * (widget.audio ? .52 : .54)
-        : d.couch
-        ? 22.0
-        : 15.0;
+    final pad = widget.shelf ? d.shelfGap * (widget.audio ? .52 : .54) : 15.0;
     final arrows =
-        (d.name == 'web' || d.narrow) &&
-        widget.count * (w + spacing) - spacing > viewport;
+        d.name == 'web' && widget.count * (w + spacing) - spacing > viewport;
     if (widget.count == 0) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.only(
-        top: widget.shelf
-            ? 0
-            : d.couch
-            ? 18
-            : 8,
-      ),
+      padding: EdgeInsets.only(top: widget.shelf ? 0 : 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -144,13 +131,7 @@ class _RailState extends State<Rail> {
                 ? EdgeInsets.symmetric(horizontal: inset, vertical: 5)
                 : EdgeInsets.zero,
             child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: widget.shelf
-                    ? d.couch
-                          ? 68
-                          : 44
-                    : 0,
-              ),
+              constraints: BoxConstraints(minHeight: widget.shelf ? 44 : 0),
               child: Row(
                 children: [
                   if (widget.heading != null)
@@ -160,24 +141,20 @@ class _RailState extends State<Rail> {
                       widget.title,
                       widget.open!,
                       SizedBox(
-                        height: d.couch ? 76 : 46,
+                        height: 46,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          spacing: d.couch ? 12 : 6,
+                          spacing: 6,
                           children: [
                             text(
                               widget.title.replaceFirst('  ›', ''),
-                              d.couch
-                                  ? 41
-                                  : d.split
-                                  ? 28
-                                  : 23,
+                              d.split ? 28 : 23,
                               phone: PhoneText.heading,
                               bold: true,
                             ),
-                            WpGlyph(
+                            const WpGlyph(
                               Icons.chevron_right,
-                              size: d.couch ? 29 : 20,
+                              size: 20,
                               color: muted,
                             ),
                           ],
@@ -186,24 +163,15 @@ class _RailState extends State<Rail> {
                     )
                   else
                     Expanded(
-                      child: text(
-                        widget.title,
-                        d.couch
-                            ? 37
-                            : d.mobile
-                            ? 20
-                            : 26,
-                        bold: true,
-                        lines: 1,
-                      ),
+                      child: text(widget.title, 20, bold: true, lines: 1),
                     ),
                   if (widget.chapters && widget.more != null)
                     Expanded(
                       child: Padding(
-                        padding: EdgeInsets.only(left: d.couch ? 24 : 18),
+                        padding: const EdgeInsets.only(left: 18),
                         child: text(
                           widget.more!,
-                          d.couch ? 25 : 16,
+                          16,
                           phone: PhoneText.second,
                           lines: 1,
                           color: muted,
@@ -217,7 +185,6 @@ class _RailState extends State<Rail> {
                       widget.open!,
                       flat: true,
                       tint: muted,
-                      tv: d.couch,
                     ),
                   if (widget.chapters && widget.more == null) const Spacer(),
                   if (arrows)

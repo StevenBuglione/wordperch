@@ -16,7 +16,6 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
     required this.screen,
     required this.insets,
     required this.playing,
-    required this.question,
     required this.rtl,
     required this.spread,
     required this.expanded,
@@ -31,7 +30,7 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
   final ListeningMetrics layout;
   final Size screen;
   final EdgeInsets insets;
-  final bool playing, question, rtl;
+  final bool playing, rtl;
   final double spread, lift, expanded;
 
   void _beside(Size size) {
@@ -40,7 +39,7 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
     final column = layout.controls(wide);
     final start = insets.left + (wide - cover - apart - column) / 2;
     final drift = (size.width - screen.width) / 2;
-    final top = insets.top + layout.top(question);
+    final top = insets.top + layout.top;
     final middle = (top + screen.height - insets.bottom - layout.foot) / 2;
     double mirrored(double left, double width) =>
         rtl ? size.width - left - width : left;
@@ -102,7 +101,7 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
       LiftPart.controls,
       BoxConstraints.tightFor(width: controlsWidth),
     );
-    final top = layout.top(question);
+    final top = layout.top;
     final free =
         screen.height -
         insets.vertical -
@@ -161,7 +160,6 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
   @override
   bool shouldRelayout(PlayerLiftLayout old) =>
       old.playing != playing ||
-      old.question != question ||
       old.rtl != rtl ||
       old.layout != layout ||
       old.screen != screen ||

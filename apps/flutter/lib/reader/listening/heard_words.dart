@@ -1,5 +1,6 @@
 import '../../domain/book_outline.dart' show chapterHeading;
 import '../chapter_name.dart';
+import '../devices/words.dart';
 import '../i18n/language.dart';
 import '../reading_time.dart';
 import '../tv/two_places.dart' show placeAge;
@@ -16,7 +17,9 @@ extension HeardWords on HeardBook {
   ].join(' · ').nullIfEmpty;
 
   String? bookLeft(ReaderStrings words) => switch (leftInBook) {
-    final left? => words.readerPillBook(spelledTime(words, _minutes(left))),
+    final left? => switch (spelledTime(words, _minutes(left))) {
+      final time => words.readerPillBook(leadingCount(time), time),
+    },
     null => null,
   };
 
@@ -45,7 +48,7 @@ extension HeardWords on HeardBook {
       if (timeAt() case final time?)
         switch ((time.left.inSeconds / rate / 60).floor()) {
           < 1 => words.readerHoldAlmost,
-          final minutes => words.readerHoldMinutesLeft(minutes),
+          final minutes => words.readerHoldMinutesLeft(minutes, minutes),
         },
   ];
 
@@ -53,7 +56,7 @@ extension HeardWords on HeardBook {
 
   String furtherOn(ReaderStrings words, HeardElsewhere there) {
     if (there.begun) return words.placeBegun;
-    final who = there.device ?? words.tvPlaceAnother;
+    final who = deviceSaid(words, there.device) ?? words.tvPlaceAnother;
     final chapter = there.chapter, gone = there.gone;
     if (chapter != null && chapter != chapterHere && _has(chapter)) {
       final (:number, :name, length: _) = chapters[chapter];

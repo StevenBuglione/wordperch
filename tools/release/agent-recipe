@@ -35,7 +35,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 STAND_INS = ROOT / "tools/dev/opencode"
-HELPERS = ("prepare", "relay", "claudelaunch", "vendorstub")
+HELPERS = ("prepare", "bridge", "relay", "claudelaunch", "vendorstub")
 MEDIA_TYPE = "application/vnd.wordperch.agent.recipe.v1+json"
 CHECKS = ("contract", "canary", "tool-refusal", "cancel", "quiet", "sign-in")
 PROGRAMS = ("claude", "codex", "opencode")

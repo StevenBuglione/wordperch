@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/whole_label.dart';
 import '../artwork.dart';
 import '../cover_press.dart';
 import '../i18n/language.dart';
@@ -35,24 +36,23 @@ class ShelfGrid extends StatelessWidget {
             giantText(context) || coversShown(context) != CoversShown.grid;
         final columns = fewer ? 2 : across;
         final cell = (box.maxWidth - 18 * (columns - 1)) / columns;
-        return Column(
-          spacing: named ? 28 : 22,
-          children: [
-            for (var row = 0; row < books.length; row += columns)
-              Row(
-                crossAxisAlignment: named
-                    ? CrossAxisAlignment.start
-                    : CrossAxisAlignment.end,
-                spacing: 18,
-                children: [
-                  for (final book in books.skip(row).take(columns))
-                    SizedBox(
-                      width: cell,
-                      child: _GridBook(session, book, open, cell, named: named),
-                    ),
-                ],
-              ),
-          ],
+        return SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            spacing: 18,
+            runSpacing: named ? 28 : 22,
+            crossAxisAlignment: named
+                ? WrapCrossAlignment.start
+                : WrapCrossAlignment.end,
+            children: [
+              for (final book in books)
+                SizedBox(
+                  key: ValueKey(book.id),
+                  width: cell,
+                  child: _GridBook(session, book, open, cell, named: named),
+                ),
+            ],
+          ),
         );
       },
     ),
@@ -72,6 +72,17 @@ class _GridBook extends StatelessWidget {
   final BookAction open;
   final double cell;
   final bool named;
+
+  Widget _standing(BuildContext context) {
+    final byline = named && book.startedIn == null;
+    final said = text(
+      (byline ? book.author : bookStanding(context, book)) ?? '',
+      PhoneText.note.size,
+      lines: 1,
+      color: quiet(context),
+    );
+    return byline ? said : FitLine(said);
+  }
 
   @override
   Widget build(BuildContext context) => Column(
@@ -108,15 +119,7 @@ class _GridBook extends StatelessWidget {
               height: MediaQuery.textScalerOf(context).scale(13) * 1.3,
               child: book.status == 'reading' && book.share != null
                   ? Center(child: PlaceLine(book.percent))
-                  : text(
-                      (named && book.startedIn == null
-                              ? book.author
-                              : bookStanding(context, book)) ??
-                          '',
-                      PhoneText.note.size,
-                      lines: 1,
-                      color: quiet(context),
-                    ),
+                  : _standing(context),
             ),
           ],
         ),
@@ -127,7 +130,7 @@ class _GridBook extends StatelessWidget {
 
 String? bookStanding(BuildContext context, CatalogBook book) =>
     switch (book.status) {
-      'finished' => context.words.libraryFilterFinished,
+      'finished' => context.words.libraryStatusFinished,
       'reading' => soFar(context, book),
       _ => readingLength(context, book),
     };

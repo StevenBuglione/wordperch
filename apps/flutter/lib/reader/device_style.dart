@@ -12,7 +12,7 @@ import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 
 String focusTypeface(BuildContext context, ReadingSettings look) {
-  if (look.get('focusFont') == null && displayOf(context).readerChrome) {
+  if (look.get('focusFont') == null && displayOf(context).mobile) {
     return 'serif';
   }
   return look.focusSerif ? 'serif' : 'inter';
@@ -141,7 +141,7 @@ Tones interfaceTones(
   final base = style?.tones ?? Tones.dark;
   final d = displayOf(context);
   if (tv) return base == Tones.dark ? Tones.couch : base;
-  if (!d.readerChrome) return base;
+  if (!d.mobile) return base;
   return base.forPhone(increasedContrast: MediaQuery.highContrastOf(context));
 }
 

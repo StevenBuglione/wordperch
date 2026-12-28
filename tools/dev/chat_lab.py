@@ -215,7 +215,7 @@ class Lab:
 
     def _helper(self, name, out):
         """Builds a helper again when its source changed. The same bytes stay in place, so no image is made anew."""
-        within = [f"tools/dev/opencode/{part}" for part in (name, "go.mod", "go.sum")]
+        within = [f"tools/dev/opencode/{part}" for part in (name, "toolserver", "go.mod", "go.sum")]
         source, note = built.digest(ROOT, within), self.folder / f"{out.name}.source"
         if out.exists() and note.exists() and note.read_text() == source:
             return
@@ -738,6 +738,7 @@ class Chat:
                 "problem": next((part["code"] for part in parts if part["type"] == "problem"), None),
                 "firstSeconds": first, "firstSignOfLifeSeconds": min(
                     (at for kind, at in first.items() if kind in ("step", "text", "reasoning", "tool")), default=None),
+                "notes": [part.get("label") for part in parts if part.get("origin") == "note"],
                 "earlierChats": [{"thread": part.get("thread"), "quote": part.get("quote")} for part in parts
                                  if part.get("origin") == "chat" and part.get("thread") not in (None, self.thread)],
                 "namedTheSecret": story.SECRET in given or "Ottoline" in given,

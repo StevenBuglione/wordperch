@@ -120,7 +120,7 @@ class ResumeStrip extends ShelfPlayer {
       phone: PhoneText.note,
     );
     bool both(BuildContext context, double room) =>
-        spot.chapterTitle != null ||
+        spot.chapterTitle != null && spot.chapterSaid == null ||
         nameWithin(
               context,
               description,

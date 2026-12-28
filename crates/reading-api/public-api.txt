@@ -55,6 +55,7 @@ edition::trait Edition< D : Db >::fn fields (db : & D :: Conn , edition : & str)
 edition::trait Edition< D : Db >::fn manifest (db : & D :: Conn , edition : & str) -> Result < Manifest , D :: Failure >
 edition::trait Edition< D : Db >::fn publication (db : & D :: Conn , edition : & str) -> Result < Metadata , D :: Failure >
 edition::trait Edition< D : Db >::fn resource (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < (String , String) > , D :: Failure >
+edition::trait Edition< D : Db >::fn resource_beginnings (db : & D :: Conn , edition : & str) -> Result < Vec < (String , String) > , D :: Failure >
 edition::trait Edition< D : Db >::fn resource_lengths (db : & D :: Conn , edition : & str) -> Result < Vec < (String , i32) > , D :: Failure >
 edition::trait Edition< D : Db >::fn section (db : & D :: Conn , edition : & str , href : & str) -> Result < Section , D :: Failure >
 edition::trait Edition< D : Db >::fn series (db : & D :: Conn , edition : & str) -> Result < Option < String > , D :: Failure >

@@ -6,7 +6,6 @@ import '../../data/api.dart';
 import '../../domain/chat_memory.dart';
 import '../../domain/chat_projects.dart';
 import '../../kit.dart';
-import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
 import '../account_controls.dart' show confirmChange;
 import '../chat/phone_sheet.dart';
@@ -55,7 +54,7 @@ class KnownPassage extends StatelessWidget {
                 phone: PhoneText.second,
               )
             else
-              text(passage, 20, book: !displayOf(context).mobile, height: 1.42),
+              text(passage, 20, height: 1.42),
           ],
         ),
         grow: false,
@@ -280,12 +279,7 @@ class _KnownState extends State<_Known> {
                 () => setState(() => _chosen = open ? null : line.id),
                 SizedBox(
                   width: double.infinity,
-                  child: text(
-                    line.words,
-                    20,
-                    book: !displayOf(context).mobile,
-                    height: 1.36,
-                  ),
+                  child: text(line.words, 20, height: 1.36),
                 ),
                 grow: false,
                 radius: UiCorner.cell,

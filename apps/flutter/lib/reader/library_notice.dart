@@ -197,7 +197,7 @@ class LibraryNotice extends StatelessWidget {
   Widget _message(BuildContext context, bool admin) {
     final d = displayOf(context);
     final tv = d.couch;
-    final wide = tv || d.tabletTools || d.wideBrowser;
+    final wide = tv;
     final w = context.words;
     final tone = Tones.of(context);
     final loading = !failed && !reconnect && (arriving?.isLoading ?? false);
@@ -239,11 +239,7 @@ class LibraryNotice extends StatelessWidget {
         liveRegion: true,
         child: text(
           title,
-          tv
-              ? 44
-              : wide
-              ? 30
-              : 23,
+          tv ? 44 : 23,
           weight: FontWeight.w700,
           tracking: -.55,
           align: TextAlign.center,
@@ -253,11 +249,7 @@ class LibraryNotice extends StatelessWidget {
       gap(6),
       text(
         detail,
-        tv
-            ? 28
-            : wide
-            ? 19
-            : 16,
+        tv ? 28 : 16,
         color: muted,
         align: TextAlign.center,
         height: 1.32,
@@ -265,13 +257,7 @@ class LibraryNotice extends StatelessWidget {
       ),
     ];
     return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: tv
-            ? 740
-            : wide
-            ? 460
-            : 330,
-      ),
+      constraints: BoxConstraints(maxWidth: tv ? 740 : 330),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -279,15 +265,7 @@ class LibraryNotice extends StatelessWidget {
             const CircularProgressIndicator.adaptive()
           else if (!d.short)
             ExcludeSemantics(
-              child: WpGlyph(
-                icon,
-                color: tone.secondary,
-                size: tv
-                    ? 82
-                    : wide
-                    ? 58
-                    : 48,
-              ),
+              child: WpGlyph(icon, color: tone.secondary, size: tv ? 82 : 48),
             ),
           if (loading || !d.short) gap(tv ? 26 : 16),
           if (patient)
@@ -299,7 +277,7 @@ class LibraryNotice extends StatelessWidget {
             action(
               w.libraryYourLibraries,
               Icons.link,
-              () => showPage<void>(context, LibraryAccounts(session)),
+              () => unawaited(linkLibrariesAgain(context, session)),
               primary: true,
             ),
             gap(12),

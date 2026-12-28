@@ -23,8 +23,8 @@ pub(super) fn files<L: wordperch_reading_api::library::Library<wordperch_store::
         files.push((
             "intelligence.json",
             o.language.pick(
-                "Model settings, private books and request history.",
-                "Ajustes de modelos, libros privados e historial de peticiones.",
+                "Model settings, private books, request history and what a voice service read aloud.",
+                "Ajustes de modelos, libros privados, historial de solicitudes y lo que leyó en voz alta un servicio de voz.",
             ),
             text,
         ));
@@ -116,6 +116,36 @@ fn intelligence<L: wordperch_reading_api::library::Library<wordperch_store::Sqli
     }
     if !requests.is_empty() {
         out.insert("requests".into(), Value::Array(requests));
+    }
+    let aloud = aloud::<L>(db, principal, o, now, names)?;
+    if !aloud.is_empty() {
+        out.insert("readAloud".into(), Value::Array(aloud));
+    }
+    Ok(out)
+}
+
+fn aloud<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    o: &Options,
+    now: i64,
+    names: &mut archive::Names<'_>,
+) -> Result<Vec<Value>> {
+    let mut statement = db.prepare_cached(
+        "SELECT book_id,name,destination,characters,started_at,last_at FROM speech_receipt
+         WHERE principal_id=? AND last_at>=? ORDER BY started_at,rowid",
+    )?;
+    let mut rows = statement.query(rusqlite::params![principal, now - 30 * 86_400])?;
+    let mut out = Vec::new();
+    while let Some(r) = rows.next()? {
+        let book: String = r.get(0)?;
+        if o.book.as_ref().is_some_and(|wanted| *wanted != book) {
+            continue;
+        }
+        out.push(json!({
+            "book": names.title::<L>(&book)?, "service": r.get::<_, String>(1)?, "destination": r.get::<_, String>(2)?,
+            "characters": r.get::<_, i64>(3)?, "startedAt": r.get::<_, i64>(4)?, "endedAt": r.get::<_, i64>(5)?,
+        }));
     }
     Ok(out)
 }

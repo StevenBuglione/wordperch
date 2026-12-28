@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/chat_answer.dart';
 import '../../kit.dart';
 import '../ask_controller.dart';
-import '../components.dart';
 import '../i18n/language.dart';
 import 'answer_text.dart';
 import 'chat_words.dart';
@@ -17,16 +16,14 @@ class Transcript extends StatelessWidget {
   final ValueChanged<String> ask;
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context);
-    final tv = d.couch;
-    final portrait = d.readerChrome && !d.short;
+    final portrait = false;
     final live = chat.thread?['liveTask'] as String?;
     final follow = live != null
         ? null
         : chat.messages.where((m) => m['role'] == 'assistant').lastOrNull;
     final prompts = follow == null ? <String>[] : suggestions(follow);
     Widget choices() => Wrap(
-      spacing: tv ? 16 : 8,
+      spacing: 16,
       runSpacing: 8,
       children: [
         for (final q in prompts)
@@ -35,17 +32,8 @@ class Transcript extends StatelessWidget {
             () => ask(q),
             Container(
               decoration: pane(),
-              padding: EdgeInsets.symmetric(
-                horizontal: tv ? 28 : 14,
-                vertical: tv ? 14 : 10,
-              ),
-              child: text(
-                q,
-                tv ? 26 : 14,
-                lines: 1,
-                bold: true,
-                phone: PhoneText.note,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+              child: text(q, 26, lines: 1, bold: true, phone: PhoneText.note),
             ),
           ),
       ],
@@ -78,13 +66,7 @@ class Transcript extends StatelessWidget {
                     : null;
                 return Padding(
                   key: ValueKey(message['id']),
-                  padding: EdgeInsets.only(
-                    bottom: i == 0
-                        ? 0
-                        : tv
-                        ? 28
-                        : 18,
-                  ),
+                  padding: EdgeInsets.only(bottom: i == 0 ? 0 : 28),
                   child: message['role'] == 'reader'
                       ? ReaderTurn(message)
                       : Column(
@@ -98,7 +80,6 @@ class Transcript extends StatelessWidget {
                                   ? null
                                   : () => ask(previous),
                             ),
-                            if (i == 0 && !tv && prompts.isNotEmpty) choices(),
                           ],
                         ),
                 );
@@ -106,7 +87,7 @@ class Transcript extends StatelessWidget {
             ),
           ),
         ),
-        if (tv && prompts.isNotEmpty)
+        if (prompts.isNotEmpty)
           Padding(padding: const EdgeInsets.only(bottom: 16), child: choices()),
       ],
     );
@@ -141,8 +122,6 @@ class _PendingAnswerState extends State<_PendingAnswer> {
     return ListenableBuilder(
       listenable: feed ?? widget.chat,
       builder: (c, _) {
-        final d = displayOf(c);
-        final tv = d.couch;
         final task = feed?.state.tasks[widget.id];
         final body = feed?.state.answer(widget.id) ?? '';
         final status = task == null
@@ -150,19 +129,10 @@ class _PendingAnswerState extends State<_PendingAnswer> {
             : stepsLine(c.words, task, DateTime.now().millisecondsSinceEpoch);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: tv ? 16 : 10,
+          spacing: 16,
           children: [
             StepsLine(status ?? c.words.aiStarting),
-            if (body.isNotEmpty)
-              AnswerText(
-                body,
-                tv
-                    ? 32
-                    : d.panelLayout
-                    ? 19
-                    : 17,
-                arriving: true,
-              ),
+            if (body.isNotEmpty) AnswerText(body, 32, arriving: true),
           ],
         );
       },

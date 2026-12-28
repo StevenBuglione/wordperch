@@ -19,6 +19,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listening/heard_ways.dart';
 import '../reading_spot.dart';
+import '../reading_time.dart';
 import '../shelves.dart';
 import 'author_page.dart';
 import 'cover_faces.dart';
@@ -31,7 +32,9 @@ import 'resume_watch.dart';
 String? _toGo(BuildContext context, int? minutes) => switch (minutes) {
   null => null,
   < 60 => context.words.libraryMinutesToGo(minutes, '$minutes'),
-  _ => context.words.libraryTimeToGo(spellMinutes(context, minutes)!),
+  _ => switch (spellMinutes(context, minutes)!) {
+    final time => context.words.libraryTimeToGo(leadingCount(time), time),
+  },
 };
 
 class HomeOpening extends StatelessWidget {

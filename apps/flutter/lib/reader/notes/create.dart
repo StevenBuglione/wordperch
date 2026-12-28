@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../data/new_note.dart';
 import '../../kit.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../annotation_editor.dart';
 import '../components.dart';
@@ -191,7 +192,8 @@ class _CreateNote extends State<CreateNote> {
               TextField(
                 onChanged: change,
                 decoration: InputDecoration(
-                  hintText: w.notesFindBook,
+                  hintText: hinted(context, w.notesFindBook).$1,
+                  hint: hinted(context, w.notesFindBook).$2,
                   prefixIcon: const WpGlyph(Icons.search),
                 ),
               ),

@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../access_scope.dart';
-import '../../adaptive.dart';
 import '../../cover_tint.dart';
 import '../../tokens.dart';
 import '../../tones.dart';
@@ -110,7 +109,7 @@ class NotebookLook {
         tint,
         solid:
             AccessScope.opaque(context) || MediaQuery.highContrastOf(context),
-        phone: displayOf(context).mobile,
+        phone: true,
       );
 
   final Color ink, quiet, canvas, first, second, firstOrb, secondOrb;
