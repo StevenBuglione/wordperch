@@ -178,6 +178,13 @@ void main() {
           return null;
         },
       );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+        (call) async {
+          asked.add(call.method);
+          return call.method == 'readAll' ? <String, String>{} : null;
+        },
+      );
       await Vault().write('https://books.example', '[]');
       await Vault().write('https://books.example', null);
       await Vault().clear();
@@ -187,8 +194,12 @@ void main() {
           'settleSecrets',
         ],
       ]);
-      await Vault(name: 'wordperch.vault.2').write('https://a.example', '[]');
-      expect(named, [null, null, null, 'wordperch.vault.2']);
+      expect(named, [null, null, null]);
+      named.clear();
+      final renewed = Vault(name: 'wordperch.vault.2');
+      await renewed.write('https://books.example', '[]');
+      await renewed.add('https://books.example', {'other': '1'});
+      expect(named, ['wordperch.vault.2', 'wordperch.vault.2']);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );

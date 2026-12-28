@@ -73,7 +73,7 @@ class TvVaultBridge(private val context: Context, messenger: BinaryMessenger) {
     private fun fail(reply: MethodChannel.Result) = reply.error("unavailable", null, null)
 
     private fun remove(name: String?) {
-        files(name).forEach(context::deleteSharedPreferences)
+        files(name).reversed().forEach(context::deleteSharedPreferences)
         try {
             val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
             val end = if (name == null) "" else ".$name"
@@ -94,7 +94,7 @@ class TvVaultBridge(private val context: Context, messenger: BinaryMessenger) {
         fun files(name: String?): List<String> {
             val data = name ?: "FlutterSecureStorage"
             val keys = if (name == null) "FlutterSecureKeyStorage" else "FlutterSecureKeyStorage:$name"
-            return listOf(data, keys, "FlutterSecureStorageConfiguration:$data")
+            return listOf(keys, "FlutterSecureStorageConfiguration:$data", data)
         }
     }
 }
