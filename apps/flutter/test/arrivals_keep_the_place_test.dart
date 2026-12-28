@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/reader/collection_page.dart';
 import 'package:wordperch_playground/reader/cover_press.dart';
+import 'package:wordperch_playground/reader/front/authors_list.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
 import 'package:wordperch_playground/reader/library_grid.dart';
 import 'package:wordperch_playground/reader/watch/phone_cards.dart';
@@ -255,4 +256,52 @@ void main() {
       },
     );
   });
+
+  for (final screen in const [
+    Size(402, 874),
+    Size(956, 440),
+    Size(1060, 480),
+  ]) {
+    for (final first in ['Ann Arrival', 'Lee Arrival']) {
+      testWidgets('$first arriving leaves the keyboard on its line at '
+          '${screen.width}', (tester) async {
+        String? focused() => primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<WriterRow>()
+            ?.author
+            .name;
+        final names = [for (var i = 11; i < 60; i++) 'Lee Writer $i'];
+        final server = FrontServer(FrontServer.shelf(12), authors: names);
+        await PhoneTour.run(
+          tester,
+          screen: screen,
+          replies: {'*': server.call},
+          (tour) async {
+            await tour.visit(['library']);
+            await tour.settle(20);
+            final session = tester
+                .widget<FrontLibrary>(find.byType(FrontLibrary))
+                .session;
+            await tour.tap('Authors');
+            await tour.settle(20);
+            for (var i = 0; i < 160 && focused() != 'Lee Writer 24'; i++) {
+              await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+              await tour.settle(2);
+            }
+            expect(focused(), 'Lee Writer 24');
+
+            await tour.settle(10);
+            names.insert(0, first);
+            session.refresh();
+            await tour.settle(30);
+            expect(focused(), 'Lee Writer 24');
+            final place = tester.getRect(
+              find.byWidget(primaryFocus!.context!.widget),
+            );
+            expect(place.top, greaterThan(0));
+            expect(place.bottom, lessThan(screen.height));
+          },
+        );
+      });
+    }
+  }
 }
