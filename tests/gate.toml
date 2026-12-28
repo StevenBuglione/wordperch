@@ -167,6 +167,7 @@ files = ["apps/flutter/test/browser/**"]
 why = "a stand-in service, a fixture or shared code that the checks import or start"
 files = [
   "tests/integration/FlutterPushKeys.java",
+  "tests/integration/android_call.py",
   "tests/integration/android_emulator.py",
   "tests/integration/app_versions.py",
   "tests/integration/browser.py",
@@ -246,6 +247,7 @@ files = [
   "tests/integration/flutter_android_focus.py",
   "tests/integration/flutter_android_going_back.py",
   "tests/integration/flutter_android_startup.py",
+  "tests/integration/flutter_android_voice.py",
   "tests/integration/flutter_app_lock.py",
   "tests/integration/flutter_app_lock_apple.py",
   "tests/integration/flutter_apple.py",

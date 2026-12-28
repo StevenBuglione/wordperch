@@ -825,6 +825,17 @@ The Android editor checks use disposable API 36 Pixel 6 and Pixel Tablet profile
 
 On the web, `tests/integration/flutter_queues.py` also checks the saved edit, sync count and comparison prompt after a competing change. Keep the last loaded entries visible through a temporary connection failure. Reconcile the server copy when the queue shrinks, and clear remote rows on an authorization failure.
 
+### A call in the Android app
+
+`tests/integration/flutter_android_voice.py` starts, mutes, unmutes and ends a voice call in the preview APK of `tools/dev/flutter-native emulator`. The voice service is a stand-in on loopback, so no AI is asked. The microphone hears silence and the emulator plays nothing.
+
+```sh
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_voice.py
+ANDROID_ADB_SERVER_PORT=… ANDROID_SERIAL=… python3 tests/integration/flutter_android_voice.py --talkback CONSOLE_PORT
+```
+
+The second line uses a running emulator that has TalkBack, and works only by swiping and double-tapping. It installs the app there, and removes it and turns TalkBack off at the end.
+
 ### Android release startup
 
 Build `tools/dev/flutter-native android`, then run `tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_startup.py` with a JDK. This signs a temporary copy with a disposable identity. On a new API 36 emulator the check starts the app with an empty installation, checks the server field, discards the first launch and samples five process cold starts. Each sample reads Android's TotalTime and the process's proportional set size (PSS) three seconds later. It measures the initial Activity draw. Sign-in, usability, real GPU behavior and frame pacing are separate checks. Append `--screens <new-local-directory>` for screenshots from the empty fixture.
