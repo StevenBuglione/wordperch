@@ -9,10 +9,14 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/reader_grants.dart';
 import 'package:wordperch_playground/reader/admin/permissions.dart';
 import 'package:wordperch_playground/reader/connections/grants.dart';
+import 'package:wordperch_playground/reader/couch/rows.dart';
+import 'package:wordperch_playground/reader/couch/settings.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/navigation.dart';
 import 'package:wordperch_playground/reader/settings/phone_switch.dart';
 import 'package:wordperch_playground/ui/adaptive.dart';
 
+import 'support/couch.dart';
 import 'support/phone_pages.dart';
 import 'support/phone_tour.dart';
 
@@ -230,5 +234,30 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.text('sample-only'), findsNothing);
+  });
+
+  testWidgets('the settings of a TV are capsules', (tester) async {
+    await Couch.app(tester, (couch) async {
+      ReaderNavigation.of(
+        tester.element(find.byType(Scaffold).first),
+      )!.visit!(const ReaderLocation(['settings'])).ignore();
+      await couch.settle();
+      final row = find.descendant(
+        of: find.byType(CouchSettings),
+        matching: find.widgetWithText(CouchRow, 'Text size'),
+      );
+      final box = find.descendant(
+        of: row,
+        matching: find.byWidgetPredicate(
+          (one) => one is Container && one.decoration is BoxDecoration,
+        ),
+      );
+      final shape = tester.widget<Container>(box).decoration! as BoxDecoration;
+      final corner = shape.borderRadius! as BorderRadius;
+      expect(
+        corner.topLeft.x * 2,
+        greaterThanOrEqualTo(tester.getSize(box).height),
+      );
+    });
   });
 }
