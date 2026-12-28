@@ -18,6 +18,7 @@ import 'home_outline.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'linked_libraries.dart';
+import 'navigation.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'phone_chrome.dart';
 
@@ -153,6 +154,13 @@ Future<void> _openOwner(
   LibrarySession session,
   OwnerPlace place,
 ) async {
+  final steps = ReaderNavigation.of(context);
+  final visit = steps?.visit;
+  if (visit != null && displayOf(context).roomy && session.access.holdsOwner) {
+    await visit(ReaderLocation(['admin', place.path]));
+    await steps!.frontPage.value?.popped;
+    return session.refresh();
+  }
   await showPage<void>(
     context,
     OwnerPage(session.access, reader: true, initial: place.path),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
@@ -5,6 +7,7 @@ import '../../data/catalog.dart';
 import '../../data/helpers.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../collection_chrome.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../front/parts.dart';
@@ -13,7 +16,10 @@ import '../front/seated_cover.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_time.dart';
+import '../settings/pane.dart';
 import '../settings/route.dart';
+import '../wide/column.dart';
+import '../wide/nested.dart';
 
 CoverRef coverOf(HelperBook book) => CoverRef(
   id: book.id,
@@ -58,10 +64,15 @@ Future<T?> pushHelper<T>(
   BuildContext context,
   Widget page, {
   bool instead = false,
+  WidgetBuilder? bar,
 }) {
+  final sheet = staysInSettingsSheet(context);
+  final shown = sheet || SettingsPane.of(context) != null
+      ? page
+      : CollectionDock.beside(context, page, bar: bar);
   final next = SettingsDetail<T>(
-    builder: (_) => page,
-    sheet: staysInSettingsSheet(context),
+    builder: (_) => shown,
+    sheet: sheet,
     reduced: MediaQuery.disableAnimationsOf(context),
   );
   final navigator = Navigator.of(context);
@@ -88,9 +99,35 @@ Future<void> openHelperBook(
 
 const helperColumn = 792.0;
 
+bool _framed(BuildContext context) =>
+    SettingsPane.of(context) == null && WideBody.of(context) != null;
+
+class HelperRoom extends StatelessWidget {
+  const HelperRoom(this.builder, {super.key});
+  final Widget Function(BuildContext context, double side) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_framed(context)) return builder(context, 0);
+    final around = MediaQuery.of(context);
+    final side = math.max(
+      0.0,
+      WideColumn.side(context, most: helperColumn) - UiEdge.page,
+    );
+    return MediaQuery(
+      data: around.copyWith(
+        size: Size(around.size.width - 2 * side, around.size.height),
+      ),
+      child: Builder(builder: (context) => builder(context, side)),
+    );
+  }
+}
+
 class HelperTop extends StatelessWidget {
   const HelperTop(this.row, {super.key});
   final Widget row;
+
+  static double? edge(BuildContext context) => _framed(context) ? null : 16;
 
   @override
   Widget build(BuildContext context) => Padding(

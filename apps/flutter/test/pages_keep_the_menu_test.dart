@@ -1,8 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/helpers/list_page.dart';
+import 'package:wordperch_playground/reader/helpers/page.dart';
+import 'package:wordperch_playground/reader/helpers/parts.dart';
+import 'package:wordperch_playground/reader/owner_page.dart';
+import 'package:wordperch_playground/reader/settings/pane.dart';
 import 'package:wordperch_playground/reader/settings/phone_feedback.dart';
 import 'package:wordperch_playground/reader/wide/column.dart';
+import 'package:wordperch_playground/ui/tokens.dart';
 
+import 'support/helpers.dart';
+import 'support/page_measure.dart';
 import 'support/phone_tour.dart';
 
 typedef _Way = Future<void> Function(PhoneTour tour);
@@ -168,20 +176,69 @@ void main() {
         replies: _shelf,
         (tour) async {
           await _pages[name]!.$2(tour);
-          final pages = find.ancestor(
-            of: find.text(last),
-            matching: find.byType(Scrollable),
-          );
-          if (pages.evaluate().isNotEmpty) {
-            final page = tester.state<ScrollableState>(pages.first).position;
-            page.jumpTo(page.maxScrollExtent);
-            await tour.settle();
-          }
+          final page = PageMeasure(tester).position;
+          page?.jumpTo(page.maxScrollExtent);
+          await tour.settle();
           final bar = find.bySemanticsLabel(RegExp('^Resume The River Gate'));
           expect(
             tester.getRect(find.text(last)).bottom,
             lessThan(tester.getRect(bar.hitTestable().first).top),
           );
+        },
+      ),
+    );
+  }
+
+  for (final window in const [
+    Size(834, 1194),
+    Size(1194, 834),
+    Size(1440, 900),
+  ]) {
+    testWidgets('helpers opened from a chat keep the menu at $window', (
+      tester,
+    ) async {
+      deviceIn(tester, 'America/New_York');
+      await PhoneTour.run(tester, screen: window, state: 'helped', (
+        tour,
+      ) async {
+        await tour.visit(['chats']);
+        await tour.settle(20);
+        await tour.steps(['New chat', 'Add to your question', 'Helpers']);
+        await tour.settle(20);
+        expect(find.byType(HelpersPage), findsOneWidget);
+        expect(_menu, findsOneWidget);
+        final width = tester.getSize(find.byType(HelperLine).first).width;
+        expect(width, lessThanOrEqualTo(helperColumn + 2 * UiEdge.page));
+        await tour.tapStarting('Sunday pick');
+        await tour.settle(20);
+        expect(find.byType(HelperPage), findsOneWidget);
+        expect(_menu, findsOneWidget);
+        await tour.steps(['Back', 'Back']);
+        await tour.settle(20);
+        expect(find.byType(HelpersPage), findsNothing);
+      });
+    });
+
+    testWidgets(
+      'adding the first books opens Settings at $window',
+      (tester) => PhoneTour.run(
+        tester,
+        screen: window,
+        state: 'empty',
+        replies: const {
+          'admin/overview': {
+            'version': '0.1',
+            'books': 0,
+            'readers': 1,
+            'devices': 1,
+          },
+        },
+        (tour) async {
+          await tour.tap('Add books');
+          await tour.settle(20);
+          final page = find.byType(OwnerPage);
+          expect(tester.widget<OwnerPage>(page).initial, 'libraries');
+          expect(find.byType(SettingsPane), findsOneWidget);
         },
       ),
     );
