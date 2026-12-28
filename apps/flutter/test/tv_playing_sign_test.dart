@@ -6,6 +6,8 @@ import 'package:wordperch_playground/reader/listen_tv.dart';
 import 'package:wordperch_playground/reader/tv/panel.dart';
 import 'package:wordperch_playground/reader/tv/playing.dart';
 import 'package:wordperch_playground/ui/couch/button.dart';
+import 'package:wordperch_playground/ui/couch/free_spot.dart';
+import 'package:wordperch_playground/ui/couch/glass.dart';
 
 import 'support/phone_tour.dart';
 import 'support/reads_aloud.dart';
@@ -98,6 +100,23 @@ void main() {
       await tester.binding.handlePopRoute();
       await sofa.tour.settle(10);
       expect(shown(), 1);
+    });
+  });
+
+  testWidgets('a hint finds no room where the sign stands', (tester) async {
+    await away(tester, (sofa) async {
+      final glass = tester.getRect(
+        find.descendant(of: sign, matching: find.byType(CouchGlass)),
+      );
+      const hint = Size(200, 56);
+      final spot = FreeSpot.find(
+        tester.element(find.byType(ListenButton).first),
+        hint,
+        lit: const Rect.fromLTRB(0, 130, 1920, 1080),
+        safe: const EdgeInsets.symmetric(horizontal: 80, vertical: 24),
+      );
+      expect(spot, isNotNull);
+      expect((spot! & hint).overlaps(glass), isFalse, reason: '$spot, $glass');
     });
   });
 
