@@ -92,6 +92,11 @@ where
     )?;
     held("choose", R::choose(db, READER, former, Part::Book, Some(&harbour), NOW))?;
     held("switch", R::switch(db, READER, former, true, NOW))?;
+    held("open", R::carry_over(db, READER, BOOK, EDITION, NOW, true))?;
+    assert!(
+        !held("settled", R::settled(db, READER, BOOK, EDITION))?,
+        "music is still with the former edition"
+    );
     held("carry", R::carry_places(db, READER, BOOK, EDITION))?;
     let chosen = held("chosen", R::chosen(db, READER, BOOK, Some(EDITION)))?;
     assert!(chosen.on);

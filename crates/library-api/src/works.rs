@@ -53,6 +53,7 @@ pub trait Works<D: Db> {
     fn confirm(db: &D::Conn, a: &str, b: &str, now: i64) -> Result<(), D::Failure>;
     fn identify(db: &D::Conn, copy: &str, digest: &str, now: i64) -> Result<String, D::Failure>;
     fn bind(db: &D::Conn, copy: &str, edition: &str) -> Result<(), D::Error>;
+    fn settled(db: &D::Conn, copy: &str, digest: &str, edition: &str) -> Result<Option<String>, D::Failure>;
     fn canonical(db: &D::Conn, work: &str) -> Result<String, D::Error>;
     fn matches(db: &D::Conn, names: &[(String, String)], gone: &str) -> Result<Matches, D::Error>;
     fn split(db: &D::Conn, work: &str, copy: &str, now: i64) -> Result<String, D::Failure>;
