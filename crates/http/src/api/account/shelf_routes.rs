@@ -7,7 +7,6 @@ use wordperch_library_api::shelves;
 use wordperch_library_api::shelves::Shelves as _;
 
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_store::Error;
 
 use super::{Call, Private, Stop, act, early, id_in, no_content, ok, token, trusted, untrusted};
 
@@ -132,7 +131,7 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id:
     shelf_id(&id)?;
     let token = token(api, parts, display).await?;
     let shelf = act(api, token, display, false, move |db, g, now| {
-        let connection = S::AccountsReader::source_for(db, g, now)?.ok_or(Error::Failure("no_library"))?;
+        let connection = S::AccountsReader::first_source(db, g, now)?;
         S::LibraryShelves::get(db, &g.id, &connection, &id)
     })
     .await?;

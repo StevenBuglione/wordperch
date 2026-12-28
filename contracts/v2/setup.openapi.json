@@ -21649,6 +21649,11 @@
             "type": "boolean",
             "description": "Whether the libraries `arriving` is about haven't answered for a minute or longer."
           },
+          "linkAgain": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The libraries that refused this reader's key, by name, while others still answer. Their books are missing until the reader links them again."
+          },
           "featured": {"oneOf": [{"$ref": "#/components/schemas/HomeBook"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
           "notes": {"type": "array", "items": {"$ref": "#/components/schemas/HomeNote"}},

@@ -184,7 +184,10 @@ const ASKED_BY_THE_READER: [(&str, Asked); 5] = [
     }),
 ];
 
-const ASKED_BY_THE_SERVER: [(&str, Asked); 2] = [
+const ASKED_BY_THE_SERVER: [(&str, Asked); 3] = [
+    ("first_source_of", |home, db, before| {
+        answered(upstream::first_source_of(db, &before.grant.id, home.now))
+    }),
     ("scheduled", |home, db, before| {
         answered(upstream::scheduled(db, &before.grant.id, home.connection))
     }),
@@ -219,7 +222,7 @@ fn every_landing(connection: &'static str, asked: &[(&str, Asked)], allowed: &[(
 }
 
 const FOR_A_READER: [(Meanwhile, &[&str]); 4] = [
-    (Meanwhile::Refused, &["ok", "upstream_key_rejected", "no_library"]),
+    (Meanwhile::Refused, &["ok", "upstream_key_rejected"]),
     (Meanwhile::LinkedAgain, &["ok", "upstream_unavailable"]),
     (Meanwhile::TakenAway, &["ok", "no_library"]),
     (Meanwhile::SignedOut, &["ok", "sign_in_required"]),

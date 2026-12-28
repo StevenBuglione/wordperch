@@ -27,6 +27,7 @@ class Discovery {
       readerName = result.readerName,
       deviceName = result.deviceName,
       noLibrary = result.noLibrary ?? false,
+      linkAgain = result.linkAgain ?? const [],
       lastReadAt = [result.featured, ...?result.reading]
           .map((book) => book?.lastReadAt)
           .nonNulls
@@ -109,6 +110,7 @@ class Discovery {
   final String? deviceName;
   final bool canRead, offline, noLibrary;
   final Arrival? arriving;
+  final List<String> linkAgain;
   final List<Json> notes, catchUp;
   final wire.HomeHighlight? highlight;
   final wire.HomeHelpers? helpers;

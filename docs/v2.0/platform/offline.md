@@ -21,6 +21,7 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
   - Forgetting a book in Settings removes its access record along with the reader's other data for that book.
 - **What "down" means.** Only "upstream unavailable" and DNS errors count as down. Any other answer from the library, a refusal included, is treated as an answer.
 - **Home while the library is down.** It lists only the books the reader may still open, with their places, and sets `libraryOffline: true`. Phones, tablets and the web show a quiet notice above the content: "Library offline. Opened books still read." The Library tab, search, shelves and covers need the library and stay unavailable until it returns. Covers show their typeset placeholders.
+- **Home when one of several libraries refuses its key.** The other libraries' books stay. `linkAgain` in Home's answer lists the refused libraries by name, only for the reader whose link it is. Phones, tablets and the web show a quiet line above the books, "North is disconnected", with Reconnect beside it. A TV says to reconnect on the phone. The line goes away once the library is linked again, or when its link or the library is removed. A refused only library fails the whole page with `upstream_key_rejected`, and Home asks to reconnect instead.
 - **Backups.** Backups copy only the originals still kept. An evicted original is left out of the archive, and the restored server fetches it again when someone next opens the book.
 
 ### On devices

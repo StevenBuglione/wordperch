@@ -13203,6 +13203,7 @@ final class Home {
     this.arriving,
     this.arrivingFrom,
     this.silentForAWhile,
+    this.linkAgain,
     this.featured,
     required this.books,
     required this.notes,
@@ -13225,6 +13226,7 @@ final class Home {
     arriving: switch (json['arriving']) { null => null, final v => Arriving.fromJson(v) },
     arrivingFrom: switch (json['arrivingFrom']) { null => null, final v => [for (final e in v as List) e as String] },
     silentForAWhile: switch (json['silentForAWhile']) { null => null, final v => v as bool },
+    linkAgain: switch (json['linkAgain']) { null => null, final v => [for (final e in v as List) e as String] },
     featured: switch (json['featured']) { null => null, final v => HomeBook.fromJson(v as Json) },
     books: switch (json['books']) { final v? => [for (final e in v as List) HomeBook.fromJson(e as Json)], _ => throw const FormatException('books') },
     notes: switch (json['notes']) { final v? => [for (final e in v as List) HomeNote.fromJson(e as Json)], _ => throw const FormatException('notes') },
@@ -13246,6 +13248,7 @@ final class Home {
   final Arriving? arriving;
   final List<String>? arrivingFrom;
   final bool? silentForAWhile;
+  final List<String>? linkAgain;
   final HomeBook? featured;
   final List<HomeBook> books;
   final List<HomeNote> notes;
@@ -13267,6 +13270,7 @@ final class Home {
     if (arriving != null) 'arriving': arriving!.toJson(),
     if (arrivingFrom != null) 'arrivingFrom': arrivingFrom!,
     if (silentForAWhile != null) 'silentForAWhile': silentForAWhile!,
+    if (linkAgain != null) 'linkAgain': linkAgain!,
     if (featured != null) 'featured': featured!.toJson(),
     'books': [for (final e in books) e.toJson()],
     'notes': [for (final e in notes) e.toJson()],

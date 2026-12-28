@@ -1,4 +1,4 @@
-use super::{Api, Arc, Asking, Error, Grant, Reader, Services, Stop};
+use super::{Api, Arc, Asking, Grant, Reader, Services, Stop};
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::now;
@@ -30,8 +30,7 @@ async fn opened<S: Services>(api: &Arc<Api<S>>, principal: &str, asking: Option<
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                let sources = S::AccountsUpstream::sources_of(db, &p, now())?;
-                let connection = sources.into_iter().next().ok_or(Error::Failure("sign_in_required"))?;
+                let connection = S::AccountsUpstream::first_source_of(db, &p, now())?;
                 let linked = S::AccountsUpstream::scheduled(db, &p, &connection)?;
                 let grant = Grant {
                     id: linked.id.clone(),

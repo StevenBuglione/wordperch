@@ -268,7 +268,7 @@ pub(super) async fn my_shelves<S: Services>(api: &Arc<Api<S>>, parts: &Parts, di
     let asked = covers_asked(&parts.uri)?;
     let token = token(api, parts, display).await?;
     let listed = act(api, token.clone(), display, false, move |db, g, now| {
-        let connection = S::AccountsReader::source_for(db, g, now)?.ok_or(Error::Failure("no_library"))?;
+        let connection = S::AccountsReader::first_source(db, g, now)?;
         Ok(S::LibraryShelves::list(db, &g.id, &connection, book.as_deref())?)
     })
     .await?;

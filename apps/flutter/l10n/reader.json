@@ -6227,6 +6227,30 @@
     "en": "%1$s isn’t answering",
     "es": "%1$s no responde"
   },
+  "aiToldLibraryKey": {
+    "en": "Your library no longer accepts your key. Reconnect it in Settings, then try again.",
+    "es": "Tu biblioteca ya no acepta tu clave. Vuelve a conectarla en Ajustes y prueba otra vez."
+  },
+  "libraryUnlinkedOne": {
+    "en": "%1$s is disconnected",
+    "es": "%1$s está desconectada"
+  },
+  "libraryUnlinkedTwo": {
+    "en": "%1$s and %2$s are disconnected",
+    "es": "%1$s y %2$s están desconectadas"
+  },
+  "libraryUnlinkedSome": {
+    "en": "Some of your libraries are disconnected",
+    "es": "Algunas de tus bibliotecas están desconectadas"
+  },
+  "libraryUnlinkedOnPhone": {
+    "en": "%1$s. Reconnect on your phone.",
+    "es": "%1$s. Vuelve a conectar desde el teléfono."
+  },
+  "libraryUnlinkedReconnect": {
+    "en": "Reconnect",
+    "es": "Reconectar"
+  },
   "librarySilentTwo": {
     "en": "%1$s and %2$s aren’t answering",
     "es": "%1$s y %2$s no responden"
