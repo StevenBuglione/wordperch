@@ -2651,6 +2651,10 @@
     "en": "Ask about any book,\nor all of them",
     "es": "Pregunta sobre un libro\no sobre todos"
   },
+  "composerFull": {
+    "en": "You can add up to %1$d items",
+    "es": "Puedes añadir hasta %1$d elementos"
+  },
   "composerOfflineKept": {
     "en": "Saved until you’re online",
     "es": "Se guarda hasta que haya conexión"

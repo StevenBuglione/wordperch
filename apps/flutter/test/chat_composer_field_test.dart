@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,7 @@ import 'support/phone_tour.dart';
 
 const phone = Size(402, 874);
 const _question = 'Why does the map matter?';
+final _pictures = Platform.environment['COMPOSER_PICTURES'];
 
 class _Hearing implements SpeechInput {
   @override
@@ -46,6 +48,8 @@ void main() {
     of: find.byType(Composer),
     matching: find.byType(EditableText),
   );
+
+  final refusal = find.text('You can add up to 10 items');
 
   Future<void> visit(
     WidgetTester tester,
@@ -206,6 +210,46 @@ void main() {
       }
       final chips = find.byType(QuoteBlock, skipOffstage: false);
       expect(chips, findsNWidgets(10));
+      expect(refusal, findsOneWidget);
+      expect(
+        tester.getSemantics(refusal),
+        isSemantics(label: 'You can add up to 10 items', isLiveRegion: true),
+      );
+      desk.detach(desk.attachments.last);
+      await tour.settle();
+      expect(refusal, findsNothing);
+      desk.attach(ChatAttachment.quote('Excerpt 12.'));
+      await tour.settle();
+      expect(desk.attachments.last.body, 'Excerpt 12.');
+      expect(refusal, findsNothing);
+    });
+  });
+
+  testWidgets('long excerpts stay on the screen and the first can be removed', (
+    tester,
+  ) async {
+    await visit(tester, (tour, desk) async {
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      addTearDown(tester.view.resetViewInsets);
+      for (var i = 1; i <= 10; i++) {
+        desk.attach(ChatAttachment.quote('Excerpt $i. ${'The tide. ' * 90}'));
+      }
+      await tour.settle(30);
+      final room = tester.getRect(find.byType(Composer));
+      expect(room.top, greaterThan(62));
+      expect(room.bottom, lessThan(phone.height - 336));
+      final blocks = find.byType(QuoteBlock);
+      expect(blocks.last.hitTestable(), findsOneWidget);
+      await tester.drag(blocks.last, const Offset(0, 1200));
+      await tour.settle();
+      final first = find.descendant(
+        of: blocks.first,
+        matching: find.byIcon(Icons.close_rounded),
+      );
+      await tester.tap(first.hitTestable());
+      await tour.settle();
+      expect(desk.attachments, hasLength(9));
+      expect(desk.attachments.first.body, startsWith('Excerpt 2.'));
     });
   });
 
@@ -250,6 +294,11 @@ void main() {
       await tour.settle();
       expect(desk.attachments, hasLength(10));
       expect(desk.draft.text, '$_question $pasted');
+      expect(refusal, findsOneWidget);
+      if (_pictures case final folder?) {
+        await tour.loadPictures();
+        await tour.photograph('$folder/full.png');
+      }
     });
   });
 
