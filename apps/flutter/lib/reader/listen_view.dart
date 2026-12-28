@@ -97,15 +97,30 @@ class _ListenView extends State<ListenView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (displayOf(context).couch) player.settle();
+    final couch = displayOf(context).couch;
+    if (couch) player.settle();
     final words = context.words;
+    Future<Uint8List?> cover(int size) async =>
+        (await widget.session.cover(widget.book.id, size))?.bytes;
     player.showOutside(
       () => NowPlaying(
         player,
         () => player.chapterIn(words) ?? words.readerOpeningPages,
-        () async =>
-            (await widget.session.cover(widget.book.id, CoverSize.full))?.bytes,
+        () => cover(CoverSize.full),
       ),
+      couch
+          ? null
+          : (
+              (
+                chapter: () => player.chapterIn(words),
+                play: words.readerChromePlay,
+                pause: words.readerPlaybackPause,
+                back: words.remoteBackSeconds,
+                ahead: words.remoteOnSeconds,
+                heading: words.musicTitle,
+              ),
+              cover,
+            ),
     );
   }
 

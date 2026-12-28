@@ -24,7 +24,7 @@ class MusicDisplay(private val context: Context, private val tell: (String, Map<
     var film = false
         private set
 
-    fun show(id: Int, call: MethodCall) {
+    fun show(id: Int, call: MethodCall, waits: Boolean) {
         val title = call.argument<String>("title") ?: return
         val playing = call.argument<Boolean>("playing") == true
         val more = call.argument<Boolean>("more") == true
@@ -35,7 +35,11 @@ class MusicDisplay(private val context: Context, private val tell: (String, Map<
         shownBy = id
         film = call.argument<Boolean>("film") == true
         val backIcon = if (film) R.drawable.ic_watch_back_10 else R.drawable.ic_listen_back_15
-        val aheadIcon = if (film) R.drawable.ic_watch_ahead_10 else R.drawable.ic_listen_ahead_30
+        val aheadIcon = when {
+            film -> R.drawable.ic_watch_ahead_10
+            call.argument<Boolean>("aloud") == true -> R.drawable.ic_listen_ahead_15
+            else -> R.drawable.ic_listen_ahead_30
+        }
         val current = session ?: MediaSession(context, "music").also {
             it.setCallback(Buttons())
             it.setSessionActivity(open())
@@ -88,7 +92,7 @@ class MusicDisplay(private val context: Context, private val tell: (String, Map<
         notice.setStyle(
             Notification.MediaStyle().setMediaSession(current.sessionToken).setShowActionsInCompactView(*all),
         )
-        MusicService.show(context, notice.build(), playing, ::press)
+        MusicService.show(context, notice.build(), playing, waits, ::press)
     }
 
     private fun notice(session: MediaSession, title: String, artist: String?, playing: Boolean) =

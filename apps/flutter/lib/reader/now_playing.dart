@@ -13,6 +13,11 @@ OutsideControls? filmOutside() => NowPlaying.supported
     ? NativeMusic.film()
     : null;
 
+OutsideControls? voiceOutside() =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+    ? NativeMusic.aloud()
+    : null;
+
 class NowPlaying {
   NowPlaying(this.player, this.chapter, this.cover) {
     _owner = this;

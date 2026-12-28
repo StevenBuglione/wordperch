@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
@@ -19,7 +20,9 @@ import 'chapter_reading.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'listening/heard_book.dart';
+import 'listening/recorded_outside.dart';
 import 'listening/spoken_book.dart';
+import 'listening/spoken_outside.dart';
 import 'now_playing.dart';
 import 'passage_player.dart';
 import 'reading_session.dart';
@@ -169,11 +172,24 @@ class ListenController extends ChangeNotifier
   }
 
   @override
-  bool get keepsPlaying => canPause && _surface != null;
+  bool get keepsPlaying => readsOn && (_surface != null || _outside != null);
   NowPlaying? _surface;
+  SpokenOutside? _outside;
+  bool _turning = false;
+  bool get readsOn => canPause || _turning;
 
-  void showOutside(NowPlaying Function() surface) =>
-      _surface ??= NowPlaying.supported ? surface() : null;
+  void showOutside(
+    NowPlaying Function() surface, [
+    (OutsideWords, Future<Uint8List?> Function(int size))? aloud,
+  ]) {
+    if (NowPlaying.supported) {
+      _surface ??= surface();
+    } else if (aloud case (final words, final cover) when _outside == null) {
+      if (voiceOutside() case final controls?) {
+        _outside = SpokenOutside(this, controls, words, cover);
+      }
+    }
+  }
 
   static const wordsAMinute = SpokenBook.wordsAMinute;
   @override
@@ -220,7 +236,7 @@ class ListenController extends ChangeNotifier
     _turn++;
     silence();
     _still();
-    playing = false;
+    playing = _turning = false;
     _reciting = false;
     remaining = 0;
     _countdown?.cancel();
@@ -310,18 +326,30 @@ class ListenController extends ChangeNotifier
   Future<void> _goTo(SpanPlace to) async {
     final resume = playing;
     pause();
+    _turning = resume;
     final turn = _turn;
     try {
       await r.load(to.section, 0);
-      if (!current(turn) || r.section != to.section) return;
+      if (!current(turn)) return;
+      if (r.section != to.section) return _stay(turn);
       final words = track.words;
       _go(words.isEmpty ? 0 : words[to.unit.clamp(0, words.length - 1)].start);
-      if (resume) await _play();
+      if (!resume) return;
+      final here = _turn;
+      await _play();
+      _stay(here);
     } on Object catch (e) {
       if (!current(turn)) return;
+      _turning = false;
       errorSaid = (_) => humanError(e);
       _notify();
     }
+  }
+
+  void _stay(int turn) {
+    if (!current(turn) || !_turning) return;
+    _turning = false;
+    _notify();
   }
 
   void _go(int offset) {
@@ -461,6 +489,7 @@ class ListenController extends ChangeNotifier
     _reciting = false;
     final turn = ++_turn;
     playing = true;
+    _turning = false;
     _still();
     _await(carriesOn: heard);
     ended = false;
@@ -575,6 +604,7 @@ class ListenController extends ChangeNotifier
 
   Future<void> advance({bool waits = true}) async {
     pause();
+    _turning = true;
     final turn = _turn;
     try {
       final completed = _complete();
@@ -584,9 +614,11 @@ class ListenController extends ChangeNotifier
       if (_closed) return;
       if (current(turn)) {
         await _play(carriesOn: !waits);
+        _stay(turn);
       }
     } on Object catch (e) {
       if (current(turn)) {
+        _turning = false;
         errorSaid = (_) => humanError(e);
         _notify();
       }
@@ -602,6 +634,7 @@ class ListenController extends ChangeNotifier
     pause();
     r.speaking.value = false;
     _surface?.dispose();
+    _outside?.dispose();
     _life?.dispose();
     _timer?.cancel();
     speaker.dispose();

@@ -59,6 +59,8 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
     _refreshLook();
     addListener(stopped.follow);
   }
+  @override
+  bool showsItself = false;
   factory ReadingSession.still(Api api, String reader, ReadyChapter chapter) {
     final edition = chapter.edition;
     final r = ReadingSession(

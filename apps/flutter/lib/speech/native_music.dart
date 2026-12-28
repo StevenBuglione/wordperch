@@ -16,7 +16,10 @@ OpensSound? get soundOpens => null;
 class NativeMusic implements MusicOutput {
   NativeMusic() : this._();
   NativeMusic.film() : this._(film: true);
-  NativeMusic._({bool film = false}) : _film = film {
+  NativeMusic.aloud() : this._(aloud: true);
+  NativeMusic._({bool film = false, bool aloud = false})
+    : _film = film,
+      _aloud = aloud {
     if (_film) _held = this;
     _open[_id] = this;
     channel.setMethodCallHandler(_incoming);
@@ -26,7 +29,7 @@ class NativeMusic implements MusicOutput {
   static int _players = 0, _sounds = 0;
   static NativeMusic? _held;
   static bool _yields = false;
-  final bool _film;
+  final bool _film, _aloud;
 
   final _id = ++_players;
   MusicSound? _sound;
@@ -204,6 +207,7 @@ class NativeMusic implements MusicOutput {
       'backLabel': shown.back,
       'aheadLabel': shown.ahead,
       'film': _film,
+      'aloud': _aloud,
     });
   }
 

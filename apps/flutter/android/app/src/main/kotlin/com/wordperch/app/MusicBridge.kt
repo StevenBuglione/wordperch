@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.PowerManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -23,6 +24,10 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
     private val display = MusicDisplay(app, ::tell)
     private val rest = Runnable(::settle)
     private var work: HandlerThread? = null
+    private var aloud: Int? = null
+    private val awake = app.getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wordperch:aloud")
+        .apply { setReferenceCounted(false) }
     private var interrupted = false
     private var focused = false
     private var listening = false
@@ -38,7 +43,7 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
         channel.setMethodCallHandler(::handle)
     }
 
-    private val sounding get() = voices.values.any { it.wanted }
+    private val sounding get() = aloud != null || voices.values.any { it.wanted }
 
     private fun handle(call: MethodCall, reply: MethodChannel.Result) {
         if (call.method == "othersPlaying") {
@@ -75,14 +80,18 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
                 restSoon()
             }
             "show" -> {
-                display.show(id, call)
+                val reads = call.argument<Boolean>("aloud") == true && call.argument<Boolean>("playing") == true
+                display.show(id, call, waits = interrupted)
+                if (reads) read(id) else if (aloud == id || display.film) silence()
                 if (display.film) listen() else restSoon()
             }
             "hide" -> {
+                if (aloud == id) silence()
                 display.hide(id)
                 restSoon()
             }
             "dispose" -> {
+                if (aloud == id) silence()
                 voices.remove(id)?.finish()
                 display.hide(id)
                 restSoon()
@@ -100,18 +109,33 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
         work = it
     }
 
+    private fun read(id: Int) {
+        if (aloud == id || !claim()) return
+        aloud = id
+        awake.acquire()
+    }
+
+    private fun silence() {
+        aloud = null
+        if (awake.isHeld) awake.release()
+    }
+
     private fun play(voice: MusicVoice) {
+        if (claim()) voice.play()
+    }
+
+    private fun claim(): Boolean {
         main.removeCallbacks(rest)
         if (!focused) {
             if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                 tell("interrupted")
-                return
+                return false
             }
             focused = true
         }
         interrupted = false
         listen()
-        voice.play()
+        return true
     }
 
     private fun listen() {
@@ -129,11 +153,13 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
             AudioManager.AUDIOFOCUS_GAIN -> {
                 if (interrupted) tell("resumed")
                 interrupted = false
+                restSoon()
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
                 interrupted = false
                 focused = false
                 tell("lost")
+                restSoon()
             }
         }
     }
@@ -145,6 +171,7 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
 
     private fun settle() {
         if (sounding || interrupted) return
+        MusicService.rest()
         if (focused) audio.abandonAudioFocusRequest(focus)
         focused = false
         if (display.film) return
@@ -160,6 +187,7 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
         voices.values.forEach(MusicVoice::close)
         voices.clear()
         interrupted = false
+        silence()
         display.close()
         settle()
         work?.quitSafely()

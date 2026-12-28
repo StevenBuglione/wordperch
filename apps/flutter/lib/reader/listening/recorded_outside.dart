@@ -14,6 +14,31 @@ typedef OutsideWords = ({
   String heading,
 });
 
+MusicShown shownOutside(
+  HeardBook book,
+  OutsideWords words, {
+  required bool playing,
+  required Uint8List? cover,
+}) {
+  double seconds(Duration time) => time.inMilliseconds / 1000 / book.rate;
+  final time = book.timeAt(), chapter = words.chapter();
+  return (
+    title: chapter ?? book.title,
+    artist: chapter == null ? book.author : book.title,
+    cover: cover,
+    playing: playing,
+    more: false,
+    seconds: time == null ? 0 : seconds(time.gone),
+    length: time == null ? null : seconds(time.whole),
+    next: '',
+    play: words.play,
+    pause: words.pause,
+    heading: words.heading,
+    back: words.back,
+    ahead: words.ahead,
+  );
+}
+
 class RecordedOutside {
   RecordedOutside(this._book, this._output);
   final HeardBook _book;
@@ -22,7 +47,7 @@ class RecordedOutside {
   OutsideWords? _words;
   Uint8List? _cover;
   bool _started = false, _closed = false;
-  static const _coverSize = 600;
+  static const coverSize = 600;
 
   bool get shows => _started && (_words != null || _surface != null);
 
@@ -37,32 +62,17 @@ class RecordedOutside {
   }
 
   Future<void> _find() async {
-    _cover = await _book.cover(_coverSize);
+    _cover = await _book.cover(coverSize);
     update();
   }
-
-  double _seconds(Duration time) => time.inMilliseconds / 1000 / _book.rate;
 
   void update() {
     final words = _words;
     _started |= _book.playing;
     if (words == null || !_started || _closed) return;
-    final time = _book.timeAt(), chapter = words.chapter();
-    _output.show((
-      title: chapter ?? _book.title,
-      artist: chapter == null ? _book.author : _book.title,
-      cover: _cover,
-      playing: _book.playing,
-      more: false,
-      seconds: time == null ? 0 : _seconds(time.gone),
-      length: time == null ? null : _seconds(time.whole),
-      next: '',
-      play: words.play,
-      pause: words.pause,
-      heading: words.heading,
-      back: words.back,
-      ahead: words.ahead,
-    ));
+    _output.show(
+      shownOutside(_book, words, playing: _book.playing, cover: _cover),
+    );
   }
 
   void dispose() {

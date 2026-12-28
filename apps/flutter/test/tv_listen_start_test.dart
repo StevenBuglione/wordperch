@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/details.dart';
@@ -7,6 +8,7 @@ import 'package:wordperch_playground/reader/listen_tv.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/reader/tv/playing.dart';
+import 'package:wordperch_playground/speech/native_music.dart';
 
 import 'support/phone_tour.dart';
 import 'support/tv_line.dart';
@@ -42,6 +44,41 @@ void main() {
       expect(sofa.controls.playing, isFalse);
     });
   });
+
+  testWidgets('Listen pauses when the TV app is left', (tester) async {
+    final sent = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(NativeMusic.channel, (call) async {
+      sent.add(call.method);
+      return null;
+    });
+    await TvSofa.run(tester, (sofa) async {
+      await sofa.open();
+      sofa.controls.setMode(ReadingWay.listen);
+      await sofa.tour.settle();
+      if (!sofa.controls.playing) await sofa.press(ok);
+      reads(sofa);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      expect(sofa.controls.playing, isFalse);
+      expect(sent, isNot(contains('show')));
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await sofa.tour.settle();
+      expect(sofa.controls.playing, isFalse);
+    });
+    messenger.setMockMethodCallHandler(NativeMusic.channel, null);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('Listen on the book page reads aloud at once', (tester) async {
     await TvSofa.run(tester, (sofa) async {
