@@ -2,6 +2,10 @@
 
 WordPerch uses one public version across the server, web reader, Android apps and iOS apps. The first beta is `0.1.0`. Each `0.x.y` release is a GitHub **prerelease**. Apple expects three numeric components, so the app shows **Beta** alongside the number. The `v2` API and the design work in `docs/v2.0` have their own numbering.
 
+## Before public distribution
+
+Review the [frozen release scope](../v2.0/release-readiness.md#scope-of-010) and [US launch review](../legal/us-launch-review.md) with the owner. The latter includes controls and unresolved questions for counsel. Use the [store candidate guide](store-candidates.md) for native packages. The [documentation site](../site/README.md), [demo](demo.md) and [trailer workspace](../../tools/trailer/README.md) each have separate local previews. A preview does not authorize public hosting, distribution or submission.
+
 ## Write a commit
 
 Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for commit subjects and PR titles. Start with a lowercase type, an optional scope, an optional breaking-change marker and a short description. Use a blank line before details and footers.

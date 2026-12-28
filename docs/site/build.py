@@ -54,6 +54,12 @@ wordperch doctor</code></pre><p>Run these on the Linux computer where you instal
 wordperch status</code></pre>
 <p>Rolling back the program and restoring a backup are different operations. Verify your last reading position and recent notes before removing any copies.</p>
 <h2>Privacy</h2><p>You can read without an AI account. Review any optional service before connecting it. Depending on your settings, providers can receive passages, prompts or audio. Never include private books, keys, invite codes or logs in a public issue.</p>"""),
+    ("privacy", "Privacy and data", """
+<p>This guide describes a local preview and the self-hosted reader. Before using another person’s server, ask who operates it, how long records are kept and how to request removal.</p>
+<h2>Reading on your server</h2><p>The server saves account details, reading activity, notes, bookmarks and playback history. People with access to the server or backups may be able to read them. Devices may retain session information, downloaded books and unsynced changes. Sync your changes before clearing local data.</p>
+<h2>Diagnostics and optional services</h2><p>The reader sends routine diagnostics to your server. Development mode can include searches, passages, prompts and transcripts. Operators may forward diagnostics to a collector. Optional library, speech and AI providers can receive content used by those features. Ask the operator before connecting them.</p>
+<h2>Removing data</h2><p>Deleting a profile clears reading data but preserves the account, passkeys, permissions, sign-in email, credential audit and feedback. Contact your server operator about account removal and backup retention.</p>
+<h2>The site and demo</h2><p>The guide loads its fonts, images and optional video from the site itself. Web servers may log requests. The local demo creates a temporary guest cookie and an isolated reader for 30 minutes. Close the private window afterwards. Keep personal data out of this preview.</p>"""),
     ("download", "Downloads", f"""
 <p>The first public beta is in preparation. You can get the source today. Signed installers and app store downloads will appear here after verification.</p>
 <h2>Linux server and web reader</h2><p>The Linux bundle includes the browser reader. Build it locally to try WordPerch on a systemd machine. You don’t need a separate download for the web reader.</p>
@@ -93,7 +99,7 @@ def build(out, demo, film):
             side = ''.join(link(k,v,slug) for k,v,_ in PAGES)
             content = f'<main class="guide"><aside><label for="filter">Find a guide</label><input id="filter" type="search" placeholder="Search guides…"><nav>{side}</nav><p hidden id="empty">No matching guide</p></aside><article><h1>{title}</h1>{body}<p class="further"><a href="{GUIDE}">Full server manual ↗</a></p></article></main>'
         (out / f"{slug}.html").write_text(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}{'' if slug=='index' else ' · WordPerch'}</title><link rel="icon" href="icon.png"><link rel="stylesheet" href="site.css"><script defer src="site.js"></script></head>
-<body>{header}{content}<footer><span>WordPerch · 0.1.0 preview</span><a href="{REPO}">Source on GitHub ↗</a></footer></body></html>''')
+<body>{header}{content}<footer><span>WordPerch · 0.1.0 preview</span><a href="privacy.html">Privacy</a><a href="{REPO}">GitHub ↗</a></footer></body></html>''')
 
 
 if __name__ == "__main__":

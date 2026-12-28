@@ -11,6 +11,7 @@
   <a href="https://github.com/users/StevenBuglione/projects/1">Project board</a> ·
   <a href="#devices">Devices</a> ·
   <a href="deploy/README.md">Self-hosting</a> ·
+  <a href="docs/site/README.md">Reader guide site</a> ·
   <a href="docs/contributing/README.md">Contribute</a>
 </p>
 
