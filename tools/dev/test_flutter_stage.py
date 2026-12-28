@@ -28,6 +28,9 @@ case "$1 $2" in
   "pub get")
     mkdir -p .dart_tool "$PUB/package"
     echo "{\"packages\": [{\"name\": \"package\", \"rootUri\": \"file://$PUB/package\"}]}" >.dart_tool/package_config.json ;;
+  "build appbundle")
+    mkdir -p build/app/outputs/bundle/release
+    echo "bundle" >build/app/outputs/bundle/release/app-release.aab ;;
   "build ios")
     mkdir -p ios/Pods/Pods.xcodeproj ios/.symlinks/plugins ios/Runner \
       ios/Flutter/ephemeral/Packages/{.packages,FlutterGeneratedPluginSwiftPackage}
@@ -105,6 +108,18 @@ class IphoneBuilds(unittest.TestCase):
         names = {"flutter pub": "packages", "flutter build": "project", "xcodebuild": "xcode"}
         return [next(step for start, step in names.items() if line.startswith(start))
                 for line in self.trace.read_text().splitlines()]
+
+    def test_play_bundle_always_uses_store_mode_and_the_requested_number(self):
+        self.write(self.app / "android/build.gradle.kts", "")
+        self.write(self.root / "tools/dev/builder-setup", "pass")
+        self.write(self.root / "sdk/bin/java", "#!/bin/sh\n").chmod(0o755)
+        self.native("android-store", WP_FLUTTER_JDK="1", WORDPERCH_BUILD_NUMBER="301", WORDPERCH_STORE_BUILD="false")
+        trace = self.trace.read_text()
+        self.assertIn("flutter build appbundle --release", trace)
+        self.assertIn("--dart-define=WORDPERCH_STORE_BUILD=true", trace)
+        self.assertIn("--build-number=301", trace)
+        self.assertNotIn("--target-platform=", trace)
+        self.assertEqual("bundle", (self.app / "build/native/android-store/reader.aab").read_text().strip())
 
     def archive(self, signing="--unsigned", out=None, **env):
         """The stand-in makes no archive, so the script always stops at its own checks after Xcode."""
