@@ -19,9 +19,9 @@ WordPerch is a self-hosted reader for ebooks, comics and audiobooks with persona
 **Our mission is to make more room for reading in everyday life.** Whether you have five minutes on the train or an evening on the couch, choose the pace and format that fit. Your library stays on your own server.
 
 <p align="center">
-  <img src="docs/images/reader/page.png" width="31%" alt="Page shows a full screen of text from The Last Light with chapter progress">
-  <img src="docs/images/reader/focus.png" width="31%" alt="Focus displays one word with a highlighted letter and adjustable reading speed">
-  <img src="docs/images/reader/listen.png" width="31%" alt="Listen highlights the spoken word within the current paragraph">
+  <img src="docs/images/reader/page.png" width="31%" alt="Page shows a full screen of text from The River Gate with chapter progress">
+  <img src="docs/images/reader/focus.png" width="31%" alt="Focus displays one word with adjustable reading speed">
+  <img src="docs/images/reader/listen.png" width="31%" alt="Listen shows the book cover, chapter position and playback controls">
 </p>
 
 | Page | Focus | Listen |
