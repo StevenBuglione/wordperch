@@ -11672,6 +11672,7 @@ final class FolderEntry {
     required this.path,
     required this.digest,
     required this.metadata,
+    this.corrected,
     required this.addedAt,
     required this.changedAt,
   });
@@ -11681,6 +11682,7 @@ final class FolderEntry {
     path: switch (json['path']) { final v? => v as String, _ => throw const FormatException('path') },
     digest: switch (json['digest']) { final v? => v as String, _ => throw const FormatException('digest') },
     metadata: switch (json['metadata']) { final v? => FolderMetadata.fromJson(v as Json), _ => throw const FormatException('metadata') },
+    corrected: switch (json['corrected']) { null => null, final v => v as bool },
     addedAt: switch (json['addedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('addedAt') },
     changedAt: switch (json['changedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('changedAt') },
   );
@@ -11689,6 +11691,7 @@ final class FolderEntry {
   final String path;
   final String digest;
   final FolderMetadata metadata;
+  final bool? corrected;
   final int addedAt;
   final int changedAt;
 
@@ -11697,6 +11700,7 @@ final class FolderEntry {
     'path': path,
     'digest': digest,
     'metadata': metadata.toJson(),
+    if (corrected != null) 'corrected': corrected!,
     'addedAt': addedAt,
     'changedAt': changedAt,
   };

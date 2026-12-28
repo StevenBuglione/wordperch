@@ -107,7 +107,7 @@ pub fn restore_advice(reason: &str, language: Language) -> &'static str {
             language.pick("The server couldn't write to its data folder. Check the server's disk, then try again.", "El servidor no pudo escribir en su carpeta de datos. Revisa el disco del servidor y vuelve a intentarlo.")
         }
         "restore_not_started" => {
-            language.pick("The server couldn't start with this backup, so it went back to what you had. Choose another one.", "El servidor no pudo arrancar con esta copia de seguridad, así que volvió a lo que tenías. Elige otra.")
+            language.pick("The server couldn't start with this backup, so it went back to what you had. Try again, and choose another one if that doesn't help.", "El servidor no pudo arrancar con esta copia de seguridad, así que volvió a lo que tenías. Vuelve a intentarlo y, si no funciona, elige otra.")
         }
         "restore_interrupted" => language.pick("The server stopped while it was getting the backup ready. Try again.", "El servidor se detuvo mientras preparaba la copia de seguridad. Vuelve a intentarlo."),
         _ => language.pick("Something went wrong. Try again, and check the server's log if it happens again.", "Algo salió mal. Vuelve a intentarlo y, si se repite, mira el registro del servidor."),

@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../ui/readable_text.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../i18n/moments.dart';
 import '../settings/phone_rows.dart';
 import 'agent_downloads.dart';
 import 'agent_program.dart';
 import 'agent_programs.dart';
 import 'card.dart';
 import 'common.dart';
+import 'runtime_words.dart';
 
 class ContainerStatus extends StatelessWidget {
   const ContainerStatus(this.api, {super.key});
@@ -91,6 +93,7 @@ class _SandboxDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final w = context.words;
     final engine = data['engine'] as Json?;
     final all = items(data, 'harnesses');
     final recipes = data['recipes'] as Json?;
@@ -116,43 +119,44 @@ class _SandboxDetails extends StatelessWidget {
               [
                 engine['kind'],
                 engine['version'],
-                if (engine['rootless'] == true)
-                  context.words.adminSandboxRootless,
-                if (engine['virtualMachine'] == true)
-                  context.words.adminSandboxMachine,
+                if (engine['rootless'] == true) w.adminSandboxRootless,
+                if (engine['virtualMachine'] == true) w.adminSandboxMachine,
               ].join(' · '),
             ),
             for (final h in all)
               for (final image in [h['image'], h['previous']])
                 if (image case final Json image)
-                  ReadableText(
-                    '${h['label']} · ${imageLabel(context.words, image)}',
-                  ),
+                  ReadableText('${h['label']} · ${imageLabel(w, image)}'),
           ]),
         if (recipes != null && page.api.powers.browse)
           AgentRegistry(recipes['registry'] as Json?, page),
-        if (runs.isNotEmpty) section(context.words.adminColumnRecentRuns),
+        if (runs.isNotEmpty) section(w.adminColumnRecentRuns),
         for (final run in runs.take(6))
           panel([
-            CardHeading('${run['program']} · ${run['kind']}', [
+            CardHeading('${run['program']} · ${runKind(w, run['kind'])}', [
               [
                 dateAt(context, run['startedAt'] as int?),
-                run['outcome'],
+                runOutcome(w, run['outcome']),
                 run['reason'],
-                if (run['seconds'] != null) '${run['seconds']}s',
+                if (run['seconds'] case final int seconds)
+                  w.aiElapsedSeconds(seconds),
               ].nonNulls.join(' · '),
             ]),
           ]),
         for (final proxy in items(data, 'egress'))
           panel([
-            text('${proxy['label']} · ${proxy['state']}', 17, bold: true),
+            text(
+              '${proxy['label']} · ${filterState(w, proxy['state'])}',
+              17,
+              bold: true,
+            ),
             Text(
               proxy['openWeb'] == true
-                  ? context.words.clientOpenWeb
+                  ? w.clientOpenWeb
                   : listText(proxy['hosts']),
             ),
             Text(
-              context.words.adminProxyCounts(
+              w.adminProxyCounts(
                 proxy['admitted'],
                 proxy['refused'],
                 proxy['restarts'],
@@ -160,18 +164,19 @@ class _SandboxDetails extends StatelessWidget {
             ),
             if (proxy['problem'] case final String problem) Text(problem),
           ]),
-        if (refusals.isNotEmpty) section(context.words.clientRecentRefusals),
+        if (refusals.isNotEmpty) section(w.clientRecentRefusals),
         for (final refusal in refusals.take(6))
           Text(
             [
               refusal['program'],
-              refusal['at'],
+              if (DateTime.tryParse('${refusal['at']}') case final at?)
+                dayAndTime(context, at.toLocal()),
               refusal['method'],
-              (refusal['host'] as String? ?? context.words.adminUnknownSite) +
+              (refusal['host'] as String? ?? w.adminUnknownSite) +
                   (refusal['port'] == null || refusal['port'] == '443'
                       ? ''
                       : ':${refusal['port']}'),
-              refusal['reason'],
+              filterReason(w, refusal['reason']),
             ].nonNulls.join(' · '),
           ),
       ],
