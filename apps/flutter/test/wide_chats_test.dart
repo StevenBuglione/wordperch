@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/composer/header.dart';
+import 'package:wordperch_playground/reader/front/home_page.dart';
 import 'package:wordperch_playground/reader/shelf_player.dart';
 import 'package:wordperch_playground/reader/step_aside.dart';
 import 'package:wordperch_playground/reader/wide/column.dart';
@@ -86,6 +87,24 @@ void main() {
       });
     },
   );
+
+  for (final fresh in [false, true]) {
+    testWidgets(
+      'Back leaves Chats beside its list ${fresh ? 'after New chat' : 'at once'}',
+      (tester) =>
+          PhoneTour.run(tester, screen: const Size(1280, 800), (tour) async {
+            await tour.tap('Chats');
+            await tour.settle(20);
+            if (fresh) await tour.tap('New chat');
+            await tour.settle(20);
+            expect(tour.labels, contains('Search chats'));
+            await tester.binding.handlePopRoute();
+            await tour.settle(20);
+            expect(tour.labels, isNot(contains('Search chats')));
+            expect(find.byType(FrontHome).hitTestable(), findsOneWidget);
+          }),
+    );
+  }
 
   testWidgets('the book bar steps aside without waiting to be rebuilt', (
     tester,
