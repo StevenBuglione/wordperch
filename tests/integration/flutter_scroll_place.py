@@ -2,7 +2,8 @@
 
 Every sentence of the sample says its chapter and number, so the page itself tells which words are shown. The place is
 read from the server after each move: from the middle of a chapter, after picking a word, and across a chapter's border
-in both directions."""
+in both directions. A pull down at a chapter's start may never close the book while the chapter before is still being
+laid out, so one run opens the chapter after a very long one and pulls at once."""
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
@@ -19,7 +20,7 @@ from wording import WORDS
 
 SENTENCE = "In part {} the lantern {:04} glowed. "
 LENGTH = len(SENTENCE.format(1, 0))
-COUNT = 290
+COUNT, LONG = 290, 12000
 CHAPTERS = ["a.xhtml", "b.xhtml", "c.xhtml"]
 SAYS = re.compile(r"In part (\d) the lantern (\d{4}) glowed\.")
 PIECES = """() => {
@@ -48,7 +49,7 @@ ON_SCREEN = """() => {
 }"""
 
 
-def publication():
+def publication(first=COUNT):
     data = BytesIO()
     with ZipFile(data, "w") as book:
         book.writestr("mimetype", "application/epub+zip")
@@ -63,7 +64,11 @@ def publication():
             <dc:language>en</dc:language><dc:title>The Lantern</dc:title></metadata>
             <manifest>{items}</manifest><spine>{spine}</spine></package>""")
         for i, name in enumerate(CHAPTERS):
-            text = "".join(SENTENCE.format(i + 1, n) for n in range(COUNT)).strip()
+            count = COUNT if i else first
+            # A paragraph as long as a very long chapter would be laid out in one piece.
+            size = count if count == COUNT else 8
+            text = "</p><p>".join("".join(SENTENCE.format(i + 1, n % 10000) for n in range(at, at + size)).strip()
+                                  for at in range(0, count, size))
             book.writestr(name, f"""<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Part {i + 1}</title></head>
                 <body><p>{text}</p></body></html>""")
     return data.getvalue()
@@ -145,6 +150,49 @@ class Scrolled:
         return kept
 
 
+def scroll_instead(page):
+    click(page, WORDS.settingsDisplay)
+    row = page.get_by_role("button", name=re.compile("^" + WORDS.readerTurnTitle))
+    row.click()
+    name = re.compile("^" + WORDS.readerTurnScroll)
+    page.get_by_role("checkbox", name=name).or_(page.get_by_role("menuitemradio", name=name)).or_(
+        page.get_by_role("button", name=name)).first.click()
+    expect(row).to_have_accessible_name(re.compile(WORDS.readerTurnScroll))
+    click(page, WORDS.commonClose)
+
+
+def verify_pull(engine, width, height):
+    errors = []
+    with tempfile.TemporaryDirectory() as folder:
+        book = Path(folder) / "book.epub"
+        book.write_bytes(publication(first=LONG))
+        with reading_server(publication=book) as (wp, _), engine.launch() as browser:
+            page = open_reader(browser, wp.origin, width, height, errors)
+            try:
+                on = Scrolled(page, wp, width, height, touch=True)
+                scroll_instead(page)
+                page.wait_for_timeout(1200)
+                click(page, WORDS.readerContents)
+                page.get_by_role("button", name=re.compile("^Chapter 2")).first.click()
+                on.top = 0
+                rested, started = 0, monotonic()
+                while (on.kept() or [0])[0] != 2:
+                    assert monotonic() - started < 5 * PATIENCE, "The server never heard of chapter 2"
+                    page.wait_for_timeout(100)
+                while True:
+                    on.scroll(-height * 3 // 5)
+                    on.below()
+                    if (on.kept() or [0])[0] == 1:
+                        break
+                    rested += 1
+                    assert monotonic() - started < 30 * PATIENCE, "The long chapter before never joined"
+                assert rested, "The chapter before was ready at once, so this run proves nothing"
+                assert not errors, errors
+                print(engine.name, width, f"{rested} pulls at a chapter's start left the book open", flush=True)
+            finally:
+                page.context.close()
+
+
 def verify(engine, width, height, *, touch=False):
     errors = []
     with tempfile.TemporaryDirectory() as folder:
@@ -155,14 +203,7 @@ def verify(engine, width, height, *, touch=False):
             try:
                 print(engine.name, width, "by finger" if touch else "by wheel", flush=True)
                 on = Scrolled(page, wp, width, height, touch)
-                click(page, WORDS.settingsDisplay)
-                row = page.get_by_role("button", name=re.compile("^" + WORDS.readerTurnTitle))
-                row.click()
-                name = re.compile("^" + WORDS.readerTurnScroll)
-                page.get_by_role("checkbox", name=name).or_(page.get_by_role("menuitemradio", name=name)).or_(
-                    page.get_by_role("button", name=name)).first.click()
-                expect(row).to_have_accessible_name(re.compile(WORDS.readerTurnScroll))
-                click(page, WORDS.commonClose)
+                scroll_instead(page)
                 page.wait_for_timeout(1200)
                 on.measure()
                 step = height * 3 // 5
@@ -216,11 +257,14 @@ def verify(engine, width, height, *, touch=False):
 def alone(case):
     name, width, height, touch = case
     with sync_playwright() as pw:
-        verify(getattr(pw, name), width, height, touch=touch)
+        if touch == "pull":
+            verify_pull(getattr(pw, name), width, height)
+        else:
+            verify(getattr(pw, name), width, height, touch=touch)
 
 
-CASES = [("chromium", 402, 874, True), ("chromium", 402, 874, False), ("chromium", 1194, 834, False),
-         ("webkit", 402, 874, False), ("webkit", 1194, 834, False)]
+CASES = [("chromium", 402, 874, "pull"), ("chromium", 402, 874, True), ("chromium", 402, 874, False),
+         ("chromium", 1194, 834, False), ("webkit", 402, 874, False), ("webkit", 1194, 834, False)]
 
 if __name__ == "__main__":
     # One after another these take longer than a commit may wait.
