@@ -100,7 +100,7 @@ export work
 export -f await
 built="await binaries build && await reader reader"
 lane rust "await binaries build" "tools/dev/rust-gate check-tests"
-lane ship "await binaries build || true" "tools/dev/rust-gate ship"
+lane ship "await binaries build || true" "WORDPERCH_SHIP_CORES=8 tools/dev/rust-gate ship"
 lane android "await binaries build || true" "tools/dev/flutter-native android"
 lane server "$built" "tools/dev/rust-gate server-run"
 lane compare "$built" "tools/dev/rust-gate conformance-run"

@@ -91,7 +91,8 @@ ship() {
   if [[ ${WORDPERCH_RUST:-} == rustup ]]; then
     step release-build; cargo build --release --locked --package wordperch-server
   else
-    step release-build; nix build --no-link --print-out-paths "$(tools/dev/rust-flake source)#wordperch-server"
+    # flutter-gate limits it: no lane waits for it, and what a Nix daemon builds doesn't give way as the lanes do (`nice`).
+    step release-build; nix build --no-link --print-out-paths ${WORDPERCH_SHIP_CORES:+--cores "$WORDPERCH_SHIP_CORES"} "$(tools/dev/rust-flake source)#wordperch-server"
   fi
 }
 if [[ ${1:-} == ship ]]; then
