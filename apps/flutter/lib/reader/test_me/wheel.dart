@@ -9,6 +9,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/couch/keeper.dart';
 import '../../ui/couch/press.dart';
+import '../../ui/hand_speed.dart';
 import '../../ui/haptics.dart';
 import '../../ui/heard_focus.dart';
 import '../../ui/test_me/flight.dart';
@@ -164,7 +165,7 @@ class _WheelAnswerState extends State<WheelAnswer> {
               focusNode: _node,
               autofocus: true,
               onKeyEvent: _key,
-              child: GestureDetector(
+              child: HandDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: _choose,
                 onHorizontalDragUpdate: _drag,

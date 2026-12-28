@@ -7,6 +7,8 @@ use wordperch_reading_api::prepared::Prepared as _;
 
 use serde_json::Value;
 use wordperch_content::{comic, pdf, picture};
+use wordperch_core::language::Language;
+use wordperch_jobs_api::titles;
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
 use wordperch_store::now;
 
@@ -399,8 +401,8 @@ pub(in crate::api) async fn queue_rest<S: Services>(
     let (p, subject) = (principal.to_owned(), format!("{digest}/{width}"));
     let Ok(id) = wordperch_store::uuid() else { return };
     let title = title.map_or_else(
-        || "Draw a book's pages".to_owned(),
-        |t| format!("Draw the pages of “{t}”"),
+        || titles::draw_pages(Language::English).to_owned(),
+        |t| titles::draw_pages_of(&t, Language::English),
     );
     let queued = api
         .db(move |store| {

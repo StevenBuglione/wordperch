@@ -10,12 +10,14 @@ class PagesBeside extends ChangeNotifier {
   final BookPages pages;
 
   final _ready = <int, PageLayout>{};
+  final _missing = <int>{};
   String? _format;
   (int, PageLayout, bool, String?)? _asked;
   int _turn = 0;
   bool _closed = false;
 
   PageLayout? operator [](int section) => _ready[section];
+  bool missing(int section) => _missing.contains(section);
 
   Future<void> follow(PageLayout here, {bool flowing = false}) async {
     final r = pages.r, section = r.section;
@@ -25,6 +27,7 @@ class PagesBeside extends ChangeNotifier {
     final turn = ++_turn;
     if (_format != pages.format) _ready.clear();
     _format = pages.format;
+    _missing.clear();
     _ready
       ..removeWhere((at, _) => (at - section).abs() > 1)
       ..[section] = here;
@@ -44,6 +47,7 @@ class PagesBeside extends ChangeNotifier {
         notifyListeners();
       } on Object {
         if (!current()) return;
+        _missing.add(at);
       }
     }
   }

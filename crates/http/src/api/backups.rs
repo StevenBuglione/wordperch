@@ -12,6 +12,7 @@ use axum::response::Response;
 use serde::Serialize;
 use wordperch_backup_storage_api::Choices as _;
 use wordperch_contract::types as t;
+use wordperch_core::language::Language;
 use wordperch_jobs_api::backup::{self, Origin, Plan, Saved};
 use wordperch_jobs_api::{Backup as _, Queue as _, ServerJob};
 use wordperch_plugins_api::host::S3_STORAGE;
@@ -19,7 +20,7 @@ use wordperch_store::replace::{self, Phase, Restoration, Status};
 use wordperch_store::{Error, Store, now};
 
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
-use super::support::{error, private_json};
+use super::support::{error, language, private_json};
 use super::{Api, diagnostics};
 use crate::Services;
 
@@ -107,7 +108,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let call = Call { parts, body };
     let result = match route {
         Route::List => list(api, &call.parts).await,
-        Route::Effects(name) => effects(api, &call.parts, name).await,
+        Route::Effects(name) => effects(api, name).await,
         Route::Delete(name) => delete(api, &call.parts, name).await,
         Route::Restore(name) => restore(api, &call.parts, name).await,
     };
@@ -119,7 +120,7 @@ pub(super) fn refuse(status: StatusCode, code: &str) -> Stop {
 }
 
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    let mut found = listed(api).await?;
+    let mut found = listed(api, language(parts)).await?;
     if super::script_keys::carried(parts)
         && let Some(restore) = &mut found.restore
     {
@@ -129,19 +130,19 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
     Ok(ok(&found))
 }
 
-pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>) -> Result<Listing, Stop> {
+pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, language: Language) -> Result<Listing, Stop> {
     let registered = super::jobs::registered(api).await;
     let directory = api.config.backups.clone();
     let state = api.config.state.clone();
     let nightly = api.config.upkeep.nightly_backups;
-    let storage_plugin = super::marketplace::need(api, S3_STORAGE).await;
-    let (sending, fetching) = (api.copies.sending(), api.copies.fetching());
+    let storage_plugin = super::marketplace::need(api, S3_STORAGE, language).await;
+    let (sending, fetching) = (api.copies.sending(), api.copies.fetching(language));
     Ok(api
         .db(move |store| {
             let (jobs, storage, lost) = store.read(|db| {
                 let storage = S::BackupStorage::status(db)?;
                 Ok::<_, Error>((
-                    S::Jobs::list(db, registered, now())?,
+                    S::Jobs::list(db, registered, language, now())?,
                     storage,
                     S::BackupStorage::lost(db)?,
                 ))
@@ -153,8 +154,8 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>) -> Result<Listing, St
                 running,
                 failed,
                 nightly,
-                restore: replace::status(&state).map(restore_status),
-                storage: storage.map(|status| super::copies::shown(status, sending)),
+                restore: replace::status(&state).map(|status| restore_status(status, language)),
+                storage: storage.map(|status| super::copies::shown(status, sending, language)),
                 fetching,
                 storage_plugin,
                 storage_lost: lost.then_some(true),
@@ -199,8 +200,7 @@ fn shown(saved: Saved) -> t::SavedBackup {
     }
 }
 
-async fn effects<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> Result<Response, Stop> {
-    sent_from_here(api, parts)?;
+async fn effects<S: Services>(api: &Arc<Api<S>>, name: String) -> Result<Response, Stop> {
     known(api, &name).await?;
     let backup = api.config.backups.join(name);
     let found = api
@@ -212,7 +212,7 @@ async fn effects<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) ->
     Ok(ok(&t::BackupEffects { passwords, passkeys }))
 }
 
-fn restore_status(status: Status) -> t::RestoreStatus {
+fn restore_status(status: Status, language: Language) -> t::RestoreStatus {
     let effects = status.effects.filter(|_| status.phase == Phase::Done);
     t::RestoreStatus {
         backup: status.backup,
@@ -226,7 +226,7 @@ fn restore_status(status: Status) -> t::RestoreStatus {
         advice: status
             .reason
             .as_deref()
-            .map(|reason| backup::restore_advice(reason).to_owned()),
+            .map(|reason| backup::restore_advice(reason, language).to_owned()),
         reason: status.reason,
         access_kept: effects.as_ref().map(|found| found.access_kept),
         passwords: effects.as_ref().and_then(|found| found.passwords.clone()),
@@ -263,7 +263,7 @@ async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> 
         return Err(refuse(StatusCode::NOT_FOUND, "backup_not_found"));
     }
     api.alerts.look();
-    Ok(ok(&listed(api).await?))
+    Ok(ok(&listed(api, language(parts)).await?))
 }
 
 async fn restore<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> Result<Response, Stop> {
@@ -277,7 +277,7 @@ async fn restore<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) ->
         Ok(Err(_)) | Err(_) => return Err(refuse(StatusCode::SERVICE_UNAVAILABLE, "restore_write_failed")),
     }
     super::jobs::wake();
-    Ok(private_json(StatusCode::ACCEPTED, &listed(api).await?))
+    Ok(private_json(StatusCode::ACCEPTED, &listed(api, language(parts)).await?))
 }
 
 pub(super) async fn run_waiting_restore<S: Services>(api: &Arc<Api<S>>) -> bool {

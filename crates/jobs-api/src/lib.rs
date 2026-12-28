@@ -5,9 +5,11 @@ pub mod backup;
 #[cfg(feature = "contract")]
 pub mod contract;
 pub mod kinds;
+pub mod titles;
 
 use serde::Serialize;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 pub use kinds::{Kind, Registered};
 
@@ -113,8 +115,14 @@ pub trait Queue<D: Db> {
         now: i64,
     ) -> Result<Controlled, D::Error>;
     fn prune(db: &D::Conn, now: i64) -> Result<usize, D::Error>;
-    fn list(db: &D::Conn, registered: Registered, now: i64) -> Result<Vec<ServerJob>, D::Error>;
-    fn for_reader(db: &D::Conn, principal: &str, registered: Registered, now: i64) -> Result<Vec<ServerJob>, D::Error>;
+    fn list(db: &D::Conn, registered: Registered, language: Language, now: i64) -> Result<Vec<ServerJob>, D::Error>;
+    fn for_reader(
+        db: &D::Conn,
+        principal: &str,
+        registered: Registered,
+        language: Language,
+        now: i64,
+    ) -> Result<Vec<ServerJob>, D::Error>;
 }
 
 #[derive(Debug, Clone, Copy)]

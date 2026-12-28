@@ -7,7 +7,7 @@ use wordperch_harness_api::{Conversation, Failure, Input, Outcome, Output, Probl
 use wordperch_providers_api::turns::Turn;
 use wordperch_store::Store;
 use wordperch_voice_api::{
-    Abilities, About, Behind, Codes, Obstacle, Opened, Payer, Pending, Refusal, Talking, VoiceAgent,
+    Abilities, About, Behind, Codes, LEFT, Obstacle, Opened, Payer, Pending, Refusal, TURNED_OFF, Talking, VoiceAgent,
 };
 
 use super::rooms::{Alone, Patience};
@@ -15,7 +15,7 @@ use super::sandbox::{Sandbox, Started};
 use super::{PluggedProvider, shared, unavailable};
 use crate::agreements::{self, Agreement, Disclosure};
 use crate::desk::{Connected, sharing};
-use crate::harness::Talk;
+use crate::harness::{Opening, Settling, Talk};
 use crate::questions::{self, Answer};
 use crate::settings;
 use crate::{AccountStatus, valid_reader};
@@ -98,7 +98,7 @@ fn about(provider: &PluggedProvider) -> About {
         destination: supplied.supply.vendor.clone(),
         supplier: Some(supplied.supply.vendor.clone()),
         connects: Some(supplied.id.clone()),
-        kept: Some(supplied.kept.clone()),
+        kept: Some(supplied.kept.clone().into()),
         payer: if supplied.reader_pays {
             Payer::Reader
         } else {
@@ -303,20 +303,24 @@ impl PluggedVoice {
         let tools = tools.map_err(|refused| shared(unavailable(refused.message())))?;
         sandbox.reach(&tools.address);
         let answer = self.answer(reader).ok().flatten().map(|(choice, _)| choice);
-        let started = Self::start(&sandbox, &tools, &talk, answer).await;
-        let run = match started {
-            Ok(run) => run,
-            Err(refused) => {
-                drop(sandbox.configure().await);
-                return Err(refused);
-            }
+        let settling = Settling::first();
+        let first = self
+            .attempt(reader, (&sandbox, &tools), (&talk, answer), &settling)
+            .await;
+        let wanted = || self.still_allowed(reader) && matches!(alone.leave.has_changed(), Ok(false));
+        let begun = if first.is_err() && settling.was_too_early() && wanted() {
+            tracing::info!(
+                program = name,
+                "live voice was not there yet, so the program starts once more"
+            );
+            self.attempt(reader, (&sandbox, &tools), (&talk, answer), &Settling::again())
+                .await
+        } else {
+            first
         };
-        let settled = |passed| self.settle(reader, passed);
-        let talk = match Talk::answering(&sandbox.loaded, run.driven(), talk, REPLY, &settled).await {
-            Ok(talk) => talk,
+        let (talk, run) = match begun {
+            Ok(begun) => begun,
             Err(refused) => {
-                tracing::warn!(program = name, problem = ?refused.problem, detail = ?refused.detail, "voice did not start");
-                run.close().await;
                 drop(sandbox.configure().await);
                 return Err(refused);
             }
@@ -335,6 +339,31 @@ impl PluggedVoice {
             questions: Questions::default(),
             over: false,
         })
+    }
+
+    async fn attempt(
+        &self,
+        reader: &str,
+        (sandbox, tools): (&Sandbox, &Connected),
+        (talk, answer): (&Conversation, Option<bool>),
+        settling: &Arc<Settling>,
+    ) -> Result<(Talk, Started), Failure> {
+        let run = Self::start(sandbox, tools, talk, answer).await?;
+        let settled = |passed| self.settle(reader, passed);
+        let opening = Opening {
+            patience: REPLY,
+            question: &settled,
+            settling: Arc::clone(settling),
+        };
+        match Talk::answering(&sandbox.loaded, run.driven(), talk.clone(), opening).await {
+            Ok(talk) => Ok((talk, run)),
+            Err(refused) => {
+                let name = self.supplied().supply.name.as_str();
+                tracing::warn!(program = name, problem = ?refused.problem, detail = ?refused.detail, "voice did not start");
+                run.close().await;
+                Err(refused)
+            }
+        }
     }
 
     async fn start(
@@ -390,7 +419,7 @@ impl Live {
         if self.over {
             return None;
         }
-        loop {
+        let (problem, why) = loop {
             tokio::select! {
                 output = self.talk.heard() => {
                     if output.as_ref().is_some_and(|output| self.questions.asks(output)) {
@@ -398,17 +427,16 @@ impl Live {
                     }
                     return output;
                 }
-                _ = self.alone.leave.changed() => break,
+                _ = self.alone.leave.changed() => break (Problem::SignedOut, LEFT),
                 _ = self.glance.tick() => {
                     if !self.voice.still_allowed(&self.reader) {
-                        break;
+                        break (Problem::NotAllowed, TURNED_OFF);
                     }
                 }
             }
-        }
+        };
         self.over = true;
-        let ended = Failure::new(Problem::NotAllowed, "was turned off during the conversation");
-        Some(Output::Ended(Outcome::Failed(ended)))
+        Some(Output::Ended(Outcome::Failed(Failure::new(problem, why))))
     }
 }
 

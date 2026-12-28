@@ -17,13 +17,13 @@ class CouchKeypad extends StatefulWidget {
     required this.erase,
     required this.clear,
     required this.words,
-    this.extra = '',
+    this.letters = KeypadPlan.plain,
     super.key,
   });
   final ValueChanged<String> write;
   final VoidCallback erase, clear;
   final ({String space, String erase, String clear}) words;
-  final String extra;
+  final String letters;
 
   static const size = Size(442, 520);
 
@@ -37,7 +37,7 @@ class CouchKeypadState extends State<CouchKeypad> {
   final _steps = KeyPace();
   bool _digits = false;
   int _held = 0;
-  late var _plan = KeypadPlan(digits: _digits, extra: widget.extra);
+  late var _plan = KeypadPlan(digits: _digits, letters: widget.letters);
   late KeypadCap _at = _plan.first;
   late double _line = _at.column;
 
@@ -53,6 +53,18 @@ class CouchKeypadState extends State<CouchKeypad> {
   }
 
   @override
+  void didUpdateWidget(CouchKeypad oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.letters == widget.letters) return;
+    _plan = KeypadPlan(digits: _digits, letters: widget.letters);
+    _at = _plan.caps.firstWhere(
+      (cap) => cap.act == _at.act && cap.name == _at.name,
+      orElse: () => _plan.first,
+    );
+    _line = _at.column;
+  }
+
+  @override
   void dispose() {
     _steps.dispose();
     FocusKeeper.forget(_node);
@@ -65,7 +77,7 @@ class CouchKeypadState extends State<CouchKeypad> {
   void _land(KeypadCap cap, {bool keepLine = false}) => setState(() {
     if (cap.act case KeypadAct.letters || KeypadAct.numbers) {
       _digits = cap.act == KeypadAct.numbers;
-      _plan = KeypadPlan(digits: _digits, extra: widget.extra);
+      _plan = KeypadPlan(digits: _digits, letters: widget.letters);
     }
     _at = cap;
     if (!keepLine) _line = cap.column;

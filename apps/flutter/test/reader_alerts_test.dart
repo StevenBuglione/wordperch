@@ -152,7 +152,8 @@ void main() {
       expect(due(0), isEmpty);
     },
   );
-  final now = DateTime.utc(2026, 6, 1, 12);
+  final noon = DateTime.utc(2026, 6, 1, 12);
+  var now = noon;
   final seconds = now.millisecondsSinceEpoch ~/ 1000;
   late List<http.Request> calls;
   late _Phone phone;
@@ -161,6 +162,7 @@ void main() {
   late Api api;
   var preferencesFail = false;
   void create({bool tv = false}) {
+    now = noon;
     preferencesFail = false;
     calls = [];
     local = {'push.device': 'prior-device'};
@@ -303,6 +305,60 @@ void main() {
       expect(calls.every((r) => r.method == 'GET'), isTrue);
       expect(phone.unsubscribed, 1);
       expect(phone.due, isEmpty);
+    },
+  );
+  test('the server is told the language again when it changes', () async {
+    create();
+    await alerts.start();
+    await alerts.enable(true);
+    Iterable<String?> languages() => calls
+        .where((r) => r.method == 'PUT')
+        .map((r) => r.headers['Accept-Language']);
+    expect(languages(), [null]);
+    alerts.account.api.language = 'es';
+    await alerts.languageChanged();
+    expect(languages(), [null, 'es']);
+    expect(local['alerts.language'], 'es');
+    await alerts.account.inbox().then((_) {}, onError: (_) {});
+    expect(calls.last.url.path, '/api/v2/me/inbox');
+    expect(calls.last.headers['Accept-Language'], 'es');
+  });
+  test('every start tells the server the language, changed or not', () async {
+    create();
+    local.addAll({
+      'alerts.device': 'on',
+      'alerts.reader': 'https://reader.invalid.reader.reader',
+      'alerts.language': 'es',
+      'push.registered': '1',
+      'push.state': 'on',
+    });
+    alerts.account.api.language = 'es';
+    await alerts.start();
+    final registration = calls.singleWhere((r) => r.method == 'PUT');
+    expect(registration.url.path, '/api/v2/me/push/prior-device');
+    expect(registration.headers['Accept-Language'], 'es');
+  });
+  test(
+    'coming back registers again once a day, and only if it is on',
+    () async {
+      create();
+      Iterable<http.Request> registrations() =>
+          calls.where((r) => r.method == 'PUT');
+      await alerts.returned();
+      await alerts.start();
+      calls.clear();
+      now = noon.add(const Duration(days: 1));
+      await alerts.returned();
+      expect(calls, isEmpty, reason: 'notifications are off');
+      await alerts.enable(true);
+      calls.clear();
+      await alerts.returned();
+      expect(calls, isEmpty, reason: 'it registered today');
+      now = noon.add(const Duration(days: 2));
+      alerts.account.api.language = 'es';
+      await alerts.returned();
+      await alerts.returned();
+      expect(registrations().single.headers['Accept-Language'], 'es');
     },
   );
   test('returning from a background notification does not repeat it', () async {

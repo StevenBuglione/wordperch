@@ -60,7 +60,8 @@ class _PartSheetState extends State<PartSheet> {
   static const _pause = Duration(seconds: 1);
 
   MarketplaceItem? _item;
-  String? _failure;
+  Retold? _failureSaid;
+  String? get _failure => _failureSaid?.call(shownWords);
   bool _busy = false;
 
   PluginShop get shop => widget.shop;
@@ -82,15 +83,15 @@ class _PartSheetState extends State<PartSheet> {
   Future<void> _during(Future<MarketplaceItem> Function() work) async {
     setState(() {
       _busy = true;
-      _failure = null;
+      _failureSaid = null;
     });
     try {
       final item = await work();
       if (mounted) setState(() => _item = item);
     } on StateError {
-      if (mounted) setState(() => _failure = context.words.partNowhere);
+      if (mounted) setState(() => _failureSaid = (w) => w.partNowhere);
     } on Object catch (e) {
-      if (mounted) setState(() => _failure = humanError(e));
+      if (mounted) setState(() => _failureSaid = (_) => humanError(e));
     }
     if (mounted) setState(() => _busy = false);
   }

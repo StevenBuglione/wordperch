@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/conversations.dart';
 import '../../kit.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../panel_row.dart';
+import 'chat_words.dart';
 import 'model_line.dart';
 import 'phone_models.dart';
 import 'phone_sheet.dart';
@@ -22,7 +24,7 @@ Future<Model?> openModels(
   if (d.touchTools) {
     return showChatSheet<Model>(
       context,
-      context.words.aiModelSheetTitle,
+      (w) => w.aiModelSheetTitle,
       (scroll) => Builder(
         builder: (sheet) => PhoneModels(
           remote,
@@ -43,7 +45,7 @@ Future<Model?> openModels(
       ),
     );
   }
-  return showDialog<Model>(
+  return showSpokenDialog<Model>(
     context: context,
     builder: (c) => Dialog(
       backgroundColor: Tones.of(c).raised,
@@ -230,7 +232,9 @@ class _ModelMenuState extends State<ModelMenu> {
                   Expanded(
                     child: lines.isEmpty
                         ? Center(
-                            child: Text('No models match “${query.trim()}”'),
+                            child: Text(
+                              context.words.aiModelNoMatch(query.trim()),
+                            ),
                           )
                         : ListView.builder(
                             controller: scroll,
@@ -258,7 +262,7 @@ class _ModelMenuState extends State<ModelMenu> {
                                         Semantics(
                                           header: true,
                                           child: text(
-                                            row.title,
+                                            row.heading.label(context.words),
                                             tv ? 22 : 14,
                                             bold: true,
                                             color: muted,
@@ -279,7 +283,9 @@ class _ModelMenuState extends State<ModelMenu> {
                                 case MoreLine():
                                   return PanelRow(
                                     ListTile(
-                                      title: Text('Show all ${row.count}'),
+                                      title: Text(
+                                        context.words.aiModelShowAll(row.count),
+                                      ),
                                       trailing: const WpGlyph(
                                         Icons.expand_more,
                                       ),

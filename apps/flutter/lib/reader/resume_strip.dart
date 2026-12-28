@@ -88,9 +88,6 @@ class ResumeStrip extends ShelfPlayer {
     final w = context.words;
     final book = spot.book;
     final aloud = tv == null && book.heard != null;
-    if (on == null && !aloud) {
-      ReadingStill.preparePage(context, session, spot);
-    }
     final mode = aloud
         ? w.settingsListen
         : switch (spot.way) {
@@ -107,7 +104,9 @@ class ResumeStrip extends ShelfPlayer {
             if (spot.wpm case final speed?)
               w.readerWpm(speed)
             else if (spot.percent > 0 || chapter == null)
-              spot.here ? '${spot.percent}%' : w.readSoFarShort(book),
+              spot.here
+                  ? w.readerChapterShare(spot.percent)
+                  : w.readSoFarShort(book),
           ].join();
     final description = on != null
         ? [on.name, ?on.chapter].join(' · ')

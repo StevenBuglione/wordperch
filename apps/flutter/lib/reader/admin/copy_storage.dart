@@ -15,25 +15,25 @@ const _patience = Duration(minutes: 2);
 List<OwnerField> _place(ReaderStrings w, BackupStorage? storage) => [
   OwnerField(
     'address',
-    w.copiesAddress,
+    (w) => w.copiesAddress,
     value: storage?.address ?? '',
-    hint: w.copiesAddressHint,
+    hint: (w) => w.copiesAddressHint,
   ),
-  OwnerField('bucket', w.copiesBucket, value: storage?.bucket ?? ''),
+  OwnerField('bucket', (w) => w.copiesBucket, value: storage?.bucket ?? ''),
   OwnerField(
     'region',
-    w.copiesRegion,
+    (w) => w.copiesRegion,
     value: storage?.region ?? '',
     optional: true,
-    hint: w.copiesRegionHint,
+    hint: (w) => w.copiesRegionHint,
   ),
-  OwnerField('keyId', w.copiesKeyId, value: storage?.keyId ?? ''),
+  OwnerField('keyId', (w) => w.copiesKeyId, value: storage?.keyId ?? ''),
   OwnerField(
     'secret',
-    w.copiesSecret,
+    (w) => w.copiesSecret,
     secret: true,
     optional: storage != null,
-    hint: storage != null ? w.copiesSecretSaved : null,
+    hint: storage != null ? (w) => w.copiesSecretSaved : null,
   ),
 ];
 
@@ -52,10 +52,10 @@ Future<Json?> enterStorage(
   Json? saved;
   await ownerForm(
     context,
-    storage == null ? w.copiesSetUp : w.copiesStorage,
+    (w) => storage == null ? w.copiesSetUp : w.copiesStorage,
     _place(w, storage),
-    ok: w.copiesCheck,
-    detail: w.copiesCheckNote,
+    ok: (w) => w.copiesCheck,
+    detail: (w) => w.copiesCheckNote,
     send: (values) async {
       try {
         final reply = await api.call(
@@ -66,7 +66,7 @@ Future<Json?> enterStorage(
         saved = reply.object;
         return null;
       } on Object catch (e) {
-        return copyRefusal(w, e);
+        return (ReaderStrings w) => copyRefusal(w, e);
       }
     },
   );
@@ -88,17 +88,17 @@ Future<FoundCopies?> findCopies(
   FoundCopies? found;
   await ownerForm(
     context,
-    w.copiesRestore,
+    (w) => w.copiesRestore,
     [
       if (storage == null) ..._place(w, null),
       OwnerField(
         'recoveryKey',
-        w.copiesRecoveryKey,
-        hint: w.copiesRecoveryKeyHint,
+        (w) => w.copiesRecoveryKey,
+        hint: (w) => w.copiesRecoveryKeyHint,
         wraps: true,
       ),
     ],
-    ok: w.copiesFind,
+    ok: (w) => w.copiesFind,
     send: (values) async {
       final search = {
         if (storage == null) 'storage': _entered(values),
@@ -116,7 +116,7 @@ Future<FoundCopies?> findCopies(
         ]);
         return null;
       } on Object catch (e) {
-        return copyRefusal(w, e);
+        return (ReaderStrings w) => copyRefusal(w, e);
       }
     },
   );
@@ -128,7 +128,7 @@ class CopyList extends StatelessWidget {
   final List<StoredCopy> copies;
 
   String _about(ReaderStrings w, StoredCopy copy) {
-    final size = fileSize(copy.bytes);
+    final size = w.figures(fileSize(copy.bytes));
     if (!copy.complete) return w.copiesIncomplete;
     return switch (copy.books) {
       0 => size,

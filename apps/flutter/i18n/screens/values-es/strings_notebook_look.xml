@@ -5,8 +5,8 @@
     <string name="notebook_look_not_yet">Aún no aparece en el libro.</string>
     <string name="notebook_look_map">Mapa de este libro</string>
     <string name="notebook_look_relation">%1$s: %2$s</string>
-    <string name="notebook_look_highlighted">Lo subrayaste</string>
-    <string name="notebook_look_highlighted_in">Lo subrayaste, capítulo %1$d</string>
+    <string name="notebook_look_highlighted">Lo resaltaste</string>
+    <string name="notebook_look_highlighted_in">Lo resaltaste, capítulo %1$d</string>
     <string name="notebook_look_said">Lo dijiste</string>
     <string name="notebook_look_said_in">Lo dijiste, capítulo %1$d</string>
     <string name="notebook_look_asked">Lo preguntaste</string>
@@ -74,7 +74,6 @@
         <item quantity="one">Todo como lo dejaste, salvo %1$d línea que cambiaste después</item>
         <item quantity="other">Todo como lo dejaste, salvo %1$d líneas que cambiaste después</item>
     </plurals>
-    <string name="notebook_look_layouts">Cómo se presenta esta nota</string>
     <string name="notebook_look_layout_kept">Automático</string>
     <string name="notebook_look_layout_questions">Preguntas</string>
     <string name="notebook_look_layout_cards">Fichas</string>

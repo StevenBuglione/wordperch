@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/marketplace.dart' show PluginRefusal;
 import '../data/offline/storage.dart';
-import '../domain/ai_problems.dart';
 import '../domain/chosen_files.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
@@ -15,6 +14,7 @@ import '../ui/couch/notice.dart';
 import '../ui/glass_notice.dart';
 import '../ui/reader_sheet.dart';
 import 'i18n/language.dart';
+import 'intelligence/problem_words.dart';
 import 'navigation.dart';
 import 'settings/heading.dart';
 import 'swiped_page.dart';
@@ -28,7 +28,13 @@ String humanError(Object e) {
   if (e is StorageFailure) {
     return w.notesNotSaved;
   }
-  if (e is FilesRefused) return e.reason;
+  if (e is FilesRefused) {
+    return w.setupPhoneFilesRefused(
+      e.names.length == 1
+          ? e.names.single
+          : w.setupPhoneFiles(e.names.length, e.names.length),
+    );
+  }
   if (e is PluginRefusal) return e.detail;
   if (e is ApiFailure) {
     if (e.code == 'not_in_this_app') {
@@ -133,6 +139,7 @@ class Pending<T> extends StatelessWidget {
     future: future,
     initialData: initial,
     builder: (c, s) {
+      c.followLanguage();
       if (!s.hasData && s.connectionState != ConnectionState.done) {
         return waiting ??
             const Center(child: CircularProgressIndicator.adaptive());
@@ -360,7 +367,7 @@ class Subpage extends StatelessWidget {
        child = Builder(builder: content);
 
   final bool flows;
-  final String title;
+  final Worded title;
   final Widget child;
   final List<Widget> actions;
   @override
@@ -404,7 +411,7 @@ class Subpage extends StatelessWidget {
     }
     if (displayOf(context).mobile) {
       return PreferencePage(
-        title,
+        title(context.words),
         flows ? child : SafeArea(top: false, child: child),
         actions: actions,
         underHeader: flows,
@@ -424,7 +431,7 @@ class Subpage extends StatelessWidget {
                 ),
               )
             : null,
-        title: Text(title),
+        title: Text(title(context.words)),
         actions: actions,
       ),
       body: SafeArea(child: child),

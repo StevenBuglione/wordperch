@@ -47,7 +47,8 @@ class _TvNoteState extends State<TvNote> {
   final id = const Uuid().v4();
   bool saving = false, closing = false, hearing = false;
   String words = '';
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   @override
   void initState() {
     super.initState();
@@ -64,7 +65,7 @@ class _TvNoteState extends State<TvNote> {
     if (hearing || saving || widget.speech == null) return;
     setState(() {
       hearing = true;
-      error = null;
+      errorSaid = null;
       words = '';
     });
     final line = (await widget.speech!.listen())?.trim() ?? '';
@@ -86,7 +87,7 @@ class _TvNoteState extends State<TvNote> {
     if (!notes.api.isDisplay) return;
     setState(() {
       saving = true;
-      error = null;
+      errorSaid = null;
     });
     final end = widget.start + quote.length;
     try {
@@ -123,10 +124,8 @@ class _TvNoteState extends State<TvNote> {
       setState(() {
         closing = false;
         saving = false;
-        final w = context.words;
-        error = (draft ? w.tvNoteSendFailed : w.tvNoteSaveFailed)(
-          humanError(e),
-        );
+        errorSaid = (w) =>
+            (draft ? w.tvNoteSendFailed : w.tvNoteSaveFailed)(humanError(e));
       });
     }
   }

@@ -18,8 +18,6 @@ import '../settings/phone_rows.dart';
 import 'activity.dart' show ago;
 import 'kavita_form.dart';
 
-const _purpose = 'WordPerch uses this to open your Kavita library.';
-
 class ConnectedAccounts extends StatefulWidget {
   const ConnectedAccounts(this.session, {super.key});
   final LibrarySession session;
@@ -42,7 +40,9 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
       (context) => Pending(request, (list) {
         final note = tv
             ? context.words.settingsManageElsewhere
-            : 'Your server keeps these encrypted and never shows them again, to you or its owner.${widget.session.reader.canAsk ? ' AI accounts have their own page in Settings.' : ''}';
+            : widget.session.reader.canAsk
+            ? context.words.connectVaultNoteAi
+            : context.words.settingsVaultNote;
         final entries = [
           if (!tv)
             SettingsItem(
@@ -97,6 +97,15 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
   }
 }
 
+String credentialTitle(ReaderStrings w, VaultEntry entry) =>
+    switch ((entry.kind, entry.provider)) {
+      ('library', 'kavita') => w.settingsCredentialAccount('Kavita'),
+      ('library', _) => w.settingsCredentialLibrary,
+      (_, 'codex') => w.settingsCredentialSignIn('ChatGPT'),
+      (_, 'openrouter' || 'openai') => w.settingsCredentialKey(entry.service),
+      _ => entry.title,
+    };
+
 class VaultRow extends StatelessWidget {
   const VaultRow(
     this.session,
@@ -121,22 +130,23 @@ class VaultRow extends StatelessWidget {
         displayOf(context).couch ||
         session.offline;
     final used = entry.lastUsed;
-    final status =
-        '${entry.status} · ${used == null ? 'Not used yet' : 'Last used ${ago(used)}'}';
-    final detail = entry.kavita
-        ? status
-        : '$status · Not offered by your server';
+    final w = context.words;
+    final status = w.settingsCredentialSummary(
+      credentialStatus(w, entry.state),
+      used == null ? w.settingsNotUsedYet : w.settingsLastUsed(ago(w, used)),
+    );
+    final detail = entry.kavita ? status : w.settingsNotOffered(status);
     final open = readOnly ? null : () => unawaited(_open(context));
     if (leading case final tile?) {
       return SettingsLine(
-        entry.title,
+        credentialTitle(w, entry),
         detail: detail,
         leading: tile,
         open: open,
       );
     }
     return SettingsItem(
-      entry.title,
+      credentialTitle(w, entry),
       detail: detail,
       disclose: !readOnly,
       onTap: open,
@@ -175,13 +185,12 @@ class _DetailState extends State<_Detail> {
     if (busy ||
         !await confirmChange(
           context,
-          kavita
-              ? context.words.settingsRemoveKavitaTitle
-              : 'Remove your ${entry.title}?',
-          kavita
-              ? context.words.kavitaRemoveNote
-              : 'WordPerch stops using it right away. Removing it here doesn’t cancel it at ${entry.title.split(' ').first}.',
-          context.words.commonRemove,
+          (w) => kavita
+              ? w.settingsRemoveKavitaTitle
+              : w.settingsRemoveCredentialTitle(credentialTitle(w, entry)),
+          (w) =>
+              kavita ? w.kavitaRemoveNote : w.connectRemoveNote(entry.service),
+          (w) => w.commonRemove,
         ) ||
         !mounted) {
       return;
@@ -207,23 +216,23 @@ class _DetailState extends State<_Detail> {
     final entry = widget.entry, list = widget.list;
     final replace = entry.kavita && list?.acceptsKavita == true;
     final detail = !entry.kavita
-        ? 'Your server no longer offers ${entry.title.split(' ').first}, so nothing uses this. Remove it if you don’t need it.'
+        ? context.words.settingsNoLongerOffered(entry.service)
         : switch (entry.state) {
             'needs_relink' when replace =>
-              'Kavita stopped accepting this. Replace it to keep using it.',
+              context.words.settingsCredentialRejected('Kavita'),
             'expired' when replace =>
-              'This has expired. Replace it to keep using it.',
-            _ => _purpose,
+              context.words.settingsCredentialExpiredNote,
+            _ => context.words.connectKavitaPurpose,
           };
     final phone = displayOf(context).mobile;
     final w = context.words;
     final details = [
-      SettingsItem(w.settingsStatus, detail: entry.status),
+      SettingsItem(w.settingsStatus, detail: credentialStatus(w, entry.state)),
       SettingsItem(
         w.settingsLastUsedTitle,
         detail: entry.lastUsed == null
             ? w.settingsNotYet
-            : ago(entry.lastUsed!),
+            : ago(w, entry.lastUsed!),
       ),
       if (entry.label case final name?)
         SettingsItem(w.settingsName, detail: name),
@@ -262,7 +271,7 @@ class _DetailState extends State<_Detail> {
     return PopScope(
       canPop: !busy,
       child: PreferencePage.flowing(
-        entry.title,
+        credentialTitle(w, entry),
         (context) => ListView(
           padding: accountInsets(context) + HeadingRoom.inset(context),
           children: [
@@ -305,3 +314,10 @@ Future<bool> connectReaderLibrary(
     return false;
   }
 }
+
+String credentialStatus(ReaderStrings w, String state) => switch (state) {
+  'expired' => w.settingsCredentialExpired,
+  'needs_relink' => w.settingsCredentialRelink,
+  'linked' => w.settingsCredentialLinked,
+  _ => w.settingsUnavailable,
+};

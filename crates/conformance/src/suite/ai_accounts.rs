@@ -222,6 +222,16 @@ fn redeem(cx: &Context<'_>, who: As<'_>, reference: &str) -> anyhow::Result<crat
     )
 }
 
+fn going(cx: &Context<'_>, tv: &str, reference: &str, state: &str) -> anyhow::Result<()> {
+    let path = format!("{BASE}/openrouter/handoff/progress");
+    let said = cx
+        .client
+        .post(As::Cookie(tv), &path, &json!({"reference": reference}))?
+        .expect(200)?;
+    ensure!(*said.json()?.at("state") == json!(state), "{:?}", said.body);
+    Ok(())
+}
+
 fn handoff(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = format!("{BASE}/openrouter/handoff");
     untrusted(cx, Method::POST, &path, Some(&json!({})))?;
@@ -230,10 +240,29 @@ fn handoff(cx: &Context<'_>) -> anyhow::Result<()> {
     let made = cx.client.post(As::Cookie(&tv), &path, &json!({}))?.expect(200)?;
     let reference = text(made.json()?, "reference")?;
     refused(&redeem(cx, As::Cookie(&tv), &reference)?, 401, "sign_in_required")?;
+    let asked = format!("{path}/progress");
+    untrusted(cx, Method::POST, &asked, Some(&json!({"reference": reference})))?;
+    signed_out(cx, &Method::POST, &asked, Some(&json!({"reference": reference})))?;
+    going(cx, &tv, &reference, "waiting")?;
     let started = redeem(cx, cx.reader(), &reference)?.expect(200)?;
     ensure!(started.json()?.at("domain") == "openrouter.ai", "{:?}", started.body);
+    going(cx, &tv, &reference, "waiting")?;
+    let flow = text(started.json()?, "flow")?;
+    let ended = format!("{BASE}/openrouter/sign-in/{flow}");
+    cx.client.delete(cx.reader(), &ended)?.expect(204)?;
+    going(cx, &tv, &reference, "cancelled")?;
+    going(cx, &tv, "nothing", "expired")?;
     refused(&redeem(cx, cx.reader(), &reference)?, 404, "openrouter_handoff_invalid")?;
     refused(&redeem(cx, cx.reader(), "nothing")?, 404, "openrouter_handoff_invalid")?;
+    let made = cx.client.post(As::Cookie(&tv), &path, &json!({}))?.expect(200)?;
+    let reference = text(made.json()?, "reference")?;
+    let started = redeem(cx, cx.reader(), &reference)?.expect(200)?;
+    let flow = text(started.json()?, "flow")?;
+    complete(cx, &flow, &key("5e"))?.expect(200)?;
+    going(cx, &tv, &reference, "connected")?;
+    cx.client
+        .delete(cx.reader(), &format!("{BASE}/openrouter"))?
+        .expect(200)?;
     for _ in 0..3 {
         cx.client.post(cx.reader(), &path, &json!({}))?.expect(200)?;
     }

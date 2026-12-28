@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use wordperch_contract::types::{NotePageChangeOrigin, NoteScrap};
+use wordperch_core::language::Language;
 use wordperch_notebook::Notebook;
 use wordperch_notebook_api::{Edits, Notebook as _, Step};
 
@@ -256,7 +257,7 @@ fn the_notes_tab_lists_books_with_pages_or_notes_and_joins_copies() {
     );
     bench.done(HAND, vec![Step::Make(page("b", Some("moon"), &[]))]);
     bench.done(HAND, vec![Step::Make(page("c", None, &[]))]);
-    let home = Notebook::home::<Shelf>(&bench.db, "ann", bench.now()).unwrap();
+    let home = Notebook::home::<Shelf>(&bench.db, "ann", bench.now(), Language::English).unwrap();
     let recent: Vec<&str> = home.recent.iter().map(|page| page.id.as_str()).collect();
     assert_eq!(recent, ["my-page-c", "my-page-b", "my-page-a"]);
     let books: Vec<_> = home
@@ -286,7 +287,11 @@ fn one_thing_worth_knowing_shows_until_it_is_undone_or_old() {
     };
     let change = done(bench.apply(&tidy).unwrap());
     assert_eq!(change.summary.as_deref(), Some("Filed 2 scraps."));
-    let known = |now| Notebook::home::<Shelf>(&bench.db, "ann", now).unwrap().worth_knowing;
+    let known = |now| {
+        Notebook::home::<Shelf>(&bench.db, "ann", now, Language::English)
+            .unwrap()
+            .worth_knowing
+    };
     let found = known(bench.now()).unwrap();
     assert_eq!(
         (found.text.as_str(), found.page.as_str()),

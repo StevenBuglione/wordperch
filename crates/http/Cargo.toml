@@ -106,7 +106,7 @@ tower = { version = "0.5", features = ["util"] }
 wordperch-telemetry = { path = "../telemetry" }
 wordperch-updates = { path = "../updates" }
 wordperch-study = { path = "../study" }
-wordperch-testkit = { path = "../testkit", features = ["clock"] }
+wordperch-testkit = { path = "../testkit", features = ["between", "clock"] }
 wordperch-accounts = { path = "../accounts" }
 wordperch-video = { path = "../video" }
 wordperch-music = { path = "../music" }

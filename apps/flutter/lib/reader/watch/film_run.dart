@@ -12,8 +12,8 @@ import 'film_on_tv.dart';
 import 'film_outside.dart';
 
 class FilmRun with WidgetsBindingObserver {
-  FilmRun(this.session, this.watching, {FilmHands? hands})
-    : hands = hands ?? FilmHands();
+  FilmRun(this.session, this.watching)
+    : hands = FilmHands(single: session.filmSeats.single);
   final LibrarySession session;
   final Watching watching;
   final FilmHands hands;
@@ -70,6 +70,8 @@ class FilmRun with WidgetsBindingObserver {
     }
     _goesOn();
   }
+
+  void stow() => hands.stow(at: _small ? session.filmSeats.place : null);
 
   void expand() {
     _small = false;

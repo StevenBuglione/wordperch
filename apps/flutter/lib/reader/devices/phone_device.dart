@@ -12,7 +12,6 @@ import '../library_session.dart';
 import '../reader_exit.dart';
 import '../remote_screen.dart';
 import '../session_host.dart';
-
 import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
@@ -56,8 +55,8 @@ class _PhoneDevice extends State<PhoneDevice> {
 
   Future<void> rename() async {
     final w = context.words;
-    final form = await ownerForm(context, w.devicesRename, [
-      OwnerField('name', w.adminName, value: name ?? ''),
+    final form = await ownerForm(context, (w) => w.devicesRename, [
+      OwnerField('name', (w) => w.adminName, value: name ?? ''),
     ]);
     final next = form?['name']?.trim();
     if (next == null || next == name || !mounted) return;
@@ -90,13 +89,12 @@ class _PhoneDevice extends State<PhoneDevice> {
       );
       return;
     }
-    final w = context.words;
     final tv = device.kind == SignedInDeviceKind.tv;
     final agreed = await ownerDecision(
       context,
-      w.devicesSignOutNamed(deviceTitle(w, name, device.kind)),
-      tv ? w.clientThisTVWillNeedANewCode : w.devicesSignOutNote,
-      w.settingsSignOut,
+      (w) => w.devicesSignOutNamed(deviceTitle(w, name, device.kind)),
+      (w) => tv ? w.clientThisTVWillNeedANewCode : w.devicesSignOutNote,
+      (w) => w.settingsSignOut,
       destructive: true,
     );
     if (agreed != true || !mounted) return;

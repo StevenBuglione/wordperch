@@ -25575,6 +25575,7 @@ final class StudyPage {
     this.preparing,
     this.cached,
     this.message,
+    this.code,
     this.requested,
     this.from,
     this.person,
@@ -25594,6 +25595,7 @@ final class StudyPage {
     preparing: switch (json['preparing']) { null => null, final v => v as bool },
     cached: switch (json['cached']) { null => null, final v => v as bool },
     message: switch (json['message']) { null => null, final v => v as String },
+    code: switch (json['code']) { null => null, final v => v as String },
     requested: switch (json['requested']) { null => null, final v => (v as num).toInt() },
     from: switch (json['from']) { null => null, final v => (v as num).toInt() },
     person: switch (json['person']) { null => null, final v => v as String },
@@ -25612,6 +25614,7 @@ final class StudyPage {
   final bool? preparing;
   final bool? cached;
   final String? message;
+  final String? code;
   final int? requested;
   final int? from;
   final String? person;
@@ -25630,6 +25633,7 @@ final class StudyPage {
     if (preparing != null) 'preparing': preparing!,
     if (cached != null) 'cached': cached!,
     if (message != null) 'message': message!,
+    if (code != null) 'code': code!,
     if (requested != null) 'requested': requested!,
     if (from != null) 'from': from!,
     if (person != null) 'person': person!,
@@ -27874,6 +27878,26 @@ final class VoiceCancel extends VoiceClientMessage {
   };
 }
 
+final class VoiceCard extends VoiceServerMessage {
+  const VoiceCard({
+    required this.card,
+  });
+
+  factory VoiceCard.fromJson(Json json) => json['type'] != 'card'
+      ? throw const FormatException('type')
+      : VoiceCard(
+    card: switch (json['card']) { final v? => AiPart.fromJson(v as Json), _ => throw const FormatException('card') },
+  );
+
+  final AiPart card;
+
+  @override
+  Json toJson() => {
+    'type': 'card',
+    'card': card.toJson(),
+  };
+}
+
 final class VoiceChooseReplies extends VoiceClientMessage {
   const VoiceChooseReplies({
     this.mode,
@@ -27949,6 +27973,7 @@ final class VoiceConnected extends VoiceServerMessage {
     this.live,
     this.shows,
     this.thinks,
+    this.cards,
     this.saves,
     this.pages,
     this.purpose,
@@ -27963,6 +27988,7 @@ final class VoiceConnected extends VoiceServerMessage {
     live: switch (json['live']) { null => null, final v => v as bool },
     shows: switch (json['shows']) { null => null, final v => v as bool },
     thinks: switch (json['thinks']) { null => null, final v => v as bool },
+    cards: switch (json['cards']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
     pages: switch (json['pages']) { null => null, final v => v as bool },
     purpose: switch (json['purpose']) { null => null, final v => v as String },
@@ -27974,6 +28000,7 @@ final class VoiceConnected extends VoiceServerMessage {
   final bool? live;
   final bool? shows;
   final bool? thinks;
+  final bool? cards;
   final bool? saves;
   final bool? pages;
   final String? purpose;
@@ -27987,6 +28014,7 @@ final class VoiceConnected extends VoiceServerMessage {
     if (live != null) 'live': live!,
     if (shows != null) 'shows': shows!,
     if (thinks != null) 'thinks': thinks!,
+    if (cards != null) 'cards': cards!,
     if (saves != null) 'saves': saves!,
     if (pages != null) 'pages': pages!,
     if (purpose != null) 'purpose': purpose!,
@@ -28243,6 +28271,7 @@ final class VoiceOpen extends VoiceClientMessage {
     this.live,
     this.shows,
     this.thinks,
+    this.cards,
     this.saves,
     this.thread,
     this.pages,
@@ -28267,6 +28296,7 @@ final class VoiceOpen extends VoiceClientMessage {
     live: switch (json['live']) { null => null, final v => v as bool },
     shows: switch (json['shows']) { null => null, final v => v as bool },
     thinks: switch (json['thinks']) { null => null, final v => v as bool },
+    cards: switch (json['cards']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
     thread: switch (json['thread']) { null => null, final v => v as String },
     pages: switch (json['pages']) { null => null, final v => v as bool },
@@ -28288,6 +28318,7 @@ final class VoiceOpen extends VoiceClientMessage {
   final bool? live;
   final bool? shows;
   final bool? thinks;
+  final bool? cards;
   final bool? saves;
   final String? thread;
   final bool? pages;
@@ -28311,6 +28342,7 @@ final class VoiceOpen extends VoiceClientMessage {
     if (live != null) 'live': live!,
     if (shows != null) 'shows': shows!,
     if (thinks != null) 'thinks': thinks!,
+    if (cards != null) 'cards': cards!,
     if (saves != null) 'saves': saves!,
     if (thread != null) 'thread': thread!,
     if (pages != null) 'pages': pages!,
@@ -28685,6 +28717,7 @@ sealed class VoiceServerMessage {
     'working' => VoiceWorking.fromJson(json),
     'thinking' => VoiceThinking.fromJson(json),
     'step' => VoiceStep.fromJson(json),
+    'card' => VoiceCard.fromJson(json),
     'saved' => VoiceSaved.fromJson(json),
     'wrote' => VoiceWrote.fromJson(json),
     'dropped' => VoiceDropped.fromJson(json),
@@ -29174,10 +29207,12 @@ final class WordLookup {
     this.definition,
     this.definedBy,
     this.defineReason,
+    this.defineCode,
     this.translateTo,
     this.translation,
     this.sentenceTranslation,
     this.translateReason,
+    this.translateCode,
     this.upTo,
     this.count,
     this.firstChapter,
@@ -29191,10 +29226,12 @@ final class WordLookup {
     definition: switch (json['definition']) { null => null, final v => v as String },
     definedBy: switch (json['definedBy']) { null => null, final v => v as String },
     defineReason: switch (json['defineReason']) { null => null, final v => v as String },
+    defineCode: switch (json['defineCode']) { null => null, final v => v as String },
     translateTo: switch (json['translateTo']) { null => null, final v => v as String },
     translation: switch (json['translation']) { null => null, final v => v as String },
     sentenceTranslation: switch (json['sentenceTranslation']) { null => null, final v => v as String },
     translateReason: switch (json['translateReason']) { null => null, final v => v as String },
+    translateCode: switch (json['translateCode']) { null => null, final v => v as String },
     upTo: switch (json['upTo']) { null => null, final v => (v as num).toInt() },
     count: switch (json['count']) { null => null, final v => (v as num).toInt() },
     firstChapter: switch (json['firstChapter']) { null => null, final v => (v as num).toInt() },
@@ -29207,10 +29244,12 @@ final class WordLookup {
   final String? definition;
   final String? definedBy;
   final String? defineReason;
+  final String? defineCode;
   final String? translateTo;
   final String? translation;
   final String? sentenceTranslation;
   final String? translateReason;
+  final String? translateCode;
   final int? upTo;
   final int? count;
   final int? firstChapter;
@@ -29223,10 +29262,12 @@ final class WordLookup {
     if (definition != null) 'definition': definition!,
     if (definedBy != null) 'definedBy': definedBy!,
     if (defineReason != null) 'defineReason': defineReason!,
+    if (defineCode != null) 'defineCode': defineCode!,
     if (translateTo != null) 'translateTo': translateTo!,
     if (translation != null) 'translation': translation!,
     if (sentenceTranslation != null) 'sentenceTranslation': sentenceTranslation!,
     if (translateReason != null) 'translateReason': translateReason!,
+    if (translateCode != null) 'translateCode': translateCode!,
     if (upTo != null) 'upTo': upTo!,
     if (count != null) 'count': count!,
     if (firstChapter != null) 'firstChapter': firstChapter!,

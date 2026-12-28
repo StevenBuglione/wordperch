@@ -150,6 +150,7 @@ impl Elsewhere {
             holds_code: false,
             expires_at: Some(asked.expires_at),
             qr: None,
+            qr_picture: None,
         }
     }
 

@@ -15,8 +15,8 @@ import '../shelves.dart';
 import 'couch_film.dart';
 import 'couch_player.dart';
 import 'film_desk.dart';
-import 'film_face.dart';
 import 'film_panels.dart' show FilmExit;
+import 'film_room.dart';
 import 'film_route.dart';
 import 'film_run.dart';
 import 'inline_player.dart';
@@ -88,7 +88,7 @@ Future<void> playFilm(
     );
   } else {
     final run = FilmRun(session, watching);
-    if (!trailer) _pocket(context, run);
+    if (!trailer) FilmRoom.hold(context, run);
     route = FilmRoute(
       seats: session.filmSeats,
       rises: rises,
@@ -124,15 +124,6 @@ Future<void> playFilm(
       if (linked == null) return;
       book(bookOfFilm(linked));
   }
-}
-
-void _pocket(BuildContext context, FilmRun run) {
-  final overlay = Navigator.of(context, rootNavigator: true).overlay;
-  if (overlay == null) return;
-  run.hands.keep(
-    overlay,
-    (_) => FilmFace.pocket(run.watching.player, run.hands),
-  );
 }
 
 Future<void> openRun(

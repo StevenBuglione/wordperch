@@ -46,7 +46,7 @@ void main() {
       await _open(tester, size, (context) async {
         accepted = await adminPassword(context, (password) async {
           sent.add(password);
-          return password == _right ? null : 'Not that one';
+          return password == _right ? null : (_) => 'Not that one';
         });
       });
       expect(_entry(tester).focusNode.hasFocus, isTrue);
@@ -79,9 +79,9 @@ void main() {
   ) async {
     Map<String, String>? given;
     await _open(tester, const Size(402, 874), (context) async {
-      given = await ownerForm(context, 'Connect', const [
-        OwnerField('address', 'Address'),
-        OwnerField('key', 'Key', secret: true),
+      given = await ownerForm(context, (_) => 'Connect', [
+        OwnerField('address', (_) => 'Address'),
+        OwnerField('key', (_) => 'Key', secret: true),
       ]);
     });
     expect(tester.testTextInput.isVisible, isFalse);

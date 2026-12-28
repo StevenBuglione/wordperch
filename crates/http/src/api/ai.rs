@@ -35,6 +35,7 @@ use wordperch_providers_api::AccountStatus;
 use wordperch_store::Error;
 
 const PING: Duration = Duration::from_secs(25);
+const GLANCE: Duration = Duration::from_secs(1);
 const BEHIND: usize = 256;
 
 #[derive(Debug, Clone)]
@@ -348,9 +349,37 @@ async fn retry_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) 
     Ok(reply(&super::tidying::again(api, &reader, id).await?))
 }
 
+struct Watching<S: Services> {
+    api: Arc<Api<S>>,
+    token: Option<Token>,
+    display: bool,
+    reader: String,
+    seen: tokio::time::Instant,
+}
+
+impl<S: Services> Watching<S> {
+    async fn signed_in(&mut self) -> bool {
+        if self.seen.elapsed() < GLANCE {
+            return true;
+        }
+        self.seen = tokio::time::Instant::now();
+        let who = act(&self.api, self.token.clone(), self.display, false, |_, grant, _| {
+            Ok(grant.id.clone())
+        });
+        who.await.is_ok_and(|id| id == self.reader)
+    }
+}
+
 async fn events_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
-    let (reader, _) = early_reader(api, parts, display).await?;
+    let (reader, token) = early_reader(api, parts, display).await?;
     let (server, line) = (Arc::clone(api), api.live.reader(&reader));
+    let mut watching = Watching {
+        api: Arc::clone(api),
+        token,
+        display,
+        reader: reader.clone(),
+        seen: tokio::time::Instant::now(),
+    };
     let mut feed = on_threads(api, move |t| t.tasks().subscribe(&reader)).await?;
     let (mut writer, out) = tokio::io::duplex(64 * 1024);
     let closing = api.config.upkeep.closing.clone();
@@ -369,6 +398,9 @@ async fn events_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
                 }
                 () = closing.begun() => return,
             };
+            if !watching.signed_in().await {
+                return;
+            }
             match news {
                 Ok(Some(event)) => lines.push_back(event),
                 Ok(None) => return,
@@ -433,6 +465,7 @@ async fn models_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
     } else {
         api.open_router.list().all().await.unwrap_or_default()
     };
+    let language = super::support::language(parts);
     let models = act(api, token, display, false, move |db, grant, _| {
         let settings = S::AiPreferences::read(db, &grant.id)?.settings;
         let chosen = S::AiThreads::chosen(db, &grant.id)?;
@@ -445,6 +478,7 @@ async fn models_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
             choosers: &choosers,
             listed: Some(&listed),
             open_router: &open_router,
+            language,
             ..catalog::Inputs::default()
         }))
     })

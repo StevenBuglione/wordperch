@@ -6,30 +6,18 @@ import re
 from browser import expect, sync_playwright
 
 from flutter_contract import reading_server
-from flutter_home import SIZES
-from flutter_reader import NOTE, accessible, button, click, older_notes, open_reader
-
-
-def open_note(page):
-    """The Notebook opens on its front page. A reload may come back to the note itself."""
-    everything = page.get_by_role("button", name=re.compile("^All highlights and notes"))
-    editing, listed = button(page, "Edit note"), button(page, NOTE)
-    editing.or_(listed).or_(everything).first.wait_for()
-    if editing.count():
-        return
-    if not listed.count():
-        older_notes(page)
-    click(page, NOTE)
+from flutter_reader import NOTE, SIZES, accessible, click, older_notes, open_reader
+from wording import WORDS
 
 
 def grade(page):
-    click(page, "Close book")
-    click(page, "Back")
-    click(page, "Notebook")
+    click(page, WORDS.clientCloseBook)
+    click(page, WORDS.commonBack)
+    click(page, WORDS.appTabNotes)
     older_notes(page)
-    click(page, "Notebook tools")
-    click(page, "Review cards")
-    click(page, "Show answer")
+    click(page, WORDS.clientNotebookTools)
+    click(page, WORDS.clientReviewCards)
+    click(page, WORDS.clientShowAnswer)
     attempts = []
 
     def observe(request):
@@ -81,23 +69,26 @@ def kept(page, pattern):
 
 def compare_edits(page, wp, book):
     _, other = wp.sign_in()
-    open_note(page)
-    click(page, "Edit note")
-    field = page.get_by_role("textbox", name="Answer")
+    older_notes(page)
+    click(page, NOTE)
+    click(page, WORDS.notesEditNote)
+    field = page.get_by_role("textbox", name=WORDS.talkAnswer)
     field.click()
     expect(field).to_have_value(re.compile("Jory promised"))
     page.keyboard.press("Control+Home")
     page.keyboard.type("On this device. ")
     expect(field).to_have_value(re.compile("On this device"))
     page.context.set_offline(True)
-    click(page, "Save")
-    expect(page.locator("flt-semantics-host").get_by_text("Waiting to sync", exact=True)).to_be_visible()
-    # The open edit stays in view on every screen size.
+    click(page, WORDS.commonSave)
+    expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesWaitingToSync, exact=True)).to_be_visible()
+    click(page, WORDS.notesBackToList)
+    click(page, NOTE)
+    # The open note stays in view in a window of any size.
     initial = page.viewport_size
     for width, height in SIZES.values():
         page.set_viewport_size({"width": width, "height": height})
-        expect(page.get_by_role("button", name="Back to notes", exact=True)).to_be_visible()
-        expect(page.locator("flt-semantics-host").get_by_text("Waiting to sync", exact=True)).to_be_in_viewport()
+        expect(page.get_by_role("button", name=WORDS.notesBackToList, exact=True)).to_have_count(1)
+        expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesWaitingToSync, exact=True)).to_be_in_viewport()
         expect(page.get_by_text(re.compile("On this device")).last).to_be_in_viewport()
     page.set_viewport_size(initial)
     prefix = "wordperch.notes.waiting."
@@ -118,14 +109,15 @@ def compare_edits(page, wp, book):
         accessible(page)
     assert conflict.value.status == 409
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key))[0].conflict", arg=key)
-    open_note(page)
+    older_notes(page)
+    click(page, NOTE)
     # Flutter also reads the sentence aloud from a live region outside the page's own elements.
-    expect(page.locator("flt-semantics-host").get_by_text("Changed elsewhere. Edit to compare", exact=True)).to_be_visible()
-    click(page, "Edit note")
+    expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesChangedElsewhere, exact=True)).to_be_visible()
+    click(page, WORDS.notesEditNote)
     expect(page.get_by_text("From the other device.").last).to_be_visible()
     expect(page.get_by_text(re.compile("On this device")).last).to_be_visible()
     with kept(page, "**" + path) as saves:
-        click(page, "Keep mine")
+        click(page, WORDS.notesCompareKeepMine)
         page.wait_for_function("key => localStorage.getItem(key) === null", arg=key)
     sent, status, body = saves[-1]
     assert status == 200 and sent["expectedRevision"] == updated["revision"], saves

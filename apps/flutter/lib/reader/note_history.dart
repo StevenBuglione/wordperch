@@ -6,6 +6,7 @@ import '../data/notes.dart';
 import '../kit.dart';
 import '../ui/leave_page.dart';
 import '../ui/readable_text.dart';
+import '../ui/spoken_barrier.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -13,9 +14,9 @@ import 'notes/writing.dart';
 
 Future<bool> confirmNote(
   BuildContext context,
-  String title,
-  String message,
-  String ok, {
+  Worded title,
+  Worded message,
+  Worded ok, {
   bool? destructive,
 }) async {
   if (destructive != null && phoneWriting(context)) {
@@ -24,24 +25,24 @@ Future<bool> confirmNote(
       title: title,
       message: message,
       accept: ok,
-      cancel: context.words.commonCancel,
+      cancel: (w) => w.commonCancel,
       destructive: destructive,
     );
   }
-  return await showDialog<bool>(
+  return await showSpokenDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(title),
-          content: Text(message),
+          title: Text(title(c.words)),
+          content: Text(message(c.words)),
           actions: [
             TextButton(
               autofocus: true,
               onPressed: () => Navigator.pop(c, false),
-              child: Text(context.words.commonCancel),
+              child: Text(c.words.commonCancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(c, true),
-              child: Text(ok),
+              child: Text(ok(c.words)),
             ),
           ],
         ),
@@ -64,9 +65,9 @@ class _NoteHistory extends State<NoteHistory> {
     if (saving ||
         !await confirmNote(
           context,
-          context.words.clientRestoreThisVersion,
-          context.words.clientYourCurrentNoteWillRemainInVersion,
-          context.words.clientRestore,
+          (w) => w.clientRestoreThisVersion,
+          (w) => w.clientYourCurrentNoteWillRemainInVersion,
+          (w) => w.clientRestore,
           destructive: false,
         ) ||
         !mounted) {

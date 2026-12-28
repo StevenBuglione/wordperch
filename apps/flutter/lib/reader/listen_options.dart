@@ -75,7 +75,8 @@ Future<void> listenSpeed(BuildContext c, HeardBook player) async {
   if (rate != null && c.mounted && player.rate != rate) player.chooseRate(rate);
 }
 
-String _rateLabel(double rate) => '${rate.toStringAsFixed(1)}×';
+String _rateLabel(double rate) =>
+    shownWords.figures('${rate.toStringAsFixed(1)}×');
 
 class _RateStrip extends StatelessWidget {
   const _RateStrip(this.rates, this.rate);

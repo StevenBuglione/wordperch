@@ -142,16 +142,17 @@ class _LoanSheet extends State<LoanSheet> {
   late BookLoans data = widget.initial;
   late BorrowedCopy? borrowed = data.borrowed;
   bool busy = false;
-  String? message;
+  Retold? messageSaid;
+  String? get message => messageSaid?.call(shownWords);
 
-  Future<void> change(Future<String?> Function() write) async {
+  Future<void> change(Future<Retold?> Function() write) async {
     if (busy) return;
     setState(() {
       busy = true;
-      message = null;
+      messageSaid = null;
     });
     try {
-      message = await holdPage(context, write);
+      messageSaid = await holdPage(context, write);
       if (message == null) {
         if (mounted) {
           leavePage(context, true);
@@ -162,13 +163,13 @@ class _LoanSheet extends State<LoanSheet> {
         widget.changed();
       }
     } on Object catch (e) {
-      message = humanError(e);
+      messageSaid = (_) => humanError(e);
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
-  Widget row(IconData icon, String label, Future<String?> Function() write) =>
+  Widget row(IconData icon, String label, Future<Retold?> Function() write) =>
       PhoneRow(
         label,
         leading: WpGlyph(icon, size: 24, color: Tones.of(context).ink),
@@ -185,7 +186,9 @@ class _LoanSheet extends State<LoanSheet> {
             row(Icons.update, words.libraryMenuRenew, () async {
               final next = await widget.lending.renew(loan.id);
               borrowed = next;
-              return words.libraryMenuRenewed(_day(dates, next.dueAt));
+              return (ReaderStrings w) => w.libraryMenuRenewed(
+                _day(MaterialLocalizations.of(context), next.dueAt),
+              );
             }),
           row(Icons.undo, words.libraryMenuGiveBack(loan.lender), () async {
             await widget.lending.end(loan.id);
@@ -211,7 +214,7 @@ class _LoanSheet extends State<LoanSheet> {
           () async {
             await widget.lending.end(copy.id);
             data = await widget.lending.load();
-            return words.libraryMenuAskedBack(copy.borrower);
+            return (ReaderStrings w) => w.libraryMenuAskedBack(copy.borrower);
           },
         ),
       if (data.enabled)
@@ -224,11 +227,11 @@ class _LoanSheet extends State<LoanSheet> {
               final copy = data.lent
                   .where((c) => c.borrower == reader.name)
                   .firstOrNull;
-              return copy == null
-                  ? words.libraryMenuLentTo(reader.name)
-                  : words.libraryMenuLentUntil(
+              return (ReaderStrings w) => copy == null
+                  ? w.libraryMenuLentTo(reader.name)
+                  : w.libraryMenuLentUntil(
                       reader.name,
-                      _day(dates, copy.dueAt),
+                      _day(MaterialLocalizations.of(context), copy.dueAt),
                     );
             },
           ),

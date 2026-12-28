@@ -29,7 +29,7 @@ Future<bool> addToOwnBook(
   final picked = displayOf(context).readerChrome
       ? await showChatSheet<ChatChoice>(
           context,
-          context.words.notesChooseBook,
+          (w) => w.notesChooseBook,
           (scroll) => ChatBookPicker(
             session,
             scroll: scroll,

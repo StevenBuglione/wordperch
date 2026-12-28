@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 
 enum KeypadAct { letters, numbers, write, space, erase, clear }
@@ -23,8 +24,10 @@ class KeypadCap {
 }
 
 class KeypadPlan {
-  factory KeypadPlan({required bool digits, String extra = ''}) {
-    final rows = digits ? _numbers : [..._letters, 'yz$extra'];
+  factory KeypadPlan({required bool digits, String letters = plain}) {
+    final rows = digits
+        ? _numbers
+        : [for (final row in letters.characters.slices(_across)) row.join()];
     return KeypadPlan._([
       [
         const KeypadCap(
@@ -73,7 +76,8 @@ class KeypadPlan {
   const KeypadPlan._(this._rows);
   final List<List<KeypadCap>> _rows;
 
-  static const _letters = ['abcdef', 'ghijkl', 'mnopqr', 'stuvwx'];
+  static const plain = 'abcdefghijklmnopqrstuvwxyz';
+  static const _across = 6;
   static const _numbers = ['123456', '7890.,', "-'&/+#", '!?:;()', '@%*=_"'];
 
   Iterable<KeypadCap> get caps => _rows.expand((row) => row);

@@ -122,7 +122,7 @@ impl Tongue for Spanish {
             Place::Page => "en su página",
             Place::BookPage => "en la página de un libro",
             Place::ChapterEnd => "al final de un capítulo",
-            Place::TvPause => "en la TV al pausar",
+            Place::TvPause => "en el televisor al pausar",
         }
     }
 

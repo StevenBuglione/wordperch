@@ -3,6 +3,8 @@ import json
 from urllib.parse import quote
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server
+from model_requests import asks_a_model
+from wording import WORDS
 
 
 SAID = "Who are the characters so far?"
@@ -42,32 +44,40 @@ MODELS = dict(
     defaults=dict(ask=dict(account="synthetic", model="model")), favorites=[], recent=[])
 
 
+THREADS = "/api/v2/me/ai/threads"
+
+
+def stand_in_account(page, allowed, questions):
+    """An AI account that exists only in this browser. What it is asked is kept in questions, and it never answers."""
+    page.route("**/api/v2/me/ai/models", lambda route: route.fulfill(json=MODELS))
+
+    def start(route):
+        """The server keeps the chat. It doesn't know the synthetic account, so the chat starts without one."""
+        if route.request.method != "POST":
+            return route.fallback()
+        body = {key: value for key, value in route.request.post_data_json.items() if key != "choice"}
+        reply = route.fetch(post_data=json.dumps(body))
+        allowed.add(("POST", THREADS + "/" + reply.json()["id"] + "/messages"))
+        route.fulfill(response=reply)
+
+    def ask(route):
+        questions.append(route.request.post_data_json)
+        route.fulfill(status=503, json=dict(code="unavailable"))
+
+    page.route("**" + THREADS, start)
+    page.route("**" + THREADS + "/*/messages", ask)
+
+
 def verify(engine, width, height, name):
+    asks_a_model("POST /api/v2/me/ai/threads/{id}/messages")
     phone = width < 600
     errors, questions = [], []
-    threads = "/api/v2/me/ai/threads"
-    allowed = {("POST", threads)}
+    allowed = {("POST", THREADS)}
     with reading_server() as (wp, book), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors, allowed_ai_writes=allowed,
                            service_workers="block")
         page.add_init_script(RECOGNIZER.replace("NAME", repr(name)))
-        page.route("**/api/v2/me/ai/models", lambda route: route.fulfill(json=MODELS))
-
-        def start(route):
-            """The server keeps the chat. It doesn't know the synthetic account, so the chat starts without one."""
-            if route.request.method != "POST":
-                return route.fallback()
-            body = {key: value for key, value in route.request.post_data_json.items() if key != "choice"}
-            reply = route.fetch(post_data=json.dumps(body))
-            allowed.add(("POST", threads + "/" + reply.json()["id"] + "/messages"))
-            route.fulfill(response=reply)
-
-        def ask(route):
-            questions.append(route.request.post_data_json)
-            route.fulfill(status=503, json=dict(code="unavailable"))
-
-        page.route("**" + threads, start)
-        page.route("**" + threads + "/*/messages", ask)
+        stand_in_account(page, allowed, questions)
 
         def visit(route):
             page.goto("about:blank")
@@ -76,7 +86,7 @@ def verify(engine, width, height, name):
 
         def holds(words):
             """The browser learns what a message box holds only while it has the focus."""
-            box = page.locator("flt-semantics-host").get_by_role("textbox").last
+            box = page.locator("flt-semantics-host").locator("textarea").last
             focus_field(page, box)
             expect(box).to_have_value(words)
 
@@ -94,7 +104,7 @@ def verify(engine, width, height, name):
                 page.evaluate("window.behavior = 'wait'")
                 click(page, mic)
                 expect(button(page, done)).to_be_visible()
-                click(page, "Cancel")
+                click(page, WORDS.commonCancel)
                 expect(button(page, mic)).to_be_visible()
                 page.evaluate("window.promptUnderTest.finish()")
                 holds("")
@@ -113,8 +123,11 @@ def verify(engine, width, height, name):
 
         def send():
             asked = len(questions)
-            click(page, "Send")
-            page.wait_for_timeout(500)
+            click(page, WORDS.composerSend)
+            # The question is kept for later once the app knows that it didn't arrive.
+            expect(button(page, WORDS.composerTryAgain)).to_be_visible()
+            page.wait_for_function("""([said, kept]) => Object.entries(localStorage).some(([key, value]) =>
+                key.startsWith('wordperch.chat.drafts.') && value.split(said).length > kept)""", arg=[SAID, asked + 1])
             assert len(questions) == asked + 1 and questions[-1]["text"] == SAID, questions
 
         def leave(mic, away):
@@ -128,33 +141,28 @@ def verify(engine, width, height, name):
             assert len(questions) == asked
 
         try:
-            click(page, "Close book")
-            if phone:
-                for route in ("ask", "ask/" + quote(book, safe="")):
-                    visit(route)
-                    speak("Dictate", done="Done")
-                    send()
-                visit("ask")
-                expect(button(page, "Dictate")).to_be_visible()
-                leave("Dictate", "All chats")
-                visit("")
-                click(page, "The Lantern")
-                click(page, "Start")
-                click(page, "Reading mode")
-                click(page, "Ask")
-                holds(SAID)
-                click(page, "New chat")
-                speak("Dictate", done="Done")
-                page.keyboard.press("Control+a")
-                page.keyboard.press("Backspace")
-                leave("Dictate", "Back")
-            else:
-                visit("ask/" + quote(book, safe=""))
-                speak("Speak a question")
+            click(page, WORDS.clientCloseBook)
+            for route in ("ask", "ask/" + quote(book, safe="")):
+                visit(route)
+                speak(WORDS.composerDictate, done=WORDS.commonDone)
                 send()
-                visit("ask/" + quote(book, safe=""))
-                expect(button(page, "Speak a question")).to_be_visible()
-                leave("Speak a question", "Back")
+            visit("ask")
+            expect(button(page, WORDS.composerDictate)).to_be_visible()
+            leave(WORDS.composerDictate, WORDS.composerHistory if phone else WORDS.appTabNotes)
+            visit("")
+            click(page, "The Lantern")
+            click(page, WORDS.libraryStart)
+            click(page, WORDS.clientReadingMode)
+            click(page, WORDS.appTabAsk)
+            holds(SAID)
+            # With its accessibility tree on, Chromium hands a focused box its old words back after the app empties it.
+            page.evaluate("document.activeElement.blur()")
+            page.wait_for_timeout(350)
+            click(page, WORDS.aiNewChat)
+            speak(WORDS.composerDictate, done=WORDS.commonDone)
+            page.keyboard.press("Control+a")
+            page.keyboard.press("Backspace")
+            leave(WORDS.composerDictate, WORDS.composerBack if phone else WORDS.commonClose)
             assert not errors, errors
             print(engine.name, "explicit dictation, denial, one result, cancellation passed", flush=True)
         except Exception:

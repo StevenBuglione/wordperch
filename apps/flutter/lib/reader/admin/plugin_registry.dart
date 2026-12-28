@@ -1,20 +1,30 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/marketplace.dart' show PluginRefusal;
 import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import 'agent_downloads.dart';
 import 'common.dart';
 import 'phone_style.dart';
+import 'plugin_grants.dart';
 
-String describe(String value) => switch (value) {
-  'library:read' => 'Read the library catalog',
-  'storage' => 'Keep its own data on this server',
-  'text:read' => 'Read book text',
-  'folders:read' => 'Read files in the folders you choose',
-  'network:service' => 'Connect to the address you enter',
-  _ when value.startsWith('network:') => 'Connect to ${value.substring(8)}',
-  _ => value,
+String? _registryProblem(String code, ReaderStrings w) => switch (code) {
+  'invalid_registry' => w.problemRegistry,
+  'invalid_registry_key' => w.problemRegistryKey,
+  'registry_exists' => w.problemRegistryAdded,
+  'registry_unreachable' => w.problemRegistrySilent,
+  'registry_unsigned' => w.problemRegistryUnsigned,
+  'developer_plugins_off' => w.problemDeveloperPlugins,
+  _ => null,
 };
+
+Future<T> _worded<T>(ReaderStrings w, Future<T> asked) =>
+    asked.onError<ApiFailure>(
+      (ApiFailure failure, _) =>
+          throw PluginRefusal(failure.code, _registryProblem(failure.code, w)!),
+      test: (failure) => _registryProblem(failure.code, w) != null,
+    );
+
 Widget declaration(BuildContext context, Json entry) {
   final declares = entry['declares'] as Json?;
   if (declares == null) return const SizedBox.shrink();
@@ -76,7 +86,13 @@ Widget permissions(BuildContext context, Json entry) {
     children: [
       if (grants.isEmpty) empty(context.words.clientNoPermissionsRequested),
       for (final grant in grants)
-        Text('${added.contains(grant) ? "New · " : ""}${describe(grant)}'),
+        Text(
+          added.contains(grant)
+              ? context.words.adminPermissionNew(
+                  pluginMay(context.words, grant),
+                )
+              : pluginMay(context.words, grant),
+        ),
     ],
   );
 }
@@ -85,27 +101,36 @@ class PluginRegistries extends StatelessWidget {
   const PluginRegistries(this.outer, {super.key});
   final OwnerSectionState outer;
   Future<void> add(BuildContext c, OwnerSectionState page) async {
-    final data = await ownerForm(
+    final added = await ownerForm(
       c,
-      c.words.adminAddRegistry,
+      (w) => w.adminAddRegistry,
       [
-        OwnerField('label', c.words.adminName),
-        OwnerField('url', c.words.clientRegistryURL),
-        OwnerField('key', c.words.clientPublicSigningKey),
+        OwnerField('label', (w) => w.adminName),
+        OwnerField('url', (w) => w.clientRegistryURL),
+        OwnerField('key', (w) => w.clientPublicSigningKey),
       ],
-      detail: 'Use the publisher’s verified public key.',
-      ok: c.words.adminAddRegistry,
+      detail: (w) => w.adminRegistryKeyNote,
+      ok: (w) => w.adminAddRegistry,
+      send: (values) async {
+        try {
+          await _worded(
+            c.words,
+            page.api.call(
+              Operation.pluginRegistryAdd,
+              body: {
+                'label': values['label'],
+                'url': values['url'],
+                'publicKeys': [values['key']],
+              },
+            ),
+          );
+          return null;
+        } on Object catch (e) {
+          return (_) => humanError(e);
+        }
+      },
     );
-    if (data != null && c.mounted) {
-      await page.send(
-        Operation.pluginRegistryAdd,
-        body: {
-          'label': data['label'],
-          'url': data['url'],
-          'publicKeys': [data['key']],
-        },
-      );
-    }
+    if (added != null && page.mounted) await page.reload();
   }
 
   @override
@@ -139,20 +164,30 @@ class _Registry extends StatefulWidget {
 class _RegistryState extends State<_Registry> {
   Future<Json>? open;
   Map<String, String> get path => {'registry': widget.registry['id'] as String};
-  void browse() => setState(
-    () =>
-        open = widget.page.api.get(Operation.pluginRegistryListing, path: path),
-  );
+  void browse() {
+    final listing = _worded(
+      context.words,
+      widget.page.api.get(Operation.pluginRegistryListing, path: path),
+    );
+    setState(() {
+      open = listing..ignore();
+    });
+  }
+
   Future<void> install(Json entry) async {
+    final w = context.words;
     await widget.page.change(() async {
-      await widget.page.api.call(
-        Operation.pluginRegistryInstall,
-        path: path,
-        body: {
-          'plugin': entry['id'],
-          'version': entry['version'],
-          'permissions': entry['permissions'] ?? <String>[],
-        },
+      await _worded(
+        w,
+        widget.page.api.call(
+          Operation.pluginRegistryInstall,
+          path: path,
+          body: {
+            'plugin': entry['id'],
+            'version': entry['version'],
+            'permissions': entry['permissions'] ?? <String>[],
+          },
+        ),
       );
       if (mounted) {
         browse();
@@ -179,9 +214,9 @@ class _RegistryState extends State<_Registry> {
         onPressed: () async {
           if (await confirm(
             context,
-            context.words.clientRemoveRegistry,
-            context.words.clientInstalledPluginsWillStayOnTheServer,
-            context.words.commonRemove,
+            (w) => w.clientRemoveRegistry,
+            (w) => w.clientInstalledPluginsWillStayOnTheServer,
+            (w) => w.commonRemove,
             destructive: true,
           )) {
             await widget.page.send(Operation.pluginRegistryRemove, path: path);

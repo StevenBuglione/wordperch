@@ -9,14 +9,21 @@ typedef DecisionPoint = ({String title, String text});
 
 Future<bool> showDecision(
   BuildContext context,
-  String title,
-  List<String> parts,
-  String confirm, {
-  List<DecisionPoint> points = const [],
+  Worded title,
+  List<String> Function(ReaderStrings w) parts,
+  Worded confirm, {
+  List<DecisionPoint> Function(ReaderStrings w)? points,
 }) async {
   final agreed = await showFixedSheet<bool>(
     context,
-    DecisionSheet(title, parts, confirm, points: points),
+    Builder(
+      builder: (c) => DecisionSheet(
+        title(c.words),
+        parts(c.words),
+        confirm(c.words),
+        points: points?.call(c.words) ?? const [],
+      ),
+    ),
   );
   return agreed ?? false;
 }
@@ -25,24 +32,24 @@ enum RemovalChoice { keep, everything }
 
 Future<RemovalChoice?> showRemoval(
   BuildContext context,
-  String title,
-  List<String> parts, {
-  required String keep,
-  String? everything,
+  Worded title,
+  List<String> Function(ReaderStrings w) parts, {
+  required Worded keep,
+  Worded? everything,
 }) => showFixedSheet<RemovalChoice>(
   context,
   Builder(
     builder: (context) => FixedSheet(
-      title,
-      _paragraphs(parts),
+      title(context.words),
+      _paragraphs(parts(context.words)),
       main: (
-        label: keep,
+        label: keep(context.words),
         run: () => Navigator.pop(context, RemovalChoice.keep),
       ),
       danger: everything == null
           ? null
           : (
-              label: everything,
+              label: everything(context.words),
               run: () => Navigator.pop(context, RemovalChoice.everything),
             ),
       second: (

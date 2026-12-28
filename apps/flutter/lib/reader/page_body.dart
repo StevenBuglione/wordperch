@@ -86,8 +86,39 @@ class _PageBody extends State<PageBody> {
     );
   }
 
+  ({(String, int, int) page, ReadRange words})? _left;
+
+  void _pickAgain((String, int, int) page) {
+    final left = _left;
+    if (left == null || _selection != null) return;
+    final (href, start, end) = left.page;
+    final at = widget.reader.offset;
+    if (href != page.$1 || at < start || at >= end) {
+      _left = null;
+      return;
+    }
+    if (left.page != page) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _left != left || selectedPage != page) return;
+      _left = null;
+      setState(
+        () => selection = TextSelection(
+          baseOffset: left.words.start - start,
+          extentOffset: left.words.end - start,
+        ),
+      );
+    });
+  }
+
   void _outgrow() {
-    if (_selection == null) return;
+    final picked = _selection, page = selectedPage;
+    if (picked == null) return;
+    if (page != null && picked.isValid && !picked.isCollapsed) {
+      _left = (
+        page: page,
+        words: (start: page.$2 + picked.start, end: page.$2 + picked.end),
+      );
+    }
     _selection = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) selection = _selection;
@@ -95,6 +126,7 @@ class _PageBody extends State<PageBody> {
   }
 
   void letGo() {
+    _left = null;
     FocusManager.instance.primaryFocus?.unfocus(
       disposition: UnfocusDisposition.previouslyFocusedChild,
     );
@@ -243,12 +275,14 @@ class _PageBody extends State<PageBody> {
                 _outgrow();
                 selectedPage = visible;
               }
+              _pickAgain(visible);
               if (!continuous) expose(r, (start: page.start, end: page.end));
               void turn(bool next) {
                 if (_turner.currentState case final turner? when turns) {
                   return turner.turn(next: next);
                 }
                 widget.turned?.call();
+                _left = null;
                 if (selection != null) setState(() => selection = null);
                 if (next) {
                   if (page.end < r.text.length) {
@@ -334,6 +368,11 @@ class _PageBody extends State<PageBody> {
                   source,
                   d.roomy ? wholeWords(source, range) : range,
                 );
+                void leaveFor(VoidCallback action) {
+                  if (!d.roomy) letGo();
+                  action();
+                }
+
                 void ask(bool explain) {
                   if (!mounted ||
                       words == null ||
@@ -341,10 +380,12 @@ class _PageBody extends State<PageBody> {
                       r.href != chapter) {
                     return;
                   }
-                  widget.ask?.call(
-                    source.substring(words.start, words.end),
-                    explain,
-                    words,
+                  leaveFor(
+                    () => widget.ask?.call(
+                      source.substring(words.start, words.end),
+                      explain,
+                      words,
+                    ),
                   );
                 }
 
@@ -357,13 +398,13 @@ class _PageBody extends State<PageBody> {
                           ? context.words.readerHighlightedHere
                           : context.words.readerYourNote,
                       Icons.border_color_outlined,
-                      () => widget.highlight!(range),
+                      () => leaveFor(() => widget.highlight!(range)),
                     ),
                   if (words != null)
                     (
                       context.words.clientAddNote,
                       Icons.edit_note,
-                      () => widget.note(words),
+                      () => leaveFor(() => widget.note(words)),
                     ),
                   if (widget.ask != null && words != null) ...[
                     (
@@ -410,6 +451,7 @@ class _PageBody extends State<PageBody> {
                 actions: actions,
                 copy: (from, to) =>
                     copyPassage(context, r.text, picks(), from, to),
+                picked: picks(),
               );
               Widget passage(
                 int section,
@@ -418,6 +460,7 @@ class _PageBody extends State<PageBody> {
                 int end,
               ) => ReaderPullRegion(
                 enabled: selection?.isCollapsed != false,
+                startsBook: () => _flow.currentState?.startsBook ?? false,
                 child: PageText(
                   r,
                   layout,

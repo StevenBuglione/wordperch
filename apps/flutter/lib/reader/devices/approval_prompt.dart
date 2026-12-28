@@ -15,25 +15,24 @@ import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'words.dart';
 
-typedef PasswordCheck = Future<String?> Function(String password);
+typedef PasswordCheck = Future<Retold?> Function(String password);
 
 Future<bool> adminPassword(
   BuildContext context,
   PasswordCheck check, {
-  String? title,
-  String? detail,
-  String? ok,
+  Worded? title,
+  Worded? detail,
+  Worded? ok,
 }) async {
-  final w = context.words;
   var accepted = false;
-  Future<String?>? checking;
-  Future<String?> send(Map<String, String> values) async {
+  Future<Retold?>? checking;
+  Future<Retold?> send(Map<String, String> values) async {
     try {
       final problem = await check(values['password']!);
       accepted = problem == null;
       return problem;
     } on Object catch (e) {
-      return switch (e) {
+      return (ReaderStrings w) => switch (e) {
         ApiFailure(code: 'admin_proof_rejected') => w.adminDoorWrongPassword,
         ApiFailure(code: 'admin_locked' || 'request_rate_limited') =>
           w.adminDoorLocked,
@@ -44,10 +43,17 @@ Future<bool> adminPassword(
 
   await ownerForm(
     context,
-    title ?? w.adminDoorPasswordTitle,
-    [OwnerField('password', w.settingsPassword, secret: true, exact: true)],
+    (w) => title?.call(w) ?? w.adminDoorPasswordTitle,
+    [
+      OwnerField(
+        'password',
+        (w) => w.settingsPassword,
+        secret: true,
+        exact: true,
+      ),
+    ],
     detail: detail,
-    ok: ok ?? w.adminDoorContinue,
+    ok: (w) => ok?.call(w) ?? w.adminDoorContinue,
     send: (values) => checking = send(values),
   );
   await checking;
@@ -57,41 +63,41 @@ Future<bool> adminPassword(
 Future<void> askIsThisYou(
   BuildContext context,
   AdminDoor door,
-  AdminApprovalRequest asking,
-) => showPhoneForm(context, IsThisYou(door, asking));
+  AdminApprovalRequest asking, {
+  required String me,
+}) => showPhoneForm(context, IsThisYou(door, asking, me: me));
 
 class IsThisYou extends StatefulWidget {
-  const IsThisYou(this.door, this.asking, {super.key});
+  const IsThisYou(this.door, this.asking, {required this.me, super.key});
   final AdminDoor door;
   final AdminApprovalRequest asking;
+  final String me;
   @override
   State<IsThisYou> createState() => _IsThisYou();
 }
 
 class _IsThisYou extends State<IsThisYou> {
   bool busy = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
-  Future<void> run(Future<String?> Function() work) async {
+  Future<void> run(Future<Retold?> Function() work) async {
     if (busy) return;
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
-    String? failure;
+    Retold? failure;
     try {
       failure = await work();
     } on Object catch (e) {
-      failure = mounted
-          ? e is ApiFailure && _answered(e)
-                ? context.words.adminApprovalOver
-                : humanError(e)
-          : null;
+      failure = (w) =>
+          e is ApiFailure && _answered(e) ? w.adminApprovalOver : humanError(e);
     }
     if (!mounted) return;
     setState(() {
       busy = false;
-      problem = failure;
+      problemSaid = failure;
     });
   }
 
@@ -110,16 +116,13 @@ class _IsThisYou extends State<IsThisYou> {
     final result = await widget.door.approveHere(id, w.adminApprovalReason);
     if (result == DoorResult.needsPassword) {
       if (!mounted) return null;
-      String? over;
+      Retold? over;
       final accepted = await adminPassword(context, (password) async {
         try {
-          return doorProblem(
-            w,
-            await widget.door.approveWithPassword(id, password),
-          );
+          return doorSaid(await widget.door.approveWithPassword(id, password));
         } on ApiFailure catch (e) {
           if (!_answered(e)) rethrow;
-          over = w.adminApprovalOver;
+          over = (w) => w.adminApprovalOver;
           return null;
         }
       });
@@ -130,7 +133,7 @@ class _IsThisYou extends State<IsThisYou> {
       if (mounted) close(w.adminApprovalDone);
       return null;
     }
-    return doorProblem(w, result);
+    return doorSaid(result);
   });
 
   Future<void> refuse() => run(() async {
@@ -145,6 +148,7 @@ class _IsThisYou extends State<IsThisYou> {
     final w = context.words;
     final tones = Tones.of(context);
     final asking = widget.asking;
+    final other = asking.account == widget.me ? null : asking.account;
     final at = TimeOfDay.fromDateTime(
       DateTime.fromMillisecondsSinceEpoch(asking.requestedAt * 1000),
     );
@@ -161,7 +165,9 @@ class _IsThisYou extends State<IsThisYou> {
             Semantics(
               header: true,
               child: text(
-                w.adminApprovalTitle,
+                other == null
+                    ? w.adminApprovalTitle
+                    : w.addingAskOneAuthor(other),
                 26,
                 bold: true,
                 align: TextAlign.center,
@@ -172,7 +178,9 @@ class _IsThisYou extends State<IsThisYou> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: text(
-                w.adminApprovalBody,
+                other == null
+                    ? w.adminApprovalBody
+                    : w.adminApprovalOtherBody(other),
                 PhoneType.row,
                 height: 1.3,
                 color: muted,
@@ -202,12 +210,14 @@ class _IsThisYou extends State<IsThisYou> {
             PhoneSignInButton(
               busy: busy,
               submit: approve,
-              label: w.adminApprovalYes,
+              label: other == null
+                  ? w.adminApprovalYes
+                  : w.adminApprovalOtherYes(other),
             ),
             gap(12),
             PhoneGroup([
               SettingsItem(
-                w.adminApprovalNo,
+                other == null ? w.adminApprovalNo : w.adminApprovalOtherNo,
                 action: SettingAction.destructive,
                 onTap: busy ? null : refuse,
               ),
@@ -220,6 +230,10 @@ class _IsThisYou extends State<IsThisYou> {
 }
 
 bool _answered(ApiFailure failure) => {404, 409}.contains(failure.status);
+
+Retold? doorSaid(DoorResult result) => doorProblem(shownWords, result) == null
+    ? null
+    : (w) => doorProblem(w, result);
 
 String? doorProblem(ReaderStrings w, DoorResult result) => switch (result) {
   DoorResult.opened => null,

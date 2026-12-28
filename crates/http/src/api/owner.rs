@@ -2,6 +2,7 @@ mod folders;
 use std::path::PathBuf;
 use std::sync::Arc;
 use wordperch_audiobooks_api::Audiobooks as _;
+use wordperch_core::language::Language;
 use wordperch_library_api::members::Members as _;
 use wordperch_library_api::source::SourceCalls as _;
 use wordperch_library_api::works::Works as _;
@@ -16,7 +17,7 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
-use super::support::failure;
+use super::support::{failure, language};
 use crate::Services;
 
 #[derive(Debug, Clone)]
@@ -96,11 +97,11 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
             super::people::order::serve(api, &mut call, action).await,
         ),
         Route::Tidy(action) => (Private::Before, super::tidy::serve(api, &mut call, action).await),
-        Route::Matches => (Private::Before, matches(api).await),
+        Route::Matches => (Private::Before, matches(api, language(&call.parts)).await),
         Route::Split { work, copy } => (Private::After, split(api, &call.parts, work, copy).await),
         Route::Decide => (Private::After, decide(api, &mut call).await),
         Route::Reverse { a, b } => (Private::After, reverse(api, &call.parts, a, b).await),
-        Route::Libraries => (Private::Before, libraries(api).await),
+        Route::Libraries => (Private::Before, libraries(api, language(&call.parts)).await),
         Route::Folder(action) => (Private::Before, folders::serve(api, &mut call, action).await),
         Route::Chapters(action) => (
             Private::Before,
@@ -114,13 +115,14 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(finish(private, result))
 }
 
-async fn matches<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+async fn matches<S: Services>(api: &Arc<Api<S>>, language: Language) -> Result<Response, Stop> {
     let names = api
         .db(|store| store.read(|db| Ok(S::LibraryMembers::names(db)?)))
         .await
         .map_err(|e| Stop::Reply(failure(&e)))?;
+    let gone = language.pick("An earlier library", "Una biblioteca anterior");
     let found = api
-        .db(move |store| store.read(|db| Ok(S::LibraryWorks::matches(db, &names)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryWorks::matches(db, &names, gone)?)))
         .await?;
     Ok(ok(&found))
 }
@@ -179,12 +181,12 @@ async fn reverse<S: Services>(api: &Arc<Api<S>>, parts: &Parts, a: String, b: St
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-async fn libraries<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+async fn libraries<S: Services>(api: &Arc<Api<S>>, language: Language) -> Result<Response, Stop> {
     let served = api.serves_library().await;
     let list = api
         .db(move |store| store.read(|db| Ok(S::LibraryMembers::libraries(db, served)?)))
         .await?;
-    Ok(ok(&super::catalog::present(api, list).await))
+    Ok(ok(&super::catalog::present(api, list, language).await))
 }
 
 #[derive(Deserialize)]
@@ -207,7 +209,7 @@ async fn add_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<
     sent_from_here(api, &call.parts)?;
     let input: NewLibrary = call.json(8_192, "invalid_library").await?;
     if input.provider != "kavita" && !input.provider.starts_with("wasm:") {
-        return folders::add(api, input).await;
+        return folders::add(api, &call.parts, input).await;
     }
     let invalid = || Stop::Fail(Error::Failure("invalid_library"));
     let base = S::LibrarySource::origin(&input.location, api.config.identity.allow_http).ok_or_else(invalid)?;
@@ -222,7 +224,7 @@ async fn add_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<
     if !verified.administrator {
         return Err(invalid());
     }
-    let mut result = change_members(api, move |tx, now| {
+    let mut result = change_members(api, language(&call.parts), move |tx, now| {
         S::LibraryMembers::connect(
             tx,
             &input.name,
@@ -256,13 +258,16 @@ struct LibraryChange {
 async fn order_libraries<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     sent_from_here(api, &call.parts)?;
     let order: LibraryOrder = call.json(65_536, "invalid_library").await?;
-    change_members(api, move |tx, now| S::LibraryMembers::order(tx, &order.ids, now)).await
+    change_members(api, language(&call.parts), move |tx, now| {
+        S::LibraryMembers::order(tx, &order.ids, now)
+    })
+    .await
 }
 
 async fn change_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     sent_from_here(api, &call.parts)?;
     let change: LibraryChange = call.json(2_048, "invalid_library").await?;
-    change_members(api, move |tx, now| {
+    change_members(api, language(&call.parts), move |tx, now| {
         S::LibraryMembers::change(tx, &id, change.enabled, change.reader_accounts, now)
     })
     .await
@@ -270,7 +275,7 @@ async fn change_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: Str
 
 async fn remove_library<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     sent_from_here(api, parts)?;
-    change_members(api, move |tx, now| {
+    change_members(api, language(parts), move |tx, now| {
         S::LibraryMembers::remove(tx, &id, now)?;
         Ok(S::Audiobooks::forget_library(tx, &id)?)
     })
@@ -279,6 +284,7 @@ async fn remove_library<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: Strin
 
 async fn change_members<S: Services>(
     api: &Arc<Api<S>>,
+    language: Language,
     change: impl FnOnce(&rusqlite::Transaction<'_>, i64) -> wordperch_store::Result<()> + Send + 'static,
 ) -> Result<Response, Stop> {
     let _setup = api.library_setup.lock().await;
@@ -308,5 +314,5 @@ async fn change_members<S: Services>(
     let list = api
         .db(move |store| store.read(|db| Ok(S::LibraryMembers::libraries(db, served)?)))
         .await?;
-    Ok(ok(&super::catalog::present(api, list).await))
+    Ok(ok(&super::catalog::present(api, list, language).await))
 }

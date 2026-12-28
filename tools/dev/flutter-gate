@@ -12,17 +12,18 @@
 #   reader   the web reader (built from its own staged copy of the app)
 #   server   the checks of a built server and web reader (rust-gate server-run). They mostly wait for slow answers
 #   compare  the conformance suite on two Rust servers, compared (rust-gate conformance-run)
+#   pages    the checks that open the web reader in Chromium and WebKit, phone and wide (tools/dev/rust-gate pages-run)
 #   files    the Python, Node and Go tests, and the check that no test file is left out (tools/dev/test-files)
 #   perf     the server's instructions per reader request against the recorded baseline (tools/dev/perf-compare), then
 #            on a generated library of 20,000 books against each path's ceiling (rust-gate large-run)
-# server, compare and perf start as soon as the binaries and the reader exist. Everything else waits for those, so ship
+# server, compare, pages and perf start as soon as the binaries and the reader exist. Everything else waits for those, so ship
 # and android, which nobody waits for, leave the processors to them at first. They run even if the binaries fail.
 # flutter, ship, android and files also give way to the others whenever both want a processor.
 # --only LANE... runs those lanes alone, and first the ones that make what they need. tools/dev/main-gate --again uses it.
 # Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-lanes=(build lints rust ship flutter android reader server compare files perf)
+lanes=(build lints rust ship flutter android reader server compare pages files perf)
 if (( $# )); then
   only=" ${*:2} "
   [[ $1 == --only && $# -gt 1 ]] || only=
@@ -30,7 +31,7 @@ if (( $# )); then
     [[ " ${lanes[*]} " == *" $name "* ]] || only=
   done
   [[ -n $only ]] || { echo "usage: tools/dev/flutter-gate [--only LANE...], of ${lanes[*]}" >&2; exit 2; }
-  [[ $only != *" server "* && $only != *" compare "* && $only != *" perf "* ]] || only+="build reader "
+  [[ $only != *" server "* && $only != *" compare "* && $only != *" pages "* && $only != *" perf "* ]] || only+="build reader "
   [[ $only != *" rust "* ]] || only+="build "
   for name in "${lanes[@]}"; do
     [[ $only != *" $name "* ]] || picked+=("$name")
@@ -92,6 +93,7 @@ lane ship "await binaries build || true" "tools/dev/rust-gate ship"
 lane android "await binaries build || true" "tools/dev/flutter-native android"
 lane server "$built" "tools/dev/rust-gate server-run"
 lane compare "$built" "tools/dev/rust-gate conformance-run"
+lane pages "$built" "tools/dev/rust-gate pages-run"
 lane perf "$built" "tools/dev/rust-gate perf-run" "tools/dev/rust-gate large-run"
 wait
 

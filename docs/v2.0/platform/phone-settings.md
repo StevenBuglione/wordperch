@@ -51,7 +51,7 @@ No page here has a refresh button on a phone. A page looks again when it opens, 
 | AI programs: install, update, go back, turn off | **Plugins**, on the AI's own page and under Plugin updates |
 | Sign-in, group permissions | **Advanced → Company sign-in and groups** |
 | AI and X-Ray | **Advanced → AI programs and services** |
-| AI and X-Ray → preparation jobs | **Advanced → Automatic tasks** |
+| AI and X-Ray → preparation jobs | Gone. The app no longer starts such jobs and the server no longer runs them, so the page was always empty. The server still answers the operations for these jobs, because an older app that shows the page calls them |
 | Jobs | **Advanced → Activity** |
 | API keys | **Advanced → API keys** |
 | Server settings, system health, owner recovery | **Advanced → Server details** |

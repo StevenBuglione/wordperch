@@ -45,7 +45,8 @@ class _Waiting extends StatefulWidget {
 
 class _WaitingState extends State<_Waiting> with KeepsFresh<_Waiting> {
   List<FolderUpload>? _files;
-  String? _failure;
+  Retold? _failureSaid;
+  String? get _failure => _failureSaid?.call(shownWords);
   bool _busy = false;
   void Function()? _stop;
 
@@ -75,11 +76,11 @@ class _WaitingState extends State<_Waiting> with KeepsFresh<_Waiting> {
       if (!mounted) return;
       setState(() {
         _files = files;
-        _failure = null;
+        _failureSaid = null;
       });
     } on Object catch (e) {
       if (mounted && _files == null) {
-        setState(() => _failure = humanError(e));
+        setState(() => _failureSaid = (_) => humanError(e));
       }
     }
   }
@@ -104,7 +105,7 @@ class _WaitingState extends State<_Waiting> with KeepsFresh<_Waiting> {
   Future<void> _add(FolderUpload file) async {
     final id = await pickOne(
       context,
-      context.words.ownerLibraryAddTo(file.name_),
+      (w) => w.ownerLibraryAddTo(file.name_),
       widget.libraries,
     );
     if (id == null || !mounted) return;
@@ -144,7 +145,7 @@ class _WaitingState extends State<_Waiting> with KeepsFresh<_Waiting> {
             for (final file in files)
               SettingsLine(
                 file.name_,
-                detail: fileSize(file.bytes),
+                detail: w.figures(fileSize(file.bytes)),
                 open: _busy ? null : () => unawaited(_add(file)),
               ),
           ]),

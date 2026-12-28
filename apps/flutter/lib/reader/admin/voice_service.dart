@@ -7,6 +7,7 @@ import '../../ui/whole_label.dart';
 import '../i18n/language.dart';
 import '../market/part.dart';
 import '../settings/phone_choice.dart';
+import '../settings/phone_rows.dart' show PhoneType;
 import 'common.dart';
 import 'owner_voices.dart';
 
@@ -22,24 +23,25 @@ String voiceRefusal(ReaderStrings w, ApiFailure failure) =>
     };
 
 class VoiceServicePanel extends StatefulWidget {
-  const VoiceServicePanel(this.api, {super.key});
+  const VoiceServicePanel(this.api, {this.titled = true, super.key});
   final Api api;
+  final bool titled;
   @override
   State<VoiceServicePanel> createState() => _VoiceServiceState();
 }
 
 class _VoiceServiceState extends State<VoiceServicePanel> {
   static const _patience = Duration(seconds: 60);
-  String? said;
+  Retold? said;
+  Map<String, String> refused = const {};
 
-  Future<void> ask(OwnerSectionState page, Future<String?> Function() work) =>
+  Future<void> ask(OwnerSectionState page, Future<Retold?> Function() work) =>
       page.change(() async {
-        final w = context.words;
-        String? words;
+        Retold? words;
         try {
           words = await work();
         } on ApiFailure catch (failure) {
-          words = voiceRefusal(w, failure);
+          words = (w) => voiceRefusal(w, failure);
         }
         if (mounted) setState(() => said = words);
       });
@@ -50,46 +52,51 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
 
   Future<void> edit(VoiceService service, OwnerSectionState page) async {
     if (!await addPart(context, widget.api, service.plugin) || !mounted) return;
-    final w = context.words;
-    final entered = await ownerForm(context, w.adminVoiceConnect, [
+    final entered = await ownerForm(context, (w) => w.adminVoiceConnect, [
       OwnerField(
         'address',
-        w.adminSpeechAddress,
-        value: service.address,
-        hint: w.adminVoiceAddressHint,
+        (w) => w.adminSpeechAddress,
+        value: refused['address'] ?? service.address,
+        hint: (w) => w.adminVoiceAddressHint,
       ),
       OwnerField(
         'key',
-        w.adminSpeechKey,
+        (w) => w.adminSpeechKey,
         secret: true,
         optional: true,
-        hint: service.hasKey ? w.adminSpeechKeySaved : w.adminSpeechKeyHint,
+        hint: (w) =>
+            service.hasKey ? w.adminSpeechKeySaved : w.adminSpeechKeyHint,
       ),
       OwnerField(
         'model',
-        w.adminSpeechModel,
-        value: service.model,
+        (w) => w.adminSpeechModel,
+        value: refused['model'] ?? service.model,
         optional: true,
-        hint: w.adminSpeechModelHint,
+        hint: (w) => w.adminSpeechModelHint,
       ),
       OwnerField(
         'voices',
-        w.adminSpeechVoices,
-        value: service.voices.join(', '),
+        (w) => w.adminSpeechVoices,
+        value: refused['voices'] ?? service.voices.join(', '),
         optional: true,
-        hint: w.adminVoiceVoicesHint,
+        hint: (w) => w.adminVoiceVoicesHint,
       ),
       OwnerField(
         'certificate',
-        w.adminSpeechCertificate,
+        (w) => w.adminSpeechCertificate,
+        value: refused['certificate'] ?? '',
         optional: true,
         multiline: true,
-        hint: service.hasCertificate
+        hint: (w) => service.hasCertificate
             ? w.adminSpeechCertificateSaved
             : w.adminSpeechCertificateHint,
       ),
     ]);
     if (entered == null || !page.mounted) return;
+    refused = {
+      for (final MapEntry(:key, :value) in entered.entries)
+        if (key != 'key') key: value,
+    };
     String? secret(String name) =>
         entered[name]?.isNotEmpty == true ? entered[name] : null;
     await ask(page, () async {
@@ -104,30 +111,31 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
         ).toJson(),
         requestTimeout: _patience,
       );
+      refused = const {};
       return null;
     });
   }
 
   Future<void> test(OwnerSectionState page) => ask(page, () async {
-    final w = context.words;
     final reply = await widget.api.call(
       Operation.testAdminVoice,
       requestTimeout: _patience,
     );
     final heard = VoiceTest.fromJson(reply.object);
-    final seconds = (heard.millis / 1000).toStringAsFixed(1);
-    return heard.spoken
-        ? w.adminVoiceTested(seconds, heard.answer)
-        : w.adminVoiceTestedText(seconds, heard.answer);
+    return (ReaderStrings w) {
+      final seconds = w.figures((heard.millis / 1000).toStringAsFixed(1));
+      return heard.spoken
+          ? w.adminVoiceTested(seconds, heard.answer)
+          : w.adminVoiceTestedText(seconds, heard.answer);
+    };
   });
 
   Future<void> disconnect(BuildContext context, OwnerSectionState page) async {
-    final w = context.words;
     if (await confirm(
       context,
-      w.adminVoiceRemove,
-      w.adminVoiceRemoveHelp,
-      w.commonRemove,
+      (w) => w.adminVoiceRemove,
+      (w) => w.adminVoiceRemoveHelp,
+      (w) => w.commonRemove,
       destructive: true,
     )) {
       await ask(page, () async {
@@ -174,7 +182,17 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      section(context.words.adminVoiceTitle, context.words.adminVoiceHelp),
+      if (widget.titled)
+        section(context.words.adminVoiceTitle, context.words.adminVoiceHelp)
+      else
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 18),
+          child: text(
+            context.words.adminVoiceHelp,
+            PhoneType.note,
+            color: muted,
+          ),
+        ),
       OwnerSection(widget.api, Operation.getAdminVoice, (c, json, page) {
         final w = c.words;
         final service = VoiceService.fromJson(json);
@@ -202,7 +220,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
                   ),
               ] else
                 Text(w.adminVoiceNone),
-              if (said case final words?)
+              if (said?.call(context.words) case final words?)
                 Semantics(liveRegion: true, child: Text(words)),
               actions([
                 TextButton(

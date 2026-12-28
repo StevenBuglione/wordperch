@@ -10,6 +10,7 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use rusqlite::Connection;
 use wordperch_accounts_api::reading_apps::{Fetch, Login};
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, now};
@@ -18,7 +19,7 @@ use super::Api;
 use super::access::person_may;
 use super::account::{Call, Private, Stop, finish, library};
 use super::catalog::{Reader, on_behalf};
-use super::support::private;
+use super::support::{language, private};
 use super::{book, browse, prepare};
 
 const MAX_QUERY: usize = 100;
@@ -92,15 +93,15 @@ async fn answer<S: Services>(api: &Arc<Api<S>>, parts: &Parts, route: Route) -> 
     let cursor = param(parts, "cursor").filter(|c| utf16::utf16_len(c) <= browse::MAX_CURSOR);
     let access = authenticate(api, parts).await?;
     let principal = access.principal.as_str();
-    may(api, principal, &route).await?;
+    may(api, principal, &route, language(parts)).await?;
     match route {
-        Route::Redirect | Route::Root => Ok(root(api)),
-        Route::Shelf { reading } => shelf(api, principal, reading, cursor.as_deref()).await,
-        Route::Series => series(api, principal).await,
+        Route::Redirect | Route::Root => Ok(root(api, language(parts))),
+        Route::Shelf { reading } => shelf(api, principal, reading, cursor.as_deref(), language(parts)).await,
+        Route::Series => series(api, principal, language(parts)).await,
         Route::SeriesBooks(id) => series_books(api, principal, id).await,
-        Route::Authors => authors(api, principal).await,
+        Route::Authors => authors(api, principal, language(parts)).await,
         Route::AuthorBooks(id) => author_books(api, principal, id).await,
-        Route::OpenSearch => Ok(reply(crate::opds::open_search(&api.base), SEARCH_TYPE)),
+        Route::OpenSearch => Ok(reply(crate::opds::open_search(&api.base, language(parts)), SEARCH_TYPE)),
         Route::Search => search(api, principal, parts).await,
         Route::Cover(id) => cover(api, principal, &id).await,
         Route::File(id) => file(api, &access, &id).await,
@@ -119,15 +120,15 @@ struct Access {
 async fn authenticate<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Access, Stop> {
     let header = parts.headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok());
     let Some((login, secret)) = crate::opds::basic(header) else {
-        return Err(refused());
+        return Err(refused(language(parts)));
     };
     let access = api
         .db(move |store| store.write(|tx| access::<S>(tx, &login, &secret, now())))
         .await?;
-    access.ok_or_else(refused)
+    access.ok_or_else(|| refused(language(parts)))
 }
 
-async fn may<S: Services>(api: &Arc<Api<S>>, principal: &str, route: &Route) -> Result<(), Stop> {
+async fn may<S: Services>(api: &Arc<Api<S>>, principal: &str, route: &Route, language: Language) -> Result<(), Stop> {
     let principal = principal.to_owned();
     let needed = if matches!(route, Route::File(_)) {
         Permission::Download
@@ -142,7 +143,7 @@ async fn may<S: Services>(api: &Arc<Api<S>>, principal: &str, route: &Route) -> 
     } else if needed == Permission::Download {
         Err(Stop::Fail(Error::Failure("download_denied")))
     } else {
-        Err(refused())
+        Err(refused(language))
     }
 }
 
@@ -178,8 +179,8 @@ async fn browsing<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Rea
     on_behalf(api, principal, Through::ReadingApp, Permission::ReadLibrary).await
 }
 
-fn refused() -> Stop {
-    let mut reply = (StatusCode::UNAUTHORIZED, crate::opds::SIGN_IN).into_response();
+fn refused(language: Language) -> Stop {
+    let mut reply = (StatusCode::UNAUTHORIZED, crate::opds::sign_in(language)).into_response();
     let headers = reply.headers_mut();
     headers.insert(
         header::CONTENT_TYPE,
@@ -207,34 +208,37 @@ fn render(feed: &Feed) -> Response {
     reply(feed.render(), &feed.kind)
 }
 
-fn root<S: Services>(api: &Api<S>) -> Response {
+fn root<S: Services>(api: &Api<S>, language: Language) -> Response {
     let mut out = feed(api, "", "root", "WordPerch", NAVIGATION);
     let entries = [
         (
             "reading",
-            "Continue reading",
-            "Books you're reading",
+            language.pick("Continue reading", "Seguir leyendo"),
+            language.pick("Books you're reading", "Los libros que estás leyendo"),
             ACQUISITION,
             "subsection",
         ),
         (
             "recent",
-            "Recently added",
-            "The newest books in your libraries",
+            language.pick("Recently added", "Añadidos hace poco"),
+            language.pick(
+                "The newest books in your libraries",
+                "Los libros más nuevos de tus bibliotecas",
+            ),
             ACQUISITION,
             "http://opds-spec.org/sort/new",
         ),
         (
             "series",
             "Series",
-            "Every series you can read",
+            language.pick("Every series you can read", "Todas las series que puedes leer"),
             NAVIGATION,
             "subsection",
         ),
         (
             "authors",
-            "Authors",
-            "Every writer in your libraries",
+            language.pick("Authors", "Autores"),
+            language.pick("Every writer in your libraries", "Todos los autores de tus bibliotecas"),
             NAVIGATION,
             "subsection",
         ),
@@ -258,12 +262,17 @@ async fn shelf<S: Services>(
     principal: &str,
     reading: bool,
     cursor: Option<&str>,
+    language: Language,
 ) -> Result<Response, Stop> {
     let reader = browsing(api, principal).await?;
     let (path, title, status) = if reading {
-        ("reading", "Continue reading", "reading")
+        (
+            "reading",
+            language.pick("Continue reading", "Seguir leyendo"),
+            "reading",
+        )
     } else {
-        ("recent", "Recently added", "all")
+        ("recent", language.pick("Recently added", "Añadidos hace poco"), "all")
     };
     let (books, next) = browse::app_shelf(api, &reader, status, cursor).await?;
     let mut out = feed(api, path, path, title, ACQUISITION);
@@ -278,7 +287,7 @@ async fn shelf<S: Services>(
     Ok(render(&out))
 }
 
-fn counted(n: i64, one: &str, many: &str) -> String {
+fn counted(n: i64, (one, many): (&str, &str)) -> String {
     if n == 1 {
         format!("1 {one}")
     } else {
@@ -286,16 +295,20 @@ fn counted(n: i64, one: &str, many: &str) -> String {
     }
 }
 
-async fn series<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Response, Stop> {
+async fn series<S: Services>(api: &Arc<Api<S>>, principal: &str, language: Language) -> Result<Response, Stop> {
     let reader = browsing(api, principal).await?;
     let all = browse::series_list(api, &reader, None).await?;
     let mut out = feed(api, "series", "series", "Series", NAVIGATION);
     out.link("up", out.href(""), Some(NAVIGATION));
     for s in all {
-        let about: Vec<String> = [s.books.map(|n| counted(n, "book", "books")), s.author]
-            .into_iter()
-            .flatten()
-            .collect();
+        let about: Vec<String> = [
+            s.books
+                .map(|n| counted(n, language.pick(("book", "books"), ("libro", "libros")))),
+            s.author,
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         let id = segment(&s.id);
         out.navigation(Navigation {
             id: format!("urn:wordperch:series:{id}"),
@@ -310,17 +323,27 @@ async fn series<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Respo
     Ok(render(&out))
 }
 
-async fn authors<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Response, Stop> {
+async fn authors<S: Services>(api: &Arc<Api<S>>, principal: &str, language: Language) -> Result<Response, Stop> {
     let reader = browsing(api, principal).await?;
     let all = browse::author_list(api, &reader, None).await?;
-    let mut out = feed(api, "authors", "authors", "Authors", NAVIGATION);
+    let mut out = feed(
+        api,
+        "authors",
+        "authors",
+        language.pick("Authors", "Autores"),
+        NAVIGATION,
+    );
     out.link("up", out.href(""), Some(NAVIGATION));
     for a in all {
-        let series = a.series.filter(|n| *n > 0).map(|n| counted(n, "series", "series"));
-        let about: Vec<String> = [a.books.map(|n| counted(n, "book", "books")), series]
-            .into_iter()
-            .flatten()
-            .collect();
+        let series = a.series.filter(|n| *n > 0).map(|n| counted(n, ("series", "series")));
+        let about: Vec<String> = [
+            a.books
+                .map(|n| counted(n, language.pick(("book", "books"), ("libro", "libros")))),
+            series,
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         let id = segment(&a.id);
         out.navigation(Navigation {
             id: format!("urn:wordperch:author:{id}"),

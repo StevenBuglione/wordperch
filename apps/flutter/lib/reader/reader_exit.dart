@@ -22,10 +22,9 @@ Future<bool> _agreed(
   }
   final kept = await _keptBy(session).chosen;
   if (!context.mounted) return false;
-  final w = context.words, d = displayOf(context);
+  final d = displayOf(context);
   final unfinished = session.reader.finishAccount;
-  String told(String note) => kept ? '$note ${w.signOutKeptHere}' : note;
-  final (title, note) = unfinished
+  (String, String) asked(ReaderStrings w) => unfinished
       ? (w.finishAccountLeave, w.finishAccountLeaveNote)
       : everywhere
       ? (w.phoneSignOutEverywhereAsk, w.phoneSignOutEverywhereNote)
@@ -35,9 +34,9 @@ Future<bool> _agreed(
         );
   return await ownerDecision(
         context,
-        title,
-        told(note),
-        w.settingsSignOut,
+        (w) => asked(w).$1,
+        (w) => kept ? '${asked(w).$2} ${w.signOutKeptHere}' : asked(w).$2,
+        (w) => w.settingsSignOut,
         destructive: true,
       ) ??
       false;
@@ -79,9 +78,9 @@ Future<void> changeReaderServer(
   }
   if (!await confirmChange(
         context,
-        context.words.settingsChangeServerTitle,
-        context.words.settingsChangeServerBody(session.api.server.host),
-        context.words.settingsChange,
+        (w) => w.settingsChangeServerTitle,
+        (w) => w.settingsChangeServerBody(session.api.server.host),
+        (w) => w.settingsChange,
       ) ||
       !context.mounted) {
     return;

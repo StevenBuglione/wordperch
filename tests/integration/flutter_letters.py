@@ -20,6 +20,7 @@ import time
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, note_errors, reading_server, sign_in
+from wording import WORDS
 
 LATE = ("newsreader-italic.ttf", "inter-italic.ttf", "jetbrains-mono.ttf")
 PLACE = "until the lamp"
@@ -67,6 +68,11 @@ def place(wp, edition):
     return wp.request(f"editions/{edition}/progress", session=wp.reader_session)[0]
 
 
+def resume(page):
+    """Home's own button, or the bar with the book being read."""
+    return page.get_by_role("button", name=re.compile(f"^{WORDS.libraryBookResume}\\b")).first
+
+
 def watch(engine, wp, edition, offset, out, *, delay):
     errors, asked, arrived, frames = [], [], {}, []
     with engine.launch() as browser:
@@ -90,19 +96,27 @@ def watch(engine, wp, edition, offset, out, *, delay):
         accessible(page)
         assert not asked, f"The opening asked for {asked}"
         sign_in(page)
-        click(page, "Start reading")
-        expect(button(page, "Continue reading")).to_be_visible()
+        click(page, WORDS.libraryStart)
+        expect(resume(page)).to_be_visible()
         at_home = time.monotonic() - started
         if not delay:
             page.wait_for_timeout(6000)
             assert {n for n, _ in asked} == set(LATE), asked
         page.reload()
         accessible(page)
-        button(page, "Continue reading").click()
+        # The reload cancels letters still held back above, and WebKit calls that an error.
+        errors[:] = [e for e in errors if not (e.endswith("due to access control checks.") and any(n in e for n in LATE))]
+        resume(page).click()
         opened = time.monotonic()
-        while time.monotonic() - opened < 4:
+        changed = 0
+        # The number of pages is counted while the page already shows, so wait until nothing changes for three seconds.
+        while (at := time.monotonic() - opened) < 4 or at - changed < 3:
+            assert at < 60, "The page never came to rest"
             shot = page.screenshot()
-            frames.append((time.monotonic() - opened, sha256(shot).hexdigest(), shot))
+            digest = sha256(shot).hexdigest()
+            if frames and digest != frames[-1][1]:
+                changed = at
+            frames.append((at, digest, shot))
         settled = frames[-1]
         if out:
             for i, (at, digest, shot) in enumerate(frames):

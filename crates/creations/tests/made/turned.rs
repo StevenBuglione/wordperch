@@ -62,7 +62,7 @@ fn turning_a_word_gives_a_sentence_in_both_languages() {
 }
 
 #[test]
-fn every_permission_has_words_of_its_own() {
+fn every_permission_has_a_name_of_its_own() {
     let all = [
         Need::Books,
         Need::Reading,
@@ -75,10 +75,8 @@ fn every_permission_has_words_of_its_own() {
         Need::Send,
         Need::Ask,
     ];
-    let words: std::collections::BTreeSet<_> = all.iter().map(|need| need.words()).collect();
     let ids: std::collections::BTreeSet<_> = all.iter().map(|need| need.id()).collect();
-    assert_eq!((words.len(), ids.len()), (all.len(), all.len()));
-    assert!(words.iter().all(|words| !words.contains(':')));
+    assert_eq!(ids.len(), all.len());
 }
 
 fn drawn(name: &str, at: Place, library: &MadeUp) -> Vec<Shown> {

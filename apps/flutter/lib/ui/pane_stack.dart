@@ -6,6 +6,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'package:material_ui/material_ui.dart';
 
+import 'hand_speed.dart';
 import 'swipe_rule.dart';
 import 'tones.dart';
 
@@ -284,6 +285,7 @@ class _PaneStackState extends State<PaneStack>
           GestureRecognizerFactoryWithHandlers<HorizontalDragGestureRecognizer>(
             HorizontalDragGestureRecognizer.new,
             (drag) => drag
+              ..velocityTrackerBuilder = handSpeed
               ..onStart = (_) {
                 layer.place.stop();
               }

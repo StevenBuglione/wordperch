@@ -1,7 +1,10 @@
 """The reader keeps its UI language without touching books or user content."""
 import re
 from browser import expect, sync_playwright
-from flutter_reader import accessible, button, click, open_reader, reading_server, settings
+from flutter_reader import accessible, button, click, leave_settings, open_reader, reading_server, settings
+from wording import WORDS, Words
+
+SPANISH = Words("es")
 
 
 def verify(engine, width, height):
@@ -21,37 +24,32 @@ def verify(engine, width, height):
             assert reply.value.request.post_data_json == {"values": {"ui.language": tag}}
 
         try:
-            for label in ("Close book", "Back"):
+            for label in (WORDS.clientCloseBook, WORDS.commonBack):
                 click(page, label)
             settings(page)
-            choose("^Theme & text" if width < 600 else "^Personalize")
-            choose("^Language")
+            choose("^" + WORDS.phoneThemeText)
+            choose("^" + WORDS.languageTitle)
             select("Español", "es")
-            expect(page.get_by_role("heading", name="Tema y texto" if width < 600 else "Personalizar")).to_be_visible()
+            expect(page.get_by_role("heading", name=SPANISH.phoneThemeText)).to_be_visible()
             assert page.evaluate("localStorage.getItem('wordperch.ui.language')") == "es"
-            if width < 600:
-                click(page, "Atrás")
-                click(page, "Cerrar")
-            click(page, "Inicio")
-            expect(button(page, "Inicio")).to_be_visible()
-            expect(button(page, "Cuaderno")).to_be_visible()
-            click(page, "Biblioteca")
+            leave_settings(page, SPANISH)
+            click(page, SPANISH.appTabHome)
+            expect(button(page, SPANISH.appTabHome)).to_be_visible()
+            expect(button(page, SPANISH.appTabNotes)).to_be_visible()
+            click(page, SPANISH.appTabLibrary)
             expect(button(page, "The Lantern")).to_be_visible()
             page.evaluate("localStorage.removeItem('wordperch.ui.language')")
             page.reload()
             accessible(page)
-            expect(button(page, "Biblioteca")).to_be_visible()
+            expect(button(page, SPANISH.appTabLibrary)).to_be_visible()
             expect(button(page, "The Lantern")).to_be_visible()
             assert page.url.endswith("#/library")
-            if width < 600:
-                click(page, "Inicio")
-            click(page, "Cuenta")
-            if width >= 600:
-                click(page, "Ajustes")
-            choose("^Tema y texto" if width < 600 else "^Personalizar")
-            choose("^Idioma")
-            select("Idioma del dispositivo", "device")
-            expect(page.get_by_role("heading", name="Theme & text" if width < 600 else "Personalize")).to_be_visible()
+            click(page, SPANISH.appTabHome)
+            click(page, SPANISH.settingsAccount)
+            choose("^" + SPANISH.phoneThemeText)
+            choose("^" + SPANISH.languageTitle)
+            select(SPANISH.languageDevice, "device")
+            expect(page.get_by_role("heading", name=WORDS.phoneThemeText)).to_be_visible()
             assert page.evaluate("localStorage.getItem('wordperch.ui.language')") is None
             assert not errors, errors
             print(engine.name, "Spanish, unchanged title, server preference, device default passed", flush=True)

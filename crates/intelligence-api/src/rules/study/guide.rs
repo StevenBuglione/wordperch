@@ -541,14 +541,19 @@ fn compose_study_page(
         ..StudyPage::of(&request.mode)
     };
     if sources.is_empty() {
-        page.message = Some(if request.note_id.is_some() {
-            "Read through this highlight to explore its context.".to_owned()
+        return if request.note_id.is_some() {
+            page.saying(
+                "study_highlight_unread",
+                "Read through this highlight to explore its context.",
+            )
         } else if let Some(person) = &request.person {
-            format!("Nothing you’ve read so far names {person}. Try the book’s own order.")
+            page.saying(
+                "study_person_unmet",
+                format!("Nothing you’ve read so far names {person}. Try the book’s own order."),
+            )
         } else {
-            "Read a little more to unlock this review.".to_owned()
-        });
-        return page;
+            page.saying("study_unread", "Read a little more to unlock this review.")
+        };
     }
     let asked = source_only_question(request, sources);
     let items = draft.map(|d| d.items.as_slice());
@@ -577,7 +582,7 @@ fn compose_study_page(
     if !page.questions.is_empty() {
         page.requested = Some(request.count);
     } else if page.blocks.is_empty() && items.is_none() {
-        page.message = Some("This passage is too short for a useful quiz.".to_owned());
+        return page.saying("study_too_short", "This passage is too short for a useful quiz.");
     }
     page
 }

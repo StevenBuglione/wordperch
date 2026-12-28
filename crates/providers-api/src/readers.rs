@@ -76,6 +76,7 @@ pub trait ReaderProviders<D: Db, P: Hosts<D>>: Send + Sync + Sized + std::fmt::D
         surface: Surface,
         reference: &str,
     ) -> impl Future<Output = Result<Pending, D::Failure>> + Send;
+    fn handed(&self, reader: &str, reference: &str) -> &'static str;
     fn begin(&self, reader: &str, surface: Surface) -> impl Future<Output = Result<Pending, D::Failure>> + Send;
     fn complete(
         &self,

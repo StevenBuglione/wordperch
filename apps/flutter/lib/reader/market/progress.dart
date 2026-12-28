@@ -25,10 +25,12 @@ String progressTitle(ReaderStrings w, MarketplaceProgress progress) {
   if (!progress.downloading) return stepName(w, current.step);
   return switch ((progress.received, progress.total)) {
     (final int got, final int all) => w.marketDownloadingOf(
-      megabytes(got),
-      megabytes(all),
+      w.figures(megabytes(got)),
+      w.figures(megabytes(all)),
     ),
-    (final int got, null) when got > 0 => w.marketDownloading(megabytes(got)),
+    (final int got, null) when got > 0 => w.marketDownloading(
+      w.figures(megabytes(got)),
+    ),
     _ => w.marketDownloadStarting,
   };
 }
@@ -53,7 +55,9 @@ class ProgressLine extends StatelessWidget {
       backgroundColor: tones.surface(context),
       borderRadius: BorderRadius.circular(3),
       semanticsLabel: name,
-      semanticsValue: measured == null ? null : '${(measured * 100).floor()}%',
+      semanticsValue: measured == null
+          ? null
+          : context.words.readerChapterShare((measured * 100).floor()),
     );
     return measured == null ? ExcludeSemantics(child: bar) : bar;
   }

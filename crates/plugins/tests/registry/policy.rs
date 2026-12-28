@@ -1,4 +1,5 @@
 use wordperch_contract::types::{PluginChangeHow, PluginChannel};
+use wordperch_core::language::Language;
 use wordperch_plugins::registry::wire::RegistryInput;
 use wordperch_plugins::registry::{Consent, Error};
 use wordperch_plugins::release::Platform;
@@ -60,7 +61,7 @@ async fn a_saved_channel_lists_what_its_packages_say_and_leaves_with_its_source(
     let id = w.registries.add(&source(&w)).unwrap().id;
     assert_eq!(policies(&w), 1);
     let host = FakeHost::default();
-    let listing = w.registries.listing(&id, &host).await.unwrap();
+    let listing = w.registries.listing(&id, &host, Language::English).await.unwrap();
     assert_eq!(listing.name.as_deref(), Some("Reading room"));
     let [plugin] = listing.plugins.as_slice() else {
         unreachable!("one plugin")
@@ -140,10 +141,14 @@ async fn a_damaged_or_weakened_policy_never_falls_back_to_an_ordinary_catalog() 
         let w = world(Vec::new());
         Draft::good().publish(&w);
         let id = w.registries.add(&source(&w)).unwrap().id;
-        w.registries.listing(&id, &host).await.unwrap();
+        w.registries.listing(&id, &host, Language::English).await.unwrap();
         change(&w, damage);
         let expected = ("plugin_release_refused", 422, INVALID.to_owned());
-        assert_eq!(refused(w.registries.listing(&id, &host).await), expected, "{damage}");
+        assert_eq!(
+            refused(w.registries.listing(&id, &host, Language::English).await),
+            expected,
+            "{damage}"
+        );
     }
 }
 
@@ -170,13 +175,16 @@ async fn the_limits_in_the_policy_are_the_ones_applied() {
     for (input, detail) in cases {
         let id = w.registries.add(&input).unwrap().id;
         let expected = ("plugin_release_refused", 422, detail.to_owned());
-        assert_eq!(refused(w.registries.listing(&id, &host).await), expected);
+        assert_eq!(
+            refused(w.registries.listing(&id, &host, Language::English).await),
+            expected
+        );
         w.registries.remove(&id).unwrap();
     }
     let id = w.registries.add(&source(&w)).unwrap().id;
     let later = w.registries.clone().with_clock(|| NOW + 1000);
-    assert_eq!(refused(later.listing(&id, &host).await).2, stale);
-    w.registries.listing(&id, &host).await.unwrap();
+    assert_eq!(refused(later.listing(&id, &host, Language::English).await).2, stale);
+    w.registries.listing(&id, &host, Language::English).await.unwrap();
 }
 
 #[tokio::test]
@@ -187,14 +195,22 @@ async fn one_listing_has_one_publisher() {
     let id = w.registries.add(&input).unwrap().id;
     let host = FakeHost::default();
     Draft::of(vec![first.clone(), second.clone()]).publish(&w);
-    assert_eq!(w.registries.listing(&id, &host).await.unwrap().plugins.len(), 2);
+    assert_eq!(
+        w.registries
+            .listing(&id, &host, Language::English)
+            .await
+            .unwrap()
+            .plugins
+            .len(),
+        2
+    );
     change(&w, "DELETE FROM server_setting WHERE name LIKE 'plugin.channel.%'");
     let mut rival = second;
     rival.signing = RIVAL;
     rival.release.signing = RIVAL;
     Draft::of(vec![first, rival]).publish(&w);
     assert_eq!(
-        refused(w.registries.listing(&id, &host).await).2,
+        refused(w.registries.listing(&id, &host, Language::English).await).2,
         "A channel needs one consistent revision, publisher and curator."
     );
 }
@@ -220,11 +236,19 @@ async fn a_program_is_checked_for_the_machine_the_server_runs_on() {
     let host = FakeHost::default();
     Draft::of(vec![Offer::native(elsewhere)]).publish(&w);
     assert_eq!(
-        refused(w.registries.listing(&id, &host).await).2,
+        refused(w.registries.listing(&id, &host, Language::English).await).2,
         "No qualification is available for this platform."
     );
     Draft::of(vec![Offer::native(here)]).publish(&w);
-    assert_eq!(w.registries.listing(&id, &host).await.unwrap().plugins[0].id, CODEX);
+    assert_eq!(
+        w.registries
+            .listing(&id, &host, Language::English)
+            .await
+            .unwrap()
+            .plugins[0]
+            .id,
+        CODEX
+    );
 }
 
 #[tokio::test]

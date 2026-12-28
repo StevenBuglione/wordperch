@@ -9,6 +9,7 @@ import '../../domain/chat_history.dart';
 import '../../kit.dart';
 import '../../speech/dictation.dart';
 import '../ask_controller.dart';
+import '../chat/chat_words.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -47,7 +48,9 @@ class CouchChatsState extends State<CouchChats> {
   StreamSubscription<Json>? _events;
   Timer? _settle, _refresh, _connecting;
   List<Json>? _history;
-  String? _error, _open;
+  String? _open;
+  Retold? _errorSaid;
+  String? get _error => _errorSaid?.call(shownWords);
   bool _chosen = false, _knowsAccount = false, _account = true;
   bool _writing = false;
 
@@ -142,17 +145,17 @@ class CouchChatsState extends State<CouchChats> {
       if (!mounted) return;
       setState(() {
         _history = rows;
-        _error = null;
+        _errorSaid = null;
       });
       final newest = _groups.values.firstOrNull?.firstOrNull;
       if (!_chosen && newest != null) _show(newest.id);
       if (rows.any((row) => row['liveTask'] != null)) _soon(_again);
     } on Object catch (e) {
-      if (mounted) setState(() => _error = humanError(e));
+      if (mounted) setState(() => _errorSaid = (_) => humanError(e));
     }
   }
 
-  Map<String, List<ChatSummary>> get _groups =>
+  Map<ChatGroup, List<ChatSummary>> get _groups =>
       chatGroups(_history ?? const [], DateTime.now().millisecondsSinceEpoch);
 
   void _show(String? id) {
@@ -205,14 +208,6 @@ class CouchChatsState extends State<CouchChats> {
 
   FocusNode _node(String id) =>
       _rows.putIfAbsent(id, () => FocusNode(debugLabel: 'Chat'));
-
-  String _when(BuildContext context, String group) => switch (group) {
-    'Pinned' => context.words.aiGroupPinned,
-    'Today' => context.words.aiGroupToday,
-    'Yesterday' => context.words.aiGroupYesterday,
-    'This week' => context.words.aiGroupThisWeek,
-    _ => context.words.aiGroupEarlier,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -287,7 +282,7 @@ class CouchChatsState extends State<CouchChats> {
             ),
           ),
         for (final MapEntry(key: group, value: chats) in _groups.entries) ...[
-          SliverToBoxAdapter(child: couchLabel(_when(context, group))),
+          SliverToBoxAdapter(child: couchLabel(group.label(words))),
           SliverList.builder(
             itemCount: chats.length,
             itemBuilder: (context, i) {

@@ -12,6 +12,7 @@ import '../i18n/language.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
 import '../search/result_tiles.dart';
+import 'chat_words.dart';
 import 'phone_sheet.dart';
 
 typedef ChatChoice = ({CatalogBook? book, String? prompt});
@@ -26,7 +27,7 @@ Future<ChatChoice?> chooseChatBook(
   }
   return showChatSheet<ChatChoice>(
     context,
-    context.words.notesChooseBook,
+    (w) => w.notesChooseBook,
     (scroll) => ChatBookPicker(
       session,
       scroll: scroll,
@@ -95,7 +96,10 @@ class _ChatBookPicker extends State<ChatBookPicker> {
   }
 
   void choose(CatalogBook book, [CatchUpAsk? task]) =>
-      Navigator.pop<ChatChoice>(context, (book: book, prompt: task?.prompt));
+      Navigator.pop<ChatChoice>(context, (
+        book: book,
+        prompt: task?.prompt(context.words),
+      ));
 
   Widget results(ScrollController? scroll) {
     final w = context.words;
@@ -201,7 +205,7 @@ class _ChatBookPicker extends State<ChatBookPicker> {
     );
     if (widget.scroll != null) return content;
     return Subpage(
-      w.notesChooseBook,
+      (w) => w.notesChooseBook,
       Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 740),

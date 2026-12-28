@@ -131,9 +131,9 @@ class _PhoneDevices extends State<PhoneDevices> {
           await service.signOutOthers(password: password);
           return null;
         },
-        title: w.devicesSignOutOthersAsk,
-        detail: w.devicesSignOutOthersNote,
-        ok: w.devicesSignOutOthersDo,
+        title: (w) => w.devicesSignOutOthersAsk,
+        detail: (w) => w.devicesSignOutOthersNote,
+        ok: (w) => w.devicesSignOutOthersDo,
       );
       if (!done || !mounted) return;
       toastUnseen(context, w.devicesSignedOutOthers);
@@ -142,9 +142,9 @@ class _PhoneDevices extends State<PhoneDevices> {
     } else {
       final agreed = await ownerDecision(
         context,
-        w.devicesSignOutOthersAsk,
-        w.devicesSignOutOthersNote,
-        w.devicesSignOutOthersDo,
+        (w) => w.devicesSignOutOthersAsk,
+        (w) => w.devicesSignOutOthersNote,
+        (w) => w.devicesSignOutOthersDo,
         destructive: true,
       );
       if (agreed != true) return;
@@ -164,12 +164,11 @@ class _PhoneDevices extends State<PhoneDevices> {
 
   Future<void> signOutUnused(List<SignedInDevice> unused) async {
     if (busy) return;
-    final w = context.words;
     final agreed = await ownerDecision(
       context,
-      w.devicesUnusedSignOutAsk,
-      w.devicesUnusedSignOutNote,
-      w.devicesSignOutOthersDo,
+      (w) => w.devicesUnusedSignOutAsk,
+      (w) => w.devicesUnusedSignOutNote,
+      (w) => w.devicesSignOutOthersDo,
       destructive: true,
     );
     if (agreed != true || !mounted) return;

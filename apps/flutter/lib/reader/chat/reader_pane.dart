@@ -9,6 +9,7 @@ import '../../data/offline/platform_store.dart';
 import '../../domain/reading_question.dart';
 import '../../domain/text_anchor.dart';
 import '../../kit.dart';
+import '../../ui/hand_speed.dart';
 import '../../ui/wp_glyph.dart';
 import '../ask.dart';
 import '../ask_controller.dart';
@@ -17,6 +18,7 @@ import '../composer/switch.dart';
 import '../couch/talk_page.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'chat_words.dart';
 import 'pane_motion.dart';
 import 'parked_question.dart';
 import 'passage_deck.dart';
@@ -50,29 +52,31 @@ Future<void> askFromReading(
   }
   await showPage<void>(
     context,
-    Scaffold(
-      backgroundColor: base,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: circle(
-                context.words.adminBackToReading,
-                Icons.arrow_back_ios_new,
-                () => Navigator.pop(context),
-                flat: true,
+    Builder(
+      builder: (context) => Scaffold(
+        backgroundColor: base,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: circle(
+                  context.words.adminBackToReading,
+                  Icons.arrow_back_ios_new,
+                  () => Navigator.pop(context),
+                  flat: true,
+                ),
               ),
-            ),
-            Expanded(
-              child: AskPage(
-                session,
-                book: book,
-                question: prompt,
-                askNow: prompt != null,
+              Expanded(
+                child: AskPage(
+                  session,
+                  book: book,
+                  question: prompt,
+                  askNow: prompt != null,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
@@ -521,8 +525,8 @@ class ReaderAskHostState extends State<ReaderAskHost>
                         book: widget.book,
                         origin: question,
                         onDraftChanged: (v) => _draft = v,
-                        question: question.first,
-                        askNow: question.first != null,
+                        question: question.first(context.words),
+                        askNow: question.first(context.words) != null,
                         paneHeader: (title) => _PaneHeader(
                           title,
                           close: _full ? dismiss : close,
@@ -602,7 +606,7 @@ class _PaneHeader extends StatelessWidget {
     final travel = motion;
     void finish([double? velocity]) =>
         travel?.finish(context, expand == null, velocity, resize, minimize);
-    return GestureDetector(
+    return HandDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragStart: travel == null ? null : (_) => travel.begin(height),
       onVerticalDragUpdate: travel == null

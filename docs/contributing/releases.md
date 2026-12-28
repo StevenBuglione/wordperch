@@ -28,6 +28,19 @@ The [installer](../../tools/dev/setup-hooks) migrates the old local WordPerch ho
 
 Lefthook checks the subject on commit and every outgoing branch commit on push, including new branches. History through the Release Please bootstrap commit and Git-generated merge subjects on real merges are exempt. A rejected push lists the offending commit IDs. Correct unpublished subjects locally. If published history conflicts with these checks, coordinate with a maintainer before rewriting anything.
 
+### The address in your commits
+
+If your commits on `origin/main` use a noreply address, a push with another address is refused. A new clone often has the wrong one, because Git falls back to the computer's own. Merges count too, and so do commits that are already on another branch. The check never prints an address, and it doesn't affect someone without commits on `origin/main`. `tools/dev/task start` sets the right address in a clone that has none of its own.
+
+To correct commits that aren't published yet, set the address and write them again. This makes you the author of every commit since then, so use it only when all of them are yours. Give the branch you started from in place of `origin/main` if it was another one:
+
+```sh
+git config user.email "$(git log -1 --author="$(git config user.name)" --format=%ae origin/main)"
+git rebase --rebase-merges origin/main --exec 'git commit --amend --no-edit --reset-author'
+```
+
+If the address came with a branch you started from, move your own commits to a clean one: `git rebase --onto origin/main <old base>`.
+
 Run `lefthook validate` and `python3 -m unittest discover -s tests/integration -p 'test_git_hooks.py'` to check the installation logic against a disposable remote. [Local hooks](https://git-scm.com/docs/githooks) can be bypassed and do not run on GitHub. Check the final squash title and any breaking-change footer in the web UI.
 
 ## Review and release
@@ -38,7 +51,7 @@ Use the [release plan](planning.md#plan-a-release) to check scope and unresolved
 2. [Google Release Please](https://github.com/googleapis/release-please-action) opens or updates a release PR when it finds releasable changes. Ordinary pushes keep accumulating in that PR. Review the proposed number and changelog, then test the release branch before merging. Leave it open to defer publication.
 3. Merge the release PR with its generated title and keep the `autorelease: pending` label intact. On the resulting push to `main`, the same workflow creates the `vX.Y.Z` tag and publishes the GitHub prerelease. Confirm the tag, release notes and successful workflow run. If it fails, check the run and rerun it after fixing the cause. Avoid hand-creating a competing tag.
 4. Before a build goes to the App Store or Google Play, walk the [store compliance checklist](../v2.0/platform/store-compliance.md#checklist-for-a-new-extension-point) for anything plugins gained since the last submission, and run [the store build check](../v2.0/platform/store-compliance.md#the-check).
-5. [Device distribution](../../deploy/household/README.md) is a separate, explicit step. Use the tested release commit. Android version codes and Apple build numbers must keep increasing independently of the marketing version. A GitHub release never installs an APK, uploads to Apple, or updates the reading server. See [device support](../v2.0/DEVICE_SUPPORT.md) for how each device updates, its minimum system, and the candidate record to keep for each update. Every server serves its changelog at `/release-notes`.
+5. [Device distribution](../../deploy/household/README.md) is a separate, explicit step. Use the tested release commit. Android version codes and Apple build numbers must keep increasing independently of the marketing version, also when you [go back to older code](../v2.0/DEVICE_SUPPORT.md#go-back-on-a-phone-or-tv). A GitHub release never installs an APK, uploads to Apple, or updates the reading server. See [device support](../v2.0/DEVICE_SUPPORT.md) for how each device updates, its minimum system, and the candidate record to keep for each update. Every server serves its changelog at `/release-notes`.
 
 For an approved household batch, follow [the one-command update guide](../../deploy/household/README.md#update-the-server-browser-and-iphone-together). Use `./tools/release/household update` for the server, browser and configured iPhone. Use `push-iphone` to retry only the active build on that device. Run these locally. It builds the Rust server with Nix and the Flutter web reader, and `rollback` returns to the previous build.
 
@@ -46,7 +59,7 @@ For an approved household batch, follow [the one-command update guide](../../dep
 
 Checked on December 27, 2026. Nothing on the release PR was changed. **Don't merge [PR #1](https://github.com/StevenBuglione/wordperch/pull/1) as it stands**, for two reasons.
 
-**It would close unfinished issues.** Release Please writes ", closes" before every issue that a commit's footer names, also for `Refs #80`. GitHub reads that in the PR's text and closes those issues when the PR is merged. The list grows with every push: on December 27 it went from 31 issues, 17 of them open, to 36 with 22 open. The squash commit takes the PR's text too, so the same words would be there a second time.
+**It would close unfinished issues.** Release Please writes ", closes" before every issue that a commit's footer names, also for `Refs #80`. GitHub reads that in the PR's text and closes those issues when the PR is merged. The list grows with every push: on December 27 it went from 31 issues, 17 of them open, to 37 with 29 open. The squash commit takes the PR's text too, so the same words would be there a second time.
 
 **Its list is not the first release's.** Release Please looks back 500 commits. The PR names 201 changes, all from the last day, out of about 2,500 since the start. Raising `commit-search-depth` doesn't help: the whole list would have about 500,000 characters, and a GitHub release holds 125,000.
 

@@ -27,7 +27,8 @@ class _VoicesState extends State<VoiceChoices> {
   );
   int example = 0;
   String? speaking;
-  String? message;
+  Retold? messageSaid;
+  String? get message => messageSaid?.call(shownWords);
   late Future<List<ServerSpeaker>> speakers = widget.player.speech.speakers();
   final served =
       <String, Future<List<({String id, String name, String? language})>>>{};
@@ -40,12 +41,12 @@ class _VoicesState extends State<VoiceChoices> {
       if (!mounted) return;
       setState(() {
         speakers = Future.value(now);
-        message = null;
+        messageSaid = null;
       });
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
-        message = humanError(e);
+        messageSaid = (_) => humanError(e);
         speakers = p.speech.speakers();
       });
     }
@@ -131,7 +132,7 @@ class _VoicesState extends State<VoiceChoices> {
           return;
         }
         setState(() {
-          message = null;
+          messageSaid = null;
           speaking = key;
         });
         bool ok = false;
@@ -150,7 +151,7 @@ class _VoicesState extends State<VoiceChoices> {
         if (mounted && turn == example) {
           setState(() {
             speaking = null;
-            message = ok ? null : w.listenVoicesFailed;
+            messageSaid = (w) => ok ? null : w.listenVoicesFailed;
           });
         }
       },

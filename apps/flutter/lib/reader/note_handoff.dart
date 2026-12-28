@@ -6,6 +6,7 @@ import '../data/notes.dart';
 import '../domain/study_entry.dart';
 import '../kit.dart';
 import '../speech/dictation.dart';
+import '../ui/spoken_barrier.dart';
 import 'annotation_editor.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -29,9 +30,9 @@ class _Drafts extends State<Drafts> {
   Future<void> discard(String id) async {
     if (!await confirmNote(
           context,
-          context.words.clientDiscardThisDraft,
-          context.words.clientTheOriginalBookPassageWillStayIn,
-          context.words.commonDiscard,
+          (w) => w.clientDiscardThisDraft,
+          (w) => w.clientTheOriginalBookPassageWillStayIn,
+          (w) => w.commonDiscard,
           destructive: true,
         ) ||
         !mounted) {
@@ -47,7 +48,7 @@ class _Drafts extends State<Drafts> {
 
   @override
   Widget build(BuildContext context) => Subpage.flowing(
-    context.words.clientFromYourTV,
+    (w) => w.clientFromYourTV,
     (context) => Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 740),
@@ -68,7 +69,8 @@ class _Drafts extends State<Drafts> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   text(
-                    entry['fromDevice'] as String? ?? 'Television',
+                    entry['fromDevice'] as String? ??
+                        context.words.notesFromTelevision,
                     16,
                     color: gold,
                     phone: PhoneText.body,
@@ -140,7 +142,7 @@ Future<void> handOff(
   bool speak = false,
   ValueChanged<String>? handed,
 }) async {
-  final reply = await showDialog<String>(
+  final reply = await showSpokenDialog<String>(
     context: context,
     barrierDismissible: false,
     builder: (_) => TvNote(

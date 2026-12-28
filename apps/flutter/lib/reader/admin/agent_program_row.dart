@@ -225,7 +225,7 @@ class ProgramStatus extends StatelessWidget {
       ProgramStage.installed => program.installed,
       ProgramStage.update => program.newest,
       ProgramStage.downloading => [
-        if (percent != null) '${(percent * 100).floor()}%',
+        if (percent != null) w.readerPercent((percent * 100).floor()),
         ?program.amount(w),
       ].join(' · '),
       _ => null,
@@ -323,7 +323,9 @@ class _ProgramProgressState extends State<ProgramProgress> {
       borderRadius: BorderRadius.circular(3),
       semanticsLabel:
           '${widget.program.name}, ${context.words.adminProgramDownloading}',
-      semanticsValue: value == null ? null : '${(value * 100).floor()}%',
+      semanticsValue: value == null
+          ? null
+          : context.words.readerPercent((value * 100).floor()),
     );
     final Widget child;
     if (measured) {

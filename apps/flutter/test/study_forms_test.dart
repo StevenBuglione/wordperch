@@ -143,4 +143,14 @@ void main() {
       expect(hint('@', cursor: -1), isNull);
     },
   );
+
+  test("A note says its chapter, never the name of the book's file", () {
+    for (final file in ['a.xhtml', 'text/part-1', 'B.HTM', 'notes.md']) {
+      expect(NoteFacts({'id': 'a', 'chapter': file}).location, '');
+    }
+    expect(
+      NoteFacts(const {'id': 'a', 'chapter': 'Chapter 4'}).location,
+      'Chapter 4',
+    );
+  });
 }

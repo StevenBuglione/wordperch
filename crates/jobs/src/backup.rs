@@ -10,7 +10,7 @@ use wordperch_store::Store;
 use wordperch_store::snapshot::{self, Manifest, STAGING_PREFIX, SnapshotError, Sources};
 
 pub use kept::{due, list, missed_nights, next_due, remove};
-pub use wordperch_jobs_api::backup::{Clock, Ended, KIND, Origin, Plan, SUBJECT, Saved, TITLE, surplus};
+pub use wordperch_jobs_api::backup::{Clock, Ended, KIND, Origin, Plan, SUBJECT, Saved, surplus};
 
 pub const SPACE_MARGIN: u64 = 256 * 1024 * 1024;
 
@@ -31,7 +31,8 @@ pub fn run_with(
         keep,
     } = plan;
     prepare(directory).map_err(|_| Ended::Failed("backup_write_failed"))?;
-    let earlier = list(directory).first().map(|saved| directory.join(&saved.name));
+    let kept = list(directory);
+    let earlier = kept.first().map(|saved| directory.join(&saved.name));
     let sources = Sources {
         assets: Some(assets),
         earlier: earlier.as_deref(),
@@ -40,7 +41,7 @@ pub fn run_with(
     if free(directory).is_ok_and(|free| free < needed.saturating_add(SPACE_MARGIN)) {
         return Err(Ended::Failed("backup_no_space"));
     }
-    let target = destination(directory, now().0, origin);
+    let target = destination(directory, own_second(&kept, now().0), origin);
     let step = &mut |done: u64, total: u64| progress(count(done), count(total));
     snapshot::write_from(store, &target, sources, step, &|| {
         wordperch_core::java::instant_of(SystemTime::now())
@@ -88,6 +89,14 @@ fn gone(removed: io::Result<()>) -> io::Result<()> {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
     }
+}
+
+pub fn own_second(kept: &[Saved], now: i64) -> i64 {
+    let mut second = now;
+    while kept.iter().any(|saved| saved.at == second) {
+        second += 1;
+    }
+    second
 }
 
 pub fn destination(directory: &Path, seconds: i64, origin: Origin) -> PathBuf {

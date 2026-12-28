@@ -7,7 +7,7 @@ import '../../i18n/language.dart';
 import '../../tv_controls.dart';
 
 String speedSaid(ReaderStrings words, num speed) => speed is double
-    ? '${speed.toStringAsFixed(1)}×'
+    ? words.figures('${speed.toStringAsFixed(1)}×')
     : words.settingsWordsAMinute(speed);
 
 Future<void> showTvSpeeds(BuildContext context, TvControls tv) async {

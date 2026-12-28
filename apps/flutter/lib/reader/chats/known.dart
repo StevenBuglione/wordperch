@@ -70,11 +70,11 @@ Future<void> showKnown(
   BookMemory memory, {
   required String? place,
   required List<KnownLine> fixed,
-  required String Function(KnownSource source) name,
+  required String Function(BuildContext context, KnownSource source) name,
   required ValueChanged<KnownSource> open,
 }) => showChatSheet<void>(
   context,
-  context.words.aiBookKnown,
+  (w) => w.aiBookKnown,
   (scroll) => ListenableBuilder(
     listenable: memory,
     builder: (_, _) => _Known(memory, scroll, place, fixed, name, open),
@@ -86,14 +86,13 @@ Future<void> forgetBook(
   BookMemory memory,
   String place,
 ) async {
-  final w = context.words;
   final sure = await confirmChange(
     context,
-    projectOf(place) == null
+    (w) => projectOf(place) == null
         ? w.aiBookForgetAllTitle
         : w.aiProjectForgetAllTitle,
-    w.aiBookForgetAllBody,
-    w.aiBookForgetAllAction,
+    (w) => w.aiBookForgetAllBody,
+    (w) => w.aiBookForgetAllAction,
   );
   if (!sure || !context.mounted) return;
   await _try(context, () => memory.forgetAll(place));
@@ -128,7 +127,7 @@ class _Known extends StatefulWidget {
   final ScrollController scroll;
   final String? place;
   final List<KnownLine> fixed;
-  final String Function(KnownSource source) name;
+  final String Function(BuildContext context, KnownSource source) name;
   final ValueChanged<KnownSource> open;
 
   @override
@@ -169,12 +168,11 @@ class _KnownState extends State<_Known> {
 
   Future<void> forget(KnownLine line) async {
     final place = widget.place;
-    final w = context.words;
     final sure = await confirmChange(
       context,
-      w.aiBookForgetTitle,
-      w.aiBookForgetBody,
-      w.aiBookForget,
+      (w) => w.aiBookForgetTitle,
+      (w) => w.aiBookForgetBody,
+      (w) => w.aiBookForget,
     );
     if (place == null || !sure || !mounted) return;
     await _try(context, () => widget.memory.forget(place, line.id));
@@ -371,7 +369,7 @@ class _KnownState extends State<_Known> {
   }
 
   Widget _source(BuildContext context, KnownSource source) {
-    final name = widget.name(source);
+    final name = widget.name(context, source);
     return Semantics(
       label: context.words.aiBookFromChat(name),
       button: true,

@@ -12,6 +12,7 @@ import '../../ui/answer_card.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/answer_chart.dart';
 import '../i18n/language.dart';
+import '../study/book_lines.dart';
 import 'doors.dart';
 import 'glue.dart';
 import 'look.dart';
@@ -362,7 +363,7 @@ class ProseSetter {
             ),
             SelectionContainer.disabled(
               child: Press(
-                from.label,
+                context.words.placed(from.label),
                 () => toggle(mark),
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 36),

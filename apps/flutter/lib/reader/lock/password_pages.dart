@@ -21,34 +21,35 @@ class ChoosePasswordPage extends StatefulWidget {
 
 class _ChoosePasswordPage extends State<ChoosePasswordPage> {
   bool code = true, busy = false;
-  String? first, problem;
+  String? first;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
   int step = 0;
 
-  void _restart({bool? code, String? problem}) => setState(() {
+  void _restart({bool? code, Retold? problem}) => setState(() {
     this.code = code ?? this.code;
-    this.problem = problem;
+    problemSaid = problem;
     first = null;
     step++;
   });
 
   Future<void> _entered(String password) async {
-    final w = context.words;
     if (!allowedPassword(password)) {
-      setState(() => problem = w.lockShort);
+      setState(() => problemSaid = (w) => w.lockShort);
       return;
     }
     if (first == null) {
       setState(() {
         first = password;
-        problem = null;
+        problemSaid = null;
         step++;
       });
       return;
     }
-    if (first != password) return _restart(problem: w.lockDifferent);
+    if (first != password) return _restart(problem: (w) => w.lockDifferent);
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
     try {
       await widget.save(password);
@@ -56,7 +57,7 @@ class _ChoosePasswordPage extends State<ChoosePasswordPage> {
     } on Object catch (_) {
       if (mounted) {
         busy = false;
-        _restart(problem: w.lockSaveFailed);
+        _restart(problem: (w) => w.lockSaveFailed);
       }
     }
   }
@@ -108,7 +109,8 @@ class _ConfirmPasswordPage extends State<ConfirmPasswordPage> {
   AppLockKeeper get keeper => widget.keeper;
   final entry = GlobalKey<PasswordEntryState>();
   late final wait = PasswordWait(keeper);
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   @override
   void initState() {
@@ -123,8 +125,7 @@ class _ConfirmPasswordPage extends State<ConfirmPasswordPage> {
   }
 
   Future<void> _entered(String password) async {
-    final w = context.words;
-    setState(() => problem = null);
+    setState(() => problemSaid = null);
     final answer = await keeper.trustPassword(password);
     if (!mounted) return;
     if (keeper.trusted) return leavePage(context, true);
@@ -133,7 +134,7 @@ class _ConfirmPasswordPage extends State<ConfirmPasswordPage> {
     await wait.check();
     if (!mounted) return;
     setState(
-      () => problem = switch (answer) {
+      () => problemSaid = (w) => switch (answer) {
         LockAnswer.wrong => w.lockWrong,
         LockAnswer.unavailable => w.lockFailed,
         _ => null,

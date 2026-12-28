@@ -1,6 +1,7 @@
 mod common;
 
 use std::sync::Arc;
+use wordperch_core::language::Language;
 
 use common::{LAB, LAB_PERMISSIONS, Lab, fixture};
 use wordperch_contract::types::PluginStatus;
@@ -43,6 +44,14 @@ async fn a_registry_installs_through_the_host() {
     };
     let id = registries.add(&input).unwrap().id;
 
+    wordperch_plugins::reviewed::set_developer(&lab.store, false).unwrap();
+    match registries.install(&id, &request(LAB, LAB_PERMISSIONS), &lab.host).await {
+        Err(Error::Refused(failure)) => assert_eq!(failure.code, "developer_plugins_off", "{}", failure.detail),
+        other => panic!("{other:?}"),
+    }
+    assert!(lab.host.plugin(LAB).is_none());
+    wordperch_plugins::reviewed::set_developer(&lab.store, true).unwrap();
+
     let info = registries
         .install(&id, &request(LAB, LAB_PERMISSIONS), &lab.host)
         .await
@@ -52,7 +61,7 @@ async fn a_registry_installs_through_the_host() {
     granted.sort();
     assert_eq!(info.granted, Some(granted));
     assert!(lab.host.plugin(LAB).is_some());
-    let listing = registries.listing(&id, &lab.host).await.unwrap();
+    let listing = registries.listing(&id, &lab.host, Language::English).await.unwrap();
     let listed = serde_json::to_value(&listing).unwrap();
     let lab_entry = listed["plugins"]
         .as_array()

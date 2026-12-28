@@ -257,7 +257,7 @@ If the older release can open the database, only the program changes and everyth
 
 **What doesn't come back:**
 
-- anything the older version has no place for. Before build 285 that is a series or number somebody gave a book from a connected library, while other edited details come along. Before build 286 it is places in films, what was watched and which films stay off shared screens. A yearly date then stays as a single one, a date without words shows no books, and holidays that were turned off show again. Before build 287 it is helpers. Before build 288 it is the note that a disconnected AI account may still be open at its provider. Before build 290 it is a helper that keeps a reading diary, though the page it wrote stays in the Notebook;
+- anything the older version has no place for. Before build 285 that is a series or number somebody gave a book from a connected library, while other edited details come along. Before build 286 it is places in films, what was watched and which films stay off shared screens. A yearly date then stays as a single one, a date without words shows no books, and holidays that were turned off show again. Before build 287 it is helpers. Before build 288 it is the note that a disconnected AI account may still be open at its provider. Before build 290 it is a helper that keeps a reading diary, though the page it wrote stays in the Notebook. Before build 295 it is the language of a device's notifications: they come in English there, and in the app's language again after the next update, once the app has been closed and opened there, or comes to the front on a later day;
 - accounts, invitations, API keys, libraries, plugins and server settings added or changed since, and what readers whose account is that new wrote;
 - agreements with an AI service, spending limits and access to music or films given or changed since. They have to be given again. One withdrawn since stays withdrawn. Helpers an admin turned off since stay off, and helpers allowed again since have to be allowed again;
 - new loans and automations. They have to be set up again.
@@ -410,6 +410,8 @@ A setup that isn't finished ends with status 8.
 - **The link:** `https://<server>/reader/#/setup?code=<one-time code>` while nobody owns the server, or only the reader's address after that. It says nothing else, because the app asks the server for its state. The server makes the link (`admin link`), so the manager never builds one. Each run makes a fresh code and ends the one before.
 - **Only what the app can use:** without an `https` address, or with one the app can't read, the command says so and draws nothing. `phone` says which it is in the `--json` answer. [`tests/fixtures/server-links.json`](../../../tests/fixtures/server-links.json) holds the links the app and the command both test against.
 - **The picture:** a standard QR code with medium error correction and four light modules around it. Every block sets both its colours by number, so a dark or light theme never changes it. A block that has two colours is the lower half block and any other is a space, because the upper half block leaves thin lines in many fonts. Two code readers got the link from pictures of xterm and Konsole, dark and light, in five fonts and three sizes, also blurred, resized and tilted: from 366 and 345 of 374. With upper half blocks it was 237 and 324 of 363. A phone's camera hasn't been tried. It is drawn only in a terminal wide enough for it, never into a file or a pipe. The link is always printed under it.
+- **For a chat:** `setup --json` and `agent connect --json` also name a small PNG file in `qrPicture`: the same code, black on white with its light edge, so the page around it doesn't matter. The code in lines of text (`qr`) is only for a terminal. A chat can set its lines apart or swap dark and light. On December 27, 2026 two code readers tried 36 pictures of it from a Chromium page, dark and light, at three line spacings, sharp and blurred. They got the link from 4 and 24. From the PNG file on the same two backgrounds, in three sizes, also blurred, tilted, smaller, at an angle and dim, both got it 36 of 36 times. No phone's camera has tried either.
+- **Where that file is:** in `wordperch` under the session's own folder (`XDG_RUNTIME_DIR`), which is in memory. Only the person whose server it is can read it. A new link replaces it. The command that waits removes it once the person has finished. A systemd timer set before the file is written removes it when the link stops working, or after an hour for a Tailscale link, which has no end of its own. Without a session folder or a timer there is no file, only the link.
 - **Kept out of logs:** a managed installation (`WORDPERCH_MANAGED=1`) prints no link when it starts. It logs only that nobody owns the server yet and names the command. Docker keeps its greeting, because its guide tells people to read it with `docker compose logs`. The `--json` answer has a note that the link holds a one-time code.
 
 ## Where the code is
@@ -428,6 +430,8 @@ With `--programs-only` it reads a book on a server whose Podman is missing, sile
 
 With `--mixed-only` two versions of the app and of the server meet: an old app, already open and opened again, on the updated server, and a new app on the server that went back. An update runs while the computer has no network, and the disk fills at each step of an update. The apps are the web readers from the two bundles at a phone's size in Chromium. [What the rehearsal found](../WP-10-OPERATIONS.md#rehearsal-with-two-versions).
 
+With `--trip-only` one server goes to the newer version, back and to it again. After each step it looks at everything two people have: places, notes, highlights, sign-ins, devices, messages and stored keys, and it reads what a made-up push service was sent. It takes about five minutes, needs no browser, and takes any two bundles from build 292 on. It runs on Debian and Ubuntu, whose images have what it needs to open the keys.
+
 With `--household-only` a server is updated from a checkout with `tools/release/household`, which updates the household and its iPhone together. A stand-in answers for the Mac, Apple's signing tools and the phone. [What that rehearsal found](../WP-10-OPERATIONS.md#rehearsal-of-the-household-updater).
 
 With `--contacts-only` it records every name a server looks up and every host it contacts, from setup to removal. [What it showed](#what-a-server-contacts-by-itself).
@@ -435,3 +439,17 @@ With `--contacts-only` it records every name a server looks up and every host it
 `wordperch takeover` hands over [a household server from before the manager](server-takeover.md), and `tests/integration/server_takeover.py` runs that in virtual machines.
 
 With `--releases-only` it makes a page of releases with `tools/release/release`, signs it with a key made for the run, and serves it inside the machine. The one-line command installs from it, the app updates from it, a blocked and an older version are refused, and every request the page heard is compared with a plain download.
+
+### The bundle for ARM
+
+`tests/integration/server_arm.py` starts the ARM bundle without an ARM computer. The machine is Debian 12 for x86-64, and QEMU translates each ARM program while it runs. The programs find Nix's ARM C library where a real system has its own.
+
+On December 27, 2026 this passed with the unsigned ARM bundle of build 296 (`5d4d10c75`):
+
+- All 80 programs and libraries in use were for ARM. Without the emulator the command didn't start.
+- Setup from nothing, an account, a sign-in, a book with its place, and a page of a PDF.
+- A backup, a restore into a new folder, and signing in again. The place in the book was the one in the backup.
+- Stopping and starting the server, and a power cut. The server came back by itself.
+- `doctor` found nothing broken, and uninstalling removed everything.
+
+It doesn't show how the bundle does on a real ARM computer: its kernel, its own C library and its speed are missing here. The secure address wasn't tried, because its service forbids what the translation needs. Its program only printed its help. AI programs and updates weren't tried either.

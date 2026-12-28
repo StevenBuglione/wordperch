@@ -105,7 +105,8 @@ class _CouchSettingsState extends State<CouchSettings> {
     double off(String size) => (double.parse(size) - look.scale).abs();
     final size = sizes.keys.reduce((a, b) => off(b) < off(a) ? b : a);
     final rate = look.rate;
-    String times(double n) => n == 1 ? words.settingsSpeedNormal : '$n×';
+    String times(double n) =>
+        n == 1 ? words.settingsSpeedNormal : words.figures('$n×');
     return {
       'theme': (
         title: words.couchTheme,

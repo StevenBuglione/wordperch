@@ -2,6 +2,7 @@ use crate::Hosts;
 use crate::Text;
 use std::sync::Arc;
 use wordperch_core::db::Db;
+use wordperch_core::told::Told;
 use wordperch_voice_api::VoiceAgent;
 
 pub trait Accounts<D: Db, P: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
@@ -70,7 +71,7 @@ pub struct Asked {
     pub answer: Answer,
 }
 
-pub type NotForFn = Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>;
+pub type NotForFn = Arc<dyn Fn(&str) -> Option<Told> + Send + Sync>;
 
 pub struct Entry<D: Db, P: Hosts<D>> {
     pub id: Text,
@@ -81,8 +82,8 @@ pub struct Entry<D: Db, P: Hosts<D>> {
     pub slot: Option<wordperch_accounts_api::vault::Slot>,
     pub not_for: NotForFn,
     pub harness: Option<Text>,
-    pub cost: Option<Text>,
-    pub data_handling: Option<Text>,
+    pub cost: Option<Told>,
+    pub data_handling: Option<Told>,
 }
 
 impl<D: Db, P: Hosts<D>> Clone for Entry<D, P> {
@@ -108,10 +109,13 @@ impl<D: Db, P: Hosts<D>> std::fmt::Debug for Entry<D, P> {
     }
 }
 
+pub type MayUseAi = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
 pub struct Setup<'a, A> {
     pub openrouter_api: String,
     pub turns: Arc<dyn crate::turns::Turns>,
     pub earlier: Option<&'a A>,
+    pub may_use_ai: MayUseAi,
 }
 
 impl<A> std::fmt::Debug for Setup<'_, A> {

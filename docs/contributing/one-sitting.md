@@ -82,6 +82,8 @@ tools/dev/one-sitting frames --machine "…" --sign-in …
 
 `frames` says how smoothly each of Robin's devices drew each page. It reads what the app [always reports](../v2.0/platform/diagnostics.md#what-the-app-does) to its own server, so nothing extra is installed on the phone. A frame counts as late when building or drawing it took longer than the screen shows one: 8.3 ms at 120 a second. The phone sends its numbers every three minutes and when it goes to the Home Screen. The Library page and **All books** count as `library`, series as `series`, and authors with their letters as `author`. Use the ordinary release build, because a debug build is slow by nature. For the box, leave out `--machine` and `--sign-in`.
 
+**On the owner's iPhone, use Safari.** The app remembers one server: signing in to another one signs it out of the owner's own server and removes the books and recordings kept on that phone. Safari leaves the app alone. It shows that lists of this length work by touch on a real iPhone, but not how smooth the app is, because a web page is drawn in another way. The iPhone simulator can't say it either, since Flutter runs only debug builds there. An emulated Android phone can, with [`tools/dev/look open --profile`](phone-screens.md), but its late frames also depend on what else its machine is doing, so it can't stand in for a real phone. The numbers measured that way are in [#376](https://github.com/StevenBuglione/wordperch/issues/376).
+
 ## What it can't show
 
 - **The voice isn't matched to the text word by word.** The text and the recording of The Salt Almanac are one book because the script says so as the administrator. Following each word isn't in WordPerch yet ([#128](https://github.com/StevenBuglione/wordperch/issues/128)).

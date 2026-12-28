@@ -260,7 +260,7 @@ pub use voice::agents::{
     VoiceProblem, VoiceSampleRequest, VoiceService, VoiceServiceChange, VoiceTest,
 };
 pub use voice::{
-    VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConfirm,
+    VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceCard, VoiceChooseReplies, VoiceClientMessage, VoiceConfirm,
     VoiceConnected, VoiceDenied, VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceLooking,
     VoiceMissed, VoiceOpen, VoiceOutOfSight, VoiceOutcome, VoicePage, VoicePainted, VoicePerformed, VoicePlace,
     VoicePlayed, VoicePurpose, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceSaved, VoiceServerMessage, VoiceShow,

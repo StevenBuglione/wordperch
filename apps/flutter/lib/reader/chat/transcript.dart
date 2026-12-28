@@ -6,7 +6,9 @@ import '../../domain/chat_answer.dart';
 import '../../kit.dart';
 import '../ask_controller.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import 'answer_text.dart';
+import 'chat_words.dart';
 import 'message.dart';
 
 class Transcript extends StatelessWidget {
@@ -145,12 +147,12 @@ class _PendingAnswerState extends State<_PendingAnswer> {
         final body = feed?.state.answer(widget.id) ?? '';
         final status = task == null
             ? null
-            : stepsLine(task, DateTime.now().millisecondsSinceEpoch);
+            : stepsLine(c.words, task, DateTime.now().millisecondsSinceEpoch);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: tv ? 16 : 10,
           children: [
-            StepsLine(status ?? 'Starting'),
+            StepsLine(status ?? c.words.aiStarting),
             if (body.isNotEmpty)
               AnswerText(
                 body,

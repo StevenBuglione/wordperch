@@ -15,7 +15,8 @@ told=
 rest=$asked
 while [ "$rest" != "${rest#*/proc/}" ]; do
   rest=${rest#*/proc/}
-  told="$told${told:+,}$(cat "/proc/${rest%%'"'*}")"
+  read -r one <"/proc/${rest%%'"'*}"
+  told="$told${told:+,}$one"
 done
 printf '%s' '{"status":"done","result":{"kind":"audiobook","recordings":['"$told"']}}'
 "#;

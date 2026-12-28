@@ -101,9 +101,9 @@ class _ForgetBook extends State<ForgetBook> {
                 onTap: () async {
                   if (!await confirmChange(
                         context,
-                        context.words.settingsForgetTitle(book.title),
-                        context.words.settingsForgetBody,
-                        context.words.settingsForget,
+                        (w) => w.settingsForgetTitle(book.title),
+                        (w) => w.settingsForgetBody,
+                        (w) => w.settingsForget,
                       ) ||
                       !mounted) {
                     return;

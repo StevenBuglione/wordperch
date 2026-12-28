@@ -54,7 +54,8 @@ class _BackupsPageState extends State<BackupsPage>
   ServerBackups? _found;
   ServerNights? _nights;
   RestoreWatch? _watch;
-  String? _failure;
+  Retold? _failureSaid;
+  String? get _failure => _failureSaid?.call(shownWords);
   bool _busy = false;
   int _turn = 0;
 
@@ -107,7 +108,7 @@ class _BackupsPageState extends State<BackupsPage>
       _watch = RestoreWatch.ofCopy(found.restore, DateTime.now());
     }
     _found = found;
-    _failure = null;
+    _failureSaid = null;
     _watch
       ?..fetching(found)
       ..heard(found.restore);
@@ -116,7 +117,7 @@ class _BackupsPageState extends State<BackupsPage>
   void _missed(Object failure) {
     if (_watch?.missed(failure, DateTime.now()) ?? false) return;
     _watch = null;
-    _failure = humanError(failure);
+    _failureSaid = (_) => humanError(failure);
   }
 
   Future<void> _bringBack(Json chosen) async {
@@ -189,7 +190,6 @@ class _BackupsPageState extends State<BackupsPage>
   String _date(int seconds) => dateAt(context, seconds) ?? '';
 
   Future<void> _open(SavedBackup backup) async {
-    final w = context.words;
     final choice = await showPanel<BackupChoice>(
       context,
       BackupDetails(backup),
@@ -202,9 +202,9 @@ class _BackupsPageState extends State<BackupsPage>
         if (!mounted) return;
         final agreed = await showDecision(
           context,
-          w.backupsRestoreTitle,
-          restoreWarning(w, date, changes),
-          w.backupsRestoreConfirm,
+          (w) => w.backupsRestoreTitle,
+          (w) => restoreWarning(w, date, changes),
+          (w) => w.backupsRestoreConfirm,
         );
         if (agreed && mounted) {
           await _send(Operation.restoreServerBackup, backup: backup);
@@ -212,9 +212,9 @@ class _BackupsPageState extends State<BackupsPage>
       case BackupChoice.delete:
         if (await confirm(
               context,
-              w.backupsDeleteTitle,
-              w.backupsDeleteBody(date),
-              w.backupsDeleteConfirm,
+              (w) => w.backupsDeleteTitle,
+              (w) => w.backupsDeleteBody(date),
+              (w) => w.backupsDeleteConfirm,
               destructive: true,
             ) &&
             mounted) {
@@ -356,7 +356,7 @@ class _BackupsPageState extends State<BackupsPage>
         _date(backup.at),
         subtitle:
             '${backupOrigin(context.words, backup.origin)} · '
-            '${fileSize(backup.bytes)}',
+            '${context.words.figures(fileSize(backup.bytes))}',
         onTap: _busy ? null : () => _open(backup),
       ),
   ], title: context.words.backupsSaved);

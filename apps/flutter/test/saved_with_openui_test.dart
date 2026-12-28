@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api/models.g.dart';
 import 'package:wordperch_playground/domain/book_answer.dart';
 import 'package:wordperch_playground/domain/chat_answer.dart';
+import 'package:wordperch_playground/reader/chat/chat_words.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 
 const _question = 'Who rang?';
 const _moment = {
@@ -96,6 +98,6 @@ void main() {
         (page.toJson()['messages'] as List).single as Map<String, dynamic>;
     expect(bodyText(message), 'Jory rang it.');
     expect(parts(message, 'citation').single['quote'], 'Jory rang the bell');
-    expect(problemText(message, null), isNull);
+    expect(problemText(const ReaderStrings('en'), message, null), isNull);
   });
 }

@@ -78,9 +78,10 @@ class LibraryAccounts extends StatelessWidget {
               AccountGroup(row.name, [
                 ListTile(
                   title: Text(switch (row.state) {
-                    'linked' => row.account ?? 'Connected',
-                    'needs_relink' => 'Reconnect this library',
-                    _ => 'Connect library',
+                    'linked' =>
+                      row.account ?? context.words.settingsKeyConnected,
+                    'needs_relink' => context.words.connectRelinkLibrary,
+                    _ => context.words.connectLinkLibrary,
                   }),
                   leading: WpGlyph(
                     row.state == 'linked'
@@ -109,9 +110,9 @@ class LibraryAccounts extends StatelessWidget {
                     onTap: () async {
                       if (await confirmChange(
                         context,
-                        'Disconnect ${row.name}?',
-                        context.words.clientItsBooksWillLeaveYourShelvesUntil,
-                        context.words.settingsDisconnect,
+                        (w) => w.settingsDisconnectTitle(row.name),
+                        (w) => w.clientItsBooksWillLeaveYourShelvesUntil,
+                        (w) => w.settingsDisconnect,
                       )) {
                         await update(() async {
                           final next = await account.unlink(row.id);
@@ -140,7 +141,8 @@ class _LinkForm extends StatefulWidget {
 class _LinkFormState extends State<_LinkForm> {
   final secret = TextEditingController();
   bool busy = false;
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   @override
   void dispose() {
     secret.clear();
@@ -152,7 +154,7 @@ class _LinkFormState extends State<_LinkForm> {
     if (busy || secret.text.trim().length < 8) return;
     setState(() {
       busy = true;
-      error = null;
+      errorSaid = null;
     });
     try {
       final accounts = await holdPage(
@@ -163,7 +165,7 @@ class _LinkFormState extends State<_LinkForm> {
     } on Object catch (e) {
       if (mounted) {
         setState(() {
-          error = humanError(e);
+          errorSaid = (_) => humanError(e);
           busy = false;
         });
       }

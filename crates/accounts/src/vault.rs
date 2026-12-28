@@ -29,15 +29,26 @@ pub fn fixed(kind: &str, provider: &str) -> Option<Slot> {
     SLOTS.into_iter().find(|s| s.kind == kind && s.provider == provider)
 }
 
-fn existing_key(db: &Connection, aead: &Aead, principal: &str) -> Result<Option<DataKey>> {
-    let wrapped: Option<Vec<u8>> = db
+fn current_key(db: &Connection, principal: &str) -> Result<Option<Vec<u8>>> {
+    Ok(db
         .query_row_cached(
             "SELECT wrapped_key FROM reader_vault_key WHERE principal_id=?",
             [principal],
             |row| row.get(0),
         )
-        .optional()?;
-    Ok(wrapped.and_then(|w| vault::unwrap_data_key(aead, principal, &w).ok()))
+        .optional()?)
+}
+
+fn keys_before(db: &Connection, principal: &str) -> Result<Vec<Vec<u8>>> {
+    let mut statement = db.prepare_cached(
+        "SELECT wrapped_key FROM reader_vault_key_before WHERE principal_id=? ORDER BY created_at DESC",
+    )?;
+    let found = statement.query_map([principal], |row| row.get(0))?;
+    Ok(found.collect::<rusqlite::Result<_>>()?)
+}
+
+fn reader_key(aead: &Aead, principal: &str, wrapped: &[u8]) -> Option<DataKey> {
+    vault::unwrap_data_key(aead, principal, wrapped).ok()
 }
 
 pub fn peek(
@@ -57,13 +68,15 @@ pub fn peek(
         )
         .optional()?;
     let Some((handle, sealed)) = row else { return Ok(None) };
-    let Some(key) = existing_key(db, aead, principal)? else {
-        return Ok(None);
-    };
     let context = vault::secret_context(principal, &handle, slot.kind, slot.provider);
-    Ok(vault::open(&key, &sealed, &context)
-        .ok()
-        .map(|plain| Zeroizing::new(String::from_utf8_lossy(&plain).into_owned())))
+    let read = |wrapped: &[u8]| {
+        let plain = vault::open(&reader_key(aead, principal, wrapped)?, &sealed, &context).ok()?;
+        Some(Zeroizing::new(String::from_utf8_lossy(&plain).into_owned()))
+    };
+    if let Some(secret) = current_key(db, principal)?.as_deref().and_then(read) {
+        return Ok(Some(secret));
+    }
+    Ok(keys_before(db, principal)?.iter().find_map(|wrapped| read(wrapped)))
 }
 
 pub fn checked<'a>(
@@ -109,13 +122,34 @@ pub fn link(
 }
 
 fn data_key(tx: &Transaction<'_>, aead: &Aead, principal: &str, now: i64) -> Result<DataKey> {
-    if let Some(key) = existing_key(tx, aead, principal)? {
+    let current = current_key(tx, principal)?;
+    if let Some(key) = current
+        .as_deref()
+        .and_then(|wrapped| reader_key(aead, principal, wrapped))
+    {
         return Ok(key);
     }
-    let key = DataKey::generate().map_err(|e| Error::Random(e.to_string()))?;
-    let wrapped = vault::wrap_data_key(aead, principal, &key).map_err(|_| Error::Internal("wrap"))?;
+    let again = keys_before(tx, principal)?
+        .into_iter()
+        .find_map(|wrapped| reader_key(aead, principal, &wrapped).map(|key| (key, wrapped)));
+    let (key, wrapped) = if let Some(found) = again {
+        found
+    } else {
+        let key = DataKey::generate().map_err(|e| Error::Random(e.to_string()))?;
+        let wrapped = vault::wrap_data_key(aead, principal, &key).map_err(|_| Error::Internal("wrap"))?;
+        (key, wrapped)
+    };
     tx.execute(
-        "INSERT INTO reader_vault_key VALUES(?,?,?)",
+        "INSERT INTO reader_vault_key_before SELECT principal_id,wrapped_key,created_at FROM reader_vault_key WHERE principal_id=?",
+        [principal],
+    )?;
+    tx.execute(
+        "DELETE FROM reader_vault_key_before WHERE principal_id=? AND wrapped_key=?",
+        params![principal, wrapped],
+    )?;
+    tx.execute(
+        "INSERT INTO reader_vault_key VALUES(?,?,?)
+         ON CONFLICT(principal_id) DO UPDATE SET wrapped_key=excluded.wrapped_key,created_at=excluded.created_at",
         params![principal, wrapped, now],
     )?;
     Ok(key)
@@ -379,6 +413,73 @@ mod tests {
         )
         .unwrap();
         db
+    }
+
+    fn secret(db: &Connection, aead: &Aead, reader: &str, slot: Slot) -> Option<String> {
+        peek(db, aead, reader, slot, false, 20)
+            .unwrap()
+            .map(|secret| secret.as_str().to_owned())
+    }
+
+    fn fits(db: &Connection, aead: &Aead) -> bool {
+        wordperch_store::every_lock_opens(db, |lock| aead.may_open(lock)).unwrap()
+    }
+
+    #[test]
+    fn a_wrong_key_file_costs_only_what_was_linked_again_under_it() {
+        let mut db = database();
+        db.execute_batch(
+            "INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active) VALUES('ben','c1',2,'Ben',x'01',1);",
+        )
+        .unwrap();
+        let right = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
+        let wrong = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
+        let tx = db.transaction().unwrap();
+        link(&tx, &right, "ann", CODEX, "ann's sign-in", 10).unwrap();
+        let handle = link(&tx, &right, "ann", OPENROUTER, "ann's key", 10).unwrap();
+        link(&tx, &right, "ben", CODEX, "ben's sign-in", 10).unwrap();
+
+        assert!(fits(&tx, &right));
+        assert!(!fits(&tx, &wrong));
+        assert_eq!(secret(&tx, &wrong, "ann", OPENROUTER), None);
+        assert_eq!(
+            link(&tx, &wrong, "ann", OPENROUTER, "linked again", 12).unwrap(),
+            handle
+        );
+        assert_eq!(secret(&tx, &wrong, "ann", OPENROUTER).as_deref(), Some("linked again"));
+        assert_eq!(secret(&tx, &wrong, "ann", CODEX), None);
+        assert!(!fits(&tx, &wrong), "ben's sign-in still doesn't open");
+        assert!(fits(&tx, &right), "every reader has a key that opens");
+
+        assert_eq!(secret(&tx, &right, "ben", CODEX).as_deref(), Some("ben's sign-in"));
+        assert_eq!(secret(&tx, &right, "ann", CODEX).as_deref(), Some("ann's sign-in"));
+        assert_eq!(secret(&tx, &right, "ann", OPENROUTER), None);
+
+        link(&tx, &right, "ann", OPENROUTER, "ann's newest key", 14).unwrap();
+        assert_eq!(
+            secret(&tx, &right, "ann", OPENROUTER).as_deref(),
+            Some("ann's newest key")
+        );
+        assert_eq!(secret(&tx, &right, "ann", CODEX).as_deref(), Some("ann's sign-in"));
+        let current = current_key(&tx, "ann").unwrap().unwrap();
+        assert!(reader_key(&right, "ann", &current).is_some());
+        assert_eq!(keys_before(&tx, "ann").unwrap().len(), 1);
+        assert!(fits(&tx, &right));
+        assert_eq!(keys_before(&tx, "ben").unwrap(), Vec::<Vec<u8>>::new());
+    }
+
+    #[test]
+    fn a_reader_links_everything_again_when_the_right_key_file_is_gone() {
+        let mut db = database();
+        let lost = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
+        let new = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
+        let tx = db.transaction().unwrap();
+        link(&tx, &lost, "ann", CODEX, "old sign-in", 10).unwrap();
+        link(&tx, &lost, "ann", OPENROUTER, "old key", 10).unwrap();
+        link(&tx, &new, "ann", OPENROUTER, "new key", 12).unwrap();
+        link(&tx, &new, "ann", CODEX, "new sign-in", 13).unwrap();
+        assert_eq!(secret(&tx, &new, "ann", OPENROUTER).as_deref(), Some("new key"));
+        assert_eq!(secret(&tx, &new, "ann", CODEX).as_deref(), Some("new sign-in"));
     }
 
     #[test]

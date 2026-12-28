@@ -169,7 +169,17 @@ bool spoken(String text) {
       _single.hasMatch(text.trim());
 }
 
-List<Words> wordsIn(String code) => (_Reading(code)..read()).found;
+final _plural = RegExp(r"== 1\s*\?\s*'[a-z ]*'\s*:\s*'([a-z ]+)'");
+
+List<Words> wordsIn(String code) => [
+  ...(_Reading(code)..read()).found,
+  for (final plural in _plural.allMatches(code))
+    Words(
+      '\n'.allMatches(code.substring(0, plural.start)).length + 1,
+      plural[1]!,
+      '== 1',
+    ),
+];
 
 typedef Rules = ({
   Map<String, String> words,

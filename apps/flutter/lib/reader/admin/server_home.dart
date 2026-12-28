@@ -230,7 +230,9 @@ class _ServerHomeState extends State<ServerHome>
       final share = watch.backups?.share;
       return plain(
         w.backupsRunning,
-        share == null ? null : w.serverBusyShare('${(share * 100).round()}%'),
+        share == null
+            ? null
+            : w.serverBusyShare(w.readerPercent((share * 100).round())),
       );
     }
     if (_failedAlone) {

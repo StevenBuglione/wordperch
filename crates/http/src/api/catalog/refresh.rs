@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
 use rusqlite::Connection;
+use wordperch_core::language::Language;
+use wordperch_jobs_api::titles;
 use wordperch_jobs_api::{Queue as _, Submission};
 use wordperch_library_api::catalog::sync::{Sync as _, SyncState};
 use wordperch_library_api::offline::DOWN;
@@ -81,7 +83,7 @@ fn submit_if_due<S: Services>(tx: &Connection, id: &str, asked: &Asked) -> Resul
         id,
         kind: KIND,
         subject: &asked.subject,
-        title: "Sync the library",
+        title: titles::sync(Language::English),
         principal: Some(&asked.principal),
     };
     S::Jobs::submit(tx, job, asked.now)?;

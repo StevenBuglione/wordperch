@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'motion.dart';
+import 'spoken_barrier.dart';
 import 'tokens.dart';
 
 class FormCard extends InheritedWidget {
@@ -22,10 +23,9 @@ Future<T?> showFormCard<T>({
   required Color barrier,
   BoxConstraints? constraints,
   RouteSettings? settings,
-}) => showGeneralDialog<T>(
+}) => showSpokenPanel<T>(
   context: context,
   routeSettings: settings,
-  barrierDismissible: true,
   barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
   barrierColor: barrier,
   transitionDuration: motion(context, 320),

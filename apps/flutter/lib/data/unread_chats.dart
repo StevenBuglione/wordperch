@@ -7,7 +7,8 @@ class UnreadChats {
   final QueueStore? store;
   final String owner;
   static const unnamed = ['chat.unread'];
-  late final _key = 'chat.unread.$owner';
+  static String keyFor(String owner) => 'chat.unread.$owner';
+  late final _key = keyFor(owner);
   static const most = 200;
 
   static Set<String> decode(String? raw) {

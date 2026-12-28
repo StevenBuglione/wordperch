@@ -3,10 +3,14 @@
     reason = "the shared helpers fail the test the way a test would"
 )]
 
+#[path = "readers/handing.rs"]
+mod handing;
 #[path = "readers/leaving.rs"]
 mod leaving;
 #[path = "readers/noting.rs"]
 mod noting;
+#[path = "readers/offered.rs"]
+mod offered;
 
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};

@@ -21,6 +21,7 @@ from browser import expect, sync_playwright
 from flutter_home import SIZES
 from flutter_motion import filled
 from flutter_reader import accessible, button, find_all_books, reading_server
+from wording import WORDS
 
 RENDERER = """() => {
     const gl = new OffscreenCanvas(8, 8).getContext('webgl2');
@@ -79,7 +80,7 @@ def places(page, width):
     accessible(page)
     turns = grid = None
     if width < 600:
-        expect(button(page, "Sort and view")).to_be_visible()
+        expect(button(page, WORDS.librarySortMenu)).to_be_visible()
         heading, turns = find_all_books(page)
         page.wait_for_timeout(600)
         grid = middle(heading)
@@ -88,9 +89,9 @@ def places(page, width):
     page.wait_for_timeout(900)
     book = middle(button(page, "The Lantern"))
     page.mouse.click(*book)
-    expect(button(page, "Start")).to_be_in_viewport()
+    expect(button(page, WORDS.libraryStart)).to_be_in_viewport()
     page.wait_for_timeout(900)
-    return turns, grid, book, middle(button(page, "Back")), middle(button(page, "Start"))
+    return turns, grid, book, middle(button(page, "Back")), middle(button(page, WORDS.libraryStart))
 
 
 def journey(page, size, found, rows, errors):

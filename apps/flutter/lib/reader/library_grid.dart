@@ -33,6 +33,7 @@ import 'search/library_find.dart';
 import 'search_groups.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
+import 'wide/column.dart';
 
 class LibraryGrid extends StatefulWidget {
   const LibraryGrid(this.session, this.open, {super.key, this.read})
@@ -422,14 +423,19 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
         )
       : status == 'saved'
       ? SliverPadding(
-          padding: EdgeInsets.symmetric(
-            horizontal: d.mobile ? d.discoveryEdge - 16 : d.inset,
-          ),
+          padding: d.roomy
+              ? WideColumn.rows(context)
+              : EdgeInsets.symmetric(
+                  horizontal: d.mobile ? d.discoveryEdge - 16 : d.inset,
+                ),
           sliver: SliverList.builder(
             itemCount: saved.length,
             itemBuilder: (c, i) {
               final entry = saved[i];
               return ListTile(
+                contentPadding: d.roomy
+                    ? const EdgeInsets.symmetric(horizontal: UiEdge.page)
+                    : null,
                 title: Text(entry.book.title),
                 subtitle: Text(entryLabel(entry)),
                 trailing: const WpGlyph(Icons.chevron_right),
@@ -494,7 +500,7 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
         _ => libraryFilters(w)[status]!,
       };
       return Subpage.flowing(
-        title,
+        (_) => title,
         (context) => LibraryGround(
           FindPage(
             widget.session,

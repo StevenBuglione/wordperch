@@ -37,7 +37,6 @@ use super::chapter_names;
 use super::key_limit;
 use super::lists::{is_book, summaries, upstream_of};
 use super::own_cover;
-use super::served::sent_later;
 use super::starts;
 use super::support::private_json;
 use crate::Services;
@@ -265,7 +264,7 @@ async fn add_note<S: Services>(
 ) -> Result<Response, Stop> {
     let (token, input): (_, notes::Input) = write_request(api, call, display, 16_000, "invalid_note").await?;
     S::LibraryNotes::validate(&input)?;
-    let reader = reader(api, token, display).await.map_err(sent_later)?;
+    let reader = reader(api, token, display).await?;
     if !display
         && let Some(expected) = call.parts.headers.get("X-WordPerch-Reader")
         && expected.as_bytes() != reader.grant.id.as_bytes()

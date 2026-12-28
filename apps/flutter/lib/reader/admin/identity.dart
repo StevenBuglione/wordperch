@@ -27,44 +27,44 @@ class OwnerIdentity extends StatelessWidget {
     Json data,
     OwnerSectionState page,
   ) async {
-    final input = await ownerForm(c, c.words.adminIdentityProvider, [
+    final input = await ownerForm(c, (w) => w.adminIdentityProvider, [
       OwnerField(
         'name',
-        c.words.adminName,
+        (w) => w.adminName,
         value: data['name'] as String? ?? '',
       ),
       OwnerField(
         'issuer',
-        c.words.adminIssuer,
+        (w) => w.adminIssuer,
         value: data['issuer'] as String? ?? '',
       ),
       OwnerField(
         'clientId',
-        c.words.adminClientId,
+        (w) => w.adminClientId,
         value: data['clientId'] as String? ?? '',
       ),
       OwnerField(
         'clientSecret',
-        c.words.adminClientSecret,
+        (w) => w.adminClientSecret,
         secret: true,
         optional: true,
-        hint: data['hasSecret'] == true
-            ? 'Leave blank to keep the existing secret.'
-            : 'Leave blank for a public client.',
+        hint: (w) => data['hasSecret'] == true
+            ? w.adminProviderKeepSecret
+            : w.adminProviderPublic,
       ),
       OwnerField(
         'adminGroups',
-        c.words.adminAdminGroups,
+        (w) => w.adminAdminGroups,
         optional: true,
         value: listText(data['adminGroups']),
-        hint: 'Separate with commas. Members may administer this server.',
+        hint: (w) => w.adminProviderAdmins,
       ),
       OwnerField(
         'readerGroups',
-        c.words.adminReaderGroups,
+        (w) => w.adminReaderGroups,
         optional: true,
         value: listText(data['readerGroups']),
-        hint: 'Separate with commas.',
+        hint: (w) => w.adminProviderCommas,
       ),
     ]);
     if (input == null || !c.mounted) return;
@@ -92,7 +92,7 @@ class OwnerIdentity extends StatelessWidget {
       children: [
         section(
           context.words.adminIdentityProvider,
-          fixed ? 'Configured in the server environment.' : null,
+          fixed ? context.words.adminProviderFixed : null,
         ),
         panel([
           if (configured) ...[
@@ -101,7 +101,7 @@ class OwnerIdentity extends StatelessWidget {
                 when issuer.trim().isNotEmpty)
               ReadableText(issuer),
             if (data['clientId'] case final String id when id.trim().isNotEmpty)
-              ReadableText('Client ID  $id'),
+              ReadableText(context.words.adminProviderClient(id)),
           ],
           if (!fixed) ...[
             Text(context.words.adminRedirectUri),
@@ -124,9 +124,9 @@ class OwnerIdentity extends StatelessWidget {
                   onPressed: () async {
                     if (await confirm(
                       c,
-                      context.words.clientRemoveIdentityProvider,
-                      context.words.clientReadersWillNoLongerBeAbleTo,
-                      context.words.commonRemove,
+                      (w) => w.clientRemoveIdentityProvider,
+                      (w) => w.clientReadersWillNoLongerBeAbleTo,
+                      (w) => w.commonRemove,
                       destructive: true,
                     )) {
                       await page.send(Operation.removeAdminSignIn);
@@ -168,9 +168,9 @@ class _GroupsState extends State<_Groups> {
     leaving = true;
     final discard = await confirm(
       context,
-      context.words.commonDiscardChanges,
-      context.words.clientPendingGroups,
-      context.words.commonDiscard,
+      (w) => w.commonDiscardChanges,
+      (w) => w.clientPendingGroups,
+      (w) => w.commonDiscard,
       destructive: true,
     );
     leaving = false;
@@ -178,16 +178,16 @@ class _GroupsState extends State<_Groups> {
   }
 
   Future<void> add() async {
-    final result = await ownerForm(context, context.words.adminAddGroup, [
-      OwnerField('name', context.words.clientGroupName),
-    ], ok: context.words.adminAddGroup);
+    final result = await ownerForm(context, (w) => w.adminAddGroup, [
+      OwnerField('name', (w) => w.clientGroupName),
+    ], ok: (w) => w.adminAddGroup);
     if (!mounted || result == null) return;
     final name = result['name']!;
     if (rows.any((g) => g['group'] == name)) return;
     setState(() {
       rows.add({
         'group': name,
-        for (final permission in accessRights.keys) permission: true,
+        for (final permission in accessRights) permission: true,
       });
       dirty = true;
     });
@@ -204,7 +204,7 @@ class _GroupsState extends State<_Groups> {
       children: [
         section(
           context.words.adminPermissionsByGroup,
-          'Readers receive the combined permissions of their groups on sign-in. Individual overrides take precedence.',
+          context.words.adminGroupsCombined,
         ),
         if (dirty)
           Semantics(
@@ -251,12 +251,12 @@ class _GroupsState extends State<_Groups> {
                     ? context.words.adminAllLibraries
                     : listText(g['libraries']),
               ),
-              for (final right in accessRights.entries)
+              for (final right in accessRights)
                 OwnerToggle(
-                  title: right.value,
-                  value: g[right.key] != false,
+                  title: accessRightName(context.words, right),
+                  value: g[right] != false,
                   onChanged: (v) => setState(() {
-                    g[right.key] = v;
+                    g[right] = v;
                     dirty = true;
                   }),
                 ),

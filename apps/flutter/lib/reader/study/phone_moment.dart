@@ -4,13 +4,15 @@ import '../../domain/narration.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/glass_menu.dart';
+import '../../ui/hand_speed.dart';
 import '../../ui/menu_button.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'layout.dart';
 import 'narration.dart';
 
-String _label(double rate) => rate == 1 ? '1×' : '$rate×';
+String _label(ReaderStrings w, double rate) =>
+    rate == 1 ? '1×' : w.figures('$rate×');
 
 class PhoneMoment extends StatefulWidget {
   const PhoneMoment(this.playback, this.playLabel, this.paragraph, {super.key});
@@ -111,7 +113,7 @@ class _PhoneMomentState extends State<PhoneMoment> {
           onPointerCancel: (_) {
             if (dragging) cancel();
           },
-          child: GestureDetector(
+          child: HandDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
             onHorizontalDragStart: count == 1
@@ -198,7 +200,7 @@ class _PhoneMomentState extends State<PhoneMoment> {
                     for (final speed in listenRates)
                       GlassMenuItem(
                         speed,
-                        _label(speed),
+                        _label(context.words, speed),
                         null,
                         checked: speed == audio.rate,
                       ),
@@ -212,7 +214,7 @@ class _PhoneMomentState extends State<PhoneMoment> {
                     child: Center(
                       widthFactor: 1,
                       child: text(
-                        _label(audio.rate),
+                        _label(context.words, audio.rate),
                         16,
                         weight: FontWeight.w600,
                         phone: PhoneText.body,

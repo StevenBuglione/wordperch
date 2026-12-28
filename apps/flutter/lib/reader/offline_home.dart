@@ -24,6 +24,7 @@ import 'library_session.dart';
 import 'listening/heard_door.dart';
 import 'listening/play_book.dart';
 import 'listening_dock.dart';
+import 'notes/queue_words.dart';
 import 'reading_page.dart';
 
 typedef OfflineLibrary = ({String reader, List<KeptItem> books});
@@ -87,9 +88,13 @@ class _OfflineHome extends State<OfflineHome> {
     super.initState();
     unheardFormats.addListener(_heardFormats);
     FormatCheck.whenNeeded();
-    session.playRecording = (book) => unawaited(door.show(context, book));
-    session.resumePending((value) {
-      if (mounted) toast(context, value);
+    session.playRecording = (book) {
+      if (door.open) return false;
+      unawaited(door.show(context, book));
+      return true;
+    };
+    session.resumePending((notice) {
+      if (mounted) toast(context, queueNotice(context.words, notice));
     });
     widget.prepared?.call(session);
   }

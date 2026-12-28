@@ -11,6 +11,7 @@ import '../i18n/language.dart';
 import '../panel_row.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
+import 'model_words.dart';
 
 class ModelOverview extends StatelessWidget {
   const ModelOverview(
@@ -28,9 +29,9 @@ class ModelOverview extends StatelessWidget {
   Future<void> clear(BuildContext context) async {
     final confirmed = await confirmChange(
       context,
-      context.words.settingsResetModelsTitle,
-      context.words.settingsResetModelsBody,
-      context.words.settingsReset,
+      (w) => w.settingsResetModelsTitle,
+      (w) => w.settingsResetModelsBody,
+      (w) => w.settingsReset,
     );
     if (confirmed && context.mounted) await save({}, reset: true);
   }
@@ -58,23 +59,23 @@ class ModelOverview extends StatelessWidget {
         !shared && (state.models.any((m) => m.asDefault) || !auto && !source);
     final empty = auto && state.models.isEmpty;
     final title = source || empty
-        ? 'Sources only'
+        ? context.words.optionsSourcesOnly
         : available
         ? model!.label
         : gone && model != null
         ? model.service
-        : 'Model unavailable';
+        : context.words.optionsModelUnavailable;
     final place = model?.service;
     final detail = source
-        ? 'Read directly from the book'
+        ? context.words.optionsDefaultSourceDetail
         : empty
-        ? 'No model connected'
+        ? context.words.optionsDefaultNoModel
         : gone
         ? context.words.aiChoiceMissing
         : !available
-        ? 'Sources are still available'
+        ? context.words.optionsDefaultSourcesAvailable
         : auto
-        ? 'Automatic · $place'
+        ? context.words.aiModelAutomatic(place)
         : place!;
     final missing = state.favorites.where((id) => state.find(id) == null);
     final ranked = state.ranked.where(
@@ -119,7 +120,7 @@ class ModelOverview extends StatelessWidget {
           for (final model in state.models)
             PanelRow(
               ListTile(
-                title: Text(model.label),
+                title: Text(modelTitle(context.words, model.label)),
                 subtitle: Text(
                   model.usable
                       ? context.words.settingsReady
@@ -141,14 +142,19 @@ class ModelOverview extends StatelessWidget {
                 context.words.settingsByFeature,
                 value: state.tasks.isEmpty
                     ? context.words.optionsUseDefault
-                    : '${state.tasks.length} overrides',
+                    : context.words.aiModelOverrides(
+                        state.tasks.length,
+                        state.tasks.length,
+                      ),
                 onTap: features,
               ),
           ]),
           SettingsList([
             for (final id in missing)
               SettingsItem(
-                'Unavailable favorite ${state.favorites.indexOf(id) + 1}',
+                context.words.settingsUnavailableFavorite(
+                  state.favorites.indexOf(id) + 1,
+                ),
                 value: context.words.commonRemove,
                 onTap: () => favorite(id, false),
               ),

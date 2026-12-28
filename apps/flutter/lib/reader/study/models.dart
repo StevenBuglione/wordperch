@@ -13,6 +13,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../intelligence/book_privacy.dart';
 import '../intelligence/model_controls.dart';
+import '../intelligence/model_words.dart';
 import 'layout.dart';
 
 class StudyModels extends StatefulWidget {
@@ -63,7 +64,7 @@ class _StudyModelsState extends State<StudyModels> {
     await showPage<void>(
       context,
       Subpage.flowing(
-        context.words.settingsIntelligenceSummary,
+        (w) => w.settingsIntelligenceSummary,
         (context) => ListView(
           padding: flowInsets(context, const EdgeInsets.all(20)),
           children: [
@@ -118,8 +119,8 @@ class _StudyModelsState extends State<StudyModels> {
                 children: [
                   text(
                     compare
-                        ? context.words.clientCompareWith
-                        : context.words.settingsChooseModel,
+                        ? ctx.words.clientCompareWith
+                        : ctx.words.settingsChooseModel,
                     tv ? 30 : 19,
                     bold: true,
                     phone: PhoneText.body,
@@ -134,9 +135,11 @@ class _StudyModelsState extends State<StudyModels> {
                       (available.isNotEmpty || state.tasks.containsKey(task)))
                     Options(
                       {
-                        'once': 'Just once',
-                        'feature': 'For ${readingTasks[task]}',
-                        'default': 'Default',
+                        'once': ctx.words.optionsScopeOnce,
+                        'feature': ctx.words.optionsScopeTask(
+                          taskName(ctx.words, task),
+                        ),
+                        'default': ctx.words.optionsScopeDefault,
                       },
                       scope,
                       (v) => refresh(() => scope = v),
@@ -144,15 +147,15 @@ class _StudyModelsState extends State<StudyModels> {
                   if (choices.isEmpty)
                     text(
                       tv
-                          ? context.words.clientConnectAnAIAccountOnYourPhone
-                          : context.words.clientNoAIAccountIsConnected,
+                          ? ctx.words.clientConnectAnAIAccountOnYourPhone
+                          : ctx.words.clientNoAIAccountIsConnected,
                       tv ? 23 : 16,
                       color: muted,
                       phone: PhoneText.second,
                     ),
                   for (final model in choices)
                     ListTile(
-                      title: Text(model.label),
+                      title: Text(modelTitle(ctx.words, model.label)),
                       subtitle: Text(model.service),
                       selected: model.id == resolved,
                       trailing: model.id == resolved
@@ -163,7 +166,7 @@ class _StudyModelsState extends State<StudyModels> {
                   if (!compare) ...[
                     if (!all || !state.connected)
                       ListTile(
-                        title: Text(context.words.settingsSourcesOnly),
+                        title: Text(ctx.words.settingsSourcesOnly),
                         selected: resolved == 'source',
                         onTap: () => Navigator.pop(ctx, 'source'),
                       ),
@@ -271,7 +274,8 @@ class _StudyModelsState extends State<StudyModels> {
       }
       if (widget.inComposer) {
         return ComposerChoice(
-          widget.original?.answerLabel ?? state.label(resolved),
+          widget.original?.answerLabel ??
+              modelName(context.words, state, resolved),
           shortcut ? settings : () => choose(false),
         );
       }
@@ -280,7 +284,8 @@ class _StudyModelsState extends State<StudyModels> {
         runSpacing: 6,
         children: [
           action(
-            widget.original?.answerLabel ?? state.label(resolved),
+            widget.original?.answerLabel ??
+                modelName(context.words, state, resolved),
             shortcut
                 ? Icons.settings_outlined
                 : compact

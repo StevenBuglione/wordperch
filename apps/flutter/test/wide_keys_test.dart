@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,10 +8,13 @@ import 'package:wordperch_playground/reader/corners/corners.dart';
 import 'package:wordperch_playground/reader/corners/host.dart';
 import 'package:wordperch_playground/reader/corners/place_pill.dart';
 import 'package:wordperch_playground/reader/corners/view_button.dart';
+import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/wide/keys.dart';
 import 'package:wordperch_playground/ui/press.dart';
 
 import 'support/phone_tour.dart';
+
+final _book = find.byType(PageBody).hitTestable();
 
 void main() {
   testWidgets('shortcuts still work after the page lets go of the focus', (
@@ -191,6 +195,49 @@ void main() {
         });
       });
     }
+
+    for (final screen in const [Size(874, 402), Size(402, 874)]) {
+      testWidgets('Escape leaves the page over a book at '
+          '${screen.width} by ${screen.height}', (tester) async {
+        await PhoneTour.run(tester, screen: screen, (tour) async {
+          await tour.visit(['reader', tour.book.id]);
+          await tour.settle(40);
+          expect(_book, findsOneWidget);
+          await tour.steps(['More', 'Ask']);
+          await tour.settle(40);
+          expect(_book, findsNothing);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tour.settle(40);
+          expect(_book, findsOneWidget);
+        });
+      });
+    }
+
+    testWidgets('after Focus is chosen, Space starts and stops it', (
+      tester,
+    ) async {
+      await PhoneTour.run(tester, screen: const Size(1194, 834), (tour) async {
+        await tour.visit(['reader', tour.book.id]);
+        await tour.settle(40);
+        final r = tester.widget<CornersHost>(find.byType(CornersHost)).r;
+        Future<void> press(String name) async {
+          final button = find.semantics.byLabel(name);
+          tester.semantics.performAction(button, SemanticsAction.focus);
+          await tour.settle(2);
+          tester.semantics.tap(button);
+          await tour.settle(40);
+        }
+
+        await press('Reading mode');
+        await press('Focus');
+        expect(r.focus, isTrue);
+        for (final reads in [true, false]) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.space);
+          await tour.settle(6);
+          expect(r.playing, reads);
+        }
+      });
+    });
 
     for (final (name, part) in const [
       ('view button', ViewButton),

@@ -95,7 +95,9 @@ class HeldBook implements HeldFacts {
         )) {
           final minutes? => bookTimeLeft(words, minutes),
           null =>
-            spot.here ? '${spot.percent}%' : words.readSoFarShort(spot.book),
+            spot.here
+                ? words.readerChapterShare(spot.percent)
+                : words.readSoFarShort(spot.book),
         },
       },
     ],

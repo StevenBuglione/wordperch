@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 
+import '../../domain/waiting_writes.dart';
 import '../api.dart';
 import 'replay.dart';
 import 'storage.dart';
@@ -20,8 +21,7 @@ class CardQueue extends Replay {
   final _seen = <String, int>{};
   int conflicts = 0;
   @override
-  String get storageMessage =>
-      'Reviews are waiting for access to device storage.';
+  QueueTrouble get unstored => QueueTrouble.cardsWaiting;
   @override
   bool get pending => storage.items.isNotEmpty;
   static bool _valid(Json g) =>
@@ -65,8 +65,11 @@ class CardQueue extends Replay {
 
   @override
   Future<void> send() async {
+    final passed = <Object?>{};
     while (active) {
-      final next = await storage.update((v) => v.firstOrNull);
+      final next = await storage.update(
+        (v) => v.where((op) => !passed.contains(op['reviewId'])).firstOrNull,
+      );
       if (!active || next == null) break;
       bool rejected = false;
       try {
@@ -86,7 +89,10 @@ class CardQueue extends Replay {
           'operation_reused',
           'invalid_card_grade',
         }.contains(e.code)) {
-          break;
+          put(e);
+          if (holdsForAll(e)) break;
+          passed.add(next['reviewId']);
+          continue;
         }
         rejected = true;
       } on Object catch (_) {
@@ -103,9 +109,7 @@ class CardQueue extends Replay {
       _handled(next);
       if (removed && rejected) {
         conflicts++;
-        notice?.call(
-          'A card changed on another device. We kept the latest version.',
-        );
+        notice?.call((trouble: QueueTrouble.cardChanged, count: 1));
       }
       changes();
     }

@@ -11,6 +11,7 @@ import '../account_controls.dart' show confirmChange;
 import '../components.dart';
 import '../i18n/language.dart';
 import 'chat_row.dart';
+import 'chat_words.dart';
 
 class Chats extends StatefulWidget {
   const Chats(
@@ -45,7 +46,8 @@ class _ChatsState extends State<Chats> {
   bool writing = false;
   List<Json>? rows;
   Map<String, Json> tasks = {};
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   int now = DateTime.now().millisecondsSinceEpoch;
   @override
   void initState() {
@@ -102,7 +104,7 @@ class _ChatsState extends State<Chats> {
       setState(() {
         rows = next;
         tasks = jobs;
-        error = null;
+        errorSaid = null;
         now = DateTime.now().millisecondsSinceEpoch;
       });
       if (live) {
@@ -115,7 +117,7 @@ class _ChatsState extends State<Chats> {
         });
       }
     } on Object catch (e) {
-      if (version == request) setState(() => error = humanError(e));
+      if (version == request) setState(() => errorSaid = (_) => humanError(e));
     }
   }
 
@@ -138,12 +140,11 @@ class _ChatsState extends State<Chats> {
         case ThreadAction.pin:
           await widget.remote.change(thread.id, pinned: !thread.pinned);
         case ThreadAction.delete:
-          final w = context.words;
           final confirmed = await confirmChange(
             context,
-            w.aiDeleteChat,
-            thread.title,
-            w.adminDelete,
+            (w) => w.aiDeleteChat,
+            (_) => thread.title,
+            (w) => w.adminDelete,
           );
           if (mounted && confirmed) await widget.remote.remove(thread.id);
       }
@@ -281,7 +282,7 @@ class _ChatsState extends State<Chats> {
             child: Semantics(
               header: true,
               child: text(
-                entry.key,
+                entry.key.label(context.words),
                 tv
                     ? 22
                     : d.mobile && !d.short

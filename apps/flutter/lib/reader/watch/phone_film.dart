@@ -8,6 +8,7 @@ import '../../data/films.dart';
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
+import '../../ui/spoken_turn.dart';
 import '../../ui/top_row.dart';
 import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
@@ -80,26 +81,31 @@ class _PhoneFilmState extends State<PhoneFilm> {
           (context, status) => Stack(
             fit: StackFit.expand,
             children: [
-              switch ((desk.found, desk.problem)) {
-                (final found?, _) => _page(context, found, status),
-                (null, final problem?) => Padding(
-                  padding: EdgeInsets.only(top: status + 80),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: Notice(
-                      humanError(problem),
-                      retry: () => unawaited(desk.load()),
+              SpokenTurn(
+                1,
+                child: switch ((desk.found, desk.problem)) {
+                  (final found?, _) => _page(context, found, status),
+                  (null, final problem?) => Padding(
+                    padding: EdgeInsets.only(top: status + 80),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: Notice(
+                        humanError(problem),
+                        retry: () => unawaited(desk.load()),
+                      ),
                     ),
                   ),
-                ),
-                _ => const Center(child: CircularProgressIndicator.adaptive()),
-              },
+                  _ => const Center(
+                    child: CircularProgressIndicator.adaptive(),
+                  ),
+                },
+              ),
               Positioned(
                 top: status,
                 left: 16,
                 right: 16,
                 height: kToolbarHeight,
-                child: _bar(context, status),
+                child: SpokenTurn(0, child: _bar(context, status)),
               ),
             ],
           ),

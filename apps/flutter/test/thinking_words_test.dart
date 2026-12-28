@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/thinking.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
@@ -51,6 +53,59 @@ const english = [
   'Not met yet',
   '3 mentions',
   '2 notes',
+  'Looking at your helpers',
+  'Looked at your helpers',
+  'Looking at one of your helpers',
+  'Looked at one of your helpers',
+  'Working out a change to your helper',
+  'Worked out a change to your helper',
+  'Looking up a name',
+  'Looked up a name',
+  'The passage on screen',
+  'Read',
+  'Written',
+  'Changed',
+  'Undone',
+  'Undone, except what you changed since',
+  'Kept',
+  'Removed',
+  'Left as it was',
+  'Waits for your Keep',
+  "Kept for this book's chats",
+  "Kept for this project's chats",
+  "Forgotten for this book's chats",
+  "Forgotten for this project's chats",
+  '1 book',
+  '1,200 books',
+  '3 pages',
+  '2 helpers',
+  '12 chapters',
+  'Chapter 4',
+  'Chapter 4 of 20',
+  'Chapters 2–4',
+  'Its outline',
+  'Outline of chapter 3',
+  'Outline of prologue',
+  '1 part',
+  '5 parts read',
+  '1,204 words',
+  'Sent your message to Sample',
+  'Sent your notes to Sample',
+  'Sent the book’s details to Sample',
+  'Sent 1 passage to Sample',
+  'Sent 3 passages to Sample',
+  'Read 3 passages',
+  'Read 2 notes',
+  'Read 1 passage and 2 notes',
+  'Looking it up',
+  "That book isn't open in this project",
+  'It uses a book you keep private from AI',
+  'Helpers are turned off for you on this server',
+  "You didn't ask for a helper to change",
+  'Looking at how your notes are kept',
+  'Looking through your notebook',
+  'Reading a page of your notebook',
+  'Reading a chapter',
 ];
 
 void main() {
@@ -61,6 +116,34 @@ void main() {
     for (final line in english) {
       expect(es.said(line), isNot(line), reason: line);
     }
+  });
+
+  test('everything done in the book for the reader has Spanish words', () {
+    const crates = '../../crates';
+    final titles = [
+      for (final m in RegExp(
+        r'act\(\s*"\w+",\s*"([^"]+)"',
+      ).allMatches(File('$crates/mcp/src/tools/acts.rs').readAsStringSync()))
+        m[1]!,
+    ];
+    expect(titles, hasLength(9));
+    final source = File(
+      '$crates/http/src/api/mcp/tools/acts.rs',
+    ).readAsStringSync();
+    final told = source.substring(
+      source.indexOf('fn told('),
+      source.indexOf('\n}\n', source.indexOf('fn told(')),
+    );
+    final results = [
+      for (final m in RegExp(r'"([A-Z][^"]*)"').allMatches(told))
+        m[1]!.replaceAll(RegExp(r'\{\w+\}'), '4'),
+    ];
+    expect(results, hasLength(10));
+    for (final line in [...titles, ...results]) {
+      expect(es.said(line), isNot(line), reason: line);
+    }
+    expect(en.said('Return to their place'), 'Go back to your place');
+    expect(es.said('Done, in Emma'), 'Hecho, en Emma');
   });
 
   test('names and numbers carry over', () {

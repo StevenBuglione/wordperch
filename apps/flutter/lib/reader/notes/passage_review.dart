@@ -64,7 +64,7 @@ class _PassageReview extends State<PassageReview> {
   Widget build(BuildContext context) {
     final w = context.words;
     return Subpage.flowing(
-      w.clientReviewPassages,
+      (w) => w.clientReviewPassages,
       (context) => Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 790),

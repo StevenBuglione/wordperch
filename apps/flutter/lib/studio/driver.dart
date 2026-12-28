@@ -11,6 +11,7 @@ import '../domain/text_anchor.dart';
 import '../reader/annotation_editor.dart';
 import '../reader/answers/answer.dart';
 import '../reader/book_material.dart';
+import '../reader/chat/chat_words.dart';
 import '../reader/chat/composer.dart';
 import '../reader/chat/message.dart';
 import '../reader/chat/phone_passage.dart';
@@ -24,6 +25,7 @@ import '../reader/focus/stage.dart';
 import '../reader/front/author_page.dart';
 import '../reader/front/home_page.dart';
 import '../reader/front/series_page.dart';
+import '../reader/i18n/language.dart';
 import '../reader/listen_view.dart';
 import '../reader/listening_dock.dart';
 import '../reader/live/stage.dart';
@@ -123,6 +125,9 @@ class Driver {
           _ when label.startsWith('Mae Linden, ') => 'Mae Linden',
           _ when label.startsWith('All highlights and notes. ') =>
             '@olderNotes',
+          _ when label.split(', ').first == 'The crossing' => 'Chapter 1',
+          _ when label.startsWith('The missing bridge ') =>
+            'The missing bridge The River Gate',
           'The River Gate, journal' => '@journal',
           _ when label.startsWith('Why Mara trusts the map. ') => '@notePage',
           _ when label.startsWith('Everything about tides. ') => '@longPage',
@@ -661,7 +666,7 @@ class Driver {
         await explainSelection();
       case '@catchUp':
         if (tv) {
-          await _say(CatchUpAsk.recap.prompt);
+          await _say(CatchUpAsk.recap.prompt(shownWords));
         } else if (_asking) {
           await _tap('@book');
           await _settled();

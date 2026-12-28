@@ -12,6 +12,7 @@ import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'shelf_words.dart';
 import 'smart_rules.dart';
 
 class ShelfEditor extends StatefulWidget {
@@ -27,7 +28,8 @@ class _ShelfEditor extends State<ShelfEditor> {
   late final draft = ShelfDraft(widget.smart, original: widget.original);
   late Future<Json> shelves = widget.session.shelves.shelves();
   bool saving = false;
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   Timer? debounce;
   int? count;
   int revision = 0;
@@ -68,12 +70,12 @@ class _ShelfEditor extends State<ShelfEditor> {
         widget.original?['mine'] == false) {
       return;
     }
-    if (draft.problem != null) {
-      setState(() => error = draft.problem);
+    if (draft.problem case final problem?) {
+      setState(() => errorSaid = (w) => shelfProblem(w, problem));
       return;
     }
     setState(() {
-      error = null;
+      errorSaid = null;
       saving = true;
     });
     try {
@@ -90,8 +92,8 @@ class _ShelfEditor extends State<ShelfEditor> {
       if (mounted) {
         setState(() {
           saving = false;
-          error = e is ApiFailure && e.code == 'shelf_limit'
-              ? 'You’ve reached the shelf limit.'
+          errorSaid = (w) => e is ApiFailure && e.code == 'shelf_limit'
+              ? w.libraryShelfLimitReached
               : humanError(e);
         });
       }
@@ -101,18 +103,18 @@ class _ShelfEditor extends State<ShelfEditor> {
   @override
   Widget build(BuildContext context) {
     final title = widget.original != null
-        ? 'Edit ${widget.original!['name']}'
+        ? context.words.libraryShelfEditTitle(widget.original!['name'])
         : widget.smart
-        ? 'New smart shelf'
-        : 'New collection';
+        ? context.words.libraryShelfNewSmart
+        : context.words.libraryShelfNewCollection;
     final sorts = {
-      if (!widget.smart) 'manual': 'Your order',
-      'added': 'Recently added',
-      'title': 'Title',
-      'author': 'Author',
+      if (!widget.smart) 'manual': context.words.libraryShelfSortManual,
+      'added': context.words.appRowRecent,
+      'title': context.words.librarySortTitle,
+      'author': context.words.librarySortAuthor,
     };
     return Subpage.flowing(
-      title,
+      (_) => title,
       (context) => Pending(
         shelves,
         (data) => SingleChildScrollView(
@@ -154,12 +156,17 @@ class _ShelfEditor extends State<ShelfEditor> {
                       gap(12),
                       Semantics(
                         liveRegion: true,
-                        child: Text(
-                          draft.ruleError ??
-                              (count == null
-                                  ? ''
-                                  : '$count ${count == 1 ? 'book' : 'books'}'),
-                        ),
+                        child: Text(switch ((draft.ruleError, count)) {
+                          (final problem?, _) => shelfProblem(
+                            context.words,
+                            problem,
+                          ),
+                          (_, final count?) => context.words.settingsBooks(
+                            count,
+                            count,
+                          ),
+                          _ => '',
+                        }),
                       ),
                     ],
                     gap(20),

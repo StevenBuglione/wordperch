@@ -3,6 +3,7 @@ use std::future::{Future, ready as now_ready};
 use std::path::{Path, PathBuf};
 
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 use wordperch_crypto::tokens::automation_folder;
 use wordperch_crypto::webpush::VapidKey;
 
@@ -198,6 +199,7 @@ where
         utc_offset_minutes: 0,
         pushed_through: NOW,
         failures: 0,
+        language: Language::English,
     };
     let message = Message {
         id: "news".to_owned(),
@@ -269,8 +271,8 @@ where
     D::Failure: Debug,
     N: HooksCalls<D> + Targets<D>,
 {
-    let highlight = held("sample", N::sample("highlight.created", NOW))?;
-    let added = held("sample book", N::sample("book.added", NOW))?;
+    let highlight = held("sample", N::sample("highlight.created", NOW, Language::English))?;
+    let added = held("sample book", N::sample("book.added", NOW, Language::English))?;
     let deliver = |stand: &Stand, chosen: bool, event: &Event| ready("deliver", N::deliver(stand, chosen, hook, event));
     assert_eq!(
         deliver(delivered, true, &highlight)?,
@@ -294,11 +296,14 @@ where
         ready("deliver to nothing", N::deliver(&stopped, true, hook, &highlight))?,
         Outcome::Retry(_, None)
     ));
-    let tested = held("test", ready("test", N::test(delivered, true, hook, NOW))?)?;
+    let tested = held(
+        "test",
+        ready("test", N::test(delivered, true, hook, NOW, Language::English))?,
+    )?;
     assert_eq!(tested.state(), "delivered");
     let missing = held(
         "test nothing",
-        ready("test nothing", N::test(&stopped, true, hook, NOW))?,
+        ready("test nothing", N::test(&stopped, true, hook, NOW, Language::English))?,
     )?;
     assert_eq!(missing.state(), "failed");
     Ok(())
@@ -310,7 +315,7 @@ where
     D::Failure: Debug,
     N: Targets<D>,
 {
-    let event = held("sample", N::sample("book.finished", NOW))?;
+    let event = held("sample", N::sample("book.finished", NOW, Language::English))?;
     assert_eq!(
         (event.kind.as_str(), event.at, event.text_withheld),
         ("book.finished", NOW, false)

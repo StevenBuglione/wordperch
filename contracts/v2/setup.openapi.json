@@ -2276,6 +2276,36 @@
         }
       }
     },
+    "/api/v2/me/ai/{provider}/handoff/progress": {
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      ],
+      "post": {
+        "operationId": "aiHandoffProgress",
+        "description": "How the sign-in that a Scan to sign in code began is going, for the screen that shows the code. waiting until the phone that scanned it is done, then connected, refused, cancelled or expired. A code that isn't this reader's reads as expired.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiHandoffRedeem"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Progress",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiSignInProgress"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "same"
+      }
+    },
     "/api/v2/me/credentials": {
       "get": {
         "operationId": "listCredentials",
@@ -27003,6 +27033,10 @@
           "preparing": {"type": "boolean"},
           "cached": {"type": "boolean"},
           "message": {"type": ["string", "null"]},
+          "code": {
+            "type": ["string", "null"],
+            "description": "What `message` says, for an app that words it in the reader's language."
+          },
           "requested": {"type": ["integer", "null"]},
           "from": {
             "type": ["integer", "null"],
@@ -28088,6 +28122,12 @@
         "required": ["type"],
         "properties": {"type": {"type": "string", "const": "cancel"}}
       },
+      "VoiceCard": {
+        "type": "object",
+        "description": "A card that waits for the reader's own press, as a `card` part: a change to one of their helpers. Nothing has changed yet, and a yes by voice changes nothing. A later card about the same helper takes its place. Sent to an app that asked for `cards`.",
+        "required": ["type", "card"],
+        "properties": {"type": {"type": "string", "const": "card"}, "card": {"$ref": "#/components/schemas/AiPart"}}
+      },
       "VoiceChooseReplies": {
         "type": "object",
         "description": "Changes how the voice answers from now on: spoken unless `text`.",
@@ -28169,6 +28209,10 @@
             "type": "boolean",
             "description": "Present when the app asked for the work behind a spoken question. A voice that can't share its thinking sends only its steps."
           },
+          "cards": {
+            "type": "boolean",
+            "description": "Present when the app asked for cards and the reader may change their helpers by talking."
+          },
           "saves": {
             "type": "boolean",
             "description": "Present when the words of this session are saved in the reader's chat."
@@ -28196,7 +28240,7 @@
       },
       "VoiceDropped": {
         "type": "object",
-        "description": "The voice stopped on its own (such as `voice_dropped`) or lost its account (`signed_out`), or the reader lost their sign-in (`sign_in_required`) or the use of AI (`permission_denied`); `ended` follows.",
+        "description": "The voice stopped on its own (such as `voice_dropped`), lost its account (`signed_out`) or was turned off (`voice_agent_not_found`), or the reader lost their sign-in (`sign_in_required`) or the use of AI (`permission_denied`); `ended` follows.",
         "required": ["type", "code", "reason"],
         "properties": {
           "type": {"type": "string", "const": "dropped"},
@@ -28349,6 +28393,10 @@
           "thinks": {
             "type": "boolean",
             "description": "Says the app can show the work behind a spoken question while it runs: it gets `thinking` and `step`. Needs `live`. A server that can send them says `thinks` in `connected`."
+          },
+          "cards": {
+            "type": "boolean",
+            "description": "Says the app can show a card that waits for the reader's own press, such as a change to one of their helpers: it gets `card`. Needs `live`. A server that can send one says `cards` in `connected`."
           },
           "saves": {
             "type": "boolean",
@@ -28539,6 +28587,7 @@
           {"$ref": "#/components/schemas/VoiceWorking"},
           {"$ref": "#/components/schemas/VoiceThinking"},
           {"$ref": "#/components/schemas/VoiceStep"},
+          {"$ref": "#/components/schemas/VoiceCard"},
           {"$ref": "#/components/schemas/VoiceSaved"},
           {"$ref": "#/components/schemas/VoiceWrote"},
           {"$ref": "#/components/schemas/VoiceDropped"},
@@ -28563,6 +28612,7 @@
             "working": "#/components/schemas/VoiceWorking",
             "thinking": "#/components/schemas/VoiceThinking",
             "step": "#/components/schemas/VoiceStep",
+            "card": "#/components/schemas/VoiceCard",
             "saved": "#/components/schemas/VoiceSaved",
             "wrote": "#/components/schemas/VoiceWrote",
             "dropped": "#/components/schemas/VoiceDropped",
@@ -28795,10 +28845,18 @@
           "definition": {"type": ["string", "null"]},
           "definedBy": {"type": ["string", "null"]},
           "defineReason": {"type": ["string", "null"]},
+          "defineCode": {
+            "type": ["string", "null"],
+            "description": "What `defineReason` says, for an app that words it in the reader's language."
+          },
           "translateTo": {"type": ["string", "null"]},
           "translation": {"type": ["string", "null"]},
           "sentenceTranslation": {"type": ["string", "null"]},
           "translateReason": {"type": ["string", "null"]},
+          "translateCode": {
+            "type": ["string", "null"],
+            "description": "What `translateReason` says, for an app that words it in the reader's language."
+          },
           "upTo": {"type": ["integer", "null"]},
           "count": {"type": "integer"},
           "firstChapter": {"type": ["integer", "null"]},

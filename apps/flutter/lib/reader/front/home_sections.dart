@@ -200,7 +200,7 @@ String nextStanding(BuildContext context, CatalogBook book, Json? series) {
       ? null
       : number % 1 == 0
       ? '${number.toInt()}'
-      : '$number';
+      : words.figures('$number');
   return [
     if (spoken != null)
       number! <= count
@@ -361,7 +361,7 @@ class SeasonFeature extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = homeTitle(context, 'season', row.title);
+    final title = homeTitle(context.words, 'season', row.title);
     final reason = homeWhy(context, row.reason);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),

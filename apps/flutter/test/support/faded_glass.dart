@@ -87,6 +87,8 @@ bool _covers(Element element) => switch (element.widget) {
   Scaffold(:final backgroundColor) =>
     (backgroundColor ?? Theme.of(element).scaffoldBackgroundColor).a == 1,
   ColoredBox(:final color) => color.a == 1,
+  DecoratedBox(decoration: BoxDecoration(gradient: final ground?)) =>
+    ground.colors.every((color) => color.a == 1),
   Material(:final type, :final color) =>
     type != MaterialType.transparency && color?.a == 1,
   _ => false,

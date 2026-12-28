@@ -40,6 +40,91 @@ reader = [
   "tests/integration/reader_firefox.py",      # needs Firefox beside the clone
 ]
 
+# The reader's pages at phone and wide sizes, in Chromium and WebKit from Nix, against the gate's server and web reader.
+# tools/dev/rust-gate pages-run runs these on every commit, so keep them within five minutes.
+pages = [
+  "tests/integration/flutter_citation.py",
+  "tests/integration/flutter_focus.py",
+  "tests/integration/flutter_links.py",
+  "tests/integration/flutter_notebook.py",
+  "tests/integration/flutter_notes_tab.py",
+  "tests/integration/flutter_scroll_place.py",
+  "tests/integration/flutter_tablet.py",
+]
+
+# The other checks of those pages. tools/dev/main-gate runs them once a day.
+daily = [
+  # The longest one starts first, so nothing waits for it at the end.
+  "tests/integration/flutter_settings_wide.py",
+  "tests/integration/browser_silence.py",
+  "tests/integration/flutter_picked_words.py",
+  "tests/integration/browser_startup.py",
+  "tests/integration/flutter_accounts.py",
+  "tests/integration/flutter_activity.py",
+  "tests/integration/flutter_alerts.py",
+  "tests/integration/flutter_archive.py",
+  "tests/integration/flutter_automations.py",
+  "tests/integration/flutter_book_answer.py",
+  "tests/integration/flutter_closed_app.py",
+  "tests/integration/flutter_chats.py",
+  "tests/integration/flutter_dictation.py",
+  "tests/integration/flutter_evidence.py",
+  "tests/integration/flutter_finish.py",
+  "tests/integration/flutter_half_written_note.py",
+  "tests/integration/flutter_firefox.py",
+  "tests/integration/flutter_folder_library.py",
+  "tests/integration/flutter_fonts.py",
+  "tests/integration/flutter_grants.py",
+  "tests/integration/flutter_highlights.py",
+  "tests/integration/flutter_history.py",
+  "tests/integration/flutter_home_screen.py",
+  "tests/integration/flutter_independent_accounts.py",
+  "tests/integration/flutter_install.py",
+  "tests/integration/flutter_language.py",
+  "tests/integration/flutter_large_library.py",
+  "tests/integration/flutter_layout.py",
+  "tests/integration/flutter_letters.py",
+  "tests/integration/flutter_library_recovery.py",
+  "tests/integration/flutter_listen.py",
+  "tests/integration/flutter_loans.py",
+  "tests/integration/flutter_lookup.py",
+  "tests/integration/flutter_markup.py",
+  "tests/integration/flutter_model_menu.py",
+  "tests/integration/flutter_music_browser.py",
+  "tests/integration/flutter_note_way.py",
+  "tests/integration/flutter_notebook_whole.py",
+  "tests/integration/flutter_owner.py",
+  "tests/integration/flutter_pages.py",
+  "tests/integration/flutter_pair.py",
+  "tests/integration/flutter_pane.py",
+  "tests/integration/flutter_plugins.py",
+  "tests/integration/flutter_queues.py",
+  "tests/integration/flutter_reader.py",
+  "tests/integration/flutter_receipt.py",
+  "tests/integration/flutter_saved.py",
+  "tests/integration/flutter_saved_passwords.py",
+  "tests/integration/flutter_screen.py",
+  "tests/integration/flutter_setup.py",
+  "tests/integration/flutter_shell_update.py",
+  "tests/integration/flutter_shelves.py",
+  "tests/integration/flutter_spending.py",
+  "tests/integration/flutter_startup.py",
+  "tests/integration/flutter_stays_drawn.py",
+  "tests/integration/flutter_study.py",
+  "tests/integration/flutter_study_apart.py",
+  "tests/integration/flutter_suggestion_retry.py",
+  "tests/integration/flutter_usage.py",
+  "tests/integration/flutter_vault.py",
+  "tests/integration/flutter_version.py",
+  "tests/integration/flutter_voice.py",
+  "tests/integration/note_suggestions.py",
+  "tests/integration/opening_memory.py",
+  "tests/integration/opening_page.py",
+  "tests/integration/queue_visibility.py",
+  "tests/integration/study_home.py",
+  "tests/integration/typing_handover.py",
+]
+
 # Tests that another part of the gate runs.
 [[elsewhere]]
 by = "cargo nextest and the doctests in tools/dev/rust-gate"
@@ -85,8 +170,10 @@ files = [
   "tests/integration/android_emulator.py",
   "tests/integration/app_versions.py",
   "tests/integration/browser.py",
+  "tests/integration/contract_reader.py",
   "tests/integration/flutter_signin.swift",
   "tests/integration/intelligence_demo.py",
+  "tests/integration/model_requests.py",
   "tests/integration/oidc_provider.py",
   "tests/integration/receivers.py",
   "tests/integration/router.py",
@@ -98,6 +185,8 @@ files = [
   "tests/integration/server_household.py",
   "tests/integration/server_image.py",
   "tests/integration/server_journey.py",
+  "tests/integration/server_diary.py",
+  "tests/integration/server_firsts.py",
   "tests/integration/server_mixed.py",
   "tests/integration/server_nights.py",
   "tests/integration/server_programs.py",
@@ -110,6 +199,9 @@ files = [
   "tests/integration/server_takeover_parts.py",
   "tests/integration/server_takeover_programs.py",
   "tests/integration/server_takeover_releases.py",
+  "tests/integration/server_television.py",
+  "tests/integration/server_trip.py",
+  "tests/integration/server_trip_there.py",
   "tests/integration/servers.py",
   "tests/integration/study_fixture.py",
   "tests/integration/tv_study.py",
@@ -119,95 +211,19 @@ files = [
 
 # Checks a person starts, and why the gate doesn't.
 [[by_hand]]
-why = "drives a real browser, which the builders don't have"
-files = [
-  "tests/integration/browser_silence.py",
-  "tests/integration/browser_startup.py",
-  "tests/integration/contract_reader.py",
-  "tests/integration/flutter_accounts.py",
-  "tests/integration/flutter_activity.py",
-  "tests/integration/flutter_alerts.py",
-  "tests/integration/flutter_archive.py",
-  "tests/integration/flutter_automations.py",
-  "tests/integration/flutter_book_answer.py",
-  "tests/integration/flutter_chats.py",
-  "tests/integration/flutter_citation.py",
-  "tests/integration/flutter_dictation.py",
-  "tests/integration/flutter_editor.py",
-  "tests/integration/flutter_evidence.py",
-  "tests/integration/flutter_films.py",
-  "tests/integration/flutter_finish.py",
-  "tests/integration/flutter_firefox.py",
-  "tests/integration/flutter_focus.py",
-  "tests/integration/flutter_folder_library.py",
-  "tests/integration/flutter_fonts.py",
-  "tests/integration/flutter_grants.py",
-  "tests/integration/flutter_highlights.py",
-  "tests/integration/flutter_history.py",
-  "tests/integration/flutter_home.py",
-  "tests/integration/flutter_home_screen.py",
-  "tests/integration/flutter_independent_accounts.py",
-  "tests/integration/flutter_install.py",
-  "tests/integration/flutter_language.py",
-  "tests/integration/flutter_layout.py",
-  "tests/integration/flutter_letters.py",
-  "tests/integration/flutter_large_library.py",
-  "tests/integration/flutter_library_recovery.py",
-  "tests/integration/flutter_listen.py",
-  "tests/integration/flutter_loans.py",
-  "tests/integration/flutter_lookup.py",
-  "tests/integration/flutter_markup.py",
-  "tests/integration/flutter_model_menu.py",
-  "tests/integration/flutter_motion.py",
-  "tests/integration/flutter_music_browser.py",
-  "tests/integration/flutter_note_way.py",
-  "tests/integration/flutter_notebook.py",
-  "tests/integration/flutter_notebook_whole.py",
-  "tests/integration/flutter_notes_tab.py",
-  "tests/integration/flutter_pages.py",
-  "tests/integration/flutter_pair.py",
-  "tests/integration/flutter_pane.py",
-  "tests/integration/flutter_plugins.py",
-  "tests/integration/flutter_queues.py",
-  "tests/integration/flutter_reader.py",
-  "tests/integration/flutter_receipt.py",
-  "tests/integration/flutter_review.py",
-  "tests/integration/flutter_saved.py",
-  "tests/integration/flutter_saved_passwords.py",
-  "tests/integration/flutter_screen.py",
-  "tests/integration/flutter_setup.py",
-  "tests/integration/flutter_shell_update.py",
-  "tests/integration/flutter_shelves.py",
-  "tests/integration/flutter_spending.py",
-  "tests/integration/flutter_startup.py",
-  "tests/integration/flutter_stays_drawn.py",
-  "tests/integration/flutter_study.py",
-  "tests/integration/flutter_study_apart.py",
-  "tests/integration/flutter_suggestion_retry.py",
-  "tests/integration/flutter_typing.py",
-  "tests/integration/flutter_usage.py",
-  "tests/integration/flutter_vault.py",
-  "tests/integration/flutter_version.py",
-  "tests/integration/flutter_voice.py",
-  "tests/integration/note_suggestions.py",
-  "tests/integration/opening_memory.py",
-  "tests/integration/opening_page.py",
-  "tests/integration/queue_visibility.py",
-  "tests/integration/study_home.py",
-  "tests/integration/typing_handover.py",
-]
-
-# The gate has a browser only where its clone is, and keeps it for three short checks. These two take many minutes, so
-# they would hold up every commit. Run both after a change to Settings or Your server, and before a release.
-[[by_hand]]
-why = "clicks through every page of Settings and Your server in a real browser, which takes too long for each commit"
-files = [
-  "tests/integration/flutter_owner.py",
-  "tests/integration/flutter_settings_wide.py",
-]
+why = "needs someone to read its numbers, on a computer with nothing else to do: it times frames and fails on none"
+files = ["tests/integration/flutter_motion.py"]
 
 [[by_hand]]
-why = "looks through the throwaway server of tools/dev/one-sitting in a real browser, and that server has to be up"
+why = "needs a new Flutter or a changed typing.js to tell anything new, and ten minutes; typing_handover.py runs daily"
+files = ["tests/integration/flutter_typing.py"]
+
+[[by_hand]]
+why = "needs the Video Files package as its argument, which the project doesn't build"
+files = ["tests/integration/flutter_films.py"]
+
+[[by_hand]]
+why = "needs the throwaway server of tools/dev/one-sitting, which it looks through in a real browser"
 files = ["tests/integration/one_sitting.py"]
 
 [[by_hand]]
@@ -221,22 +237,33 @@ files = ["tests/integration/music_files_upgrade.py"]
 [[by_hand]]
 why = "needs an Android emulator, a simulator, a TV or an iPhone"
 files = [
+  "apps/flutter/ios/AlertTests/AlertCheckApp.swift",
+  "apps/flutter/ios/AlertTests/AllowAlerts.swift",
   "apps/flutter/ios/RunnerTests/RunnerTests.swift",
   "apps/flutter/ios/SoundsTests/SoundChecks.swift",
   "apps/flutter/ios/VoiceTests/CallChecks.swift",
   "tests/integration/flutter_android_editor.py",
   "tests/integration/flutter_android_focus.py",
+  "tests/integration/flutter_android_going_back.py",
   "tests/integration/flutter_android_startup.py",
+  "tests/integration/flutter_app_lock.py",
+  "tests/integration/flutter_app_lock_apple.py",
   "tests/integration/flutter_apple.py",
   "tests/integration/flutter_bravia.py",
   "tests/integration/flutter_bravia_navigation.py",
   "tests/integration/flutter_iphone.py",
+  "tests/integration/flutter_long_session.py",
   "tests/integration/flutter_music_apple.py",
   "tests/integration/flutter_two_sounds.py",
   "tests/integration/flutter_native.py",
   "tests/integration/flutter_recording_apple.py",
   "tests/integration/flutter_safari.py",
+  "tests/integration/flutter_two_devices.py",
 ]
+
+[[by_hand]]
+why = "needs the Studio, which tools/dev/flutter-review builds and the gate doesn't"
+files = ["tests/integration/flutter_editor.py", "tests/integration/flutter_review.py"]
 
 [[by_hand]]
 why = "needs a container engine"
@@ -264,6 +291,10 @@ files = ["apps/flutter/tool/playground_semantics_test.dart"]
 [[by_hand]]
 why = "checks the WordPerch Preview install, which holds a real library, from tools/release/preview"
 files = ["tests/integration/preview_checks.py"]
+
+[[by_hand]]
+why = "needs KVM, QEMU's translation of ARM programs, a built bundle for ARM and Debian's cloud image"
+files = ["tests/integration/server_arm.py"]
 
 [[by_hand]]
 why = "needs QEMU, two built bundles and the cloud images of Debian, Ubuntu and Fedora"

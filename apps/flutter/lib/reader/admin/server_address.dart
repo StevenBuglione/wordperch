@@ -72,17 +72,20 @@ class _SecureAddressState extends State<SecureAddress>
     }
   }
 
-  Future<bool> _agreesTo(AddressChoiceReach reach) {
-    final w = context.words;
-    return switch (reach) {
-      AddressChoiceReach.public => showDecision(context, w.addressFamilyTitle, [
-        w.addressFamilyBody,
-      ], w.addressFamilyConfirm),
-      AddressChoiceReach.private => showDecision(context, w.addressMineTitle, [
-        w.addressMineBody,
-      ], w.addressMineConfirm),
-    };
-  }
+  Future<bool> _agreesTo(AddressChoiceReach reach) => switch (reach) {
+    AddressChoiceReach.public => showDecision(
+      context,
+      (w) => w.addressFamilyTitle,
+      (w) => [w.addressFamilyBody],
+      (w) => w.addressFamilyConfirm,
+    ),
+    AddressChoiceReach.private => showDecision(
+      context,
+      (w) => w.addressMineTitle,
+      (w) => [w.addressMineBody],
+      (w) => w.addressMineConfirm,
+    ),
+  };
 
   Future<void> _make() async {
     final reach = _choice;
@@ -95,12 +98,11 @@ class _SecureAddressState extends State<SecureAddress>
   }
 
   Future<void> _turnOff() async {
-    final w = context.words;
     final agreed = await confirm(
       context,
-      w.addressOffTitle,
-      w.addressOffBody,
-      w.addressOff,
+      (w) => w.addressOffTitle,
+      (w) => w.addressOffBody,
+      (w) => w.addressOff,
       destructive: true,
     );
     if (agreed && mounted) await _turnTo(null);

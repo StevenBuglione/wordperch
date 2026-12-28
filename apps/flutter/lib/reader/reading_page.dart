@@ -17,6 +17,7 @@ import '../kit.dart';
 import '../speech/dictation.dart';
 import '../ui/ground.dart';
 import '../ui/leave_page.dart';
+import '../ui/spoken_barrier.dart';
 import 'annotation_editor.dart';
 import 'awake.dart';
 import 'book_search.dart';
@@ -61,6 +62,7 @@ import 'page_body.dart';
 import 'page_controls.dart';
 import 'page_heading.dart';
 import 'page_room.dart';
+import 'pages_ready.dart';
 import 'past_chapter.dart';
 import 'places.dart';
 import 'player_pull.dart';
@@ -493,9 +495,26 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (mounted && !busy && !controls) setState(() => controls = true);
   }
 
+  bool _inFront = true;
+
+  void _comesBack() {
+    final front = ModalRoute.isCurrentOf(context) ?? true;
+    if (front == _inFront) return;
+    _inFront = front;
+    if (front) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _aloneAgain());
+    }
+  }
+
+  void _aloneAgain() {
+    if (!mounted || busy || ModalRoute.of(context)?.isCurrent != true) return;
+    widget.session.backAtBook?.call();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _comesBack();
     final near = displayOf(context);
     mobilePace = near.mobile || near.couch;
     reader?.playback.mobilePace = mobilePace;
@@ -520,6 +539,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_recall()));
     }
     DeviceReports.of(widget.session.api)?.focusing = _focusing;
+    widget.session.heard.addListener(_giveWay);
+  }
+
+  void _giveWay() {
+    if (widget.session.heard.value == null) return;
+    reader?.setNarration?.call(false);
+    reader?.pause();
+    reader?.music?.rest();
   }
 
   bool _focusing() => reader?.focus ?? false;
@@ -550,6 +577,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (widget.move?.way case final way? when !r.original) {
       way == ReadingWay.listen ? r.listen() : r.mode(way == ReadingWay.focus);
     }
+    if (mounted) await PagesReady.open(context, r);
     if (mounted) {
       if (widget.citation != null && !r.markCitation(widget.citation!)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -612,6 +640,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           voice: listener,
         );
         tvPlaces!.goOn = tv.play;
+        if (!r.original && r.look.ownWay != tv.way) r.look.chooseWay(tv.way);
         final cards = TvCards(context, tv);
         tv.shows = (card) => unawaited(cards.show(card));
         _ends = TvEnds(
@@ -651,6 +680,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             widget.resume == null &&
             widget.href == null;
       });
+      ReaderRoute.wordsCame(this);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && reader == r) findVoice(r);
       });
@@ -733,7 +763,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       widget.session,
       r,
       pace: r.wpm,
-      waits: r.stretch.finishedChapter(),
+      waits: turnWaits(context, r, ReadingWay.focus),
     );
     r.turns.show(
       next,
@@ -853,6 +883,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    widget.session.heard.removeListener(_giveWay);
     _pageKeys.dispose();
     if (reader?.music case final music? when sounds?.music.value == music) {
       sounds?.music.value = null;
@@ -923,19 +954,19 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     } on Object catch (e) {
       if (!mounted) return;
       restorePull();
-      final leave = await showDialog<bool>(
+      final leave = await showSpokenDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(context.words.clientCouldnTSaveThisPlace),
+          title: Text(c.words.clientCouldnTSaveThisPlace),
           content: Text(humanError(e)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: Text(context.words.studyKeepReading),
+              child: Text(c.words.studyKeepReading),
             ),
             TextButton(
               onPressed: () => Navigator.pop(c, true),
-              child: Text(context.words.clientLeaveWithoutSaving),
+              child: Text(c.words.clientLeaveWithoutSaving),
             ),
           ],
         ),
@@ -948,6 +979,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       }
     } finally {
       if (mounted) setState(() => busy = false);
+      _aloneAgain();
     }
   }
 
@@ -960,6 +992,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);
+      _aloneAgain();
     }
   }
 
@@ -1316,6 +1349,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         ),
         CornerKeys(
           r,
+          leave: back,
+          step: listener?.skip,
           child: CornersHost(
             widget.session,
             widget.book,
@@ -1326,6 +1361,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             returning: _returned,
             shown: controls,
             acts: CornerActs(
+              stage: _pageKeys,
               close: () => _leaveBook(r),
               reveal: reveal,
               hide: hide,

@@ -116,12 +116,11 @@ class _Found extends StatelessWidget {
   }
 
   Future<void> _joinAll(BuildContext context, List<TidySuggestion> all) async {
-    final w = context.words;
     if (!await confirm(
       context,
-      w.tidyJoinAllAsk(shownNumber(context, all.length)),
-      w.tidyJoinAllNote,
-      w.tidyJoin,
+      (w) => w.tidyJoinAllAsk(shownNumber(context, all.length)),
+      (w) => w.tidyJoinAllNote,
+      (w) => w.tidyJoin,
     )) {
       return;
     }

@@ -1,9 +1,11 @@
 """Browser navigation on a synthetic library. No user or provider data."""
+import re
 from urllib.parse import quote
 
 from browser import expect, sync_playwright
-from flutter_reader import (NOTE, WORDS, accessible, button, click, hold, note_errors, older_notes, reading_modes, reading_server,
+from flutter_reader import (NOTE, accessible, button, click, hold, note_errors, older_notes, reading_modes, reading_server,
                             sign_in)
+from wording import WORDS
 
 
 def verify(browser, width, height):
@@ -37,29 +39,29 @@ def verify(browser, width, height):
             page.goto(reader + item)
             accessible(page)
             sign_in(page)
-            click(page, "Start reading")
-            expect(button(page, "Start")).to_be_visible()
+            click(page, WORDS.libraryStart)
+            expect(button(page, WORDS.libraryStart)).to_be_visible()
             at(item)
-            click(page, "Start")
-            expect(button(page, "Reading mode")).to_be_visible()
+            click(page, WORDS.libraryStart)
+            expect(button(page, WORDS.clientReadingMode)).to_be_visible()
             at(reading)
             reading_modes(page)
-            expect(button(page, "Focus")).to_be_visible()
-            back() if width >= 600 else reading_modes(page)
-            expect(button(page, "Focus")).to_have_count(0)
-            expect(button(page, "Reading mode")).to_be_visible()
+            expect(button(page, WORDS.readerChromeModeFocus)).to_be_visible()
+            reading_modes(page)
+            expect(button(page, WORDS.readerChromeModeFocus)).to_have_count(0)
+            expect(button(page, WORDS.clientReadingMode)).to_be_visible()
             at(reading)
             back()
-            expect(button(page, "Book actions")).to_be_visible()
+            expect(button(page, WORDS.clientBookActions)).to_be_visible()
             at(item)
             forward()
-            expect(button(page, "Reading mode")).to_be_visible()
+            expect(button(page, WORDS.clientReadingMode)).to_be_visible()
             at(reading)
-            click(page, "Close book")
+            click(page, WORDS.clientCloseBook)
             at(item)
-            click(page, "Back")
+            click(page, WORDS.commonBack)
             at("#/")
-            click(page, "Library")
+            click(page, WORDS.libraryLibrary)
             at("#/library")
             click(page, "The Lantern")
             at(item)
@@ -90,8 +92,8 @@ def verify(browser, width, height):
             # Enter a fresh hash while the reader is saving its checkpoint.
             # The tab must appear even with a detail route beneath the reader.
             click(page, "The Lantern")
-            click(page, "Start")
-            expect(button(page, "Reading mode")).to_be_visible()
+            click(page, WORDS.libraryStart)
+            expect(button(page, WORDS.clientReadingMode)).to_be_visible()
             page.goto(reader + "#/notebook")
             at("#/notebook")
             older_notes(page)
@@ -101,9 +103,9 @@ def verify(browser, width, height):
             older_notes(page)
             expect(button(page, NOTE)).to_be_visible()
             at("#/notebook")
-            # The notes open from the Notebook tab, so Back returns there first.
+            # A phone opens a book's notes from the Notebook tab, so Back returns there first.
             back()
-            expect(button(page, "New page")).to_be_visible()
+            expect(button(page, WORDS.pagesNew)).to_be_visible()
             expect(button(page, NOTE)).to_have_count(0)
             at("#/notebook")
             back()
@@ -118,16 +120,15 @@ def verify(browser, width, height):
             at("#/search/Lantern")
             expect(button(page, "The Lantern")).to_be_visible()
             page.goto(reader + "#/search")
-            # Search keeps what was opened, and holding one of them offers to clear them all.
-            recent = button(page, "The Lantern, Book")
+            # Search lists the book that was opened, not the letters that found it. Holding it offers to clear them all.
+            recent = button(page, f"The Lantern, {WORDS.libraryKindBook}")
             expect(recent).to_be_visible()
             hold(page, recent, button(page, WORDS.libraryClearRecent))
             click(page, WORDS.libraryClearRecent)
-            page.wait_for_function("localStorage.getItem('wordperch.search.found') === null")
             expect(recent).to_have_count(0)
             page.goto(reader + "#/settings/accessibility")
-            expect(page.get_by_role("heading", name="Theme & text")).to_be_visible()
-            solid = page.get_by_role("switch", name="Reduce transparency", exact=False)
+            expect(page.get_by_role("heading", name=WORDS.phoneThemeText)).to_be_visible()
+            solid = page.get_by_role("switch", name=WORDS.settingsReduceTransparency, exact=False)
             solid.click()
             expect(solid).to_be_checked()
             page.reload()

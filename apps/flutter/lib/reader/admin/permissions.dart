@@ -9,11 +9,12 @@ import '../settings/phone_choice.dart';
 import 'common.dart';
 import 'decision.dart';
 
-const accessRights = {
-  'download': 'Download books',
-  'upload': 'Upload files',
-  'metadata': 'Edit metadata',
-  'intelligence': 'Intelligence',
+const accessRights = ['download', 'upload', 'metadata', 'intelligence'];
+String accessRightName(ReaderStrings w, String right) => switch (right) {
+  'download' => w.adminPermissionsDownload,
+  'upload' => w.adminPermissionsUpload,
+  'metadata' => w.adminPermissionsMetadata,
+  _ => w.adminPermissionsIntelligence,
 };
 const limitOptions = {
   'dailyRequests': [null, 10, 25, 50, 100],
@@ -25,12 +26,15 @@ bool validLimits(Json rights) {
   return daily == null || monthly == null || daily <= monthly;
 }
 
-String usageLabel(Json u) {
-  final limit = (u['limits'] as Json?)?['monthly'];
-  return '${u['month'] ?? 0}${limit == null ? "" : " of $limit"} requests in 30 days';
+String usageLabel(ReaderStrings w, Json usage) {
+  final spent = usage['month'] as int? ?? 0;
+  final limit = (usage['limits'] as Json?)?['monthly'];
+  return limit == null
+      ? w.adminUsageInMonth(spent, spent)
+      : w.adminUsageOfLimit(spent, limit);
 }
 
-String price(Json cost) {
+String price(ReaderStrings w, Json cost) {
   final currency = cost['currency'] as String;
   final amount = cost['amount'] as int;
   final shown = amount > 0 && amount < 50
@@ -38,7 +42,8 @@ String price(Json cost) {
       : (amount / 1000000).toStringAsFixed(
           amount > 0 && amount < 10000 ? 4 : 2,
         );
-  return '${cost['estimated'] == true ? "About " : ""}$shown $currency';
+  final said = '${w.figures(shown)} $currency';
+  return cost['estimated'] == true ? w.adminUsageAboutPrice(said) : said;
 }
 
 class ReaderPermissions extends StatefulWidget {
@@ -53,7 +58,8 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
   late Future<Json> pending = load();
   Json? draft;
   bool saving = false, dirty = false;
-  String? failure;
+  Retold? failureSaid;
+  String? get failure => failureSaid?.call(shownWords);
   Map<String, String> get path => {'id': widget.id};
   Future<Json> load() =>
       widget.api.get(Operation.adminReaderPermissions, path: path);
@@ -65,7 +71,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
     if (saving) return;
     setState(() {
       saving = true;
-      failure = null;
+      failureSaid = null;
     });
     try {
       final result = await holdPage(
@@ -83,19 +89,18 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
       }
       pending = Future.value(result);
     } on Object catch (e) {
-      failure = humanError(e);
+      failureSaid = (_) => humanError(e);
     } finally {
       if (mounted) setState(() => saving = false);
     }
   }
 
   Future<void> unlink() async {
-    final w = context.words;
     final sure = await ownerDecision(
       context,
-      w.readerUnlinkAsk(widget.name),
-      '${w.readerTold(widget.name)}\n\n${w.readerUnlinkNote}',
-      w.adminUnlink,
+      (w) => w.readerUnlinkAsk(widget.name),
+      (w) => '${w.readerTold(widget.name)}\n\n${w.readerUnlinkNote}',
+      (w) => w.adminUnlink,
       destructive: true,
     );
     if (sure == true && mounted) {
@@ -182,12 +187,12 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
         if (value['librariesAvailable'] == false)
           Text(context.words.clientKavitaCouldNotListTheseLibrariesThe),
         section(context.words.adminPermissionsAllowed),
-        for (final permission in accessRights.entries)
-          if (!displayOf(context).mobile || permission.key != 'intelligence')
+        for (final right in accessRights)
+          if (!displayOf(context).mobile || right != 'intelligence')
             OwnerToggle(
-              title: permission.value,
-              value: rights[permission.key] != false,
-              onChanged: (v) => put(permission.key, v),
+              title: accessRightName(context.words, right),
+              value: rights[right] != false,
+              onChanged: (v) => put(right, v),
             ),
         section(context.words.adminPermissionsLimits),
         for (final option in limitOptions.entries)
@@ -221,20 +226,27 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
                 ChoiceChip(
                   selected: rights[option.key] == n,
                   onSelected: (_) => put(option.key, n),
-                  label: FitLine(Text(n?.toString() ?? 'No limit')),
+                  label: FitLine(
+                    Text(n?.toString() ?? context.words.adminNoLimit),
+                  ),
                 ),
             ]),
             gap(14),
           ],
         if (usage != null) ...[
           Text(
-            '${usage["day"] ?? 0} requests in 24 hours · ${usageLabel(usage)}',
+            [
+              if (usage['day'] as int? ?? 0 case final today)
+                context.words.adminUsageInDay(today, today),
+              usageLabel(context.words, usage),
+            ].join(' · '),
           ),
-          for (final cost in items(usage, 'costs')) Text(price(cost)),
-          if ((usage['unpriced'] as int? ?? 0) > 0)
-            Text('${usage['unpriced']} without reported prices'),
-          if ((usage['uncertain'] as int? ?? 0) > 0)
-            Text('${usage['uncertain']} unconfirmed'),
+          for (final cost in items(usage, 'costs'))
+            Text(price(context.words, cost)),
+          if (usage['unpriced'] case final int count when count > 0)
+            Text(context.words.adminUsageUnpriced(count, count)),
+          if (usage['uncertain'] case final int count when count > 0)
+            Text(context.words.adminUsageUnconfirmed(count, count)),
         ],
         if (!validLimits(rights))
           Text(context.words.clientTheDailyLimitCannotExceedTheMonthly),
@@ -258,7 +270,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
         if (value['oidcLinked'] == true)
           section(context.words.adminColumnSignIn),
         if (value['setBy'] == 'groups')
-          Text('Managed by groups · ${listText(value['groups'])}'),
+          Text(context.words.adminManagedByGroups(listText(value['groups']))),
         if (value['setBy'] == 'owner' && value['oidcLinked'] == true)
           actions([
             TextButton(

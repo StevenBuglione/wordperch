@@ -39,7 +39,8 @@ class _PairScreen extends State<PairScreen> {
   late final Future<String?> _name = thisDeviceName();
   Json? offer;
   Timer? timer;
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   bool requesting = false, exchanging = false, renew = false, ended = false;
   @override
   void initState() {
@@ -64,7 +65,7 @@ class _PairScreen extends State<PairScreen> {
     final old = offer;
     renew = false;
     setState(() {
-      error = null;
+      errorSaid = null;
       offer = null;
     });
     try {
@@ -78,7 +79,7 @@ class _PairScreen extends State<PairScreen> {
       setState(() => offer = value);
       schedule();
     } on Object catch (e) {
-      if (mounted) setState(() => error = humanError(e));
+      if (mounted) setState(() => errorSaid = (_) => humanError(e));
     } finally {
       requesting = false;
     }
@@ -104,7 +105,7 @@ class _PairScreen extends State<PairScreen> {
       if (e is ApiFailure && e.status == 404) {
         renew = ended = true;
       } else if (mounted) {
-        setState(() => error = humanError(e));
+        setState(() => errorSaid = (_) => humanError(e));
       }
     } finally {
       exchanging = false;

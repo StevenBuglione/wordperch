@@ -9,17 +9,17 @@ import '../i18n/language.dart';
 import '../speech_prompt.dart';
 import 'message_length.dart';
 
-String chatPrompt(AskController m) {
-  if (m.messages.isNotEmpty) return 'Ask a follow-up';
+String chatPrompt(ReaderStrings w, AskController m) {
+  if (m.messages.isNotEmpty) return w.aiPlaceholderFollowUp;
   return switch (m.mode) {
-    'explain' => 'Ask about this passage',
-    'words' => 'Ask about a word',
-    'recap' => 'What should the recap cover?',
-    'study' => 'What should the quiz cover?',
+    'explain' => w.aiPlaceholderExplain,
+    'words' => w.aiPlaceholderWords,
+    'recap' => w.aiPlaceholderRecap,
+    'study' => w.aiPlaceholderStudy,
     _ =>
       m.bookContext == null
-          ? 'Ask anything about your books'
-          : 'Ask about ${m.contextTitle}',
+          ? w.aiPlaceholderAny
+          : w.aiAskAboutBook(m.contextTitle!),
   };
 }
 
@@ -61,10 +61,10 @@ class _ChatComposerState extends State<ChatComposer> {
       return context.words.aiPlaceholderExplain;
     }
     if (!widget.modelInHeader || chat.messages.isNotEmpty) {
-      return chatPrompt(chat);
+      return chatPrompt(context.words, chat);
     }
     return chat.bookContext == null
-        ? 'Ask anything'
+        ? context.words.composerAskAnything
         : context.words.studyAskAboutThisBook;
   }
 
@@ -191,7 +191,7 @@ class _ChatComposerState extends State<ChatComposer> {
         ),
         if (!tv || widget.pick != null)
           IconButton(
-            tooltip: 'Don’t include $label',
+            tooltip: context.words.aiRemoveContext(label),
             onPressed: chat.busy
                 ? null
                 : tv

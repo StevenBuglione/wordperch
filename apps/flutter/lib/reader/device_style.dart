@@ -171,9 +171,15 @@ ThemeData readerTheme(Tones tones, {bool phone = false}) {
     fontFamily: interfaceFamily(17),
     scaffoldBackgroundColor: tones.canvas,
     scrollbarTheme: phone
-        ? const ScrollbarThemeData(
-            thickness: WidgetStatePropertyAll(3),
-            radius: Radius.circular(3),
+        ? ScrollbarThemeData(
+            thickness: WidgetStateProperty.resolveWith(
+              (states) =>
+                  states.contains(WidgetState.hovered) ||
+                      states.contains(WidgetState.dragged)
+                  ? 9
+                  : 3,
+            ),
+            radius: const Radius.circular(5),
             crossAxisMargin: 3,
             mainAxisMargin: 8,
           )

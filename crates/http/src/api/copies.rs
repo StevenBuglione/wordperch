@@ -12,6 +12,7 @@ use wordperch_backup_storage_api::{
     Choices as _, Confirmed, Copier as _, Last, Place, Problem, Shown, Status, Storage, Watch,
 };
 use wordperch_contract::types as t;
+use wordperch_core::language::Language;
 use wordperch_crypto::copies::{Mistake, RecoveryKey};
 use wordperch_crypto::tink::Aead;
 use wordperch_plugins_api::host::{Host as _, S3_STORAGE};
@@ -21,7 +22,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
 use super::backups::{Listing, listed, refuse};
 use super::marketplace::need;
-use super::support::private_json;
+use super::support::{language, private_json};
 use crate::Services;
 
 pub(super) use sending::spawn;
@@ -113,7 +114,7 @@ impl State {
         held(&self.sending).is_some() || matches!(*held(&self.fetching), Some(Fetching::Running(_)))
     }
 
-    pub(super) fn fetching(&self) -> Option<t::CopyFetch> {
+    pub(super) fn fetching(&self, language: Language) -> Option<t::CopyFetch> {
         let fetching = (*held(&self.fetching))?;
         let (moved, problem) = match fetching {
             Fetching::Running(moved) => (moved, None),
@@ -123,7 +124,7 @@ impl State {
             done: signed(moved.done),
             total: signed(moved.total),
             reason: problem.map(|problem| problem.name().to_owned()),
-            advice: problem.map(|problem| problem.advice().to_owned()),
+            advice: problem.map(|problem| problem.advice(language).to_owned()),
         })
     }
 }
@@ -142,7 +143,7 @@ impl Drop for Sends<'_> {
     }
 }
 
-pub(super) fn shown(status: Status, sending: Option<t::CopyProgress>) -> t::BackupStorage {
+pub(super) fn shown(status: Status, sending: Option<t::CopyProgress>, language: Language) -> t::BackupStorage {
     let last = |last: Last| t::SentCopy {
         number: last.number,
         made_at: last.made_at,
@@ -160,7 +161,7 @@ pub(super) fn shown(status: Status, sending: Option<t::CopyProgress>) -> t::Back
         sending: sending.filter(|_| status.on),
         problem: status.trouble.map(|trouble| t::CopyProblem {
             reason: trouble.problem.name().to_owned(),
-            advice: trouble.problem.advice().to_owned(),
+            advice: trouble.problem.advice(language).to_owned(),
             since: trouble.since,
         }),
         gone_at: status.gone_at,
@@ -253,7 +254,7 @@ async fn saved<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Place>, Stop> {
 }
 
 async fn storage<S: Services>(api: &Arc<Api<S>>, place: &Place) -> Result<Arc<dyn Storage>, Problem> {
-    if need(api, S3_STORAGE).await.is_some() {
+    if need(api, S3_STORAGE, Language::English).await.is_some() {
         return Err(Problem::NoPlugin);
     }
     let host = api.plugin_host().await.ok_or(Problem::NoPlugin)?;
@@ -282,13 +283,13 @@ async fn set<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response
         .db(move |store| store.write(|tx| S::BackupStorage::enter(tx, &keys, &place)))
         .await?;
     api.copies.changed();
-    replied(api, shown).await
+    replied(api, &call.parts, shown).await
 }
 
-async fn replied<S: Services>(api: &Arc<Api<S>>, shown: Option<Shown>) -> Result<Response, Stop> {
+async fn replied<S: Services>(api: &Arc<Api<S>>, parts: &Parts, shown: Option<Shown>) -> Result<Response, Stop> {
     Ok(ok(&Saved {
         recovery_key: shown.map(|Shown(key)| key.written().to_string()),
-        backups: listed(api).await?,
+        backups: listed(api, language(parts)).await?,
     }))
 }
 
@@ -297,7 +298,7 @@ async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
     api.db(|store| store.write(|tx| S::BackupStorage::forget(tx))).await?;
     api.copies.changed();
     api.alerts.look();
-    Ok(ok(&listed(api).await?))
+    Ok(ok(&listed(api, language(parts)).await?))
 }
 
 fn not_set_up() -> Stop {
@@ -310,7 +311,7 @@ async fn renew<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response
     let shown = api
         .db(move |store| store.write(|tx| S::BackupStorage::renew(tx, &keys)))
         .await?;
-    replied(api, Some(shown.ok_or_else(not_set_up)?)).await
+    replied(api, parts, Some(shown.ok_or_else(not_set_up)?)).await
 }
 
 async fn confirm<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
@@ -332,7 +333,7 @@ async fn confirm<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
     if recent.is_none_or(|at| now() - at >= RECENT_BACKUP) {
         super::backups::back_up_now(api).await?;
     }
-    Ok(ok(&listed(api).await?))
+    Ok(ok(&listed(api, language(&call.parts)).await?))
 }
 
 async fn copy<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
@@ -343,8 +344,8 @@ async fn copy<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
     if !on {
         return Err(not_set_up());
     }
-    super::backups::back_up_now(api).await?;
-    Ok(private_json(StatusCode::ACCEPTED, &listed(api).await?))
+    super::jobs::back_up_by_hand(api).await?;
+    Ok(private_json(StatusCode::ACCEPTED, &listed(api, language(parts)).await?))
 }
 
 fn typed(key: &str) -> Result<RecoveryKey, Stop> {

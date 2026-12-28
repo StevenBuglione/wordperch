@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use songs::{Home, home, home_with};
 use wordperch_contract::types::{MarketplaceGet, MarketplaceState, PluginChangeHow, PluginStatus};
+use wordperch_core::language::Language;
 use wordperch_plugins::Options;
 use wordperch_plugins::market::Market;
 use wordperch_plugins::registry::Registries;
@@ -45,7 +46,7 @@ fn plugins_page(home: &Home) -> Market {
 }
 
 async fn state(market: &Market) -> MarketplaceState {
-    let offers = market.offers().await.unwrap().offers.into_iter();
+    let offers = market.offers(Language::English).await.unwrap().offers.into_iter();
     let mut states = offers
         .filter(|offer| offer.item.id == FILES)
         .map(|offer| offer.item.state);

@@ -30,6 +30,8 @@ wordperch-net = { path = "../net" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Opens the picture file, which the program writes by itself.
+png = "0.18"
 # Reads the picture back.
 rqrr = { version = "0.10", default-features = false }
 tempfile = "3"

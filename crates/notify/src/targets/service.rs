@@ -3,8 +3,12 @@ use wordperch_store::Sqlite;
 
 impl wordperch_notify_api::targets::Targets<Sqlite> for crate::Notify {
     #[inline]
-    fn sample(kind: &str, now: i64) -> Result<Event, wordperch_store::Error> {
-        super::sample(kind, now)
+    fn sample(
+        kind: &str,
+        now: i64,
+        language: wordperch_core::language::Language,
+    ) -> Result<Event, wordperch_store::Error> {
+        super::sample(kind, now, language)
     }
 
     #[inline]

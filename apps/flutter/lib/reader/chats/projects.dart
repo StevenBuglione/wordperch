@@ -56,26 +56,25 @@ Future<void> deleteProject(
   ChatRooms rooms,
   ChatProject project,
 ) async {
-  final w = context.words;
   final chats = await showCupertinoDialog<bool>(
     context: context,
     builder: (c) => CupertinoAlertDialog(
-      title: dialogWords(w.aiProjectDeleteTitle),
-      content: dialogWords(w.aiProjectDeleteBody),
+      title: dialogWords(c.words.aiProjectDeleteTitle),
+      content: dialogWords(c.words.aiProjectDeleteBody),
       actions: [
         DialogChoice(
           isDefaultAction: true,
           onPressed: () => Navigator.pop(c, false),
-          child: dialogWords(w.aiProjectKeepChats),
+          child: dialogWords(c.words.aiProjectKeepChats),
         ),
         DialogChoice(
           isDestructiveAction: true,
           onPressed: () => Navigator.pop(c, true),
-          child: dialogWords(w.aiProjectDeleteChats),
+          child: dialogWords(c.words.aiProjectDeleteChats),
         ),
         DialogChoice(
           onPressed: () => Navigator.pop(c),
-          child: dialogWords(w.commonCancel),
+          child: dialogWords(c.words.commonCancel),
         ),
       ],
     ),
@@ -478,7 +477,7 @@ Future<void> moveChat(
 ) async {
   final to = await showChatSheet<ChatProject>(
     context,
-    context.words.aiProjectMove,
+    (w) => w.aiProjectMove,
     (scroll) => _Choices(rooms, chat, scroll),
   );
   if (to == null || !context.mounted) return;

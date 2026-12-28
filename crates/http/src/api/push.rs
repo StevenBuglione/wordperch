@@ -1,8 +1,11 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_core::language::Language;
 use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::inbox::told::Told;
 use wordperch_notify_api::push::Push as _;
 use wordperch_notify_api::sender::Sender as _;
 use wordperch_notify_api::vapid::Vapid as _;
@@ -17,14 +20,13 @@ use serde_json::Value;
 use wordperch_crypto::webpush::VapidKey;
 use wordperch_net::Policy;
 use wordperch_notify_api::push as devices;
-use wordperch_notify_api::push::{Config, Device, DeviceInput, Message, TestResult};
+use wordperch_notify_api::push::{Config, Device, DeviceInput, Message, Notice, TestResult};
 use wordperch_notify_api::sender::Outcome;
 use wordperch_reading_api::inbox::Inbox;
 use wordperch_store::{Error, now};
 
 use super::account::{Call, Private, Stop, act, finish, no_content, ok, token, trusted, untrusted};
 use super::catalog::{borrowed_books, combined, scheduled};
-use super::prepare::still;
 use super::{Api, diagnostics};
 use crate::Services;
 
@@ -83,7 +85,8 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, device: String) -
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    let input: DeviceInput = call.json(4_000, "invalid_push_device").await?;
+    let mut input: DeviceInput = call.json(4_000, "invalid_push_device").await?;
+    input.language = super::support::asked_language(&call.parts);
     let token = token(api, &call.parts, false).await?;
     let options = &api.config.push;
     if input.transport != "relay" {
@@ -154,7 +157,7 @@ pub(super) async fn send_test<S: Services>(api: &Arc<Api<S>>, found: Device) -> 
     Ok(outcome == Outcome::Sent)
 }
 
-pub(super) fn tell<S: Services>(api: &Arc<Api<S>>, devices: Vec<Device>, message: Message) {
+pub(super) fn tell<S: Services>(api: &Arc<Api<S>>, devices: Vec<Device>, notice: Notice) {
     if devices.is_empty() {
         return;
     }
@@ -162,9 +165,10 @@ pub(super) fn tell<S: Services>(api: &Arc<Api<S>>, devices: Vec<Device>, message
     tokio::spawn(async move {
         let mut key = None;
         for device in devices {
-            let sent = deliver(&api, &mut key, &device, std::slice::from_ref(&message), message.at).await;
+            let message = notice.message(device.language);
+            let sent = deliver(&api, &mut key, &device, &[message], notice.at).await;
             let recorded = match sent {
-                Ok((outcome, error)) => record(&api, device, outcome, error, 0, message.at).await,
+                Ok((outcome, error)) => record(&api, device, outcome, error, 0, notice.at).await,
                 Err(stop) => Err(stop),
             };
             if recorded.is_err() {
@@ -178,25 +182,23 @@ pub(super) async fn tell_reader<S: Services>(
     api: &Arc<Api<S>>,
     reader: &str,
     kind: &str,
-    title: &str,
-    body: &str,
+    told: Told,
 ) -> Result<(), Stop> {
     let principal = reader.to_owned();
     let found = api
         .db(move |store| store.read(|db| Ok(S::NotifyPush::for_principal(db, &principal)?)))
         .await?;
     let start = now();
-    let message = Message {
+    let notice = Notice {
         id: format!("{kind}-{start}"),
         kind: kind.to_owned(),
-        title: title.to_owned(),
-        body: body.to_owned(),
-        book: None,
+        told,
         at: start,
     };
     let mut key: Option<VapidKey> = None;
     for device in found {
-        let (outcome, error) = deliver(api, &mut key, &device, std::slice::from_ref(&message), start).await?;
+        let message = notice.message(device.language);
+        let (outcome, error) = deliver(api, &mut key, &device, &[message], start).await?;
         record(api, device, outcome, error, 0, start).await?;
     }
     Ok(())
@@ -243,7 +245,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
 enum Reach {
     Gone,
     Skip,
-    Inbox(Inbox),
+    Inbox(Vec<(Language, Inbox)>),
 }
 
 async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
@@ -253,7 +255,7 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
         .await?;
     let mut key: Option<VapidKey> = None;
     for principal in principals {
-        let inbox = match reach(api, &principal).await? {
+        let inboxes = match reach(api, &principal).await? {
             Reach::Gone => {
                 let p = principal.clone();
                 api.db(move |store| store.write(|tx| Ok(S::NotifyPush::remove_all(tx, &p)?)))
@@ -261,7 +263,7 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
                 continue;
             }
             Reach::Skip => continue,
-            Reach::Inbox(inbox) => inbox,
+            Reach::Inbox(inboxes) => inboxes,
         };
         let p = principal.clone();
         let (found, prefs, last_read) = api
@@ -278,6 +280,9 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
             .await?;
         let lookup = |name: &str| prefs.get(name).and_then(Value::as_str).map(str::to_owned);
         for device in found {
+            let Some((_, inbox)) = inboxes.iter().find(|(language, _)| *language == device.language) else {
+                continue;
+            };
             let Some((messages, through)) = S::NotifyPush::due(&device, &inbox.items, &lookup, last_read, start) else {
                 continue;
             };
@@ -329,26 +334,42 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !still::<S>(tx, &reader)? {
+                if !S::AccountsUpstream::still_current(tx, &reader.linked, &reader.connection)? {
                     return Ok(None);
                 }
                 let id = &reader.grant.id;
                 let borrowed = borrowed_books::<S>(tx, id, &view, now)?;
-                S::ReadingInbox::inbox(tx, id, None, now, &mut |ids: &[String]| {
+                let mut visible = |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
                         .into_iter()
                         .collect();
                     seen.extend(ids.iter().filter(|id| borrowed.contains(*id)).cloned());
                     Ok(seen)
-                })
-                .map(Some)
+                };
+                spoken(&S::NotifyPush::for_principal(tx, id)?)
+                    .into_iter()
+                    .map(|language| {
+                        Ok((
+                            language,
+                            S::ReadingInbox::inbox(tx, id, None, language, now, &mut visible)?,
+                        ))
+                    })
+                    .collect::<Result<Vec<_>, Error>>()
+                    .map(Some)
             })
         })
         .await?;
     match inbox {
-        Some(inbox) => Ok(Reach::Inbox(inbox)),
+        Some(inboxes) => Ok(Reach::Inbox(inboxes)),
         None => unopened(api, principal).await,
     }
+}
+
+fn spoken(devices: &[Device]) -> BTreeSet<Language> {
+    if devices.is_empty() {
+        return BTreeSet::from([Language::default()]);
+    }
+    devices.iter().map(|device| device.language).collect()
 }
 
 async fn unopened<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach, Stop> {

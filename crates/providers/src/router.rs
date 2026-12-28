@@ -2,6 +2,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
+use wordperch_core::told::Told;
 use wordperch_core::utf16;
 use zeroize::Zeroizing;
 
@@ -246,14 +247,22 @@ pub fn declaration() -> Declaration {
                 prose: *task == "ask",
             })
             .collect(),
-        cost:
-            "Each task spends your own OpenRouter credits. WordPerch checks the price and your key's remaining limit \
-               before sending, and refuses a key without a credit limit."
-                .into(),
-        data_handling:
-            "The passages go to OpenRouter and the one endpoint WordPerch names, with data collection denied \
-                        and zero data retention required. Your key stays in your vault on this server."
-                .into(),
+        cost: Told::said(|language| {
+            language.pick(
+                "Each task spends your own OpenRouter credits. WordPerch checks the price and your key's remaining limit \
+                 before sending, and refuses a key without a credit limit.",
+                "Cada tarea gasta tus propios créditos de OpenRouter. WordPerch comprueba el precio y lo que le queda a tu \
+                 clave antes de enviar, y rechaza una clave sin límite de crédito.",
+            )
+        }),
+        data_handling: Told::said(|language| {
+            language.pick(
+                "The passages go to OpenRouter and the one endpoint WordPerch names, with data collection denied and \
+                 zero data retention required. Your key stays in your vault on this server.",
+                "Los pasajes van a OpenRouter y al único servicio que WordPerch indica, sin permitir que se recopilen \
+                 datos y exigiendo que no se guarde nada. Tu clave se queda guardada y sellada en este servidor.",
+            )
+        }),
         monogram: Some("OR".into()),
         via: None,
     }

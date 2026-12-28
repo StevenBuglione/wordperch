@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/reading_models.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/intelligence/model_words.dart';
 
 Map<String, Object> _account(String id, [String status = 'ready']) => {
   'id': 'account:$id',
@@ -8,7 +10,7 @@ Map<String, Object> _account(String id, [String status = 'ready']) => {
   'destination': 'anthropic',
   'billing': 'claude-plan',
   'status': status,
-  'tasks': readingTasks.keys.toList(),
+  'tasks': readingTasks.toList(),
 };
 
 ModelSettings _settings(
@@ -49,7 +51,7 @@ void main() {
       'defaultModel': 'account:two',
       'tasks': {'quiz': 'account:one'},
     });
-    for (final task in readingTasks.keys) {
+    for (final task in readingTasks) {
       expect(chosen.running(task, bookKeptPrivate: true), (
         model: null,
         reason: ModelReason.bookKeptPrivate,
@@ -116,5 +118,26 @@ void main() {
     ]);
     expect(state.running('ask').model?.id, 'account:two');
     expect(state.running('ask').reason, ModelReason.automatic);
+  });
+
+  test('tasks and choices of a model are named in both languages', () {
+    const english = ReaderStrings('en'), spanish = ReaderStrings('es');
+    for (final task in {
+      ...readingTasks,
+      'study_prompt',
+      'chapter_summary',
+      'conversation',
+      'anything',
+    }) {
+      expect(taskName(english, task), isNotEmpty);
+      if (task != 'xray') {
+        expect(taskName(spanish, task), isNot(taskName(english, task)));
+      }
+    }
+    final none = ModelSettings(const {});
+    for (final id in ['auto', 'source', 'inherit', 'account:gone']) {
+      expect(modelName(spanish, none, id), isNot(modelName(english, none, id)));
+    }
+    expect(modelName(english, none, 'account:gone'), 'Unavailable');
   });
 }

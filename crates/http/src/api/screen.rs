@@ -5,6 +5,7 @@ mod links;
 mod measure;
 mod owner;
 mod play;
+mod rounds;
 mod shown;
 mod streaming;
 mod subtitles;

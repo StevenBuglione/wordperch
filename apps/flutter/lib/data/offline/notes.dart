@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
+import '../../domain/waiting_writes.dart';
 import '../api.dart';
 import 'note_changes.dart';
 import 'replay.dart';
@@ -15,8 +16,6 @@ bool retryNote(ApiFailure e) =>
       'checkpoint_reader_changed',
       'sign_in_required',
       'reader_session_expired',
-      'upstream_unavailable',
-      'reader_unavailable',
       'no_library',
     }.contains(e.code);
 
@@ -33,10 +32,9 @@ class NoteQueue extends Replay with NoteChanges {
   void Function()? _cancel;
   final taken = <String, Json>{};
   final removed = <String>{};
-  final _closed = <String>{};
+  final _closed = <String>{}, _passed = <String>{};
   @override
-  String get storageMessage =>
-      'Couldn’t save this change. Check device storage and try again.';
+  QueueTrouble get unstored => QueueTrouble.noteUnsaved;
   Set<String> get blocked => waiting
       .where((v) => v['conflict'] == true)
       .map((v) => v['id'] as String)
@@ -48,6 +46,9 @@ class NoteQueue extends Replay with NoteChanges {
       (v) => !skipped.contains(v['id']) && !_closed.contains(v['bookId']),
     );
   }
+
+  bool _rests(Json op) =>
+      _closed.contains(op['bookId']) || _passed.contains(op['id']);
 
   @override
   Future<void> reload() {
@@ -120,9 +121,7 @@ class NoteQueue extends Replay with NoteChanges {
 
   void local() {
     if (active) {
-      notice?.call(
-        "Saved on this device. It goes to your server once it's back.",
-      );
+      notice?.call((trouble: QueueTrouble.noteWaiting, count: 1));
     }
   }
 
@@ -148,7 +147,7 @@ class NoteQueue extends Replay with NoteChanges {
         .map((v) => v['id'])
         .toSet();
     final index = current.indexWhere(
-      (v) => !skip.contains(v['id']) && !_closed.contains(v['bookId']),
+      (v) => !skip.contains(v['id']) && !_rests(v),
     );
     if (index < 0) return null;
     final next = current[index];
@@ -169,9 +168,13 @@ class NoteQueue extends Replay with NoteChanges {
   Future<void> send() async {
     try {
       if (!active || !await verify()) return;
+    } on ApiFailure catch (e) {
+      put(e);
+      return;
     } on Object catch (_) {
       return;
     }
+    _passed.clear();
     int refused = 0, kept = 0;
     while (active) {
       final next = await _begin();
@@ -186,7 +189,11 @@ class NoteQueue extends Replay with NoteChanges {
           break;
         }
       } on ApiFailure catch (e) {
-        if (!active || retryNote(e)) break;
+        if (!active) break;
+        if (holdsForAll(e)) {
+          put(e);
+          break;
+        }
         if (e.code == 'book_not_found' && next['kind'] != 'delete') {
           _closed.add(next['bookId'] as String);
           if (next['away'] != true && await _setAside(next)) kept++;
@@ -195,6 +202,11 @@ class NoteQueue extends Replay with NoteChanges {
         conflict = next['kind'] == 'change' && e.code == 'note_changed';
         final gone = next['kind'] == 'delete' && e.code == 'note_not_found';
         rejected = !gone && !conflict;
+        if (rejected && !neverStorable(e)) {
+          put(e);
+          _passed.add(next['id'] as String);
+          continue;
+        }
       } on Object catch (_) {
         break;
       }
@@ -211,9 +223,7 @@ class NoteQueue extends Replay with NoteChanges {
       });
       if (!active || !acknowledged) continue;
       if (conflict) {
-        notice?.call(
-          'A note changed elsewhere. Open it in your notebook or its book to compare edits.',
-        );
+        notice?.call((trouble: QueueTrouble.noteChanged, count: 1));
       } else if (rejected) {
         refused++;
       } else if (result != null) {
@@ -226,16 +236,10 @@ class NoteQueue extends Replay with NoteChanges {
       changes();
     }
     if (active && kept > 0) {
-      notice?.call(
-        'Notes on a book you can’t open right now stay on this device. They go to your server once you can open it again.',
-      );
+      notice?.call((trouble: QueueTrouble.notesClosed, count: kept));
     }
     if (active && refused > 0) {
-      notice?.call(
-        refused == 1
-            ? 'Your server turned down a note saved on this device.'
-            : 'Your server turned down $refused notes saved on this device.',
-      );
+      notice?.call((trouble: QueueTrouble.notesRefused, count: refused));
     }
   }
 }

@@ -103,7 +103,7 @@ async fn chatgpt_connects_with_one_request_and_can_be_cancelled_and_tried_again(
     let failed = world.until(CHATGPT, |item| state(item) == "STOPPED").await;
     assert_eq!(
         failed["progress"]["problem"],
-        "The download from OpenAI didn't finish. Check this server's internet connection, then try again."
+        "The file from OpenAI wasn't the one WordPerch expected, so it was thrown away. Try again later."
     );
 
     world.vendor.publish_chatgpt("9.0.0");
@@ -116,7 +116,7 @@ async fn chatgpt_connects_with_one_request_and_can_be_cancelled_and_tried_again(
 }
 
 #[tokio::test]
-async fn a_failed_download_says_what_happened_in_plain_words() {
+async fn a_changed_download_says_what_happened_in_plain_words() {
     let world = World::new(passing()).await;
     world
         .vendor
@@ -127,7 +127,33 @@ async fn a_failed_download_says_what_happened_in_plain_words() {
     let problem = stopped["progress"]["problem"].as_str().unwrap();
     assert_eq!(
         problem,
+        "The file from Anthropic wasn't the one WordPerch expected, so it was thrown away. Try again later."
+    );
+    let spanish = world.item_in_spanish(CLAUDE).await;
+    assert_eq!(
+        spanish["progress"]["problem"],
+        "El archivo de Anthropic no era el que WordPerch esperaba, así que se descartó. Vuelve a intentarlo más tarde."
+    );
+    assert_eq!(
+        spanish["stops"],
+        "Nadie podrá preguntarle nada. Los chats ya guardados se conservan."
+    );
+}
+
+#[tokio::test]
+async fn a_download_that_never_arrives_points_at_the_connection() {
+    let world = World::new(passing()).await;
+    world.vendor.registry.lose_file(DOWNLOAD);
+    world.get(CLAUDE).await;
+    let stopped = world.until(CLAUDE, |item| state(item) == "STOPPED").await;
+    assert_eq!(
+        stopped["progress"]["problem"],
         "The download from Anthropic didn't finish. Check this server's internet connection, then try again."
+    );
+    let spanish = world.item_in_spanish(CLAUDE).await;
+    assert_eq!(
+        spanish["progress"]["problem"],
+        "La descarga de Anthropic no terminó. Revisa la conexión a internet de este servidor y vuelve a intentarlo."
     );
 }
 

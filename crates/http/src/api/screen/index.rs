@@ -4,17 +4,16 @@ use std::time::{Duration, Instant};
 use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_plugins_api::host::{Host as _, PluginVideo};
 use wordperch_store::{Error, now};
-use wordperch_video_api::Index as _;
+use wordperch_video_api::{Failure, Index as _};
 
+use super::rounds::{Missed, Rounds};
 use super::{installed, measure};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
 use crate::api::plugins::folders;
 
-const EVERY: Duration = Duration::from_mins(15);
 const AT_MOST: Duration = Duration::from_mins(5);
-const BETWEEN_LOOKS: Duration = Duration::from_secs(5);
 const BETWEEN_SEARCHES: Duration = Duration::from_secs(5);
 
 pub(in crate::api) fn spawn<S: Services>(api: &Arc<Api<S>>) {
@@ -23,25 +22,66 @@ pub(in crate::api) fn spawn<S: Services>(api: &Arc<Api<S>>) {
 
 async fn watch<S: Services>(api: Weak<Api<S>>) -> Option<()> {
     let (mut seen, mut films) = (None, 0);
-    let look = Arc::clone(&api.upgrade()?.screen.look);
+    let mut rounds = Rounds::new();
+    let asked = Arc::clone(&api.upgrade()?.screen.look);
     loop {
         let host = api.upgrade()?.plugin_host().await?;
         let (change, moved) = (host.next_change(seen), host.next_films(films));
         drop(host);
         tokio::select! {
-            next = change => { seen = Some(next?); }
-            next = moved => { films = next?; }
-            () = look.notified() => {}
-            () = tokio::time::sleep(EVERY) => {}
+            next = change => {
+                seen = Some(next?);
+                rounds.ask();
+                continue;
+            }
+            next = moved => {
+                films = next?;
+                rounds.ask();
+                continue;
+            }
+            () = asked.notified() => {
+                rounds.ask();
+                continue;
+            }
+            () = rounds.due() => {}
         }
-        let began = Instant::now();
-        if let Err(stop) = everything(&api.upgrade()?).await {
-            tracing::warn!(
-                why = said(&stop),
-                "what the video plugins have could not be put in order"
-            );
+        let api = api.upgrade()?;
+        let all = rounds.lists();
+        match plugins(&api, all).await {
+            Ok(there) => rounds.go(all, there, |plugin| look(Arc::clone(&api), plugin)),
+            Err(stop) => {
+                tracing::warn!(why = said(&stop), "the video plugins could not be listed");
+                rounds.unlisted();
+            }
         }
-        tokio::time::sleep(BETWEEN_LOOKS.max(began.elapsed())).await;
+    }
+}
+
+pub(super) enum Trouble {
+    Failed(Failure),
+    Late,
+    Stopped(Stop),
+}
+
+impl From<Stop> for Trouble {
+    fn from(stop: Stop) -> Self {
+        Self::Stopped(stop)
+    }
+}
+
+impl From<Error> for Trouble {
+    fn from(error: Error) -> Self {
+        Self::Stopped(error.into())
+    }
+}
+
+impl Trouble {
+    fn said(&self) -> String {
+        match self {
+            Self::Failed(failure) => failure.to_string(),
+            Self::Late => "it took too long to answer".to_owned(),
+            Self::Stopped(stop) => said(stop),
+        }
     }
 }
 
@@ -53,21 +93,39 @@ fn said(stop: &Stop) -> String {
     }
 }
 
-pub(super) async fn everything<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
+pub(super) async fn plugins<S: Services>(api: &Arc<Api<S>>, tidy: bool) -> Result<Vec<(String, PluginVideo)>, Stop> {
     let Some(host) = api.plugin_host().await else {
-        return Ok(());
+        return Ok(Vec::new());
     };
-    let kept = host
-        .list()
-        .map_err(|_| Error::Internal("the plugins could not be listed"))?;
-    let kept: Vec<String> = kept.into_iter().map(|plugin| plugin.id).collect();
-    api.db(move |store| store.write(|tx| S::Video::keep_only(tx, &kept)))
-        .await?;
-    for plugin in installed(api, None).await? {
-        one(api, &plugin).await?;
-        measure::plugin(api, &plugin).await?;
+    if tidy {
+        let kept = host
+            .list()
+            .map_err(|_| Error::Internal("the plugins could not be listed"))?;
+        let kept: Vec<String> = kept.into_iter().map(|plugin| plugin.id).collect();
+        api.db(move |store| store.write(|tx| S::Video::keep_only(tx, &kept)))
+            .await?;
     }
-    Ok(())
+    let there = installed(api, None).await?.into_iter();
+    Ok(there.map(|plugin| (plugin.id.clone(), plugin)).collect())
+}
+
+pub(super) async fn look<S: Services>(api: Arc<Api<S>>, plugin: PluginVideo) -> Result<(), Missed> {
+    let result = async {
+        one(&api, &plugin).await?;
+        measure::plugin(&api, &plugin).await
+    };
+    result.await.map_err(|unread| {
+        let wait = match &unread {
+            Trouble::Failed(Failure::Busy(Some(seconds))) => Duration::from_secs(u64::from(*seconds)),
+            Trouble::Failed(_) | Trouble::Late | Trouble::Stopped(_) => Duration::ZERO,
+        };
+        tracing::warn!(
+            plugin = plugin.id,
+            why = unread.said(),
+            "what a video plugin has could not be read"
+        );
+        Missed { wait }
+    })
 }
 
 pub(super) async fn missed<S: Services>(api: &Arc<Api<S>>, sources: &[String]) {
@@ -87,7 +145,7 @@ pub(super) async fn missed<S: Services>(api: &Arc<Api<S>>, sources: &[String]) {
     }
 }
 
-async fn one<S: Services>(api: &Arc<Api<S>>, plugin: &PluginVideo) -> Result<(), Stop> {
+async fn one<S: Services>(api: &Arc<Api<S>>, plugin: &PluginVideo) -> Result<(), Trouble> {
     let id = plugin.id.clone();
     let known = api
         .db(move |store| {
@@ -98,18 +156,10 @@ async fn one<S: Services>(api: &Arc<Api<S>>, plugin: &PluginVideo) -> Result<(),
             })
         })
         .await?;
-    let gathered = tokio::time::timeout(AT_MOST, S::Video::gather(plugin.source.as_ref(), &known)).await;
-    let changes = match gathered {
-        Ok(Ok(changes)) => changes,
-        Ok(Err(failure)) => {
-            tracing::warn!(plugin = plugin.id, %failure, "a video plugin could not say what it has");
-            return Ok(());
-        }
-        Err(_) => {
-            tracing::warn!(plugin = plugin.id, "a video plugin took too long to say what it has");
-            return Ok(());
-        }
-    };
+    let changes = tokio::time::timeout(AT_MOST, S::Video::gather(plugin.source.as_ref(), &known))
+        .await
+        .map_err(|_| Trouble::Late)?
+        .map_err(Trouble::Failed)?;
     let id = plugin.id.clone();
     api.db(move |store| {
         store.write(|tx| {

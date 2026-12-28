@@ -55,6 +55,7 @@ import 'signed_in_check.dart';
 import 'sound_host.dart';
 import 'sound_room.dart';
 import 'television.dart';
+import 'watch/film_room.dart';
 import 'welcome.dart';
 import 'wide/escape.dart';
 import 'workspace.dart';
@@ -160,7 +161,7 @@ class _ReaderApplication extends State<ReaderApplication>
       handOver: perch.takeOver,
       child: QuietWarmUp(opening, child: child),
     ),
-    _ => child,
+    _ => QuietWarmUp(null, child: child),
   };
 
   Widget _edged(Color canvas, Widget child) {
@@ -383,7 +384,7 @@ class _ReaderApplication extends State<ReaderApplication>
                               child: KeyboardDrag(
                                 widget.api.isDisplay
                                     ? child!
-                                    : SoundHost(child: child!),
+                                    : FilmRoom(child: SoundHost(child: child!)),
                               ),
                             ),
                           ),
@@ -522,7 +523,14 @@ class _ReaderApplication extends State<ReaderApplication>
               if (!reader.libraryAvailable && !widget.api.isDisplay) {
                 entered = true;
                 _watch(reader);
-                return _finishing(reader, EmptyLibrary(access, reader));
+                return _finishing(
+                  reader,
+                  ApprovalWatch(
+                    widget.api,
+                    me: reader.name,
+                    child: EmptyLibrary(access, reader),
+                  ),
+                );
               }
               final style = StyleScope.of(context);
               if (!widget.api.isDisplay &&
@@ -539,6 +547,7 @@ class _ReaderApplication extends State<ReaderApplication>
                   ).copyWith(viewInsets: phoneInsets),
                   child: ApprovalWatch(
                     widget.api,
+                    me: reader.name,
                     child: SoundRoom(
                       root: true,
                       Workspace(

@@ -98,7 +98,7 @@ class _FrontHomeState extends State<FrontHome> {
     _films = session.films.known;
   }
 
-  void _all(String title, List<CatalogBook> books) => unawaited(
+  void _all(Worded title, List<CatalogBook> books) => unawaited(
     showBookGrid(
       context,
       title,
@@ -144,21 +144,21 @@ class _FrontHomeState extends State<FrontHome> {
             session,
             row,
             widget.details,
-            () => _all(homeTitle(context, id, row.title), row.books),
+            () => _all((w) => homeTitle(w, id, row.title), row.books),
           ),
       ],
       _ => [
         for (final row in rows)
           HomeShelf(
             session,
-            homeTitle(context, id, row.title),
+            homeTitle(context.words, id, row.title),
             row.books,
             widget.details,
             all: switch (id) {
               'upnext' => _arrange,
               'recent' => widget.library,
               _ when row.books.length > HomeShelf.most => () => _all(
-                homeTitle(context, id, row.title),
+                (w) => homeTitle(w, id, row.title),
                 row.books,
               ),
               _ => null,
@@ -188,7 +188,9 @@ class _FrontHomeState extends State<FrontHome> {
     return _rows(
       title,
       books.take(3).toList(),
-      all: books.length > 3 ? () => _all(title, books) : null,
+      all: books.length > 3
+          ? () => _all((w) => w.libraryAlsoOpen, books)
+          : null,
     );
   }
 
@@ -263,11 +265,11 @@ class _FrontHomeState extends State<FrontHome> {
       title: (id) => switch (id) {
         'also' => words.libraryAlsoOpen,
         'series' => words.libraryNextInYourSeries,
-        _ => homeTitle(context, id, ''),
+        _ => homeTitle(context.words, id, ''),
       },
       all: (id, books) => id == 'upnext'
           ? _arrange
-          : () => _all(homeTitle(context, id, words.libraryAlsoOpen), books),
+          : () => _all((w) => homeTitle(w, id, w.libraryAlsoOpen), books),
     );
   }
 

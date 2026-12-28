@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use wordperch_contract::types::{NoteAuthor, NotePage, NotePageChange, NotePageChangeOrigin};
+use wordperch_core::language::Language;
 use wordperch_notebook::Notebook;
 use wordperch_notebook_api::{Notebook as _, Packet, Step, StorySoFar, Tidied};
 
@@ -130,7 +131,7 @@ fn a_sessions_scraps_become_linked_notes_filed_by_kind_with_one_line_and_one_que
     assert!(every.iter().all(|block| block.author == NoteAuthor::Agent));
     assert_eq!(left(&bench), 0);
     assert!(packet(&bench).is_none(), "nothing new is left to send");
-    let home = Notebook::home::<Shelf>(&bench.db, "ann", bench.now()).unwrap();
+    let home = Notebook::home::<Shelf>(&bench.db, "ann", bench.now(), Language::English).unwrap();
     assert_eq!(home.worth_knowing.unwrap().change, change.id);
     let journal = Notebook::journal::<Shelf>(&bench.db, "ann", "tide", None).unwrap();
     assert_eq!((journal.scrap_count, journal.questions.len()), (0, 2));
@@ -194,7 +195,7 @@ fn a_later_chapter_answers_an_open_question_and_that_is_what_is_told() {
         1,
         "the story is rewritten in place"
     );
-    let told = Notebook::home::<Shelf>(&bench.db, "ann", bench.now())
+    let told = Notebook::home::<Shelf>(&bench.db, "ann", bench.now(), Language::English)
         .unwrap()
         .worth_knowing
         .unwrap();

@@ -58,14 +58,15 @@ class _DevicesPage extends State<DevicesPage> {
     try {
       final target = device ?? await service.review(code);
       if (!mounted) return;
-      final label = device == null ? 'Approve' : 'Disconnect';
       final accepted = await ownerDecision(
         context,
-        '$label ${target["name"]}?',
-        device == null
-            ? context.words.clientThisTVWillBeAbleToShow
-            : context.words.clientThisTVWillNeedANewCode,
-        label,
+        (words) => device == null
+            ? words.connectApproveNamed(target['name'])
+            : words.settingsDisconnectTitle(target['name']),
+        (w) => device == null
+            ? w.clientThisTVWillBeAbleToShow
+            : w.clientThisTVWillNeedANewCode,
+        (w) => device == null ? w.connectApprove : w.settingsDisconnect,
         destructive: device != null,
       );
       if (accepted != true || !mounted) return;
@@ -134,7 +135,7 @@ class _DevicesPage extends State<DevicesPage> {
       return Column(children: rows);
     }, retry: refresh);
     return Subpage(
-      w.settingsSectionDevices,
+      (w) => w.settingsSectionDevices,
       Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540),

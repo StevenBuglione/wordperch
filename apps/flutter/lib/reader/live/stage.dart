@@ -10,6 +10,7 @@ import '../../data/voice_wire.dart' show VoicePurpose;
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/faded_glass.dart';
+import '../../ui/hand_speed.dart';
 import '../../ui/haptics.dart';
 import '../composer/book_tint.dart';
 import '../i18n/language.dart';
@@ -382,7 +383,7 @@ class _LiveStageState extends State<LiveStage>
             curve: const Cubic(.3, 1.3, .4, 1),
             builder: (context, t, child) =>
                 Transform.scale(scale: t, child: child),
-            child: GestureDetector(
+            child: HandDetector(
               onPanStart: (_) => setState(() => held = rest.topLeft),
               onPanUpdate: (event) =>
                   setState(() => held = held! + event.delta),
@@ -457,7 +458,7 @@ class _LiveStageState extends State<LiveStage>
         namesRoute: true,
         explicitChildNodes: true,
         label: context.words.composerTalk,
-        child: GestureDetector(
+        child: HandDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
           onVerticalDragUpdate: _pull,

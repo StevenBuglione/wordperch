@@ -46,6 +46,7 @@ class DiscoveryView extends StatelessWidget {
     required this.listen,
     required this.passage,
     required this.visit,
+    required this.goOn,
     this.talk,
     this.resume,
     this.listeningBook,
@@ -53,7 +54,7 @@ class DiscoveryView extends StatelessWidget {
     super.key,
   });
   final LibrarySession session;
-  final BookAction details, read, listen;
+  final BookAction details, read, listen, goOn;
   final VoidCallback library;
   final OpenStudyNote notebook;
   final AskFromBook ask;
@@ -134,6 +135,7 @@ class DiscoveryView extends StatelessWidget {
         details: details,
         read: read,
         listen: listen,
+        goOn: goOn,
         library: library,
         passage: passage,
         visit: visit,
@@ -225,7 +227,7 @@ class DiscoveryView extends StatelessWidget {
                         : (d.readerChrome && !d.short) && row.builtIn == 'also'
                         ? () => showBookGrid(
                             context,
-                            context.words.libraryContinueReadingHeading,
+                            (w) => w.libraryContinueReadingHeading,
                             CoverGrid(
                               session,
                               row.books,

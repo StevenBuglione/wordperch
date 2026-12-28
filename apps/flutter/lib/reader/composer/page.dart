@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/paper_glow.dart';
+import '../../ui/spoken_turn.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../chats/arriving.dart';
@@ -106,69 +107,76 @@ class ChatPage extends StatelessWidget {
                   ),
                 ),
               ),
-            GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: desk.focus.unfocus,
-              child: ListenableBuilder(
-                listenable: desk.reach,
-                builder: (context, _) {
-                  final below = displayOf(context).roomy
-                      ? PhoneChrome.clearanceOf(context)
-                      : safeBottom;
-                  final bottom =
-                      desk.height.value + desk.above.value + 12 + below;
-                  if (arriving != null) {
-                    return const WaitingWords(top: header);
-                  }
-                  if (chat.thread == null && chat.busy && desk.empty) {
-                    return const WaitingWords(top: header);
-                  }
-                  return desk.empty
-                      ? _Empty(desk, top: header, bottom: bottom)
-                      : NoticeRoom(
-                          desk,
-                          taken: bottom,
-                          builder: (_, lift) => Turns(
+            SpokenTurn(
+              1,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                excludeFromSemantics: true,
+                onTap: desk.focus.unfocus,
+                child: ListenableBuilder(
+                  listenable: desk.reach,
+                  builder: (context, _) {
+                    final below = displayOf(context).roomy
+                        ? PhoneChrome.clearanceOf(context)
+                        : safeBottom;
+                    final bottom =
+                        desk.height.value + desk.above.value + 12 + below;
+                    if (arriving != null) {
+                      return const WaitingWords(top: header);
+                    }
+                    if (chat.thread == null && chat.busy && desk.empty) {
+                      return const WaitingWords(top: header);
+                    }
+                    return desk.empty
+                        ? _Empty(desk, top: header, bottom: bottom)
+                        : NoticeRoom(
                             desk,
-                            key: ValueKey(desk.moved.value),
-                            colors: colors,
-                            top: header,
-                            bottom: bottom,
-                            lift: lift,
-                          ),
-                        );
-                },
+                            taken: bottom,
+                            builder: (_, lift) => Turns(
+                              desk,
+                              key: ValueKey(desk.moved.value),
+                              colors: colors,
+                              top: header,
+                              bottom: bottom,
+                              lift: lift,
+                            ),
+                          );
+                  },
+                ),
               ),
             ),
             Positioned(
               top: 6,
               left: WideColumn.side(context),
               right: WideColumn.side(context),
-              child: ValueListenableBuilder(
-                valueListenable: desk.roomy,
-                builder: (context, roomy, head) {
-                  final covered = roomy && !headed && capsule == null;
-                  return IgnorePointer(
-                    ignoring: covered,
-                    child: ExcludeSemantics(
-                      excluding: covered,
-                      child: FadedGlass.towards(
-                        covered ? 0 : 1,
-                        duration: motion(context, 180),
-                        child: head!,
+              child: SpokenTurn(
+                0,
+                child: ValueListenableBuilder(
+                  valueListenable: desk.roomy,
+                  builder: (context, roomy, head) {
+                    final covered = roomy && !headed && capsule == null;
+                    return IgnorePointer(
+                      ignoring: covered,
+                      child: ExcludeSemantics(
+                        excluding: covered,
+                        child: FadedGlass.towards(
+                          covered ? 0 : 1,
+                          duration: motion(context, 180),
+                          child: head!,
+                        ),
                       ),
-                    ),
-                  );
-                },
-                child: ChatHeader(
-                  desk,
-                  models: models,
-                  back: back,
-                  closes: closes,
-                  playing: film == null ? playing : capsule,
-                  showHistory: toggleHistory == null
-                      ? null
-                      : () => toggleHistory!(true),
+                    );
+                  },
+                  child: ChatHeader(
+                    desk,
+                    models: models,
+                    back: back,
+                    closes: closes,
+                    playing: film == null ? playing : capsule,
+                    showHistory: toggleHistory == null
+                        ? null
+                        : () => toggleHistory!(true),
+                  ),
                 ),
               ),
             ),

@@ -35,6 +35,68 @@ Future<void> copyPassage(
   }
 }
 
+class KeptPick extends StatefulWidget {
+  const KeptPick(this.selection, {required this.child, super.key});
+  final TextSelection? selection;
+  final Widget child;
+
+  @override
+  State<KeptPick> createState() => _KeptPickState();
+}
+
+class _KeptPickState extends State<KeptPick> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selection != null) _follow();
+  }
+
+  @override
+  void didUpdateWidget(KeptPick old) {
+    super.didUpdateWidget(old);
+    if (old.selection != widget.selection) _follow();
+  }
+
+  void _follow() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _match())
+      ..ensureVisualUpdate();
+  }
+
+  void _match() {
+    if (!mounted) return;
+    final selection = widget.selection;
+    void look(Element at) {
+      if (at case StatefulElement(state: final EditableTextState field)) {
+        final held = field.widget.controller;
+        if (selection == null) {
+          if (!held.selection.isCollapsed) {
+            held.value = TextEditingValue(text: held.text);
+          }
+        } else if (held.selection.isCollapsed &&
+            selection.end <= held.text.length) {
+          held.selection = selection;
+        }
+      } else {
+        at.visitChildren(look);
+      }
+    }
+
+    context.visitChildElements(look);
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onFocusChange: (focused) {
+      if (!focused && widget.selection != null) _follow();
+    },
+    child: widget.child,
+  );
+}
+
 class PageWriting {
   const PageWriting({
     required this.question,
@@ -44,7 +106,9 @@ class PageWriting {
     required this.selected,
     required this.actions,
     required this.copy,
+    this.picked,
   });
+  final ReadRange? picked;
   final ReadRange? question;
   final Color ink;
   final bool selecting;
@@ -161,23 +225,34 @@ class PageText extends StatelessWidget {
             baseOffset: visual.sourceIndex(s.baseOffset) + from - base,
             extentOffset: visual.sourceIndex(s.extentOffset) + from - base,
           );
-    return SelectableText.rich(
-      _span(visual, from, to),
+    final picked = switch (held?.picked) {
+      final range? when from <= range.start && range.end <= to => TextSelection(
+        baseOffset: visual.visualIndex(range.start - from),
+        extentOffset: visual.visualIndex(range.end - from),
+      ),
+      _ => null,
+    };
+    return KeptPick(
+      picked,
       key: ValueKey((href ?? r.href, from, to)),
-      scrollPhysics: displayOf(context).mobile && held?.selecting != true
-          ? const NeverScrollableScrollPhysics()
-          : null,
-      semanticsLabel: kIsWeb || visual.remapped
-          ? layout.source.substring(from, to)
-          : null,
-      style: layout.style,
-      strutStyle: PageLayout.drawnLines,
-      selectionHeightStyle: BoxHeightStyle.max,
-      cursorWidth: 0,
-      textAlign: layout.alignment,
-      onTap: held?.tapped,
-      onSelectionChanged: (s, _) => held?.selected(relative(s)),
-      contextMenuBuilder: (context, state) => _menu(state, relative, from, to),
+      child: SelectableText.rich(
+        _span(visual, from, to),
+        scrollPhysics: displayOf(context).mobile && held?.selecting != true
+            ? const NeverScrollableScrollPhysics()
+            : null,
+        semanticsLabel: kIsWeb || visual.remapped
+            ? layout.source.substring(from, to)
+            : null,
+        style: layout.style,
+        strutStyle: PageLayout.drawnLines,
+        selectionHeightStyle: BoxHeightStyle.max,
+        cursorWidth: 0,
+        textAlign: layout.alignment,
+        onTap: held?.tapped,
+        onSelectionChanged: (s, _) => held?.selected(relative(s)),
+        contextMenuBuilder: (context, state) =>
+            _menu(state, relative, from, to),
+      ),
     );
   }
 

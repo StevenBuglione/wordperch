@@ -113,7 +113,7 @@ tools/dev/flutter-reader
 python3 -I tests/integration/offhost_restore.py rehearse --host NAME
 ```
 
-`NAME` is a machine in the private inventory that `tools/dev/remote` reads. The command holds that machine's lock. The source side runs the pinned Kavita in Docker with two separate fixture libraries, and the built server with an owner, two invited readers and a third Kavita account that was never invited. Each reader has a position, a note and a bookmark, and one reader has a paired display. The script takes a verified `create-with-originals` snapshot and then writes one more bookmark after the snapshot. It stops Kavita and archives its config volume, media and program files, and copies the key and build separately. Everything goes with rsync over SSH into a new private directory on the target. The target needs Python 3.12 and no root, Docker or internet. A Rust build from a Nix shell links against the Nix store, so the target needs the same store paths. Kavita and WordPerch bind to loopback only. The script prints a JSON report and removes the directory afterwards.
+`NAME` is a machine in the private inventory that `tools/dev/remote` reads. The command holds that machine's lock. The source side runs the pinned Kavita in Docker with two separate fixture libraries, and the built server with an owner, two invited readers and a third Kavita account that was never invited. Each reader has a position, a note and a bookmark, and one reader has a paired display. The script takes a verified `create-with-originals` snapshot and then writes one more bookmark after the snapshot. It stops Kavita and archives its config volume, media and program files, and copies the key and build separately. Everything goes with rsync over SSH into a new private directory on the target. The target needs Python 3.12 and no root, Docker or internet. A Rust build from a Nix shell links against the Nix store, so the target needs the same store paths. To rehearse with what people install instead, unpack a release and name its folder with `--release`. The script's own help says how. Kavita and WordPerch bind to loopback only. The script prints a JSON report and removes the directory afterwards.
 
 On the target it checks:
 - every file of the recovery set against its digest;
@@ -127,7 +127,29 @@ On the target it checks:
 
 It then damages copies of the set to show how an incomplete backup fails.
 
+### Rehearsal of December 27, 2026
+
+The whole recovery again, with the Rust server as people install it: the release bundle of build 295 (`6cff06eb7`), unpacked and unchanged.
+
+| | Source | Target |
+| --- | --- | --- |
+| Host | NixOS 26.11, kernel 6.18, x86_64, 24 cores | Ubuntu 24.04.4, kernel 6.8, x86_64, 16 cores, 31 GB |
+| WordPerch | 0.1.0, build 295, schema 160 | The same bundle, schema 160 after restore |
+| Kavita | 0.9.1.4, pinned image `sha256:31181a32…` in Docker 29.9 | 0.9.1.4, the same image's program files run without Docker |
+
+The recovery set was 11 files and 769 MB, and took 7.9 seconds to copy on the local network. From the copied set to the last check, recovery took 8.4 seconds: Kavita was ready after 5.1 s and WordPerch after 7.9 s. Every check above passed, and the target directory was removed afterwards. The damaged and incomplete sets were refused as in December's first rehearsal below, with the same messages.
+
+What happened without the right key:
+
+- **The key is missing.** The server starts and readers can sign in, but asking for their place in a book answers `reader_unavailable`, and connecting Kavita again is refused the same way. Their places are still in the database.
+- **A different key.** Readers can sign in, and their places are still in the database. Until they connect Kavita again, their books answer `sign_in_required`. After that their places are back.
+- **The right key comes back later.** A reader who changed nothing in between gets in at once. One who connected Kavita again under the other key has to do it once more, and then has their place too.
+
+The same rehearsal with build 292 found that nobody could connect Kavita again under a different key. That is fixed in build 295.
+
 ### Rehearsal of December 13, 2026
+
+This one ran the retired Kotlin server.
 
 | | Source | Target |
 | --- | --- | --- |
@@ -190,7 +212,7 @@ If an upgrade fails with an error rather than an interruption, the copy stays an
 
 ### Rehearsal with two versions
 
-On December 26 and 27, 2026, updates were tried there and back on throwaway virtual machines, for [#80](https://github.com/StevenBuglione/wordperch/issues/80). `server_manager.py --mixed-only` repeats it with any two bundles. It was run from build 273 to a build of the 285 round, from the released build 286 to an early build of the 288 round, from build 287 to a later build of that round (0e68d905e), from the released build 288 (ec5520066) to the 289 round (aeba49570), and in a shorter run from 288 to the 290 round, all on Debian 12. No data was lost in any of them.
+On December 26 and 27, 2026, updates were tried there and back on throwaway virtual machines, for [#80](https://github.com/StevenBuglione/wordperch/issues/80). `server_manager.py --mixed-only` repeats it with any two bundles. It was run from build 273 to a build of the 285 round, from the released build 286 to an early build of the 288 round, from build 287 to a later build of that round (0e68d905e), from the released build 288 (ec5520066) to the 289 round (aeba49570), in a shorter run from 288 to the 290 round, and from the released build 290 (faeb7f0af) to the released build 291 (7c62f132d), all on Debian 12. No data was lost in any of them.
 
 | What was tried | What happened |
 | --- | --- |
@@ -203,15 +225,38 @@ On December 26 and 27, 2026, updates were tried there and back on throwaway virt
 | Going back from the 289 round to 288 | 35 of the 37 things written since came back, among them a finished book and the notes on two books. The answer named the other two: a link between lines on two books, and one the reader had removed. 288 has no place for them. They stay in the kept file. |
 | Updating to 289 again after that | The two links weren't there by themselves. `wordperch backup import-writes` with the kept file brought both back, and the removed one stayed removed. |
 | The same from 288 to a build of the 290 round (78e4e4fe9), back, and to it again | The second update brought them back by itself, and its answer said "2 things the version before had no place for are back: notes on two books that belong together." The removed link stayed removed. It was the second of the two things, although nobody sees it again, so later builds count only what can be seen. Adding the kept file after that changed nothing. |
+| From 289 (af78cf2d7) to 290 (faeb7f0af), back, and to it again | No data was lost, but three things went wrong on 289 after going back. The Helpers page failed as a whole, because 289 didn't know what a diary does. A book first opened in 290 didn't open. The details somebody had chosen from a source 289 didn't have were left out, and the next update didn't return them. 291 fixes all three. |
+| From 290 to 291 (aca1ce8d6), back, and to it again | The diary, a paused helper, a finished book and the places in a book and a recording were whole. An EPUB, a PDF and a recording first opened in 291 opened in 290 with the same text and sound, and search found them. The answer named four things: a project, its chat, the start of a new reading and the chosen details. All four came back by themselves with the second update. |
+| From 289 to 291, back, and to it again | The same. The chapter names of the EPUB, the PDF and the recording and the EPUB's cover were compared too. The answer also named the diary, which 289 can't read, and the Helpers page showed the other helper. The second update returned the diary with what it had done, and it was on. |
+| The whole run from 290 to 291 (7c62f132d), with both apps, no network and a full disk | It passed in all parts. The update finished without a network. The 290 app went on with the 291 server, and the 291 app with the 290 server after going back, each already open and opened again. All 49 changes that 290 has a place for came back, and the second update brought the other four. The 291 app hides projects on 290, which doesn't have them. |
 | Adding the same writes again | Nothing changed. |
+| From build 291 (aca1ce8d6) to 292 (d37564455), back, and to 292 again, two versions with the same database | Two readers' places, the notes, the highlights and every sign-in stayed through all three moves. Nobody had to sign in again. A phone that left a server that was away and came back was listed once on 292, and still once after going back. 291 doesn't know this yet: a phone that did the same there was listed twice, and stayed so on 292 until the extra row was signed out. A phone listed anew this way loses the name its reader had given it. A script made the calls the apps make, without an app or a browser. |
+| From build 294 (20d521ac4) to the 295 round (6cff06eb7), back, and to it again, with two new database changes | Both readers' places, the notes, the highlights, every sign-in and the stored provider keys stayed. All seven things written on 295 came along to 294. A message written on 295 showed on 294 in its English words, and in Spanish again after the second update. A phone that left and came back kept its name on 295. With another key file and then the right one again, the earlier keys opened. Two things changed with the way back: a provider key linked on 295 was again what it was before the update, and a phone's notifications came in English, because 294 speaks nothing else. They stayed so after the second update until the phone's app registered again, which it does whenever it starts. A made-up push service in the machine read what it was sent. `server_manager.py --trip-only` repeats this row. |
 | Too little room for the update | It was refused at once, and nothing changed. |
 | The disk filled during the update | The server ended ready on the old or the new version, with everything in place. Filled while unpacking, rehearsing or stopping, it stayed on the old one. In later steps either happened, and not always the same in each run. |
 
 While the disk was full, the server didn't answer in some steps. It answered again once there was room.
 
+**The web reader's saved files** followed an update and the way back. `flutter_shell_update.py` uses two copies of 291's reader, the second with one visible change. After the first start, after the update and after going back, the browser showed the right copy and had saved only its files. The next start took the program from there without downloading it. The reader stayed signed in, and a setting kept in the browser was still there. It passed on December 27, 2026, in Chromium 156 and WebKit 27.2.
+
 **A page turned less than two seconds before the app is killed can be lost.** The app saves a place about a second and a half after the last turn. When the server is silent, for example because its computer sleeps, the app waits three seconds more and then keeps the place on the phone. The book closes at once from then on, and the place is sent when the server answers.
 
-**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, the links between two books, what the helper waits for and what it put in a collection. Only Debian was tried this way. Signed TV updates weren't part of it.
+**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, the links between two books, what the helper waits for and what it put in a collection. The chosen details came from a made-up source, which the server clears away at its next look-up. In the shorter trips to aca1ce8d6 no app took part. Only Debian was tried this way. The next part has the television.
+
+### Rehearsal with a television
+
+On December 27, 2026, a paired television and its server were updated separately, with builds 290 and 291. `server_manager.py --television OLD.apk NEW.apk` repeats it. The television was an Android TV emulator with the household app, and the server ran on a throwaway Debian 12 machine. Both apps were signed with one key made for the run. In each state the television showed Home without a new code, opened a book, and turned a page there and back.
+
+| What was tried | What happened |
+| --- | --- |
+| The server moved to 291, the television stayed on 290 | It went on without a restart, and after one. |
+| An app with another signature | The television refused it and kept its own. |
+| The television moved to 291 | It kept its identity and its pairing. |
+| The older app over the newer one | The television refused it. |
+| The server went back to 290, the television stayed on 291 | It went on without a restart, and after one. |
+| The server moved to 291 again | Still the same pairing. |
+
+**The household's own television** was updated the same morning with the regular signed update. It still ran 287 while the server ran 291 for about 50 minutes and then 292 for five. It then went from 287 to 292 in place and kept its app identity and first installation date. Two minutes later it opened on Home, signed in, without asking for anything. It was asleep before the update, so nobody used 287 with the newer server by hand. Tailscale was switched off on it, so the first start said "Tailscale isn't connected". Opening the Tailscale app connected it.
 
 ### Rehearsal of the household updater
 
@@ -231,7 +276,7 @@ On December 27, 2026, `tools/release/household` updated a server on a throwaway 
 
 The last one found a fault, now fixed: an app signed with a profile that had since run out was refused each time under the same build number, even after a renewal. It's now set aside and signed again. Since then `status` and a dry run say so in the last 14 days before the signing runs out. That was tried with a stand-in for the Mac only.
 
-**What this doesn't show.** The Mac, Apple's tools and the phone were stand-ins, so no app was signed or installed. The bundles were ready beforehand, so nothing was built in the machine. The record that the manager took this server over was written by hand. Signed TV updates weren't part of it.
+**What this doesn't show.** The Mac, Apple's tools and the phone were stand-ins, so no app was signed or installed. The bundles were ready beforehand, so nothing was built in the machine. The record that the manager took this server over was written by hand. Ordinary updates do reach the real iPhone: build 290 was installed on it directly on December 27. An iPhone that is away, an interruption and a failed check were tried with the stand-ins only. The television has [its own part](#rehearsal-with-a-television).
 
 **A broken update.** The complete run of `server_manager.py` from 286 to the early build of the 288 round passed on Debian 12 as well. The updater was killed, and the power cut, at each of nine steps of an update. Each time the update was finished or undone. Versions that couldn't start went back by themselves, and what was written on a version with a newer database was kept when going back.
 

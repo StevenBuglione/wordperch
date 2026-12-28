@@ -1,5 +1,6 @@
 use crate::hosts::{Cache, Choice, Operations, Ticket};
 use std::sync::Arc;
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::assistant::models::{Choice as _, ModelsCalls as _};
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::study::cache::Cache as _;
@@ -212,6 +213,7 @@ pub(super) fn sealed<S: Services>(
         comparison_allowed: false,
         cost: None,
         original: None,
+        language: Language::default(),
         work: Some(Work {
             input: input.clone(),
             sources,

@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
 
 Future<String?> pickOne(
   BuildContext context,
-  String title,
+  Worded title,
   Map<String, String> choices,
 ) => showPanel<String>(
   context,
@@ -15,7 +16,12 @@ Future<String?> pickOne(
       children: [
         Semantics(
           header: true,
-          child: text(title, 23, bold: true, phone: PhoneText.heading),
+          child: text(
+            title(context.words),
+            23,
+            bold: true,
+            phone: PhoneText.heading,
+          ),
         ),
         gap(18),
         PhoneGroup(elevated: true, [

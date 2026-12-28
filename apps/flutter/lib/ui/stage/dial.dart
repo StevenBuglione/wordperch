@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/figures.dart';
 import '../haptics.dart';
 import 'keys.dart';
 import 'look.dart';
@@ -19,9 +20,13 @@ class StageDial extends StatefulWidget {
   final double value, min, max, step;
   final ValueChanged<double> held, left;
 
-  static String written(double value) => value == value.roundToDouble()
+  static String written(BuildContext context, double value) =>
+      value == value.roundToDouble()
       ? '${value.round()}'
-      : value.toStringAsFixed(1);
+      : figuresIn(
+          Localizations.localeOf(context).languageCode,
+          value.toStringAsFixed(1),
+        );
 
   @override
   State<StageDial> createState() => _StageDialState();
@@ -65,13 +70,13 @@ class _StageDialState extends State<StageDial> {
   Widget build(BuildContext context) {
     final scope = StageScope.of(context);
     final look = scope.look;
-    final shown = StageDial.written(_snap(value));
+    final shown = StageDial.written(context, _snap(value));
     return Semantics(
       slider: true,
       label: widget.label,
       value: shown,
-      increasedValue: StageDial.written(_snap(value + widget.step)),
-      decreasedValue: StageDial.written(_snap(value - widget.step)),
+      increasedValue: StageDial.written(context, _snap(value + widget.step)),
+      decreasedValue: StageDial.written(context, _snap(value - widget.step)),
       onIncrease: () => _nudge(1),
       onDecrease: () => _nudge(-1),
       child: StageKeys(

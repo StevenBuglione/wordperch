@@ -92,8 +92,9 @@ class _AdminDevicesScope extends State<AdminDevicesScope> {
         return null;
       } on ApiFailure catch (e, trace) {
         return switch (e.code) {
-          'admin_needs_password' => w.adminLinkNeedsPassword,
-          'admin_linked_elsewhere' => w.adminLinkElsewhere,
+          'admin_needs_password' =>
+            (ReaderStrings w) => w.adminLinkNeedsPassword,
+          'admin_linked_elsewhere' => (ReaderStrings w) => w.adminLinkElsewhere,
           _ => Error.throwWithStackTrace(e, trace),
         };
       }
@@ -172,9 +173,9 @@ class _TrustedDevicesPage extends State<TrustedDevicesPage> {
   });
 
   Future<void> change(
-    String title,
-    String body,
-    String confirm,
+    Worded title,
+    Worded body,
+    Worded confirm,
     Future<void> Function() work,
   ) async {
     if (busy) return;
@@ -230,11 +231,11 @@ class _TrustedDevicesPage extends State<TrustedDevicesPage> {
                     onTap: busy
                         ? null
                         : () => change(
-                            w.adminTrustedRemove(
+                            (w) => w.adminTrustedRemove(
                               deviceTitle(w, device.name_, device.kind),
                             ),
-                            w.adminTrustedRemoveNote,
-                            w.commonRemove,
+                            (w) => w.adminTrustedRemoveNote,
+                            (w) => w.commonRemove,
                             () => door.distrust(device),
                           ),
                   ),

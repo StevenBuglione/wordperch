@@ -84,7 +84,6 @@ class BackupCopiesGroup extends StatelessWidget {
   }
 
   Future<void> _details(BuildContext context, BackupStorage storage) async {
-    final w = context.words;
     final choice = await showPanel<StorageChoice>(
       context,
       StorageDetails(storage),
@@ -98,9 +97,9 @@ class BackupCopiesGroup extends StatelessWidget {
       case StorageChoice.renew:
         if (await confirm(
               context,
-              w.copiesRenewTitle,
-              w.copiesRenewBody,
-              w.copiesRenewConfirm,
+              (w) => w.copiesRenewTitle,
+              (w) => w.copiesRenewBody,
+              (w) => w.copiesRenewConfirm,
             ) &&
             context.mounted) {
           await _renew(context);
@@ -108,9 +107,9 @@ class BackupCopiesGroup extends StatelessWidget {
       case StorageChoice.stop:
         if (await confirm(
               context,
-              w.copiesStopTitle,
-              w.copiesStopBody,
-              w.copiesStop,
+              (w) => w.copiesStopTitle,
+              (w) => w.copiesStopBody,
+              (w) => w.copiesStop,
               destructive: true,
             ) &&
             context.mounted) {
@@ -124,14 +123,16 @@ class BackupCopiesGroup extends StatelessWidget {
 
   Future<void> _restore(BuildContext context) async {
     if (!await _ready(context) || !context.mounted) return;
-    final w = context.words;
     final results = await findCopies(context, api, found.storage);
     if (results == null || !context.mounted) return;
     final copy = await showPanel<StoredCopy>(context, CopyList(results.copies));
     if (copy == null || !context.mounted) return;
-    final agreed = await showDecision(context, w.copiesRestoreTitle, [
-      w.copiesRestoreBody(dateAt(context, copy.madeAt)),
-    ], w.backupsRestoreConfirm);
+    final agreed = await showDecision(
+      context,
+      (w) => w.copiesRestoreTitle,
+      (w) => [w.copiesRestoreBody(dateAt(context, copy.madeAt))],
+      (w) => w.backupsRestoreConfirm,
+    );
     if (agreed) restore({...results.search, 'copy': copy.id});
   }
 

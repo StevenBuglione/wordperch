@@ -536,6 +536,12 @@ pub(crate) const UNPREPARED: &[Allowed] = &[
     ),
     piece(
         "crates/store/src/writes/back.rs",
+        "notifications_in_english",
+        "SELECT count(*) FROM today.push_device",
+        "the newer database, which bring_back attaches as `today`",
+    ),
+    piece(
+        "crates/store/src/writes/back.rs",
         "not_understood",
         "SELECT count(*) FROM today.home_date",
         "the newer database, which bring_back attaches as `today`",

@@ -1,16 +1,16 @@
 class HomeRows {
-  static const labels = {
-    'also': 'Continue reading',
-    'upnext': 'Up next',
-    'borrowed': 'Borrowed',
-    'recent': 'Recently added',
-    'catchup': 'Catch up',
-    'series': 'Next in your series',
-    'authors': 'Unread from authors you finish',
-    'short': 'Short reads for tonight',
-    'shelf': 'Back on your shelf',
-    'because': 'Because you read',
-    'season': 'Seasonal and themed',
+  static const all = {
+    'also',
+    'upnext',
+    'borrowed',
+    'recent',
+    'catchup',
+    'series',
+    'authors',
+    'short',
+    'shelf',
+    'because',
+    'season',
   };
   HomeRows._(this.visible);
   factory HomeRows.read(String? value) {
@@ -18,11 +18,11 @@ class HomeRows {
     for (final part in (value ?? '').split(',')) {
       final key = part.trim();
       final id = key.startsWith('-') ? key.substring(1) : key;
-      if (labels.containsKey(id)) {
+      if (all.contains(id)) {
         rows.putIfAbsent(id, () => !key.startsWith('-'));
       }
     }
-    for (final id in labels.keys) {
+    for (final id in all) {
       rows.putIfAbsent(id, () => true);
     }
     return HomeRows._(Map.unmodifiable(rows));
@@ -45,7 +45,7 @@ class HomeRows {
     'shelf',
   ];
   HomeRows arranged({required bool phone}) {
-    final usual = visible.keys.join(',') == labels.keys.join(',');
+    final usual = visible.keys.join(',') == all.join(',');
     return phone && usual
         ? HomeRows._({for (final id in _phone) id: visible[id]!})
         : this;

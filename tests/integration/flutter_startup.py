@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from flutter_reader import accessible, button, reading_server, sync_playwright
+from wording import WORDS
 
 
 def verify_assets(origin):
@@ -59,7 +60,7 @@ def sample(context, origin):
     page.add_init_script('localStorage.setItem("wordperch.welcomed", "1")')
     page.goto(origin + "/reader/#/", wait_until="domcontentloaded")
     accessible(page)
-    start = button(page, "Start reading")
+    start = button(page, WORDS.libraryStart)
     start.wait_for(state="visible")
     # Click through the viewport pointer and require a usable Page control.
     box = start.bounding_box()
@@ -70,7 +71,7 @@ def sample(context, origin):
           .reduce((n, item) => n + (item.transferSize || 0), 0)
     ]""")
     page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    button(page, "Reading mode").wait_for(state="visible")
+    button(page, WORDS.clientReadingMode).wait_for(state="visible")
     elapsed = page.evaluate("performance.now()") - ready
     assert not errors, errors
     page.close()

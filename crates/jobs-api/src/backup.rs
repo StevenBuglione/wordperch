@@ -1,10 +1,10 @@
 use std::path::Path;
 
+use wordperch_core::language::Language;
+
 pub const KIND: &str = "backup";
 pub const SUBJECT: &str = "server";
-pub const TITLE: &str = "Back up the server";
 pub const NIGHTLY_SUBJECT: &str = "nightly";
-pub const NIGHTLY_TITLE: &str = "Nightly backup";
 pub const NIGHTLY_REST: i64 = 6 * 3_600;
 
 const NIGHTLIES: usize = 7;
@@ -88,28 +88,28 @@ pub struct Clock {
 pub const RESTORE_BACKUP_FAILED: &str = "restore_backup_failed";
 pub const RESTORE_NO_SPACE: &str = "restore_no_space";
 
-pub fn restore_advice(reason: &str) -> &'static str {
+pub fn restore_advice(reason: &str, language: Language) -> &'static str {
     match reason {
         "backup_newer" => {
-            "This backup was made by a newer WordPerch than this server runs. Update the server, then try again."
+            language.pick("This backup was made by a newer WordPerch than this server runs. Update the server, then try again.", "Esta copia de seguridad se hizo con un WordPerch más nuevo que el de este servidor. Actualiza el servidor y vuelve a intentarlo.")
         }
-        "backup_damaged" => "This backup is damaged, so it wasn't used. Choose another one.",
+        "backup_damaged" => language.pick("This backup is damaged, so it wasn't used. Choose another one.", "Esta copia de seguridad está dañada, así que no se usó. Elige otra."),
         "backup_not_upgraded" => {
-            "This backup couldn't be brought up to date for this version of WordPerch. Choose another one."
+            language.pick("This backup couldn't be brought up to date for this version of WordPerch. Choose another one.", "No se pudo adaptar esta copia de seguridad a esta versión de WordPerch. Elige otra.")
         }
         RESTORE_NO_SPACE => {
-            "There isn't enough free space on the server. Free some space, or delete a backup you no longer need, then try again."
+            language.pick("There isn't enough free space on the server. Free some space, or delete a backup you no longer need, then try again.", "No hay suficiente espacio libre en el servidor. Libera espacio o elimina una copia de seguridad que ya no necesites y vuelve a intentarlo.")
         }
         RESTORE_BACKUP_FAILED => {
-            "The server couldn't back up what you have now, so it stopped there. Check the server's disk, then try again."
+            language.pick("The server couldn't back up what you have now, so it stopped there. Check the server's disk, then try again.", "El servidor no pudo guardar una copia de lo que tienes ahora, así que se detuvo ahí. Revisa el disco del servidor y vuelve a intentarlo.")
         }
         "restore_write_failed" => {
-            "The server couldn't write to its data folder. Check the server's disk, then try again."
+            language.pick("The server couldn't write to its data folder. Check the server's disk, then try again.", "El servidor no pudo escribir en su carpeta de datos. Revisa el disco del servidor y vuelve a intentarlo.")
         }
         "restore_not_started" => {
-            "The server couldn't start with this backup, so it went back to what you had. Choose another one."
+            language.pick("The server couldn't start with this backup, so it went back to what you had. Choose another one.", "El servidor no pudo arrancar con esta copia de seguridad, así que volvió a lo que tenías. Elige otra.")
         }
-        "restore_interrupted" => "The server stopped while it was getting the backup ready. Try again.",
-        _ => "Something went wrong. Try again, and check the server's log if it happens again.",
+        "restore_interrupted" => language.pick("The server stopped while it was getting the backup ready. Try again.", "El servidor se detuvo mientras preparaba la copia de seguridad. Vuelve a intentarlo."),
+        _ => language.pick("Something went wrong. Try again, and check the server's log if it happens again.", "Algo salió mal. Vuelve a intentarlo y, si se repite, mira el registro del servidor."),
     }
 }

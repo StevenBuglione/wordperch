@@ -9,6 +9,8 @@ pub(super) use arriving::{FirstSync, Reach, Silent, arriving, out_of_reach, unan
 pub(super) use components::{connection, endpoint, plugin_of, present};
 pub(super) use reached::Reached;
 use refresh::refresh;
+#[cfg(test)]
+pub(super) use sources::linked_sources;
 use sources::no_longer_linked;
 pub(super) use sources::{Opening, available, borrowed_books, combined, combined_with};
 use std::collections::HashSet;
@@ -170,10 +172,8 @@ pub(super) struct Reader {
 pub(super) fn linked<S: Services>(db: &Connection, grant: &Grant, connection: &str) -> wordperch_store::Result<Linked> {
     if connection == wordperch_folders_api::NATIVE {
         Ok(native::link(grant))
-    } else if connection.starts_with("member-") {
-        S::AccountsUpstream::scheduled(db, &grant.id, connection)
     } else {
-        S::AccountsUpstream::of_grant(db, grant)
+        S::AccountsUpstream::link_for(db, grant, connection, now())
     }
 }
 
@@ -421,29 +421,10 @@ fn keep_created<S: Services>(
 }
 
 pub(super) async fn current<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<(), Stop> {
-    let (g, l, c, scheduled) = (
-        reader.grant.clone(),
-        reader.linked.clone(),
-        reader.connection.clone(),
-        reader.scheduled,
-    );
-    let still = api
-        .db(move |store| {
-            store.read(|db| {
-                if scheduled {
-                    S::AccountsUpstream::still_current(db, &l, &c)
-                } else {
-                    Ok(S::AccountsReader::still_current(db, &g, &c, now())?
-                        && (!c.starts_with("member-") || S::AccountsUpstream::still_current(db, &l, &c)?))
-                }
-            })
-        })
-        .await?;
-    if still {
-        Ok(())
-    } else {
-        Err(Stop::Fail(Error::Failure("sign_in_required")))
-    }
+    let reader = reader.clone();
+    Ok(api
+        .db(move |store| store.read(|db| super::prepare::require_current::<S>(db, &reader)))
+        .await?)
 }
 
 #[derive(Serialize)]
@@ -517,9 +498,7 @@ async fn note_drafts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Re
     let drafts = api
         .db(move |store| {
             store.read(|db| {
-                if !S::AccountsReader::still_current(db, &g, &c, now())? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(db, &g, &c, now())?;
                 let drafts = S::LibraryNotes::drafts(db, &g.id)?;
                 let books: Vec<String> = drafts.iter().map(|d| d.book_id.clone()).collect();
                 let seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, db, &books)?
@@ -544,14 +523,12 @@ async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
     let reader = reader(api, token, false).await?;
     let upstream = combined(api, &reader).await?;
     let view = upstream.view();
-    let (g, c) = (reader.grant, reader.connection);
+    let (g, c, language) = (reader.grant, reader.connection, super::support::language(parts));
     let shown = api
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(tx, &g, &c, now)?;
                 let mine = S::LibrarySuggestions::noted_books(tx, &g.id)?;
                 let seen = S::LibraryCatalogQuery::view_visible_books(&view, tx, &mine)?;
                 let books: HashSet<String> = seen
@@ -559,7 +536,7 @@ async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
                     .filter(|id| book.as_ref().is_none_or(|b| b == id))
                     .collect();
                 let every = book.is_none() && books.len() == mine.len();
-                let found = S::LibrarySuggestions::list(tx, &g.id, (!every).then_some(&books), now)?;
+                let found = S::LibrarySuggestions::list(tx, &g.id, (!every).then_some(&books), now, language)?;
                 Ok(found.into_iter().filter(|s| books.contains(&s.book_id)).collect())
             })
         })
@@ -574,16 +551,15 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
     let view = upstream.view();
     let (g, c) = (reader.grant, reader.connection);
     let notices = super::signed_in::Notices::of(parts, display);
+    let language = super::support::language(parts);
     let inbox = api
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(tx, &g, &c, now)?;
                 let borrowed = borrowed_books::<S>(tx, &g.id, &view, now)?;
                 let device = S::AccountsDevices::id_of(tx, &g.digest)?;
-                S::ReadingInbox::inbox(tx, &g.id, device.as_deref(), now, &mut |ids: &[String]| {
+                S::ReadingInbox::inbox(tx, &g.id, device.as_deref(), language, now, &mut |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
                         .into_iter()
                         .collect();

@@ -46,7 +46,7 @@ One command installs WordPerch and shows a link. The [install guide](https://git
 
 ### Updates
 
-WordPerch tries a new version on a copy of your data first. If the new version doesn't start properly, the old one comes back by itself. You can also go back one version. Your notes and places come along. Accounts, libraries and settings return to how they were before the update.
+WordPerch tries a new version on a copy of your data first. If the new version doesn't start properly, the old one comes back by itself. You can also go back one version. Your notes and places come along. Accounts, libraries and the server's settings return to how they were before the update.
 
 WordPerch has no service of its own that your server reports to. A server installed from a release asks GitHub for new versions, and you can turn that off. Anything you connect, such as Tailscale or an AI account, talks to the company behind it.
 

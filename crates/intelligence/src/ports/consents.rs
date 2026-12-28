@@ -1,4 +1,5 @@
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::consents::Change;
 use wordperch_intelligence_api::consents::Consent;
 use wordperch_intelligence_api::consents::Terms;
@@ -12,8 +13,8 @@ impl wordperch_intelligence_api::consents::ConsentsCalls<wordperch_store::Sqlite
         crate::consents::accept(db, reader, provider, change, now)
     }
     #[inline]
-    fn terms(db: &Connection, reader: &str, provider: &str) -> Result<Terms> {
-        crate::consents::terms(db, reader, provider)
+    fn terms(db: &Connection, reader: &str, provider: &str, language: Language) -> Result<Terms> {
+        crate::consents::terms(db, reader, provider, language)
     }
     #[inline]
     fn withdraw(db: &Connection, reader: &str, provider: &str) -> Result<()> {

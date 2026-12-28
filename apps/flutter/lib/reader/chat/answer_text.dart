@@ -7,6 +7,7 @@ import '../../domain/answer_chart.dart';
 import '../../domain/answer_table.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../i18n/language.dart';
 import 'answer_chart.dart';
 
 final _citations = RegExp(r'(?:\s?\[\d{1,3}\])+');
@@ -368,7 +369,7 @@ class AnswerText extends StatelessWidget {
       yield TextSpan(text: line.substring(from, mark.start));
       yield TextSpan(
         text: '\u202F${sources.join(',\u202F')}',
-        semanticsLabel: ', source ${sources.join(', ')}',
+        semanticsLabel: context.words.aiSourceSpoken(sources.join(', ')),
         style: style.copyWith(
           fontSize: (style.fontSize ?? size) * .68,
           color: Tones.of(context).secondary,

@@ -1,12 +1,14 @@
 """Lose the Accept all reply after the server commits two synthetic merges."""
 from pathlib import Path
+import re
 import sys
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from browser import sync_playwright
 from flutter_contract import reading_server
-from flutter_reader import accessible, button
+from flutter_reader import accessible, button, older_notes
+from wording import WORDS
 
 
 def verify(engine):
@@ -53,7 +55,8 @@ def verify(engine):
         page.route("**/api/v2/notes/suggestions/accept", deliver)
         page.goto(wp.origin + "/reader/#/notebook")
         accessible(page)
-        button(page, "2 suggested changes").click()
+        older_notes(page)
+        page.get_by_role("button", name=re.compile("^2 suggested changes")).click()
         accept = button(page, "Accept all 2")
         accept.click()
         page.get_by_text("Couldn't change your notes.", exact=False).first.wait_for()
@@ -61,7 +64,7 @@ def verify(engine):
         assert len(attempts) == 1 and len(committed) == 3 and card in committed
         assert {n["body"] for n in committed if n["id"] != card["id"]} == expected
         accept.click()
-        page.locator("flt-semantics").get_by_text("Nothing to suggest right now.", exact=True).wait_for()
+        page.locator("flt-semantics").get_by_text(WORDS.notesSuggestionsNone, exact=True).wait_for()
         assert len(attempts) == 2 and attempts[0] == attempts[1]
         assert attempts[0]["operation"] and set(attempts[0]["ids"]) == {p["id"] for p in proposals}
         assert results[0] == results[1] and len(results[1]["changed"]) == 2

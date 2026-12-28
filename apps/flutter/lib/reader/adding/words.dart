@@ -35,7 +35,7 @@ Said _fitted(ReaderStrings words, Arrival arrival, FitChange change) {
     FitKind.series => _around(
       number == null
           ? words.addingToSeries(_mark)
-          : words.addingToSeriesNumber(_mark, volume(number)),
+          : words.addingToSeriesNumber(_mark, words.figures(volume(number))),
       change.name,
       GroupType.series,
       change.id,
@@ -158,7 +158,7 @@ RecordLine recordLine(
   );
   final number = choice.number;
   final title = volumes && number != null
-      ? words.addingFactSeriesBook(choice.name, volume(number))
+      ? words.addingFactSeriesBook(choice.name, words.figures(volume(number)))
       : choice.name;
   final unclear = others.any(
     (one) => same(one, (it) => '${it.name}\n${it.author}\n${it.year}'),
@@ -252,8 +252,10 @@ String factShown(ReaderStrings words, BookFact fact) => switch (fact.field) {
   _ => fact.words,
 };
 
-String addingProblem(BuildContext context, Object error) {
-  final words = context.words;
+String addingProblem(BuildContext context, Object error) =>
+    _addingProblem(context.words, error);
+
+String _addingProblem(ReaderStrings words, Object error) {
   return switch (error) {
     ApiFailure(code: 'book_joined') => words.addingCantBePrivate,
     ApiFailure(code: 'book_already_shared') => words.addingAlreadyShared,
@@ -268,7 +270,7 @@ String addingProblem(BuildContext context, Object error) {
   };
 }
 
-Future<String?> problemIn(
+Future<Retold?> problemIn(
   BuildContext context,
   Future<void> Function() work,
 ) async {
@@ -276,7 +278,7 @@ Future<String?> problemIn(
     await work();
     return null;
   } on Object catch (error) {
-    return context.mounted ? addingProblem(context, error) : '';
+    return (ReaderStrings w) => _addingProblem(w, error);
   }
 }
 

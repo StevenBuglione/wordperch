@@ -8,6 +8,7 @@ use rusqlite::Connection;
 use wordperch_accounts_api::devices::Devices as _;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_contract::types as t;
+use wordperch_core::language::Language;
 use wordperch_crypto::aad;
 use wordperch_net::service::{Entered, KeyHeader, Reach, Service};
 use wordperch_signals::event::AGENT;
@@ -17,7 +18,7 @@ use wordperch_telemetry_api::{Collector, Erase, Problem, Records as _, Settings 
 
 use super::super::Api;
 use super::super::account::{Call, Stop, no_content, ok, sent_from_here};
-use super::super::support::error;
+use super::super::support::{error, language};
 use super::{keep, packed, unreadable};
 use crate::Services;
 
@@ -46,17 +47,26 @@ impl Names {
         Ok(name)
     }
 
-    fn told<S: Services>(&mut self, db: &Connection, found: Problem) -> wordperch_store::Result<t::ServerProblem> {
+    fn told<S: Services>(
+        &mut self,
+        db: &Connection,
+        found: Problem,
+        language: Language,
+    ) -> wordperch_store::Result<t::ServerProblem> {
         let reader = match &found.reader {
             Some(id) => self.reader::<S>(db, id)?,
             None => None,
         };
         let device = found.device.map(|id| {
             if id == AGENT {
-                return "A connected agent".to_owned();
+                return language.pick("A connected agent", "Un agente conectado").to_owned();
             }
             let name = self.devices.get(&id).filter(|name| !name.is_empty());
-            name.cloned().unwrap_or_else(|| "A device that signed out".to_owned())
+            name.cloned().unwrap_or_else(|| {
+                language
+                    .pick("A device that signed out", "Un dispositivo que cerró sesión")
+                    .to_owned()
+            })
         });
         Ok(t::ServerProblem {
             id: found.id,
@@ -72,14 +82,16 @@ impl Names {
     }
 }
 
-async fn told<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+async fn told<S: Services>(api: &Arc<Api<S>>, language: Language) -> Result<Response, Stop> {
     keep::collect(api, false).await?;
     let handle = Arc::clone(api);
     let shown = api
         .db(move |store| {
             let records = handle.records()?;
             let held = records.held(None).map_err(|error| unreadable(&error))?;
-            let problems = records.problems(None, PROBLEMS).map_err(|error| unreadable(&error))?;
+            let problems = records
+                .problems(None, PROBLEMS, language)
+                .map_err(|error| unreadable(&error))?;
             let timings = records.timings().map_err(|error| unreadable(&error))?;
             store.read(|db| {
                 let mut names = Names::default();
@@ -90,7 +102,7 @@ async fn told<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
                 Ok::<_, Error>(t::ServerDiagnostics {
                     problems: problems
                         .into_iter()
-                        .map(|found| names.told::<S>(db, found))
+                        .map(|found| names.told::<S>(db, found, language))
                         .collect::<wordperch_store::Result<_>>()?,
                     timings: timings
                         .into_iter()
@@ -107,7 +119,7 @@ async fn told<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
                     bytes: whole(held.bytes),
                     paused: held.paused,
                     development_readers,
-                    collector: S::Telemetry::collector(db)?.map(|kept| handle.diagnostics.sending.told(kept)),
+                    collector: S::Telemetry::collector(db)?.map(|kept| handle.diagnostics.sending.told(kept, language)),
                 })
             })
         })
@@ -115,20 +127,21 @@ async fn told<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     Ok(ok(&shown))
 }
 
-pub(super) async fn shown<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
-    told(api).await
+pub(super) async fn shown<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
+    told(api, language(parts)).await
 }
 
-pub(super) async fn problem<S: Services>(api: &Arc<Api<S>>, id: i64) -> Result<Response, Stop> {
+pub(super) async fn problem<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: i64) -> Result<Response, Stop> {
+    let language = language(parts);
     keep::collect(api, false).await?;
     let handle = Arc::clone(api);
     let shown = api
         .db(move |store| {
             let records = handle.records()?;
-            let found = records.problem(id).map_err(|error| unreadable(&error))?;
+            let found = records.problem(id, language).map_err(|error| unreadable(&error))?;
             let found = found.ok_or(Error::Failure("problem_not_found"))?;
             Ok::<_, Error>(t::ServerProblemDetail {
-                problem: store.read(|db| Names::default().told::<S>(db, found.problem))?,
+                problem: store.read(|db| Names::default().told::<S>(db, found.problem, language))?,
                 codes: found
                     .codes
                     .into_iter()
@@ -232,7 +245,7 @@ pub(super) async fn collect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> 
     api.db(move |store| store.write(|tx| Ok::<_, Error>(S::Telemetry::keep_collector(tx, &kept)?)))
         .await?;
     keep::refresh(api).await?;
-    told(api).await
+    told(api, language(&call.parts)).await
 }
 
 pub(super) async fn stop<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
@@ -240,5 +253,5 @@ pub(super) async fn stop<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resul
     api.db(|store| store.write(|tx| Ok::<_, Error>(S::Telemetry::drop_collector(tx).map(drop)?)))
         .await?;
     keep::refresh(api).await?;
-    told(api).await
+    told(api, language(parts)).await
 }

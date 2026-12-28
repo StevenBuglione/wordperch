@@ -30,6 +30,7 @@ use super::browse::{ShelfBook, add_own_facts};
 use super::catalog::{Reader, combined_with, reader};
 use super::own_cover;
 use super::prepare;
+use super::support::language;
 use crate::Services;
 
 pub(in crate::api) use held::may_know_of_gone;
@@ -147,7 +148,7 @@ async fn detail<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, bo
     let detail = match book_detail(api, &reader, &book, display).await {
         Err(Stop::Fail(Error::Failure("book_not_found"))) => {
             let gone = held::unavailable(api, &reader, &book, display).await?;
-            let detail = gone.ok_or_else(hidden)?;
+            let detail = gone.ok_or_else(hidden)?.said_in(language(parts));
             return Ok(ok(&Shown {
                 detail,
                 shared: false,
@@ -156,7 +157,7 @@ async fn detail<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, bo
                 unavailable: true,
             }));
         }
-        other => other?,
+        other => other?.said_in(language(parts)),
     };
     let own_cover = if display {
         None
@@ -229,9 +230,7 @@ async fn read_to_place<S: Services>(
     let reach = api
         .db(move |store| {
             store.write(|tx| {
-                if !prepare::still::<S>(tx, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                prepare::require_current::<S>(tx, &reader)?;
                 S::ReadingEvidence::count_read_to_place(tx, &reader.grant.id, &edition)
             })
         })

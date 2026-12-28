@@ -12,6 +12,8 @@ mod disconnected;
 mod films;
 #[path = "brought_back/helpers.rs"]
 mod helpers;
+#[path = "brought_back/language.rs"]
+mod language;
 #[path = "brought_back/large.rs"]
 mod large;
 #[path = "brought_back/links.rs"]
@@ -54,6 +56,7 @@ const ACCESS_AND_ACCOUNTS: &[&str] = &[
     "vault audit",
     "vault entries",
     "vault keys",
+    "vault keys set aside",
     "who may listen to which music",
     "who may watch",
 ];

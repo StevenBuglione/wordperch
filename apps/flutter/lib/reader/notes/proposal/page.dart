@@ -36,7 +36,8 @@ class _Review extends State<ProposalPage> {
   final included = <String>{};
   final runs = <String, ChangeRun>{};
   bool asText = false, busy = false;
-  String? status;
+  Retold? statusSaid;
+  String? get status => statusSaid?.call(shownWords);
   bool get started => runs.isNotEmpty;
   List<ChangeRun> get applied => runs.values.where((r) => r.canUndo).toList();
   bool has(ChangeStatus status) => runs.values.any((r) => r.status == status);
@@ -47,18 +48,18 @@ class _Review extends State<ProposalPage> {
       widget.selection,
     );
   });
-  Future<void> transact(Future<String?> Function(ReaderStrings) action) async {
+  Future<void> transact(Future<Retold?> Function() action) async {
     if (busy) return;
     widget.onRun();
     setState(() => busy = true);
     try {
-      status = await action(context.words);
+      statusSaid = await action();
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
-  Future<void> apply() => transact((w) async {
+  Future<void> apply() => transact(() async {
     for (final change in proposal!.changes) {
       if (!mounted || !included.contains(change.key)) continue;
       final run = runs.putIfAbsent(
@@ -67,21 +68,25 @@ class _Review extends State<ProposalPage> {
       );
       await run.apply();
     }
-    if (has(ChangeStatus.waiting)) return w.notesProposalWaiting;
-    if (has(ChangeStatus.conflict)) return w.notesProposalConflict;
+    if (has(ChangeStatus.waiting)) {
+      return (ReaderStrings w) => w.notesProposalWaiting;
+    }
+    if (has(ChangeStatus.conflict)) {
+      return (ReaderStrings w) => w.notesProposalConflict;
+    }
     final count = applied.length;
-    return w.notesProposalApplied(count, count);
+    return (ReaderStrings w) => w.notesProposalApplied(count, count);
   });
-  Future<void> resolve(String key, bool add) => transact((w) async {
+  Future<void> resolve(String key, bool add) => transact(() async {
     final run = runs[key]!;
     await run.resolve(add);
-    return switch (run.status) {
+    return (ReaderStrings w) => switch (run.status) {
       ChangeStatus.applied => w.notesProposalAddedNewer,
       ChangeStatus.kept => w.notesProposalLeft,
       _ => run.message == null ? null : w.notice(run.message!),
     };
   });
-  Future<void> undo(List<ChangeRun> items) => transact((w) async {
+  Future<void> undo(List<ChangeRun> items) => transact(() async {
     for (final run in items) {
       if (!mounted) break;
       await run.undo();
@@ -89,7 +94,7 @@ class _Review extends State<ProposalPage> {
     final failed = items
         .where((v) => v.status != ChangeStatus.undone)
         .firstOrNull;
-    return failed == null
+    return (ReaderStrings w) => failed == null
         ? w.notesProposalUndone
         : failed.message == null
         ? null
@@ -152,7 +157,7 @@ class _Review extends State<ProposalPage> {
     return PopScope(
       canPop: !busy,
       child: Subpage.flowing(
-        w.notesSuggestChanges,
+        (w) => w.notesSuggestChanges,
         (context) => Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 940),

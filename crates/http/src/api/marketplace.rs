@@ -5,6 +5,7 @@ mod items;
 mod mending;
 mod removal;
 mod updates;
+mod why;
 
 use std::sync::Arc;
 
@@ -12,7 +13,7 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
-use wordperch_contract::types::{MarketplaceGet, PluginProblem, PluginUpdateKind, PluginUpdatesChange};
+use wordperch_contract::types::{MarketplaceGet, PluginUpdateKind, PluginUpdatesChange};
 use wordperch_plugins_api::host::Host as _;
 use wordperch_plugins_api::market::Market as _;
 use wordperch_store::Error;
@@ -20,9 +21,10 @@ use wordperch_store::Error;
 use super::Api;
 use super::account::{Call, Private, Stop, finish, sent_from_here};
 use super::people::agreeing::{self, Word};
+use super::plugins::refusal::{refusal, said_in};
 use super::plugins::registries::refused;
 use super::plugins::{Plugins, source_request};
-use super::support::{error, private, private_json, query};
+use super::support::{error, language, private, private_json, query};
 use crate::Services;
 
 pub(super) use adoption::{adopt, adopt_signed_in, connected_programs, need, providers, readers};
@@ -103,7 +105,9 @@ pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
 pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    Ok(finish(Private::After, dispatch(api, &mut call, route).await))
+    let language = language(&call.parts);
+    let result = dispatch(api, &mut call, route).await;
+    Ok(finish(Private::After, said_in(result, language)))
 }
 
 async fn dispatch<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
@@ -148,20 +152,20 @@ async fn shop<S: Services>(
     call: &mut Call,
     route: Route,
 ) -> Result<Response, Stop> {
-    let ok = StatusCode::OK;
+    let (ok, language) = (StatusCode::OK, language(&call.parts));
     Ok(match route {
-        Route::List => private_json(ok, &items::list(api, plugins).await?),
+        Route::List => private_json(ok, &items::list(api, plugins, language).await?),
         Route::Get(id) => {
             let wanted: MarketplaceGet = source_request(call, "invalid_plugin_request", 16_384).await?;
             let reader = super::ai_accounts::reader(api, &call.parts, false).await.ok();
             let fresh = !plugins.host.list().is_ok_and(|all| all.iter().any(|one| one.id == id));
-            let item = install::get(api, plugins, &id, &wanted, reader).await?;
+            let item = install::get(api, plugins, &id, &wanted, reader, language).await?;
             if fresh || wanted.allow {
                 Box::pin(agreeing::choose(api, &id, Word::AllItAsks)).await?;
             }
             private_json(StatusCode::ACCEPTED, &item)
         }
-        Route::Cancel(id) => private_json(ok, &install::cancel(api, plugins, &id).await?),
+        Route::Cancel(id) => private_json(ok, &install::cancel(api, plugins, &id, language).await?),
         Route::Remove(id) => {
             let sign_ins = query(&call.parts.uri, "signIns");
             removal::remove(api, plugins, &id, sign_ins.as_deref()).await?;
@@ -185,32 +189,32 @@ async fn update<S: Services>(
     call: &mut Call,
     route: Route,
 ) -> Result<Response, Stop> {
-    let ok = StatusCode::OK;
+    let (ok, language) = (StatusCode::OK, language(&call.parts));
     Ok(match route {
         Route::SetUpdates => {
             let change: PluginUpdatesChange = source_request(call, "invalid_plugin_request", 256).await?;
             plugins.market.set_automatic(change.automatic).map_err(refused)?;
-            private_json(ok, &updates::list(api, plugins).await?)
+            private_json(ok, &updates::list(api, plugins, language).await?)
         }
-        Route::Updates => private_json(ok, &updates::list(api, plugins).await?),
-        Route::UpdateAll => private_json(StatusCode::ACCEPTED, &updates::all(api, plugins).await?),
+        Route::Updates => private_json(ok, &updates::list(api, plugins, language).await?),
+        Route::UpdateAll => private_json(StatusCode::ACCEPTED, &updates::all(api, plugins, language).await?),
         Route::Update(kind, id) => {
             let wanted: MarketplaceGet = source_request(call, "invalid_plugin_request", 16_384).await?;
             updates::one(api, plugins, kind, &id, &wanted).await?;
             if wanted.allow && kind == PluginUpdateKind::Plugin {
                 Box::pin(agreeing::choose(api, &id, Word::AllItAsks)).await?;
             }
-            private_json(StatusCode::ACCEPTED, &updates::list(api, plugins).await?)
+            private_json(StatusCode::ACCEPTED, &updates::list(api, plugins, language).await?)
         }
         Route::Later(kind, id) => {
             let later: wordperch_contract::types::PluginUpdateLater =
                 source_request(call, "invalid_plugin_request", 1024).await?;
             updates::later(api, plugins, kind, &id, &later.version).await?;
-            private_json(ok, &updates::list(api, plugins).await?)
+            private_json(ok, &updates::list(api, plugins, language).await?)
         }
         Route::Back(kind, id) => {
             updates::back(api, plugins, kind, &id).await?;
-            private_json(ok, &updates::list(api, plugins).await?)
+            private_json(ok, &updates::list(api, plugins, language).await?)
         }
         Route::NoSuchKind | Route::List | Route::Remove(_) | Route::Get(_) | Route::Cancel(_) => {
             return Err(not_found());
@@ -219,13 +223,7 @@ async fn update<S: Services>(
 }
 
 fn problem(status: StatusCode, code: &str, detail: &str) -> Stop {
-    Stop::Reply(private_json(
-        status,
-        &PluginProblem {
-            code: code.to_owned(),
-            detail: detail.to_owned(),
-        },
-    ))
+    Stop::Reply(refusal(status, code, detail))
 }
 
 fn conflict(code: &str, detail: &str) -> Stop {

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/figures.dart';
 import '../../domain/growth.dart';
 import 'count_painter.dart';
 import 'dial.dart';
@@ -158,8 +159,10 @@ class _CountPictureState extends State<CountPicture>
     final look = scope.look;
     final count = growth.after(time);
     final left = count * math.exp(kept);
-    String say(double count) =>
-        spoken(count, million: scope.copy.million, billion: scope.copy.billion);
+    String say(double count) => figuresIn(
+      Localizations.localeOf(context).languageCode,
+      spoken(count, million: scope.copy.million, billion: scope.copy.billion),
+    );
     final fewer = kept < -.001;
     final number = say(left);
     final unit = crowdUnit(left);
@@ -285,7 +288,7 @@ class _CountPictureState extends State<CountPicture>
                           value,
                           scope.copy.setTo(
                             control.label,
-                            StageDial.written(value),
+                            StageDial.written(context, value),
                           ),
                         );
                       },

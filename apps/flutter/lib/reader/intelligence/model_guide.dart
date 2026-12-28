@@ -4,6 +4,7 @@ import '../../domain/reading_models.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'model_words.dart';
 
 String runningName(ReaderStrings w, ModelSettings state, String task) {
   final running = state.running(task);
@@ -14,7 +15,7 @@ String runningName(ReaderStrings w, ModelSettings state, String task) {
       state.find(running.wanted)?.service ?? w.optionsUnavailable,
     _ => switch (running.model) {
       final model? when model.service == model.label => model.label,
-      final model? => '${model.service} · ${model.label}',
+      final model? => '${model.service} · ${modelTitle(w, model.label)}',
       null => w.optionsUnavailable,
     },
   };
@@ -42,26 +43,30 @@ Future<String?> chooseModel(
       : state.tasks[task] ?? 'inherit';
   return showPanel<String>(
     context,
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            readingTasks[task] ?? 'Default model',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-        ),
-        for (final id in state.choices(task))
-          Builder(
-            builder: (c) => ListTile(
-              title: Text(state.label(id)),
-              selected: selected == id,
-              trailing: id == selected ? const WpGlyph(Icons.check) : null,
-              onTap: () => Navigator.pop(c, id),
+    Builder(
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              task == null
+                  ? context.words.optionsDefaultModel
+                  : taskName(context.words, task),
+              style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
-      ],
+          for (final id in state.choices(task))
+            Builder(
+              builder: (c) => ListTile(
+                title: Text(modelName(context.words, state, id)),
+                selected: selected == id,
+                trailing: id == selected ? const WpGlyph(Icons.check) : null,
+                onTap: () => Navigator.pop(c, id),
+              ),
+            ),
+        ],
+      ),
     ),
   );
 }

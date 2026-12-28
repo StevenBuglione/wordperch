@@ -593,4 +593,8 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO audiobook_start VALUES('alice','tide-recording',3,1700008800)",
         ],
     ),
+    (
+        super::VAULT_KEYS_BEFORE,
+        &["INSERT INTO reader_vault_key_before VALUES('alice', X'0DDB0B', 1700000900)"],
+    ),
 ];

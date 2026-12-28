@@ -5,12 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../../data/study.dart';
-import '../../domain/ai_problems.dart';
 import '../../domain/reader_citation.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../intelligence/missing_account.dart';
+import '../intelligence/model_words.dart';
+import '../intelligence/problem_words.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
 import '../reading_page.dart';
@@ -56,7 +57,7 @@ class _StudySurfaceState extends State<StudySurface> {
   StudyRun? active;
   StudyPlan? plan;
   Json? scopes;
-  String? error;
+  String Function()? error;
   bool accountMissing = false;
   bool opening = false;
   bool originalNote = false;
@@ -180,20 +181,17 @@ class _StudySurfaceState extends State<StudySurface> {
             next['choice'] == null &&
             e is ApiFailure &&
             e.code == 'intelligence_account_required';
-        error = canRestore
-            ? 'Your library is temporarily unavailable. You can reopen this review without asking a model.'
+        error = () => canRestore
+            ? shownWords.studyUnavailableOutage
             : restore != null
-            ? 'This answer expired or couldn’t be verified. No new request was sent to a model.'
+            ? shownWords.studyUnavailableExpired
             : switch (e is ApiFailure ? e.code : '') {
                 'permission_denied' => aiTurnedOff,
                 'intelligence_confirmation_required' =>
-                  'This model needs approval before it can use your passages.',
-                'intelligence_conflict' =>
-                  'Your reading or model settings changed. Start again to use the latest version.',
-                'study_unchecked' =>
-                  'This answer didn’t pass WordPerch’s checks, so it isn’t shown.',
-                'provider_grant_required' =>
-                  'Your AI settings changed. You can still review the original passages, or start again.',
+                  shownWords.studyErrorConfirmation,
+                'intelligence_conflict' => shownWords.studyErrorConflict,
+                'study_unchecked' => shownWords.studyErrorUnproven,
+                'provider_grant_required' => shownWords.studyErrorSettings,
                 _ => humanError(e),
               };
       });
@@ -206,7 +204,7 @@ class _StudySurfaceState extends State<StudySurface> {
       active = null;
       result = null;
       plan = null;
-      error = aiProblem('ai_task_stopped');
+      error = () => aiProblem('ai_task_stopped')!;
     });
   }
 
@@ -267,6 +265,12 @@ class _StudySurfaceState extends State<StudySurface> {
     }
   }
 
+  String _message(StudyPage page) => switch (page) {
+    StudyPage(code: 'study_person_unmet', :final person?) =>
+      context.words.studyPersonUnmet(person),
+    _ => told(context.words, page.code, page.message!),
+  };
+
   Widget content(bool tv) {
     final page = result;
     final scope = scopes;
@@ -294,13 +298,13 @@ class _StudySurfaceState extends State<StudySurface> {
               widget.session,
               request['mode'] as String,
               changed: () => change(request),
-              otherwise: text(error!, size),
+              otherwise: text(error!(), size),
               size: size,
             )
           else
             Semantics(
               liveRegion: true,
-              child: text(error ?? page!.message!, size),
+              child: text(error?.call() ?? _message(page!), size),
             ),
           gap(18),
           Wrap(
@@ -353,8 +357,8 @@ class _StudySurfaceState extends State<StudySurface> {
               returning != null
                   ? context.words.clientReopeningYourReview
                   : switch (request['mode']) {
-                      'recap' => 'Looking at what you’ve read…',
-                      _ => 'Reading your passage…',
+                      'recap' => context.words.studyRecapLooking,
+                      _ => context.words.studyReadingPassage,
                     },
               size,
               color: muted,
@@ -369,7 +373,11 @@ class _StudySurfaceState extends State<StudySurface> {
               phone: PhoneText.body,
             ),
             if (plan?.model != null)
-              text('${plan!.recipient} · ${plan!.model}', size, color: muted),
+              text(
+                '${plan!.recipient} · ${modelTitle(context.words, plan!.model!)}',
+                size,
+                color: muted,
+              ),
           ],
           if (active != null)
             action(

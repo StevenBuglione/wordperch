@@ -12,7 +12,33 @@ The catalogs are in [apps/flutter/i18n/screens](../../apps/flutter/i18n/screens)
 
 Run `python3 tools/i18n/flutter_catalog.py` after editing the catalogs. Commit the generated Dart messages with the XML.
 
+Add a text together with the screen that shows it. `python3 tools/i18n/unused_texts.py`, part of the gate, names every text whose name stands nowhere in `apps/flutter/lib`. With `--remove` it takes them out of every language, and `tools/i18n/catalog pseudo` and `flutter_catalog.py` then bring the rest up to date. A text chosen while the app runs is safe as long as the code chooses between getters, such as `words.closeBook`, and never builds a name.
+
 `dart run tool/spoken.dart`, part of the gate, finds English text in the app's code that belongs in the catalogs. `tool/spoken.allow.json` lists what may stay: product names, typefaces, units and text no reader sees, each with its exact words and a reason. Its `left` numbers count the texts in each file that haven't moved yet, and they only go down. Lower a file's number when you move its words. Run it with `--list` to see them. It looks for several words together, a word beside a value and single capitalized words, so a lone lowercase word can slip past. In code without a `BuildContext`, `shownWords` holds the catalog of the language the app shows.
+
+## What the server writes
+
+Notifications, the inbox, the Problems page and what WordPerch says about a plugin come from the server. The app sends its language with each request, in `Accept-Language`, and the server makes the sentence when it's read. An app that sends none gets English.
+
+- **In a handler:** `support::language(&parts)` gives the [`Language`](../../crates/core/src/language.rs) of the request. Pass it to whatever builds the answer.
+- **The words:** both languages stand side by side where the sentence belongs, as `language.pick("English", "Español")` or, with values in it, as `match language { … }`. The server has no catalog files.
+- **Words that travel before the language is known**, such as an AI provider's terms, are a [`Told`](../../crates/core/src/told.rs): both languages, picked when the answer is written. A company's own words go in as they are and stay the same in both.
+- **What is kept:** store what happened, never a finished sentence. [Notifications](../../crates/library-api/src/inbox/told.rs) keep their facts as JSON beside the English text. Rows from before that show as they were stored.
+- **Notifications to a phone** use the language its app was last in, kept in `push_device.language`.
+- **Said by the app:** a refusal or a study or word message with a code, in [`problem_words.dart`](../../apps/flutter/lib/reader/intelligence/problem_words.dart), and the steps of an AI answer, whose English lines stay fixed, in [`thinking/words.dart`](../../apps/flutter/lib/reader/thinking/words.dart). A new code or line needs its words there.
+- **Fixed lines from a book's page:** the questions under an explained passage and where a passage stands ("Chapter 4", "From the book"), in [`study/book_lines.dart`](../../apps/flutter/lib/reader/study/book_lines.dart).
+- **Titles saved in a note**, such as "Recap of chapters 2–5", are written once, in the language of the request that saved them. Notes saved earlier keep their words.
+- **Not translated:** what a plugin's author or an AI company wrote, and passages from a book.
+
+`python3 tools/i18n/server_texts.py`, part of the gate, counts the sentences that still stand only in English. `server_texts.json` gives each file its number, which only goes down, or a reason why its sentences aren't counted, such as instructions for an AI. Use `--list` to see them and `--lower` after translating some. The count is an upper bound: it includes sentences nobody has sorted yet, and refusals that the app already words by their code.
+
+## Numbers, prices and dates
+
+Spanish writes `1.234,5` where English writes `1,234.5`. Write the number the English way and pass it through `words.figures(…)` before it goes into a sentence. That is the only place that turns the marks around ([`figures.dart`](../../apps/flutter/lib/domain/figures.dart)), and it works on prices and sizes too, such as `$0.15` or `2.4 MB`. A widget in `lib/ui`, which has no catalog, calls `figuresIn` with the locale's language.
+
+Spanish puts a space before the percent sign, so write a share as `words.readerPercent(24)`, which gives `24 %` or `24%`.
+
+Take dates and times from `MaterialLocalizations`, which follows the app's language. `dayAndTime` in [`moments.dart`](../../apps/flutter/lib/reader/i18n/moments.dart) gives both together.
 
 ## Which language a reader sees
 
@@ -68,7 +94,9 @@ The Spanish draft uses neutral Spanish, addresses the reader as *tú* and uses s
 | password | contraseña |
 | invitation code | código de invitación |
 | device | dispositivo |
-| TV | TV |
+| TV (the device) | televisor |
+| computer | ordenador |
+| TV (in a product's name, such as Android TV) | TV |
 | pair, unpair (a TV) | vincular, desvincular |
 | download, upload | descargar, subir |
 | Ask | Preguntar |

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use wordperch_contract::types::PluginInfo;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 use wire::{InstallRequest, Listing, ReaderPluginOut, ReaderPlugins, RegistryInput, RegistryList, RegistryOut};
 
@@ -79,7 +80,12 @@ pub trait Registries<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'st
 
     fn remove(&self, id: &str) -> Result<bool, Error<D::Failure>>;
 
-    fn listing(&self, id: &str, host: &Self::Host) -> impl Future<Output = Result<Listing, Error<D::Failure>>> + Send;
+    fn listing(
+        &self,
+        id: &str,
+        host: &Self::Host,
+        language: Language,
+    ) -> impl Future<Output = Result<Listing, Error<D::Failure>>> + Send;
 
     fn install(
         &self,

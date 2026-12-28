@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use axum::http::request::Parts;
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_folders_api::adding::{Added, Adding as _, Check, Reason, State, There};
 use wordperch_library_api::catalog::query::{QueryCalls as _, View};
 use wordperch_library_api::works::Works as _;
@@ -10,6 +11,7 @@ use wordperch_reading_api::edition::Edition as _;
 use wordperch_store::now;
 
 use super::super::account::{Stop, personal};
+use super::super::support::language;
 use super::super::{Api, catalog, prepare};
 use super::fitting::{self, Unreachable};
 use super::looking::{self, Looking};
@@ -83,12 +85,18 @@ pub(super) async fn already_there<S: Services>(
 }
 
 pub(super) async fn begin<S: Services>(api: &Arc<Api<S>>, parts: &Parts, person: String, id: String) {
-    let reader = asking(api, parts).await;
+    let (reader, language) = (asking(api, parts).await, language(parts));
     let api = Arc::clone(api);
-    tokio::spawn(async move { check(&api, reader, person, id).await });
+    tokio::spawn(async move { check(&api, reader, person, id, language).await });
 }
 
-async fn check<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>, person: String, id: String) {
+async fn check<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: Option<catalog::Reader>,
+    person: String,
+    id: String,
+    language: Language,
+) {
     let view = view(api, reader).await;
     let seen = view.clone();
     let one = api.adding.one.lock().await;
@@ -104,7 +112,7 @@ async fn check<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>, 
                 &Check {
                     sections: &sections,
                     elsewhere: &|db, digest| elsewhere::<S>(db, view.as_ref(), digest),
-                    library: &|db, audience| library::<S>(db, &owner, audience, now),
+                    library: &|db, audience| library::<S>(db, &owner, audience, now, language),
                 },
             )
         })
@@ -166,7 +174,7 @@ pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
 pub(super) async fn check_waiting<S: Services>(api: &Arc<Api<S>>) {
     let waiting = api.db(|store| store.read(S::Adding::waiting)).await;
     for (person, id) in waiting.unwrap_or_default() {
-        check(api, None, person, id).await;
+        check(api, None, person, id, Language::English).await;
     }
 }
 

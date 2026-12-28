@@ -4,12 +4,14 @@
 
 **Nothing changes until the owner acts.** WordPerch ships no recipe registry, no signing key and no vendor approval. A server uses the recipes bundled with it, and downloads a program only once an admin installs that AI from the [marketplace](plugin-marketplace.md#installing-an-ai) and accepts its maker's terms there. Program files the owner supplies still come first.
 
+This record covers Claude Code, Codex and OpenCode. A plugin can also bring a program of its own, as Antigravity's does. That one has no recipe here: the plugin's [`supply`](harness-contract.md) names the program, its terms and its checksums.
+
 ## What the owner decides
 
 | Decision | Until then |
 | --- | --- |
-| Which registry holds WordPerch's recipes, and who keeps the signing key. Reviewed keys go in `WORDPERCH_KEYS` ([`signing.rs`](../../../crates/artifacts/src/signing.rs)), which is empty | Only bundled recipes and registries an owner adds |
-| Whether this server accepts a recipe WordPerch hasn't reviewed. A key the owner added counts as not reviewed | Refused until the owner turns on [developer plugins](wasm-runtime.md#developer-plugins) in Admin → Plugins. Downloads and registries are set in **Admin → AI and X-Ray** |
+| Who keeps the signing key for WordPerch's recipes. They are meant for GitHub's container registry, like [its plugins](plugin-registry.md#answers-to-the-research-questions), and none is published. Reviewed keys go in `WORDPERCH_KEYS` ([`signing.rs`](../../../crates/artifacts/src/signing.rs)), which is empty | Only bundled recipes and registries an owner adds |
+| Whether this server accepts a recipe WordPerch hasn't reviewed. A key the owner added counts as not reviewed | Refused until the owner turns on [developer plugins](wasm-runtime.md#developer-plugins) in **Your server → Advanced → Custom plugins**. Downloads and registries are set in **Your server → Advanced → AI programs and services** |
 | Each vendor's download, after reading its terms | Nothing is downloaded. The owner supplies the file |
 | Debian's snapshot archive as the source of the C library | Same approval: the package is fetched only with an approved program |
 | Whether to run the nightly check, and where | Nothing is installed or scheduled |
@@ -83,7 +85,7 @@ No ARM image has been built or run.
 - `PUT` and `DELETE /api/v2/admin/agent-runtime/recipe-registry`
 - `PUT /api/v2/admin/agent-runtime/{program}/downloads`, which needs the exact terms address being approved
 
-Script keys can't call these. Approving a download here also adds that program's connector from the shelf, so **Install** in the wider **AI and X-Ray** screen does the same as Get in the marketplace. **Sandbox details and activity** holds the registry.
+Script keys can't call these. Approving a download here also adds that program's connector from the shelf, so **Install** in **AI programs and services** does the same as Get in the marketplace. **Sandbox details and activity** holds the registry.
 
 ## Qualifying a new version
 

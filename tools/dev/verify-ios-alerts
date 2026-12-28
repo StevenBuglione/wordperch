@@ -1,0 +1,125 @@
+#!/bin/bash
+# Run on a Mac. The iPhone app's reminders against iOS's own notification service, in a disposable simulator and
+# without Flutter. A service that never answers must not stop the app, and the last of several quick changes must win.
+# The next background check and Face ID must be asked for off the main thread too.
+# A UI test presses Allow, because iOS refuses every reminder without permission.
+# Use iOS 26.5: the 27.2 simulator of Xcode 26.6 refuses every reminder even then.
+# To compare with another version: ALERT_BRIDGE=its-file SIMCTL_CHILD_ANSWERING_ONLY=1 leaves the first part out.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/../.."
+[[ $(uname -s) == Darwin && $# == 2 ]] || {
+    echo "Usage on macOS: tools/dev/verify-ios-alerts SIMULATOR_DEVICE_TYPE SIMULATOR_RUNTIME" >&2
+    exit 2
+}
+work=$(mktemp -d "${TMPDIR:-/tmp}/wp-alert-check.XXXXXXXX")
+device=""
+cleanup() {
+    if [[ -n "$device" ]]; then
+        xcrun simctl shutdown "$device" 2>/dev/null || true
+        xcrun simctl delete "$device"
+    fi
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+bundle=com.wordperch.preview.alertcheck
+bridge=${ALERT_BRIDGE:-apps/flutter/ios/Runner/AlertBridge.swift}
+app="$work/AlertCheck.app"
+mkdir "$app"
+cat > "$app/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>$bundle</string>
+<key>CFBundleExecutable</key><string>AlertCheck</string>
+<key>CFBundleName</key><string>AlertCheck</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSRequiresIPhoneOS</key><true/>
+<key>MinimumOSVersion</key><string>17.0</string>
+<key>UILaunchScreen</key><dict/>
+</dict></plist>
+PLIST
+for file in "$bridge" apps/flutter/ios/Runner/{InboxPlan,BiometricsBridge}.swift; do
+    grep -v '^import Flutter$' "$file" > "$work/$(basename "$file")"
+done
+xcrun --sdk iphonesimulator swiftc -swift-version 5 -parse-as-library \
+    -target "$(uname -m)-apple-ios17.0-simulator" \
+    "$work"/*.swift apps/flutter/ios/AlertTests/AlertCheckApp.swift -o "$app/AlertCheck"
+codesign --force --sign - "$app"
+# The project of that UI test. Over SSH no debugger attaches, so the scheme names none.
+# Xcode 26.6 on macOS 27.3 stops the test's app all the same (state T), so it is told to continue further down.
+python3 - "$work" "$PWD/apps/flutter/ios/AlertTests/AllowAlerts.swift" "$bundle.allow" <<'PYTHON'
+import pathlib, plistlib, sys
+work, source, bundle = pathlib.Path(sys.argv[1]), *sys.argv[2:]
+settings = {"PRODUCT_NAME": "Allow", "PRODUCT_BUNDLE_IDENTIFIER": bundle, "GENERATE_INFOPLIST_FILE": "YES",
+            "SDKROOT": "iphonesimulator", "IPHONEOS_DEPLOYMENT_TARGET": "18.0", "SWIFT_VERSION": "5.0", "ALWAYS_SEARCH_USER_PATHS": "NO",
+            "CODE_SIGN_IDENTITY": "-", "TARGETED_DEVICE_FAMILY": "1,2", "ONLY_ACTIVE_ARCH": "YES"}
+parts = {
+    "project": {"isa": "PBXProject", "buildConfigurationList": "all", "compatibilityVersion": "Xcode 14.0",
+                "mainGroup": "files", "targets": ["target"]},
+    "files": {"isa": "PBXGroup", "children": ["source", "product"], "sourceTree": "<group>"},
+    "source": {"isa": "PBXFileReference", "lastKnownFileType": "sourcecode.swift", "path": source,
+               "sourceTree": "<absolute>"},
+    "product": {"isa": "PBXFileReference", "explicitFileType": "wrapper.cfbundle", "path": "Allow.xctest",
+                "sourceTree": "BUILT_PRODUCTS_DIR"},
+    "compiled": {"isa": "PBXBuildFile", "fileRef": "source"},
+    "sources": {"isa": "PBXSourcesBuildPhase", "files": ["compiled"]},
+    "target": {"isa": "PBXNativeTarget", "name": "Allow", "productName": "Allow", "productReference": "product",
+               "productType": "com.apple.product-type.bundle.ui-testing", "buildConfigurationList": "configs",
+               "buildPhases": ["sources"], "buildRules": [], "dependencies": []},
+    "configs": {"isa": "XCConfigurationList", "buildConfigurations": ["debug"], "defaultConfigurationName": "Debug"},
+    "debug": {"isa": "XCBuildConfiguration", "name": "Debug", "buildSettings": settings},
+    "all": {"isa": "XCConfigurationList", "buildConfigurations": ["plain"], "defaultConfigurationName": "Debug"},
+    "plain": {"isa": "XCBuildConfiguration", "name": "Debug", "buildSettings": {}},
+}
+ids = {name: f"{number:024X}" for number, name in enumerate(parts, 1)}
+links = {"buildConfigurationList", "mainGroup", "targets", "children", "fileRef", "files", "productReference",
+         "buildPhases", "buildConfigurations"}
+objects = {ids[name]: {key: ([ids[one] for one in value] if isinstance(value, list) else ids[value]) if key in links else value
+                       for key, value in part.items()} for name, part in parts.items()}
+project = work / "Allow.xcodeproj"
+schemes = project / "xcshareddata/xcschemes"
+schemes.mkdir(parents=True)
+(project / "project.pbxproj").write_bytes(plistlib.dumps(
+    {"archiveVersion": "1", "objectVersion": "56", "classes": {}, "objects": objects, "rootObject": ids["project"]}))
+(schemes / "Allow.xcscheme").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<Scheme version="1.7"><TestAction buildConfiguration="Debug" selectedDebuggerIdentifier=""
+ selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.PosixSpawn"><Testables><TestableReference skipped="NO">
+<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{ids['target']}" BuildableName="Allow.xctest"
+ BlueprintName="Allow" ReferencedContainer="container:Allow.xcodeproj"/></TestableReference></Testables></TestAction></Scheme>
+""")
+PYTHON
+device=$(xcrun simctl create "WordPerch alert check $$" "$1" "$2")
+xcrun simctl boot "$device"
+python3 - "$device" "$app" "$bundle" "$work" <<'PYTHON'
+import os, re, signal, subprocess, sys, threading, time
+device, app, bundle, work = sys.argv[1:]
+subprocess.run(["xcrun", "simctl", "bootstatus", device], timeout=300, check=True, stdout=subprocess.DEVNULL)
+subprocess.run(["xcrun", "simctl", "install", device, app], timeout=120, check=True)
+test = ["xcodebuild", "-quiet", "test", "-project", f"{work}/Allow.xcodeproj", "-scheme", "Allow", "-configuration", "Debug",
+        "-destination", f"platform=iOS Simulator,id={device}", "-derivedDataPath", f"{work}/built",
+        "-parallel-testing-enabled", "NO", "COMPILER_INDEX_STORE_ENABLE=NO"]
+allow = subprocess.Popen(test)
+def carry_on():
+    """Lets the stopped test app run. Only the one in this simulator."""
+    while allow.poll() is None:
+        for line in subprocess.run(["ps", "-axo", "pid=,stat=,command="], capture_output=True, text=True).stdout.splitlines():
+            pid, state, command = line.split(None, 2)
+            if state.startswith("T") and re.search(rf"/{device}/.*/Allow-Runner\.app/Allow-Runner$", command):
+                os.kill(int(pid), signal.SIGCONT)
+        time.sleep(1)
+threading.Thread(target=carry_on, daemon=True).start()
+try:
+    said = subprocess.run(["xcrun", "simctl", "launch", "--console", device, bundle], timeout=420,
+                          capture_output=True, text=True).stdout
+except subprocess.TimeoutExpired as late:
+    said = (late.stdout or b"").decode() + "\nAlert checks failed: no end after 420 s"
+finally:
+    try:
+        allow.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        allow.terminate()
+print(said.strip())
+sys.exit("Alert checks passed" not in said)
+PYTHON

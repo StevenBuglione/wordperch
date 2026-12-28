@@ -54,13 +54,13 @@ fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
     rows.collect()
 }
 
-pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<Matches> {
+pub fn matches(db: &Connection, names: &[(String, String)], gone: &str) -> rusqlite::Result<Matches> {
     let all = rows(db)?;
     let name_of = |connection: &str| -> String {
         names
             .iter()
             .find(|(c, _)| c == connection)
-            .map_or_else(|| connection.to_owned(), |(_, n)| n.clone())
+            .map_or_else(|| gone.to_owned(), |(_, n)| n.clone())
     };
     let rank = |connection: &str| names.iter().position(|(c, _)| c == connection).unwrap_or(usize::MAX);
     let mut ordered: Vec<&Row> = all.iter().collect();

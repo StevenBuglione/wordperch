@@ -87,9 +87,7 @@ pub(super) async fn in_edition<S: Services, T: Send + 'static>(
                 return S::AccountsReader::account(store, grant, true, now, |db| block(db, &grant.id, now));
             }
             store.write(|tx| {
-                if !super::prepare::still::<S>(tx, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                super::prepare::require_current::<S>(tx, &reader)?;
                 block(tx, &reader.grant.id, now)
             })
         })
@@ -586,9 +584,7 @@ async fn offline_title<S: Services>(api: &Arc<Api<S>>, reader: &Reader, work: &s
     Ok(api
         .db(move |store| {
             let now = now();
-            if !store.read(|db| S::AccountsReader::still_current(db, &grant, &c, now))? {
-                return Err(Error::Failure("sign_in_required"));
-            }
+            store.read(|db| S::AccountsReader::require_current(db, &grant, &c, now))?;
             store.write(|tx| S::LibraryLoans::expire(tx, now))?;
             store.read(|db| Ok(S::LibraryOffline::title(db, &grant.id, &w, now)?))
         })

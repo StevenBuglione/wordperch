@@ -1,7 +1,8 @@
 """Mark a synthetic book, then check that revisiting the URL only reads the mark."""
 from browser import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, open_reader, reading_server
+from flutter_reader import accessible, button, click, open_reader, reading_server, scroll_to
+from wording import WORDS
 
 
 def verify(engine, width, height):
@@ -11,11 +12,11 @@ def verify(engine, width, height):
         page.on("request", lambda req: writes.append(req.post_data_json)
                 if req.method == "PUT" and req.url.endswith("/marks") else None)
         try:
-            click(page, "Close book")
-            click(page, "Book actions")
-            click(page, "Mark as finished")
-            expect(button(page, "Back to Home")).to_be_visible()
-            loved = page.get_by_role("checkbox", name="Loved it", exact=True)
+            click(page, WORDS.clientCloseBook)
+            click(page, WORDS.clientBookActions)
+            click(page, WORDS.libraryMenuMarkFinished)
+            expect(button(page, WORDS.libraryFinishedBackHome)).to_be_visible()
+            loved = page.get_by_role("checkbox", name=WORDS.libraryFinishedLoved, exact=True)
             loved.click()
             expect(loved).to_be_checked()
             assert writes == [{"finished": True}, {"rating": "loved"}], writes
@@ -24,14 +25,14 @@ def verify(engine, width, height):
             accessible(page)
             expect(loved).to_be_checked()
             assert len(writes) == 2, writes
-            click(page, "Back to Home")
-            expect(button(page, "Library")).to_be_visible()
+            click(page, WORDS.libraryFinishedBackHome)
+            expect(button(page, WORDS.libraryLibrary)).to_be_visible()
             page.set_viewport_size({"width": 844, "height": 390})
             page.goto(wp.origin + "/reader/#/debrief/" + book + "/1")
             page.reload()
             accessible(page)
-            expect(button(page, "Keep reading")).to_be_in_viewport()
-            click(page, "Keep reading")
+            scroll_to(page, button(page, WORDS.studyKeepReading))
+            click(page, WORDS.studyKeepReading)
             assert len(writes) == 2 and not errors
             print(engine.name, "finish, rating, read-only reload, chapter review passed", flush=True)
         except Exception:

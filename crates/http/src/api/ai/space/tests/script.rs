@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, Weak};
 
 use serde_json::{Value, json};
@@ -16,6 +16,7 @@ use wordperch_providers_api::{
 };
 
 use super::super::super::super::Api;
+use super::super::super::super::ai_accounts::may_use_ai;
 use super::super::super::super::ai_turns::Desk;
 use crate::Tested;
 
@@ -83,6 +84,7 @@ pub(in crate::api) struct Script {
     pub(in crate::api) hold: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
     pub(in crate::api) release: Mutex<Option<std::sync::mpsc::Sender<()>>>,
     pub(in crate::api) standing: Mutex<HashMap<String, Standing>>,
+    pub(in crate::api) turned_off: Mutex<HashSet<&'static str>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -311,6 +313,7 @@ fn draft(request: &TaskRequest, text: String) -> Draft {
 
 pub(in crate::api) fn entry(id: &'static str, prose: bool, script: &Arc<Script>, api: Weak<Api<Tested>>) -> Entry {
     let capability = |task| Capability { task, prose };
+    let permitted = may_use_ai(&api);
     let provider = Scripted {
         declaration: Declaration {
             id: id.into(),
@@ -326,11 +329,17 @@ pub(in crate::api) fn entry(id: &'static str, prose: bool, script: &Arc<Script>,
         script: Arc::clone(script),
         api,
     };
+    let switches = Arc::clone(script);
+    let offered = Arc::new(move || !switches.turned_off.lock().unwrap().contains(id));
     Entry {
         id: id.into(),
         label: id.into(),
         domain: "example.test".into(),
-        connections: Arc::new(ReaderProviders::new(Arc::new(provider))),
+        connections: Arc::new(
+            ReaderProviders::new(Arc::new(provider))
+                .while_offered(offered)
+                .while_permitted(permitted),
+        ),
         method: "api_key",
         slot: None,
         not_for: Arc::new(|_| None),

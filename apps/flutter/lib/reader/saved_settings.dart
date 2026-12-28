@@ -90,20 +90,22 @@ class _SavedSettings extends State<SavedSettings> {
   Future<void> remove([KeptItem? entry]) async {
     if (!await confirmNote(
           context,
-          entry == null
-              ? context.words.clientRemoveDownloadsFromThisDevice
-              : context.words.settingsRemoveBookTitle(entry.book.title),
-          entry == null
-              ? context.words.settingsRemoveDownloadsBody
-              : context.words.settingsRemoveBookBody,
-          context.words.commonRemove,
+          (w) => entry == null
+              ? w.clientRemoveDownloadsFromThisDevice
+              : w.settingsRemoveBookTitle(entry.book.title),
+          (w) => entry == null
+              ? w.settingsRemoveDownloadsBody
+              : w.settingsRemoveBookBody,
+          (w) => w.commonRemove,
         ) ||
         !mounted) {
       return;
     }
     try {
       final stayed = await widget.downloads.remove(entry);
-      if (stayed > 0 && mounted) toast(context, unsentPlace);
+      if (stayed > 0 && mounted) {
+        toast(context, context.words.libraryPlaceUnsent);
+      }
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     }
@@ -180,7 +182,7 @@ class _SavedSettings extends State<SavedSettings> {
 
   @override
   Widget build(BuildContext context) => Subpage.flowing(
-    context.words.settingsSavedBooks,
+    (w) => w.settingsSavedBooks,
     (context) => Pending(saved, (entries) {
       final waiting = entries.where((e) => e.waiting).length;
       final total = entries.fold(0, (int n, e) => n + bytesOf(e));

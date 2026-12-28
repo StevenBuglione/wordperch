@@ -15,7 +15,7 @@
     <string name="backups_no_nightly_note">Las copias nocturnas están desactivadas en este servidor.</string>
     <string name="backups_elsewhere_note">Guarda también una copia en otro lugar.</string>
     <string name="backups_manual_note">Las copias que haces tú se quedan hasta que las elimines.</string>
-    <string name="backups_key_where">La clave de tu servidor no está aquí. Guarda también una copia de ella: sin ella, si restauras en otra computadora, habrá que volver a conectar las cuentas conectadas. Es el archivo que termina en .tink en la carpeta de datos de tu servidor.</string>
+    <string name="backups_key_where">La clave de tu servidor no está aquí. Guarda también una copia de ella: sin ella, si restauras en otro ordenador, habrá que volver a conectar las cuentas conectadas. Es el archivo que termina en .tink en la carpeta de datos de tu servidor.</string>
     <string name="backups_saved">Copias guardadas</string>
     <string name="backups_origin_manual">Hecha por ti</string>
     <string name="backups_origin_nightly">Nocturna</string>
@@ -162,7 +162,7 @@
     <string name="updates_back_ask">¿Volver a WordPerch %1$s?</string>
     <string name="updates_back_keeps">Se conserva todo lo escrito desde la actualización. Tu servidor no estará disponible durante uno o dos minutos.</string>
     <string name="updates_back_brings">Se conserva lo que los lectores han escrito desde la actualización: posiciones, notas, el cuaderno, los chats y sus ajustes.</string>
-    <string name="updates_back_file">Las cuentas, las bibliotecas, los complementos y los ajustes del servidor vuelven a como estaban. Los préstamos, las automatizaciones y los acuerdos de IA nuevos hay que volver a configurarlos. Puede que haya que volver a conectar una TV que no puede usar la IA de alguien. Lo que la versión anterior no pueda guardar queda en un archivo en tu servidor.</string>
+    <string name="updates_back_file">Las cuentas, las bibliotecas, los complementos y los ajustes del servidor vuelven a como estaban. Los préstamos, las automatizaciones y los acuerdos de IA nuevos hay que volver a configurarlos. Puede que haya que volver a conectar un televisor que no puede usar la IA de alguien. Lo que la versión anterior no pueda guardar queda en un archivo en tu servidor.</string>
     <string name="updates_back_stays">No estará disponible durante uno o dos minutos, y no volverá a actualizarse a la versión más nueva por sí solo.</string>
     <string name="updates_back_confirm">Volver</string>
     <string name="updates_fault_disk">No hay suficiente espacio libre en tu servidor. Libera espacio e inténtalo de nuevo.</string>

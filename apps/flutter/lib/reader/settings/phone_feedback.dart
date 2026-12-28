@@ -36,13 +36,12 @@ class _PhoneFeedbackState extends State<PhoneFeedback> {
 
   Future<void> leave(bool popped, Object? result) async {
     if (popped || confirming || widget.sending) return;
-    final w = context.words;
     confirming = true;
     final discard = await confirmChange(
       context,
-      w.settingsDiscardMessage,
-      w.clientUnsentFeedback,
-      w.commonDiscard,
+      (w) => w.settingsDiscardMessage,
+      (w) => w.clientUnsentFeedback,
+      (w) => w.commonDiscard,
     );
     confirming = false;
     if (discard && mounted) leavePage(context);

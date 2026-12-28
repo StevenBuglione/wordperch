@@ -2,6 +2,8 @@
 
 Issue #76 takes a new household from an empty server to the first open book in one sequence. The owner can do all of it from the phone app ([#317](https://github.com/StevenBuglione/wordperch/issues/317)) or in a browser. Both read and write the same progress on the server, so setup can start on one and finish on the other. TVs never do the owner's steps.
 
+This page starts once a server runs. [The server manager](server-manager.md) covers installing one, and prints the same link with a QR code.
+
 ## The setup code
 
 When a server that nobody owns starts, it writes a setup link and code to its log:
@@ -48,13 +50,13 @@ Installed apps on tablets use the phone layout for now. A browser wider than a p
 
 A server with no owner opens on a welcome page. Setup then has five steps:
 
-1. **Owner.** The browser claims the server with the one-time setup code. This step can't be skipped, so the host code still protects ownership.
-2. **Library.** The owner connects Kavita with its address and an Auth Key. Other kinds of library link to **Admin → Libraries**, where each kind has its own form.
+1. **Owner.** The browser claims the server with the one-time setup code. This step can't be skipped, so the code still protects ownership.
+2. **Library.** The owner connects Kavita with its address and an Auth Key. Other kinds of library are added later in **Your server → Libraries**.
 3. **Preview.** The server shows the libraries, the number of books and up to six titles found when the library was connected. An empty library says what to try in Kavita and offers **Check again**.
-4. **Invite.** Each Kavita username gets a one-time invitation as a link, a code and a QR code.
-5. **Read.** The owner opens their first book. The page still holds the Auth Key the owner connected with, so **Start reading** signs them in without asking again.
+4. **Invite.** Enter a username to make a one-time invitation, as a link and a QR code. The person makes a WordPerch account with it.
+5. **Read.** Opens the library, or the sign-in page if nobody is signed in to read.
 
-Every step after Owner has **Skip for now**. The server keeps setup's progress in `server_setting`, so setup resumes at the first step left after a reload or on another browser. While Library is skipped, Preview, Invite and Read wait as skipped with it. Server admin's overview shows **Finish setting up** until every step is done or the owner chooses **I'm done**. Connecting an AI is optional, so it never keeps that card up.
+Every step after Owner has **Skip for now**. The server keeps setup's progress in `server_setting`, so setup resumes at the first step left after a reload or on another browser. While Library is skipped, Preview, Invite and Read wait as skipped with it. **Your server** shows **Finish setting up** until every step is done or the owner chooses **I'm done**. Connecting an AI is optional, so it never keeps that card up.
 
 ## Done rules
 

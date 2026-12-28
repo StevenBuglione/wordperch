@@ -39,6 +39,17 @@ class Look:
         sign_in(self.page, account["username"], account["password"])
         self.page.wait_for_timeout(4_000)
 
+    def scroll_to(self, name):
+        """A long list only holds the rows near the screen, so this moves down it until the row is there."""
+        row = self.page.get_by_role("button", name=re.compile(name))
+        self.page.mouse.move(200, 400)
+        for _ in range(20):
+            if row.count():
+                return
+            self.page.mouse.wheel(0, 400)
+            self.page.wait_for_timeout(400)
+        raise AssertionError(f"Nothing in the list starts with {name}")
+
     def tap(self, name, wait=1_800):
         self.page.get_by_role("button", name=re.compile(name)).first.click()
         self.page.wait_for_timeout(wait)
@@ -58,8 +69,9 @@ class Look:
         self.page.wait_for_timeout(5_000)
 
     def words(self):
+        """All a screen reader finds. A heading is an element of its own kind, such as h2."""
         return self.page.locator("flt-semantics-host").evaluate(
-            "n => [...n.querySelectorAll('flt-semantics')].map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.querySelector('flt-semantics') ? '' : e.textContent)).join('\\n')")
+            "n => [...n.querySelectorAll('flt-semantics, h1, h2, h3, h4, h5, h6')].map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.querySelector('flt-semantics, h1, h2, h3, h4, h5, h6') ? '' : e.textContent)).join('\\n')")
 
     def sees(self, *wanted, label):
         self.shot(label)
@@ -105,6 +117,7 @@ def notebook(look):
     look.page.go_back()
     look.page.wait_for_timeout(1_500)
     look.tap("^All highlights and notes")
+    look.scroll_to("^There is one step more")
     look.tap("^There is one step more")
     look.sees("On this passage", "Read passage", label="the saved explanation")
     look.page.go_back()
@@ -198,6 +211,7 @@ def main():
     checks = [("Alex", one) for one in (library, catch_up, notebook, chat, finished, following, episode)]
     checks += [("Alex", partial(recording, kind=kind)) for kind in FORMATS if kind != " in MP3"]
     checks += [("Blair", blair)]
+    failed = []
     with sync_playwright() as play:
         for who, check in checks:
             if only and getattr(check, "__name__", "recording") not in only:
@@ -205,11 +219,13 @@ def main():
             look = Look(play, told, who, pictures)
             try:
                 check(look)
-            except Exception:
+            except Exception as trouble:
                 look.shot("stuck")
-                raise
+                failed.append(f"{who}, {getattr(check, '__name__', 'recording')}: {str(trouble)[:600]}")
             finally:
                 look.browser.close()
+    if failed:
+        sys.exit("\n\n".join(["one_sitting: failed", *failed]))
     print("one_sitting: passed")
 
 

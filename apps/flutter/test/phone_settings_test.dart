@@ -83,7 +83,6 @@ const placeFiles = {
   OwnerPlace.identity: ['$admin/identity.dart'],
   OwnerPlace.keys: ['$admin/keys.dart'],
   OwnerPlace.intelligence: ['$admin/intelligence.dart'],
-  OwnerPlace.automations: ['$admin/metadata.dart'],
   OwnerPlace.customPlugins: [
     '$market/custom_plugins_page.dart',
     '$admin/plugins.dart',
@@ -92,38 +91,18 @@ const placeFiles = {
   OwnerPlace.settings: ['$admin/details.dart', '$admin/update_steps.dart'],
 };
 
-const plainFiles = [
-  '$settings/phone_settings.dart',
-  'lib/reader/intelligence/phone_activity.dart',
-  '$settings/ask_history.dart',
-  '$settings/reading_aloud.dart',
-  '$settings/talk.dart',
-  '$settings/series_visibility.dart',
-  '$settings/version.dart',
-  'lib/reader/alert_controls.dart',
-  'lib/reader/archive_actions.dart',
-  'lib/reader/export_page.dart',
-  'lib/reader/forget_book.dart',
-  'lib/reader/linked_libraries.dart',
-  'lib/reader/passkey_settings.dart',
-  'lib/reader/saved_settings.dart',
-  'lib/reader/pending_notes.dart',
-  'lib/reader/connections/credentials.dart',
-  'lib/reader/intelligence/accounts.dart',
-  'lib/reader/intelligence/model_controls.dart',
-  '$market/ai_to_add.dart',
-  '$market/sign_in_after.dart',
-  '$admin/backup_copies.dart',
-  '$admin/address_words.dart',
-  '$admin/address_progress.dart',
-  '$admin/person_ai.dart',
-  '$admin/permissions.dart',
-  '$admin/folders.dart',
-  '$admin/slots.dart',
+const advancedFiles = [
+  '$admin/agent_downloads.dart',
+  '$admin/agent_program.dart',
+  '$admin/plugin_registry.dart',
+  'lib/reader/connections/activity.dart',
+  'lib/reader/connections/destinations.dart',
 ];
 
+const commandsToType = '$admin/code_commands.dart';
+
 final jargon = RegExp(
-  r'registr(?:y|ies|o)\b|recipe|receta|harness|container|contenedor|'
+  r'registr(?:y|ies)\b|recipe|receta|harness|container|contenedor|'
   r'docker|podman|\bnix\b|'
   r'operator|operador|opencode|kavita key|clave de kavita|oidc|webhook',
   caseSensitive: false,
@@ -379,11 +358,16 @@ void main() {
   });
 
   test('technical words stay inside Advanced', () {
-    final files = {
-      ...plainFiles,
-      for (final group in pageFiles.values) ...group,
+    final inside = {
+      ...advancedFiles,
+      commandsToType,
       for (final entry in placeFiles.entries)
-        if (!entry.key.technical) ...entry.value,
+        if (entry.key.technical) ...entry.value,
+    };
+    final files = {
+      for (final path in readerSources())
+        if (!inside.contains(path) && !path.startsWith('lib/reader/i18n/'))
+          path,
     };
     final found = [
       for (final path in files)

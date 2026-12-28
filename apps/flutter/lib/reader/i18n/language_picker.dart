@@ -52,12 +52,12 @@ class LanguagePicker extends StatelessWidget {
                 Semantics(
                   header: true,
                   child: Text(
-                    words.languageTitle,
+                    ctx.words.languageTitle,
                     style: Theme.of(ctx).textTheme.titleLarge,
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(words.languageNote),
+                Text(ctx.words.languageNote),
                 const SizedBox(height: 12),
                 for (final item in choices.entries)
                   ListTile(

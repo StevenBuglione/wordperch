@@ -67,8 +67,11 @@ class GroupRow extends StatelessWidget {
       title: Text(group.name, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         [
-          series ? 'Series' : 'Author',
-          if (count != null) '${group.read} of $count read',
+          series
+              ? context.words.settingsSeries
+              : context.words.librarySortAuthor,
+          if (count != null)
+            context.words.librarySeriesReadOf(group.read, count),
         ].join('  ·  '),
       ),
       trailing: WpGlyph(
@@ -208,6 +211,9 @@ class _GroupIndex extends State<GroupIndex> {
             : null,
       );
     }
-    return Subpage.flowing(title, (context) => LibraryGround(body(context, 0)));
+    return Subpage.flowing(
+      (_) => title,
+      (context) => LibraryGround(body(context, 0)),
+    );
   }
 }

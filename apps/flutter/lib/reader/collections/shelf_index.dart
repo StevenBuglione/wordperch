@@ -14,9 +14,11 @@ import '../front/couch/shelf_page.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
+import '../wide/column.dart';
 import 'arrange.dart';
 import 'shelf_editor.dart';
 import 'shelf_page.dart';
+import 'shelf_words.dart';
 
 void openShelf(
   BuildContext context,
@@ -67,6 +69,8 @@ class ShelfIndex extends StatelessWidget {
     };
     final d = displayOf(context);
     final tv = session.api.isDisplay;
+    const inside = EdgeInsets.symmetric(horizontal: UiEdge.page);
+    const corner = BorderRadius.all(Radius.circular(UiCorner.cell));
     Future<void> create(bool smart) async {
       final row = await showPage<Json>(context, ShelfEditor(session, smart));
       if (row != null && context.mounted) {
@@ -86,15 +90,25 @@ class ShelfIndex extends StatelessWidget {
       final n = row[lists ? 'count' : 'books'];
       final meta = [
         if (row['kind'] == 'smart')
-          'Smart shelf · ${ShelfDraft(true, original: row).describe(libraries)}',
-        if (n != null) '$n ${n == 1 ? 'book' : 'books'}',
+          context.words.libraryShelfSmartMeta(
+            shelfRules(
+              context.words,
+              ShelfDraft(true, original: row),
+              libraries,
+            ),
+          ),
+        if (n case final int n) context.words.settingsBooks(n, n),
         if (row['owner'] != null)
-          'Shared by ${row['owner']}'
+          context.words.libraryShelfSharedBy(row['owner'])
         else if (row['shared'] == true)
-          'Shared with your household',
-        if (row['home'] == true) 'On Home',
+          context.words.libraryShelfSharedHousehold,
+        if (row['home'] == true) context.words.libraryShelfOnHome,
       ].join(' · ');
       return ListTile(
+        contentPadding: d.roomy ? inside : null,
+        shape: d.roomy
+            ? const RoundedRectangleBorder(borderRadius: corner)
+            : null,
         title: Text(
           title,
           style: TextStyle(fontSize: d.couch ? 26 : onPhone(context, 17, 18)),
@@ -108,52 +122,73 @@ class ShelfIndex extends StatelessWidget {
       );
     }
 
+    final none = lists
+        ? context.words.clientNoReadingListsYet
+        : tv
+        ? context.words.libraryShelfNoneTv
+        : context.words.libraryShelfNoneNote;
     return SliverPadding(
-      padding: EdgeInsets.fromLTRB(d.inset, 0, d.inset, 40),
+      padding: d.roomy
+          ? WideColumn.rows(context).add(const EdgeInsets.only(bottom: 40))
+          : EdgeInsets.fromLTRB(d.inset, 0, d.inset, 40),
       sliver: SliverList.list(
         children: [
           if (!tv && !lists)
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              children: [
-                action(
-                  context.words.libraryShelfNewCollection,
-                  Icons.add,
-                  () => create(false),
-                ),
-                action(
-                  context.words.libraryShelfNewSmart,
-                  Icons.add,
-                  () => create(true),
-                ),
-                if (mine.length > 1)
+            Padding(
+              padding: d.roomy
+                  ? inside + const EdgeInsets.only(bottom: 12)
+                  : EdgeInsets.zero,
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
                   action(
-                    context.words.libraryShelfArrangeShelves,
-                    Icons.swap_vert,
-                    () => showPage<void>(context, Arrange(session)),
+                    context.words.libraryShelfNewCollection,
+                    Icons.add,
+                    () => create(false),
                   ),
-              ],
+                  action(
+                    context.words.libraryShelfNewSmart,
+                    Icons.add,
+                    () => create(true),
+                  ),
+                  if (mine.length > 1)
+                    action(
+                      context.words.libraryShelfArrangeShelves,
+                      Icons.swap_vert,
+                      () => showPage<void>(context, Arrange(session)),
+                    ),
+                ],
+              ),
             ),
           if (mine.isEmpty && shared.isEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 24),
-              child: Notice(
-                lists
-                    ? context.words.clientNoReadingListsYet
-                    : tv
-                    ? context.words.libraryShelfNoneTv
-                    : context.words.libraryShelfNoneNote,
-              ),
+              padding: d.roomy
+                  ? inside + const EdgeInsets.only(top: 12)
+                  : const EdgeInsets.only(top: 24),
+              child: d.roomy
+                  ? Semantics(
+                      liveRegion: true,
+                      child: text(
+                        none,
+                        18,
+                        color: muted,
+                        phone: PhoneText.body,
+                      ),
+                    )
+                  : Notice(none),
             ),
           for (final row in mine) tile(row),
           if (shared.isNotEmpty) ...[
             gap(20),
-            text(
-              context.words.libraryShelfSharedWithYou,
-              d.couch ? 26 : 19,
-              bold: true,
-              phone: PhoneText.body,
+            Padding(
+              padding: d.roomy ? inside : EdgeInsets.zero,
+              child: text(
+                context.words.libraryShelfSharedWithYou,
+                d.couch ? 26 : 19,
+                bold: true,
+                phone: PhoneText.body,
+              ),
             ),
             for (final row in shared) tile(row),
           ],

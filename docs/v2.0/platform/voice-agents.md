@@ -307,6 +307,8 @@ be told anything without answering it aloud, so there only the agent behind the 
 
 **How it ends.** The agent has two more tools in such a call: `go_on_reading` and `end_conversation`. The first needs the
 reader's own yes, as [every action does](#one-implementation-two-ways-in). A voice that can only propose uses `continue`.
+A yes or no to a question on the screen, such as whether to save a note, answers only that question. It never ends the
+conversation or starts the reading.
 
 | `ended.reason` | What the app does |
 | --- | --- |
@@ -382,6 +384,18 @@ that doesn't ask gets the same messages as before.
 - It is saved in the chat with the steps, in the order they happened, before the words of the answer they led to. If the reader interrupts, what was shown is kept.
 
 On a phone, the call screen shows this as one line under the question. Opening it moves the orb to its corner and the question to the top, and a picture steps aside. It closes when the answer starts. `Conversation.sharesWork` says whether the server agreed to `thinks`. Without it, the call screen looks as it did before.
+
+### A suggested change on the screen
+
+An app that sends `cards` in `open`, together with `live`, can show
+[a suggested change to a helper](creations.md#changing-one-by-talking). The server answers `cards` in `connected` when the reader
+has a helper to change. An app that doesn't ask gets the same messages as before, and its agent has no tools for helpers.
+
+| Message | Meaning |
+| --- | --- |
+| `card` | A card for the reader to answer by hand, in `card`, in the same form as a `card` part of a saved message. A later one takes the place of the one before. |
+
+Nothing the reader says answers a card. The app sends the reader's press to the helper's own address, as from a chat.
 
 ### Turn-taking
 
@@ -696,7 +710,6 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
   events. It needs a translator of its own.
 - **A Codex answer that hadn't started** when the reader pressed Stop can't be told from the next one if Codex leaves
   out item ids.
-- **Disconnecting the owner's service** doesn't end a talk that is already running. Turning a plugin off does.
 - **TVs have no Talk.**
 
 ## A combined mode, for later

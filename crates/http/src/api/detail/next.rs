@@ -10,7 +10,6 @@ use wordperch_content::order::by_number;
 use wordperch_core::numeric::Approx as _;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query};
-use wordperch_store::Error;
 
 use super::super::Api;
 use super::super::account::Stop;
@@ -145,9 +144,7 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
     let digest: Option<String> = api
         .db(move |store| {
             store.read(|db| {
-                if !prepare::still::<S>(db, &r)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                prepare::require_current::<S>(db, &r)?;
                 let Some(summary) =
                     S::LibraryCatalogStates::summaries(db, &r.grant.id, std::slice::from_ref(&b))?.remove(&b)
                 else {

@@ -1,89 +1,43 @@
 """Drive a previously unclaimed, disposable WordPerch installation.
 
-A wide browser uses the web wizard. A phone uses the four-step setup, starting from the link the server prints."""
+Every window uses the same steps, starting from the link the server prints."""
 import argparse
 from pathlib import Path
 import re
 import subprocess
 import time
 
-from browser import expect, sync_playwright
+from browser import sync_playwright
 
 from flutter_reader import accessible, button, click, focus_field, note_errors
-from kavita_contract import PASSPHRASE
-from intelligence_demo import ComparisonBooks, fixture_server, sample_publication, stop, wait_for_server
+from intelligence_demo import fixture_server, sample_publication, stop, wait_for_server
+from wording import WORDS
 
 
-class SetupLibrary(ComparisonBooks):
-    def do_GET(self):
-        if self.path == "/api/Server/server-info-slim":
-            return self.send_json({"installId": "synthetic-install-0001"})
-        if self.path == "/api/Account":
-            return self.send_json(dict(id=1, username="reader", kavitaVersion="0.9.1.4",
-                                       createdUtc="2026-01-01T00:00:00Z", roles=["Admin", "Download"]))
-        super().do_GET()
+FRAMES = """() => new Promise(done => {
+    let count = 0
+    const tick = () => { count++; requestAnimationFrame(tick) }
+    requestAnimationFrame(tick)
+    setTimeout(() => done(count), 1000)
+})"""
 
 
-def verify(browser, width, height):
-    with fixture_server(compare=True) as (_, books, server, _, env, wp):
-        books.RequestHandlerClass = SetupLibrary
-        address = env.pop("WORDPERCH_KAVITA_URL")
+def at_rest(page, target):
+    """Wait until the target stays where it is. Home moves its buttons while the library arrives."""
+    before = None
+    for _ in range(60):
+        box = target.bounding_box()
+        if box and box == before:
+            return
+        before = box
+        page.wait_for_timeout(250)
+    raise AssertionError("The button never held still.")
 
-        def admin(task):
-            return subprocess.check_output([server, "admin", task], env=env, text=True,
-                                           stderr=subprocess.DEVNULL).strip()
-        claim = admin("claim")
-        process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        page = browser.new_page(viewport={"width": width, "height": height})
-        page.set_default_timeout(9500)
-        errors = []
-        note_errors(page.context, wp.origin, errors)
 
-        def enter(label, value):
-            page.get_by_role("textbox", name=label, exact=True).click()
-            page.wait_for_function("() => document.activeElement?.matches('input, textarea')")
-            page.wait_for_timeout(180)
-            page.keyboard.insert_text(value)
-            page.wait_for_timeout(180)
-
-        try:
-            wait_for_server(wp, process)
-            page.goto(wp.origin + "/reader/#/setup")
-            accessible(page)
-            click(page, "Set up your server")
-            enter("Your name", "Sample")
-            enter("Server code", claim)
-            click(page, "Claim this server")
-            page.get_by_role("heading", name="Create your account", exact=True).wait_for()
-            assert "Kavita" not in page.locator("body").aria_snapshot(), "setup named a library before the account"
-            click(page, "Create account")
-            enter("Username", "Sample")
-            enter("New password", PASSPHRASE)
-            click(page, "Continue")
-            page.get_by_role("heading", name="Save your password and code", exact=True).wait_for()
-            click(page, "I’ve saved them")
-            expect(button(page, "Connect your library")).to_be_visible()
-            enter("Kavita address", address)
-            enter("Administrator Auth Key", "synthetic-reader")
-            click(page, "Connect your library")
-            click(page, "Install and continue")
-            click(page, "Continue")
-            expect(button(page, "Make an invitation")).to_be_visible()
-            click(page, "Skip for now")
-            expect(button(page, "Open library")).to_be_visible()
-            kavita = page.evaluate("async () => (await (await fetch('/api/v2/me')).json()).libraryAvailable !== false")
-            assert kavita is True, "setup left its owner's own shelves without the library it connected"
-            page.reload()
-            accessible(page)
-            expect(button(page, "Open library")).to_be_visible()
-            click(page, "Skip for now")
-            click(page, "Resume")
-            expect(button(page, "Make an invitation")).to_be_visible()
-            assert not errors, errors
-            print(browser.browser_type.name, "claim, connection, preview, skip, reload and resume passed", flush=True)
-        finally:
-            page.context.close()
-            stop(process)
+def code_in(log):
+    """The setup code in the log, which a failure doesn't print."""
+    found = re.search(r"setup\?code=([\w-]{43})", log.read_text())
+    return found[1] if found else "no code"
 
 
 def printed_link(log, process):
@@ -97,22 +51,28 @@ def printed_link(log, process):
     raise AssertionError("The server printed no setup link.")
 
 
-def verify_phone(browser, screens=None, text=1):
+def verify(browser, screens=None, text=1, size=(402, 874)):
     with fixture_server() as (tmp, _, server, _, env, wp):
         env.pop("WORDPERCH_KAVITA_URL")
         key = Path(env["WORDPERCH_KEY_FILE"])
         log = tmp / "server.log"
         with log.open("w") as output:
             process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=output)
-        context = browser.new_context(viewport={"width": 402, "height": 874}, device_scale_factor=2,
-                                      has_touch=True)
+        context = browser.new_context(viewport=dict(width=size[0], height=size[1]), device_scale_factor=2,
+                                      has_touch=size[0] < 600)
         page = context.new_page()
         if text != 1:
             page.add_init_script("addEventListener('DOMContentLoaded', () => "
                                  f"document.documentElement.style.fontSize = '{16 * text}px')")
         page.set_default_timeout(15000)
-        errors = []
+        errors, waiting = [], {}
         note_errors(page.context, wp.origin, errors)
+        page.on("request", lambda r: waiting.setdefault(r, time.monotonic()))
+        for end in ("requestfinished", "requestfailed"):
+            page.on(end, lambda r: waiting.pop(r, None))
+        answers = []
+        page.on("response", lambda r: answers.append((time.monotonic(), f"{r.status} {r.request.method} {r.url.rsplit('/api/', 1)[-1]}"))
+                if "/api/" in r.url else None)
         count = 0
 
         def shot(name):
@@ -146,33 +106,34 @@ def verify_phone(browser, screens=None, text=1):
             heading("Become the owner")
             assert code not in page.url, "the code stayed in the address"
             shot("become-the-owner")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
 
             heading("Create your account")
             enter("Username", "Alex")
             enter("Password", "short")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
             page.get_by_text("at least 15 characters").first.wait_for()
             shot("password-too-short")
             enter("Password", " synthetic words only")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
             heading("Save your password and code")
             shot("recovery-code")
-            click(page, "I’ve saved them")
+            click(page, WORDS.setupPhoneSavedCode)
 
             heading("Find your books")
             shot("find-your-books")
-            click(page, "Finish later")
-            button(page, "Continue setup").wait_for()
+            click(page, WORDS.setupPhoneLater)
+            button(page, WORDS.setupContinueSetup).wait_for()
             page.get_by_text("Carry on setting up to add your books").first.wait_for()
             shot("finished-later")
-            click(page, "Continue setup")
+            at_rest(page, button(page, WORDS.setupContinueSetup))
+            click(page, WORDS.setupContinueSetup)
             heading("Set up your server")
             page.reload()
             accessible(page)
             heading("Set up your server")
             shot("resumed")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
 
             heading("Find your books")
             with page.expect_file_chooser() as chooser:
@@ -184,32 +145,50 @@ def verify_phone(browser, screens=None, text=1):
             heading("1 book found")
             page.get_by_text("Couldn’t add Holiday.jpg").first.wait_for()
             shot("books-found")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
 
             heading("Connect an AI")
             shot("connect-an-ai")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
 
             heading("Invite people")
             shot("invite-people")
             enter("Username", "Robin")
-            click(page, "Make an invitation")
+            click(page, WORDS.setupInviteMake)
             heading("An invitation for Robin")
             shot("invitation")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
 
             heading("Your server is ready")
             shot("ready")
-            click(page, "Start reading")
-            page.get_by_role("heading", name="Your server is ready").wait_for(state="detached")
+            click(page, WORDS.libraryStart)
+            page.get_by_role("heading", name=WORDS.setupReadyTitle).wait_for(state="detached")
             page.wait_for_timeout(2500)
             shot("signed-in")
-            assert button(page, "Continue setup").count() == 0
+            assert button(page, WORDS.setupContinueSetup).count() == 0
             assert not errors, errors
-            print(browser.browser_type.name, f"phone setup at {text}x text: owner, account, books, resume and invitation passed", flush=True)
+            print(browser.browser_type.name, f"setup at {size[0]} x {size[1]} and {text}x text: owner, account, books, resume and invitation passed", flush=True)
         except Exception:
             if screens:
                 page.screenshot(path=screens / "failed.png")
+            # A stuck page looks the same whether the server or the page stopped. These tell them apart.
+            now = time.monotonic()
+            print("Errors on the page:", errors, flush=True)
+            told = page.locator("flt-semantics-host").aria_snapshot()
+            for name, wait in (("on its own", 4000), ("frames counted", 0), ("the mouse moved", 1500)):
+                if name == "frames counted":
+                    print("Frames in a second:", page.evaluate(FRAMES), flush=True)
+                elif name == "the mouse moved":
+                    page.mouse.move(size[0] / 2, size[1] / 2)
+                page.wait_for_timeout(wait)
+                now_told = page.locator("flt-semantics-host").aria_snapshot()
+                print(f"The page changed after {name}:", now_told != told, flush=True)
+                told = now_told
+            print("The server says", wp.request("setup/status")[0], flush=True)
+            print("Requests without an answer:", [(r.method, r.url.rsplit("/api/", 1)[-1], f"{now - at:.1f} s")
+                                                 for r, at in waiting.items()], flush=True)
+            print("The last answers:", *(f"{now - at:.1f} s before: {said}" for at, said in answers[-12:]), sep="\n  ", flush=True)
+            print("The server's log:", log.read_text()[-3000:].replace(code_in(log), "…"), flush=True)
             raise
         finally:
             context.close()
@@ -238,14 +217,14 @@ def verify_missing_key(browser, screens=None):
             assert "doesn't exist" in log.read_text() and not folder.exists()
             page.goto(wp.origin + "/reader/" + link[link.index("#"):])
             accessible(page)
-            click(page, "Continue")
-            page.get_by_role("heading", name="Create your account", exact=True).wait_for()
+            click(page, WORDS.setupContinue)
+            page.get_by_role("heading", name=WORDS.setupPhoneAccount, exact=True).wait_for()
             for label, value in (("Username", "Alex"), ("Password", " synthetic words only")):
                 focus_field(page, page.get_by_role("textbox", name=label, exact=True))
                 page.keyboard.insert_text(value)
                 page.wait_for_timeout(180)
-            click(page, "Continue")
-            click(page, "I’ve saved them")
+            click(page, WORDS.setupContinue)
+            click(page, WORDS.setupPhoneSavedCode)
             page.get_by_text("couldn’t save the key").first.wait_for()
             if screens:
                 page.wait_for_timeout(500)
@@ -256,8 +235,8 @@ def verify_missing_key(browser, screens=None):
             assert (folder / "key").stat().st_mode & 0o777 == 0o600
             page.reload()
             accessible(page)
-            click(page, "Continue setup" if button(page, "Continue setup").count() else "Continue")
-            page.get_by_role("heading", name="Find your books", exact=True).wait_for()
+            click(page, WORDS.setupContinueSetup if button(page, WORDS.setupContinueSetup).count() else WORDS.setupContinue)
+            page.get_by_role("heading", name=WORDS.setupPhoneBooks, exact=True).wait_for()
             assert page.get_by_text("couldn’t save the key").count() == 0
             print(browser.browser_type.name, "setup explains a key it can't save and recovers", flush=True)
         except Exception:
@@ -271,20 +250,18 @@ def verify_missing_key(browser, screens=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--screens", type=Path, help="Save a screenshot of every phone step here")
-    parser.add_argument("--phone-only", action="store_true", help="Skip the web wizard and WebKit")
+    parser.add_argument("--screens", type=Path, help="Save a screenshot of every step here")
+    parser.add_argument("--phone-only", action="store_true", help="Skip the wide window and WebKit")
     args = parser.parse_args()
     large = args.screens and args.screens / "large-text"
     if args.screens:
         large.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
         with pw.chromium.launch() as chrome:
-            verify_phone(chrome, args.screens)
-            verify_phone(chrome, large, text=2)
+            verify(chrome, args.screens)
+            verify(chrome, large, text=2)
             verify_missing_key(chrome, args.screens)
-            if not args.phone_only:
-                verify(chrome, 1440, 900)
         if not args.phone_only:
             with pw.webkit.launch() as webkit:
-                verify_phone(webkit)
-                verify(webkit, 1280, 800)
+                verify(webkit)
+                verify(webkit, size=(1280, 800))

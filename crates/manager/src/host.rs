@@ -121,6 +121,19 @@ pub(crate) fn read_settings(script: &str, folder: &Path, build: u32) -> io::Resu
         .output()
 }
 
+pub fn removes_later(file: &Path, left: Duration) -> bool {
+    Command::new("systemd-run")
+        .args(["--user", "--quiet", "--collect", "--timer-property=AccuracySec=1s"])
+        .arg(format!("--on-active={}s", left.as_secs().max(1)))
+        .args(["rm", "-f", "--"])
+        .arg(file)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|ended| ended.success())
+}
+
 pub fn become_server(run: &Run) -> io::Error {
     command(run).exec()
 }

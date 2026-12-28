@@ -56,8 +56,8 @@ class _SendsState extends State<_Sends> {
       toast(
         context,
         result['state'] == 'delivered'
-            ? 'It worked. ${detail ?? ''}'.trim()
-            : detail ?? 'Test failed.',
+            ? context.words.settingsTestWorked(detail ?? '').trim()
+            : detail ?? context.words.settingsTestFailed,
       );
     }
     return widget.snapshot;
@@ -65,9 +65,9 @@ class _SendsState extends State<_Sends> {
   Future<void> remove(String id, String label) async {
     if (await confirmChange(
           context,
-          'Delete $label?',
-          context.words.settingsDeleteAutomationBody,
-          context.words.settingsDelete,
+          (w) => w.settingsDeleteNamedTitle(label),
+          (w) => w.settingsDeleteAutomationBody,
+          (w) => w.settingsDelete,
         ) &&
         mounted) {
       await widget.change(() => widget.store.remove(id));
@@ -86,7 +86,7 @@ class _SendsState extends State<_Sends> {
     final last = entry['last'] as Json?;
     return AccountGroup(label, [
       ListTile(
-        title: Text(deliverySummary(entry)),
+        title: Text(deliverySummary(context.words, entry)),
         subtitle: last?['detail'] == null
             ? null
             : Text(last!['detail'] as String),
@@ -123,16 +123,18 @@ class _SendsState extends State<_Sends> {
                 ListTile(title: Text(context.words.settingsNothingSent)),
               for (final send in rows)
                 ListTile(
-                  title: Text(eventLabel(send['kind'] as String)),
+                  title: Text(
+                    eventLabel(context.words, send['kind'] as String),
+                  ),
                   subtitle: Text(
                     [
                       switch (send['state']) {
-                        'delivered' => 'Sent',
-                        'skipped' => 'Skipped',
-                        'pending' => 'Waiting',
-                        _ => 'Stopped',
+                        'delivered' => context.words.settingsSendSent,
+                        'skipped' => context.words.settingsSendSkipped,
+                        'pending' => context.words.settingsWaiting,
+                        _ => context.words.settingsSendStopped,
                       },
-                      ago(send['happenedAt'] as int),
+                      ago(context.words, send['happenedAt'] as int),
                       if (send['detail'] != null) send['detail'],
                     ].join(' · '),
                   ),

@@ -8,7 +8,9 @@ import '../../kit.dart';
 import '../../ui/clear_top.dart';
 import '../../ui/full_sheet.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/said_afresh.dart';
 import '../../ui/small_title.dart';
+import '../../ui/spoken_turn.dart';
 import '../../ui/top_middle.dart';
 import '../../ui/top_row.dart';
 import '../components.dart';
@@ -65,7 +67,7 @@ class PreferencePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!displayOf(context).mobile) {
-      return Subpage(title, content, actions: actions);
+      return Subpage((_) => title, content, actions: actions);
     }
     final header = SettingsHeading(title, actions: actions);
     return BesideGround(
@@ -104,20 +106,28 @@ class UnderHeading extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            _Room(
-              status + header.room(context),
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                removeLeft: true,
-                removeRight: true,
-                child: ClearTop(
-                  clock: SettingsPane.of(context)?.clock ?? status,
-                  child: child,
+            SpokenTurn(
+              1,
+              child: _Room(
+                status + header.room(context),
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  removeLeft: true,
+                  removeRight: true,
+                  child: ClearTop(
+                    clock: SettingsPane.of(context)?.clock ?? status,
+                    child: child,
+                  ),
                 ),
               ),
             ),
-            Positioned(top: status, left: 0, right: 0, child: header),
+            Positioned(
+              top: status,
+              left: 0,
+              right: 0,
+              child: SpokenTurn(0, child: header),
+            ),
           ],
         ),
       ),
@@ -139,7 +149,7 @@ class _UnderFloatingState extends State<UnderFloating> {
 
   @override
   Widget build(BuildContext context) {
-    final child = KeyedSubtree(key: _kept, child: widget.child);
+    final child = SaidAfresh(key: _kept, child: widget.child);
     if (!widget.floats) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,16 +170,21 @@ class _UnderFloatingState extends State<UnderFloating> {
         extendBodyBehindAppBar: true,
         resizeToAvoidBottomInset: false,
         appBar: PreferredSize(
-          preferredSize: Size.fromHeight(MediaQuery.sizeOf(context).height / 2),
-          child: widget.header,
+          preferredSize: Size.fromHeight(
+            MediaQuery.sizeOf(context).height * 2 / 3,
+          ),
+          child: SpokenTurn(0, child: widget.header),
         ),
         body: Builder(
-          builder: (context) => _Room(
-            MediaQuery.paddingOf(context).top,
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: ClearTop(clock: status, child: child),
+          builder: (context) => SpokenTurn(
+            1,
+            child: _Room(
+              MediaQuery.paddingOf(context).top,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: ClearTop(clock: status, child: child),
+              ),
             ),
           ),
         ),

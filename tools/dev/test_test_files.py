@@ -61,6 +61,39 @@ class TestFilesTests(unittest.TestCase):
                 self.assertEqual(1, self.call("run")[0])
                 (self.root / name).unlink()
 
+    def test_a_check_that_opens_a_browser_cannot_be_left_to_a_person(self):
+        name = "tests/integration/reader_check.py"
+        self.write(name, "from browser import expect, sync_playwright\nsync_playwright()\n")
+        self.table(f'[[by_hand]]\nwhy = "takes long"\nfiles = ["{name}"]\n')
+        code, output = self.call("check")
+        self.assertEqual(1, code)
+        self.assertIn(f"{name} opens a browser, which the gate has", output)
+        for table in (f'daily = ["{name}"]\n', f'[[by_hand]]\nwhy = "needs a container engine"\nfiles = ["{name}"]\n'):
+            self.table(table)
+            self.assertEqual(0, self.call("check")[0])
+
+    def test_a_listed_check_that_does_nothing_when_run_is_refused(self):
+        name = "tests/integration/flutter_tide.py"
+        self.table(f'daily = ["{name}"]\n')
+        self.write(name, "def verify():\n    pass\n")
+        code, output = self.call("check")
+        self.assertEqual(1, code)
+        self.assertIn(f"{name} does nothing when it is run", output)
+        self.write(name, "def verify():\n    pass\n\n\nif __name__ == \"__main__\":\n    verify()\n")
+        self.assertEqual((0, True), (self.call("check")[0], "0 problems" in self.call("check")[1]))
+
+    def test_a_check_that_looks_for_words_the_app_dropped_is_refused(self):
+        self.write("tools/i18n/flutter_catalog.py", "def strings():\n    return {'libraryStart': {'values': 'Start'}}\n")
+        name = "tests/integration/reader_check.py"
+        self.table(f'daily = ["{name}"]\n')
+        self.write(name, "from wording import WORDS\nWORDS.libraryStart\nWORDS.libraryRenew\n")
+        code, output = self.call("check")
+        self.assertEqual(1, code)
+        self.assertIn(f"{name} looks for WORDS.libraryRenew, which the app no longer has", output)
+        self.assertNotIn("WORDS.libraryStart,", output)
+        self.write(name, "from wording import WORDS\nWORDS.libraryStart\n")
+        self.assertEqual(0, self.call("check")[0])
+
     def test_a_dart_test_that_flutter_passes_over_is_refused(self):
         flutter = '[[elsewhere]]\nby = "flutter test"\nfiles = ["apps/flutter/test/**"]\n'
         self.table(flutter)
@@ -104,12 +137,18 @@ class TestFilesTests(unittest.TestCase):
 
     def test_a_check_that_cannot_run_here_is_named_and_fails_the_gate(self):
         self.write("tests/integration/fox.py", "import sys\nprint('no Firefox here')\nsys.exit(77)\n")
-        self.write("tests/integration/page.py", "")
+        self.write("tests/integration/page.py", "print('read')\n")
         self.table('reader = ["tests/integration/fox.py", "tests/integration/page.py"]\n')
         code, output = self.call("run", "--reader")
         self.assertEqual(code, 0, output)
         self.assertIn("NOT RUN         tests/integration/fox.py: no Firefox here", output)
         self.assertIn("1 of 2 passed, 1 not run here", output)
+        self.table('pages = ["tests/integration/fox.py", "tests/integration/page.py"]\n')
+        with mock.patch.dict(os.environ, {"WORDPERCH_BROWSERS": "yes"}):
+            code, output = self.call("run", "--pages")
+        self.assertEqual(code, 0, output)
+        self.assertIn("1 of 2 passed, 1 not run here", output)
+        self.table('reader = ["tests/integration/fox.py", "tests/integration/page.py"]\n')
         code, output = self.call("run", "--reader", "--every")
         self.assertEqual(code, 1, output)
         self.assertIn("no Firefox here", output)
@@ -118,9 +157,9 @@ class TestFilesTests(unittest.TestCase):
     def test_a_reader_from_other_source_is_not_opened(self):
         self.write("tests/integration/page.py", "print('opened')\n")
         self.write("apps/flutter/tool/built_from.py", "raise SystemExit('main.dart.js was not compiled from this checkout.')\n")
-        for group in ("reader",):
+        for group in ("reader", "pages"):
             self.table(f'{group} = ["tests/integration/page.py"]\n')
-            with self.subTest(group):
+            with self.subTest(group), mock.patch.dict(os.environ, {"WORDPERCH_BROWSERS": "yes"}):
                 code, output = self.call("run", f"--{group}")
                 self.assertEqual(1, code, output)
                 self.assertIn("test-files: main.dart.js was not compiled from this checkout.", output)

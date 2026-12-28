@@ -150,6 +150,8 @@ pub struct StudyPage {
     #[serde(default)]
     pub message: Option<String>,
     #[serde(default)]
+    pub code: Option<String>,
+    #[serde(default)]
     pub requested: Option<i32>,
     #[serde(default)]
     pub from: Option<i32>,
@@ -206,6 +208,15 @@ impl StudyPage {
         Self {
             mode: mode.to_owned(),
             ..Self::default()
+        }
+    }
+
+    #[must_use]
+    pub fn saying(self, code: &str, message: impl Into<String>) -> Self {
+        Self {
+            message: Some(message.into()),
+            code: Some(code.to_owned()),
+            ..self
         }
     }
 

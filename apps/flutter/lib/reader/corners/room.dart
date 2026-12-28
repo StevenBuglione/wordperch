@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/foot_room.dart';
+
 class CornerRoom {
   const CornerRoom(this.screen, this.safe);
   factory CornerRoom.of(BuildContext context) =>
@@ -13,9 +15,12 @@ class CornerRoom {
   static const _above = 16.0, _round = 30.0;
 
   bool get _upright => screen.height > screen.width;
-  double get _foot => safe.bottom > 0 && screen.shortestSide < 600 && _upright
-      ? _round
-      : _above;
+  double get _foot => FootRoom.over(
+    safe.bottom,
+    otherwise: safe.bottom > 0 && screen.shortestSide < 600 && _upright
+        ? _round
+        : _above,
+  );
   double get _left => math.max(_above, safe.left);
   double get _right => math.max(_above, safe.right);
   double get _lowLeft => math.max(_foot, safe.left);
@@ -37,7 +42,9 @@ class CornerRoom {
   );
 
   double get topMiddle => close.center.dy - 6;
-  double get bottomMiddle => screen.height - (safe.bottom > 0 ? 41 : 38);
+  double get bottomMiddle => FootRoom.hasButtons(safe.bottom)
+      ? view.center.dy
+      : screen.height - (safe.bottom > 0 ? 41 : 38);
   double get middleWidth =>
       screen.width - 2 * (math.max(_lowLeft, _lowRight) + size + 12);
 

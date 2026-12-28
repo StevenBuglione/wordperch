@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/figures.dart';
+import '../hand_speed.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../typography.dart';
@@ -90,10 +92,15 @@ class _CookAlongState extends State<CookAlong> {
         RegExp(r'\{(\d+(?:\.\d+)?)\}'),
         (m) {
           final n = double.parse(m[1]!) * widget.serves / widget.base;
-          return n < 10 && n % 1 != 0 ? n.toStringAsFixed(1) : '${n.round()}';
+          return n < 10 && n % 1 != 0
+              ? figuresIn(
+                  Localizations.localeOf(context).languageCode,
+                  n.toStringAsFixed(1),
+                )
+              : '${n.round()}';
         },
       );
-      return GestureDetector(
+      return HandDetector(
         behavior: HitTestBehavior.opaque,
         onHorizontalDragEnd: (d) {
           final v = d.velocity.pixelsPerSecond.dx;

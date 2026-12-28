@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'support/phone_tour.dart';
@@ -8,14 +11,30 @@ void main() {
 
   for (final letters in const [1.0, 1.5]) {
     testWidgets(
-      'A note being written keeps the keyboard in every window, text x$letters',
+      'A note being written keeps its keyboard, words and book in every '
+      'window, text x$letters',
       (tester) async {
         final heard = tester.ensureSemantics();
-        await PhoneTour.run(tester, textScale: letters, (tour) async {
+        final saved = <String, Object?>{};
+        http.Response? keep(http.BaseRequest request) {
+          if (request is http.Request && request.method == 'PATCH') {
+            saved[request.url.path] = jsonDecode(request.body);
+          }
+          return null;
+        }
+
+        await PhoneTour.run(tester, textScale: letters, replies: {'*': keep}, (
+          tour,
+        ) async {
           await tour.visit(['notebook']);
           await tour.tap('All highlights and notes');
           await tour.tap('The missing bridge');
+          final passage = find
+              .textContaining('Mara traced the tide lines')
+              .hitTestable();
+          expect(find.text('The River Gate').hitTestable(), findsWidgets);
           await tour.tap('Edit note');
+          expect(passage, findsOneWidget);
           final field = find.byWidgetPredicate(
             (it) => it is EditableText && it.controller.text.isNotEmpty,
           );
@@ -48,7 +67,23 @@ void main() {
               tester.widget<EditableText>(field).controller.text,
               'A draft that stays',
             );
+            expect(passage, findsOneWidget, reason: '$window');
           }
+          await tour.tap('Save');
+          await tour.settle(30);
+          expect(saved, {
+            '/api/v2/notes/n': {
+              'body': 'A draft that stays',
+              'expectedRevision': 2,
+            },
+          });
+          final read = tester.widgetList<EditableText>(field);
+          expect(read.map((it) => it.readOnly), everyElement(isTrue));
+          expect(read.map((it) => it.controller.text), [
+            'A draft that stays',
+            contains('Mara traced the tide lines'),
+          ]);
+          expect(find.text('The River Gate').hitTestable(), findsWidgets);
         }, screen: const Size(834, 1194));
         heard.dispose();
       },

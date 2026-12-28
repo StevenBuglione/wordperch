@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
@@ -16,7 +17,6 @@ class TvKeyboard extends StatefulWidget {
 }
 
 class _Keyboard extends State<TvKeyboard> {
-  static const letters = ['abcdef', 'ghijkl', 'mnopqr', 'stuvwx', "yz'-&"];
   static const numbers = ['123456', '7890.,', '!?:;()', '/+#@%'];
   final initial = FocusNode(debugLabel: 'First search letter');
   @override
@@ -64,7 +64,15 @@ class _Keyboard extends State<TvKeyboard> {
               (n) => !n.startsWith(typed) && n.contains(' $typed'),
             ),
           ].take(3);
-          final rows = digits ? numbers : letters;
+          final rows = digits
+              ? numbers
+              : [
+                  for (final row
+                      in '${w.keyboardLetters}\'-&'.characters
+                          .take(29)
+                          .slices(6))
+                    row.join(),
+                ];
           Widget key(
             String label,
             VoidCallback press, {

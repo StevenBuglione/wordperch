@@ -417,7 +417,7 @@ fn a_kavita_key_is_relinked_for_the_same_account() {
         .unwrap();
     assert_eq!(kept.as_str(), "kavita-key-2");
     let relinked = store.write(|tx| kavita::relink(tx, &key, &grant, "c1", "kavita-key-3", now));
-    assert!(matches!(relinked, Err(Error::Failure("sign_in_required"))));
+    assert!(matches!(relinked, Err(Error::Failure("upstream_unavailable"))));
 }
 
 #[test]
@@ -469,10 +469,12 @@ fn removing_or_refusing_the_library_key_keeps_the_sign_in() {
         grant.id
     );
     let linked = store.read(|db| upstream::of_grant(db, &current())).unwrap();
-    let refused = || store.read(|db| upstream::was_refused(db, &linked, "c1")).unwrap();
-    assert!(!refused());
+    let under_way = current();
+    let ends = |grant: &reader::Grant| store.read(|db| reader::require_current(db, grant, "c1", now));
+    ends(&under_way).unwrap();
+    assert!(matches!(ends(&grant), Err(Error::Failure("upstream_unavailable"))));
     store.write(|tx| upstream::key_rejected(tx, &linked, now)).unwrap();
-    assert!(refused());
+    assert!(matches!(ends(&under_way), Err(Error::Failure("upstream_key_rejected"))));
     assert_eq!(current().id, grant.id, "a refused key signs nobody out");
     let missing = store.write(|tx| kavita::unlink(tx, &grant.id, &handle, now));
     assert!(matches!(missing, Err(Error::Failure("credential_not_found"))));

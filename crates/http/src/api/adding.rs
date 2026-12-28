@@ -36,9 +36,10 @@ use wordperch_store::{Error, now};
 
 use super::access::{self, Admitted};
 use super::account::{Call, Private, Stop, finish, no_content, ok, personal, token, trusted, untrusted};
-use super::support::{error, query};
+use super::support::{error, language, query};
 use super::{Api, catalog};
 use crate::Services;
+use wordperch_core::language::Language;
 
 pub(super) use checking::{Checking, start, tidy};
 pub(super) use fitting::again as fit_again;
@@ -147,6 +148,7 @@ fn library<S: Services>(
     reader: &str,
     audience: Audience,
     now: i64,
+    language: Language,
 ) -> wordperch_store::Result<String> {
     let owner = match audience {
         Audience::Everyone => None,
@@ -156,8 +158,8 @@ fn library<S: Services>(
         return Ok(known);
     }
     let (name, provider) = match audience {
-        Audience::Everyone => ("Added books", SHARED_PROVIDER),
-        Audience::Private => ("My books", PRIVATE_PROVIDER),
+        Audience::Everyone => (language.pick("Added books", "Libros añadidos"), SHARED_PROVIDER),
+        Audience::Private => (language.pick("My books", "Mis libros"), PRIVATE_PROVIDER),
     };
     let id = S::LibraryMembers::register(db, name, "added:", provider, now)?;
     S::Adding::open_library(db, &id, owner)?;
@@ -278,7 +280,7 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> R
     let input: t::AddedBookAudienceInput = call.json(1024, "invalid_library").await?;
     let who = access::of(&call.parts)?.clone();
     let wanted = audience(input.audience);
-    let (places, item) = (api.places(), id.clone());
+    let (places, item, language) = (api.places(), id.clone(), language(&call.parts));
     personal(api, &call.parts, false, true, move |db, grant, now| {
         if !may_share::<S>(db, &who)? {
             return Err(Error::Failure("sharing_denied"));
@@ -299,7 +301,7 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> R
             return Err(Error::Failure("book_joined"));
         }
         S::Adding::show_to(db, at, &item, wanted, &|db, audience| {
-            library::<S>(db, &grant.id, audience, now)
+            library::<S>(db, &grant.id, audience, now, language)
         })
     })
     .await?;

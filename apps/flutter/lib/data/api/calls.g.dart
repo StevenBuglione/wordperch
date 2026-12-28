@@ -521,6 +521,11 @@ final class ApiCalls {
     return _decode(() => AiSignInStarted.fromJson(_json(reply) as Json));
   }
 
+  Future<AiSignInProgress> aiHandoffProgress({required String provider, required AiHandoffRedeem body, String? reader}) async {
+    final reply = await api.call(Operation.aiHandoffProgress, path: {'provider': provider}, body: body.toJson(), reader: reader);
+    return _decode(() => AiSignInProgress.fromJson(_json(reply) as Json));
+  }
+
   Future<CredentialList> listCredentials({String? reader}) async {
     final reply = await api.call(Operation.listCredentials, reader: reader);
     return _decode(() => CredentialList.fromJson(_json(reply) as Json));
@@ -3496,6 +3501,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.completeAiSignIn, 200) => AiAccount.fromJson(json as Json),
     (Operation.startAiHandoff, 200) => AiHandoff.fromJson(json as Json),
     (Operation.redeemAiHandoff, 200) => AiSignInStarted.fromJson(json as Json),
+    (Operation.aiHandoffProgress, 200) => AiSignInProgress.fromJson(json as Json),
     (Operation.listCredentials, 200) => CredentialList.fromJson(json as Json),
     (Operation.linkCredential, 200) => CredentialStatus.fromJson(json as Json),
     (Operation.libraryAccounts, 200) => LibraryAccounts.fromJson(json as Json),

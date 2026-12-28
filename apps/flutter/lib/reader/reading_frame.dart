@@ -43,8 +43,16 @@ Map<ShortcutActivator, VoidCallback> focusKeys(ReadingSession r) => {
 };
 
 class CornerKeys extends StatelessWidget {
-  const CornerKeys(this.r, {required this.child, super.key});
+  const CornerKeys(
+    this.r, {
+    required this.leave,
+    required this.step,
+    required this.child,
+    super.key,
+  });
   final ReadingSession r;
+  final VoidCallback leave;
+  final ValueChanged<int>? step;
   final Widget child;
 
   static final _press = {
@@ -57,10 +65,17 @@ class CornerKeys extends StatelessWidget {
     listenable: r.openOver,
     child: child,
     builder: (context, child) => CallbackShortcuts(
-      bindings: r.openOver.any || r.listening
-          ? const {}
-          : ((r.focus ? focusKeys(r) : pageKeys(context, r))
-              ..removeWhere((key, _) => _press.contains(key))),
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): leave,
+        if (!r.openOver.any)
+          if (!r.listening)
+            ...((r.focus ? focusKeys(r) : pageKeys(context, r))
+              ..removeWhere((key, _) => _press.contains(key)))
+          else if (step case final step?) ...{
+            const SingleActivator(LogicalKeyboardKey.arrowLeft): () => step(-1),
+            const SingleActivator(LogicalKeyboardKey.arrowRight): () => step(1),
+          },
+      },
       child: child!,
     ),
   );

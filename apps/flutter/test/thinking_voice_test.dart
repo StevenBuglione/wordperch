@@ -1,212 +1,23 @@
 import 'dart:ui' show Tristate;
 
-import 'package:flutter/semantics.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/chats/stage.dart';
-import 'package:wordperch_playground/reader/composer/dock.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
-import 'package:wordperch_playground/reader/live/orb.dart';
-import 'package:wordperch_playground/reader/live/talk.dart';
+import 'package:wordperch_playground/reader/live/stage/turns.dart';
 import 'package:wordperch_playground/reader/thinking/line.dart';
 import 'package:wordperch_playground/reader/thinking/trail.dart';
-import 'package:wordperch_playground/reader/voice/conversation.dart';
 import 'package:wordperch_playground/reader/voice/live.dart';
-import 'package:wordperch_playground/reader/voice/scope.dart';
 import 'package:wordperch_playground/studio/chat_preview/stage/script.dart';
 import 'package:wordperch_playground/studio/chat_preview/stage/scripts.dart';
-import 'package:wordperch_playground/ui/settling_text.dart';
 import 'package:wordperch_playground/ui/stage/edge_words.dart';
+import 'package:wordperch_playground/ui/wp_glyph.dart';
 
+import 'support/live_call.dart';
 import 'support/phone_tour.dart';
-import 'support/voice.dart';
-
-const phone = Size(402, 874);
-const question = 'Why does the old map matter so much?';
-
-class Call {
-  Call(this.tour, this.live);
-  final PhoneTour tour;
-  final LiveTalk live;
-  late Socket wire;
-  late Device device;
-  int turn = 0;
-
-  WidgetTester get tester => tour.tester;
-
-  Future<void> pass(int milliseconds) async {
-    for (var at = 0; at < milliseconds; at += 50) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-  }
-
-  Future<void> say(Map<String, Object> message) async {
-    wire.say(message);
-    await pass(100);
-  }
-
-  Future<void> ask(String words) async {
-    turn++;
-    await say({'type': 'speech', 'turn': turn, 'answer': turn - 1});
-    await say({'type': 'heard', 'turn': turn, 'text': words, 'final': true});
-    await say({'type': 'working', 'on': true});
-  }
-
-  Future<void> askWhileItTalks(String words, {bool cut = false}) async {
-    turn++;
-    await say({'type': 'speech', 'turn': turn, 'answer': turn - 1});
-    await say({'type': 'speaking', 'answer': turn});
-    wire.incoming.add(List.filled(4800, 0));
-    await pass(200);
-    await say({
-      'type': 'heard',
-      'turn': turn,
-      'text': words,
-      'final': true,
-      if (cut) 'cut': true,
-    });
-    await say({'type': 'working', 'on': true});
-    await fallSilent();
-  }
-
-  Future<void> fallSilent() async {
-    device.drains.last();
-    await pass(1500);
-  }
-
-  Future<void> finish(String words) async {
-    await answer(words);
-    await say({'type': 'answer', 'answer': turn, 'text': words, 'final': true});
-    await fallSilent();
-  }
-
-  void picture() => live.stage
-    ..show.apply(eventOf(stageScripts['tomas']!.cues.values.first, 0, 0))
-    ..opened = true;
-
-  Finder words(String words) => find.byWidgetPredicate(
-    (widget) => widget is SettlingText && widget.words == words,
-  );
-
-  double shown(Finder finder) => tester
-      .widgetList<AnimatedOpacity>(
-        find.ancestor(of: finder, matching: find.byType(AnimatedOpacity)),
-      )
-      .fold(1, (all, one) => all * one.opacity);
-
-  Future<void> think(String words, {String source = 'raw'}) =>
-      say({'type': 'thinking', 'text': words, 'source': source});
-
-  Future<void> step(String label, String state) => say({
-    'type': 'step',
-    'call': {
-      'type': 'tool_call',
-      'callId': 'one',
-      'tool': 'get_chapter',
-      'label': label,
-      'state': state,
-    },
-  });
-
-  Future<void> answer(String words) async {
-    await say({'type': 'working', 'on': false});
-    await say({'type': 'speaking', 'answer': turn});
-    wire.incoming.add(List.filled(4800, 0));
-    await say({
-      'type': 'answer',
-      'answer': turn,
-      'text': words,
-      'final': false,
-    });
-  }
-
-  Future<void> open() async {
-    await tester.tap(find.byType(ThinkingLine).hitTestable());
-    await pass(1200);
-  }
-
-  Finder asked(String words) => find.byWidgetPredicate(
-    (widget) => widget is Semantics && widget.properties.label == words,
-  );
-
-  double get top => tester.getTopLeft(asked(question).hitTestable().first).dy;
-
-  Finder get lineShown => live.stage.opened
-      ? find.byType(ThinkingLine).last
-      : find.byType(ThinkingLine).first;
-
-  String get line => [
-    for (final text in tester.widgetList<RichText>(
-      find.descendant(of: lineShown, matching: find.byType(RichText)),
-    ))
-      text.text.toPlainText(),
-  ].where((words) => words.length > 1).last;
-
-  Rect get orb => tester.getRect(find.byType(LiveOrb).last);
-}
-
-Future<void> calling(
-  WidgetTester tester,
-  Future<void> Function(Call call) body, {
-  bool thinks = true,
-  double textScale = 1,
-  String appearance = 'DARK',
-}) async {
-  Call? call;
-  final sockets = <Socket>[];
-  final device = Device();
-  await PhoneTour.run(
-    tester,
-    (tour) async {
-      await tour.tap('Chats');
-      final stage = tester.widget<ChatStage>(find.byType(ChatStage));
-      final live = tester.widget<ChatDock>(find.byType(ChatDock)).live!;
-      final now = call = Call(tour, live);
-      tour.chats.allow(yes: true);
-      stage.rooms.desk
-        ..clear()
-        ..begin(tour.book);
-      await live.findVoices();
-      await tour.settle();
-      live.start(tester.element(find.byType(ChatStage)));
-      await now.pass(600);
-      now
-        ..wire = sockets.last
-        ..device = device;
-      await now.say({
-        'type': 'connected',
-        'numbered': true,
-        'live': true,
-        if (thinks) 'thinks': true,
-      });
-      await now.pass(6000);
-      try {
-        await body(now);
-      } finally {
-        live
-          ..end().ignore()
-          ..gone();
-        await tour.settle();
-      }
-    },
-    screen: phone,
-    textScale: textScale,
-    appearance: appearance,
-    around: (app, _) => VoiceScope(
-      (agent, deeds, _) => Conversation(
-        () async {
-          sockets.add(Socket());
-          return sockets.last;
-        },
-        device,
-        agent,
-        deeds: deeds,
-      ),
-      child: app,
-    ),
-  );
-  expect(call, isNotNull);
-}
 
 List<String> announced(WidgetTester tester) {
   final spoken = <String>[];
@@ -354,6 +165,101 @@ void main() {
       spoken.dispose();
     });
   });
+
+  for (final byMouse in [false, true]) {
+    testWidgets(
+      '${byMouse ? 'a mouse' : 'the keyboard'} turns back to an earlier '
+      'picture and on to the last one',
+      (tester) async {
+        await calling(tester, (call) async {
+          final cues = stageScripts['tomas']!.cues.values.toList();
+          await call.ask(question);
+          call.live.stage.opened = true;
+          for (final (at, cue) in cues.take(3).indexed) {
+            call.live.stage
+              ..show.apply(eventOf(cue, at, 0))
+              ..look(null);
+            await call.pass(1200);
+          }
+          await call.finish('Because it is the first thing that can be wrong.');
+          await call.pass(1500);
+          final show = call.live.stage.show;
+          final last = show.moments.length;
+          expect(last, greaterThan(0));
+          final buttons = find.descendant(
+            of: find.byType(PictureTurns),
+            matching: find.byType(GestureDetector),
+          );
+          Finder shown(IconData icon) => find.ancestor(
+            of: find.byWidgetPredicate(
+              (widget) => widget is WpGlyph && widget.icon == icon,
+            ),
+            matching: buttons.hitTestable(),
+          );
+          final earlier = shown(Icons.chevron_left);
+          final later = shown(Icons.chevron_right);
+          expect(buttons, findsOneWidget, reason: 'nothing comes later');
+          expect(earlier, findsNothing, reason: 'nothing covers the picture');
+
+          final area = tester.getRect(find.byType(PictureTurns));
+          final turns = tester.renderObject<RenderBox>(
+            find.byType(PictureTurns),
+          );
+          for (final x in [34.0, area.width - 34]) {
+            final at = Offset(x, area.height / 2);
+            expect(turns.hitTest(BoxHitTestResult(), position: at), isFalse);
+          }
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          addTearDown(mouse.removePointer);
+          if (byMouse) {
+            await mouse.addPointer(location: area.center);
+          }
+          Future<void> reach(Finder button, Offset edge) async {
+            if (byMouse) {
+              await mouse.moveTo(edge);
+            } else {
+              for (var at = 0; at < 40 && !tester.any(button); at++) {
+                await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+                await tester.pump();
+              }
+            }
+            await call.pass(300);
+            expect(button, findsOneWidget);
+          }
+
+          Future<void> press(Offset edge) async {
+            if (byMouse) {
+              await mouse.down(edge);
+              await mouse.up();
+            } else {
+              await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+            }
+            await call.pass(1200);
+          }
+
+          final left = area.centerLeft + const Offset(34, 0);
+          final right = area.centerRight - const Offset(34, 0);
+          await reach(earlier, left);
+          for (var at = last - 1; at >= 0; at--) {
+            await press(left);
+            expect(show.looking, at);
+          }
+          expect(earlier, findsNothing);
+          if (!byMouse) {
+            expect(later, findsOneWidget, reason: 'the keys stay here');
+          }
+          await reach(later, right);
+          for (var at = 1; at <= last; at++) {
+            await press(right);
+            expect(show.looking, at == last ? null : at);
+          }
+          expect(tester.takeException(), isNull);
+        });
+      },
+    );
+  }
 
   testWidgets('a second question over a picture is seen to be heard', (
     tester,

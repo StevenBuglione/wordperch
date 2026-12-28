@@ -15,7 +15,7 @@ use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::turns::{ADDRESS, OneTurn, TOKEN};
 use wordperch_voice_api::{Behind, LiveTool, LiveTools, Talking, Unmet, VoiceAgent};
 
-use super::antigravity::{Antigravity, First, antigravity};
+use super::antigravity::{Antigravity, First, ID, antigravity};
 use super::common::{ANN, BOB};
 use super::{PASSAGE, command, question};
 
@@ -113,6 +113,11 @@ pub(super) fn heard(line: &str) -> Reaction {
     events.fold(Reaction::default(), |all, one| all.stdout(&event(one)))
 }
 
+pub(super) fn refuses(sentence: &str) -> Reaction {
+    let refused = json!({"event": "failed", "why": "refused", "line": sentence, "on": false});
+    Reaction::default().stdout(&event(&refused)).exit(1)
+}
+
 struct UnpacksLines;
 
 impl Program for UnpacksLines {
@@ -202,6 +207,7 @@ pub(super) async fn booth() -> Booth {
         relay: Arc::new(|| Box::pin(async { Err(wordperch_agents::Error::refused("no relay")) })),
         keys: wordperch_providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
         settings: wordperch_providers::settings::Settings::of::<wordperch_intelligence::Intelligence>(),
+        may_use_ai: Arc::new(|_| true),
         begun: wordperch_providers::readers::Begun::default(),
     };
     let id = agy.world.supplied().id.clone();
@@ -525,6 +531,27 @@ async fn turning_voice_off_ends_the_conversation_that_is_running() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn turning_the_plugin_off_or_removing_it_ends_the_conversation_and_every_answer() {
+    for removed in [false, true] {
+        let booth = booth().await;
+        let voice = booth.on().await;
+        let connections = Arc::clone(&booth.accounts.get(&booth.id).unwrap().connections);
+        let plugins = &booth.agy.world.lab.host;
+        let mut live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
+        assert!(connections.offered(ANN), "answers look at the same switch");
+        if removed {
+            assert!(plugins.uninstall(ID, true).await.unwrap());
+        } else {
+            plugins.set_enabled(ID, false).await.unwrap();
+        }
+        assert_eq!(ended(&mut live).await, Problem::NotAllowed, "removed: {removed}");
+        live.close().await;
+        assert!(!connections.offered(ANN), "removed: {removed}");
+        assert_eq!(problem(&voice, ANN).await, Problem::NotAllowed);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_program_that_stops_answering_or_an_unknown_image_starts_nothing() {
     let booth = booth().await;
     let voice = booth.on().await;
@@ -558,7 +585,7 @@ async fn a_chat_waits_its_turn_and_signing_out_ends_the_conversation() {
     assert!(asked().await.is_err(), "the account is in a conversation");
     let leaves = Arc::clone(&connections);
     let leaving = tokio::spawn(async move { leaves.disconnect(ANN).await });
-    assert_eq!(ended(&mut live).await, Problem::NotAllowed);
+    assert_eq!(ended(&mut live).await, Problem::SignedOut);
     live.close().await;
     leaving.await.unwrap().unwrap();
     assert_eq!(booth.refused(ANN).await, Some("signed_out"));

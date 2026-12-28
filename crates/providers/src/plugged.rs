@@ -1,6 +1,8 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use wordperch_core::language::Language;
+use wordperch_core::told::Told as Texts;
 use wordperch_harness_api::{AccountState, Launch, Model, Problem as Told, ProgramSignIn, Supplied, Task, Values};
 use wordperch_signals::pace::Stage;
 
@@ -52,25 +54,44 @@ fn sentence(text: &str) -> &str {
     text.trim().trim_end_matches('.')
 }
 
-pub fn declaration(supplied: &Supplied) -> Declaration {
-    let supply = &supplied.supply;
-    let cost = if supplied.reader_pays {
-        format!(
-            "Uses your own {} account and its limits. WordPerch charges nothing.",
-            supply.vendor
-        )
+fn cost(vendor: &str, name: &str, reader_pays: bool, language: Language) -> String {
+    if reader_pays {
+        match language {
+            Language::English => format!("Uses your own {vendor} account and its limits. WordPerch charges nothing."),
+            Language::Spanish => format!("Usa tu propia cuenta de {vendor} y sus límites. WordPerch no cobra nada."),
+        }
     } else {
-        format!("Your server's owner provides {}. It costs you nothing.", supply.name)
-    };
-    let mut handling = format!(
-        "Sends: {}. To: {}. Kept: {}.",
+        match language {
+            Language::English => format!("Your server's owner provides {name}. It costs you nothing."),
+            Language::Spanish => {
+                format!("{name} corre a cargo de quien administra tu servidor. A ti no te cuesta nada.")
+            }
+        }
+    }
+}
+
+fn handling(supplied: &Supplied, language: Language) -> String {
+    let (sends, to, kept) = (
         sentence(&supplied.sends),
         sentence(&supplied.recipient),
-        sentence(&supplied.kept)
+        sentence(&supplied.kept),
     );
-    if !supplied.reviewed {
-        handling.push_str(" WordPerch hasn't reviewed this program.");
+    let facts = match language {
+        Language::English => format!("Sends: {sends}. To: {to}. Kept: {kept}."),
+        Language::Spanish => format!("Envía: {sends}. A: {to}. Se guarda: {kept}."),
+    };
+    if supplied.reviewed {
+        return facts;
     }
+    let warning = language.pick(
+        "WordPerch hasn't reviewed this program.",
+        "WordPerch no ha revisado este programa.",
+    );
+    format!("{facts} {warning}")
+}
+
+pub fn declaration(supplied: &Supplied) -> Declaration {
+    let supply = &supplied.supply;
     let offered = written_tasks()
         .into_iter()
         .filter(|offered| supply.tasks.iter().any(|task| task == offered.task));
@@ -80,8 +101,8 @@ pub fn declaration(supplied: &Supplied) -> Declaration {
         recipient: supplied.recipient.clone().into(),
         payer: if supplied.reader_pays { READER_PAYS } else { OWNER_PAYS }.into(),
         tasks: offered.collect(),
-        cost: cost.into(),
-        data_handling: handling.into(),
+        cost: Texts::said(|language| cost(&supply.vendor, &supply.name, supplied.reader_pays, language)),
+        data_handling: Texts::said(|language| handling(supplied, language)),
         monogram: None,
         via: None,
     }
@@ -367,5 +388,15 @@ mod tests {
         for text in ["{\"a\":1}", "```json\n{\"a\":1}\n```", " ```\n{\"a\":1}``` "] {
             assert_eq!(unfenced(text), "{\"a\":1}");
         }
+    }
+
+    #[test]
+    fn what_a_program_costs_is_said_in_both_languages() {
+        let own = |language| cost("Sample", "Barge", true, language);
+        let shared = |language| cost("Sample", "Barge", false, language);
+        assert!(own(Language::English).starts_with("Uses your own Sample account"));
+        assert!(own(Language::Spanish).starts_with("Usa tu propia cuenta de Sample"));
+        assert!(shared(Language::English).starts_with("Your server's owner provides Barge"));
+        assert!(shared(Language::Spanish).starts_with("Barge corre a cargo de"));
     }
 }

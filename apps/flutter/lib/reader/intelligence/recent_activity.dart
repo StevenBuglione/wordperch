@@ -8,10 +8,13 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../connections/activity.dart' show ago;
 import '../i18n/language.dart';
+import '../i18n/moments.dart';
 import '../market/parts.dart' show MarketCapsule;
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
+import 'model_words.dart';
 import 'sign_in.dart';
+import 'usage_words.dart';
 
 class RecentActivity extends StatefulWidget {
   const RecentActivity(this.store, {super.key});
@@ -23,7 +26,9 @@ class RecentActivity extends StatefulWidget {
 class _RecentActivityState extends State<RecentActivity> {
   List<ModelReceipt>? receipts;
   Timer? poll;
-  String? busy, notice;
+  String? busy;
+  Retold? noticeSaid;
+  String? get notice => noticeSaid?.call(shownWords);
   int generation = 0;
   @override
   void initState() {
@@ -37,7 +42,7 @@ class _RecentActivityState extends State<RecentActivity> {
     super.dispose();
   }
 
-  Future<void> reload({String? message}) async {
+  Future<void> reload({Retold? message}) async {
     poll?.cancel();
     final version = ++generation;
     try {
@@ -45,7 +50,7 @@ class _RecentActivityState extends State<RecentActivity> {
       if (!mounted || version != generation) return;
       setState(() {
         receipts = rows;
-        notice = message;
+        noticeSaid = message;
       });
       if (rows.any((r) => r.state == 'started')) {
         poll = Timer(const Duration(seconds: 5), reload);
@@ -54,7 +59,7 @@ class _RecentActivityState extends State<RecentActivity> {
       if (mounted && version == generation) {
         setState(() {
           receipts = null;
-          notice = humanError(e);
+          noticeSaid = (_) => humanError(e);
         });
       }
     }
@@ -66,16 +71,16 @@ class _RecentActivityState extends State<RecentActivity> {
     generation++;
     setState(() {
       busy = r.id;
-      notice = null;
+      noticeSaid = null;
     });
-    String? message;
+    Retold? message;
     try {
       final result = await widget.store.check(r, notCharged: mark);
       if (result.uncertain) {
-        message = '${r.providerLabel} still hasn’t confirmed this request.';
+        message = (w) => w.aiReceiptUnconfirmed(r.providerLabel(w));
       }
     } on Object catch (_) {
-      message = 'Couldn’t check that receipt.';
+      message = (w) => w.aiReceiptUnchecked;
     }
     if (mounted) await reload(message: message);
     if (mounted) setState(() => busy = null);
@@ -92,12 +97,12 @@ class _RecentActivityState extends State<RecentActivity> {
   ) {
     final words = context.words;
     PhoneRow receipt(ModelReceipt r) => PhoneRow(
-      r.taskName,
+      taskName(context.words, r.task),
       key: ValueKey(r.id),
-      value: ago(r.time),
+      value: ago(context.words, r.time),
       subtitle: [
-        r.line(true),
-        ?r.comparison(rows),
+        r.line(context.words, true),
+        ?r.comparison(context.words, rows),
         if (r.uncertain) words.phoneRequestUncertain,
       ].join('\n'),
       below: !r.uncertain && r.resolution != 'not_charged'
@@ -195,7 +200,7 @@ class _RecentActivityState extends State<RecentActivity> {
     final rows = receipts;
     if (rows == null) {
       return Subpage.flowing(
-        title,
+        (_) => title,
         (context) => notice == null
             ? const Center(child: CircularProgressIndicator.adaptive())
             : Notice(notice!, retry: reload),
@@ -207,7 +212,7 @@ class _RecentActivityState extends State<RecentActivity> {
     if (displayOf(context).mobile) return phone(rows, review, rest);
     Widget item(ModelReceipt r) => _ReceiptTile(
       r,
-      comparison: r.comparison(rows),
+      comparison: r.comparison(context.words, rows),
       mixed: !local && !r.review,
       busy: busy == r.id,
       check: () => act(r),
@@ -215,7 +220,7 @@ class _RecentActivityState extends State<RecentActivity> {
       key: ValueKey(r.id),
     );
     return Subpage.flowing(
-      title,
+      (_) => title,
       (context) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -323,19 +328,20 @@ class _ReceiptTile extends StatelessWidget {
                   spacing: 12,
                   alignment: WrapAlignment.spaceBetween,
                   children: [
-                    Text(r.taskName),
+                    Text(taskName(context.words, r.task)),
                     Text(
-                      r.destination == 'openai' ? r.planTime : ago(r.time),
+                      r.destination == 'openai'
+                          ? '${dayAndTime(context, r.planTime)} UTC'
+                          : ago(context.words, r.time),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ),
                 subtitle: Text(
                   [
-                    r.line(mixed),
+                    r.line(context.words, mixed),
                     ?comparison,
-                    if (r.uncertain)
-                      'We couldn’t confirm whether this was charged.',
+                    if (r.uncertain) context.words.optionsUncertain,
                   ].join('\n'),
                 ),
               ),

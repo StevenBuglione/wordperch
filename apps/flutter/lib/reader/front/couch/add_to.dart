@@ -43,7 +43,8 @@ class _AddToState extends State<AddTo> {
   late Future<bool> _asked = _load();
   List<_Holder> _own = const [];
   final _busy = <String>{};
-  String? _trouble;
+  Retold? _troubleSaid;
+  String? get _trouble => _troubleSaid?.call(shownWords);
 
   bool _older(Object error) =>
       error is ApiFailure &&
@@ -82,7 +83,7 @@ class _AddToState extends State<AddTo> {
     if (!_busy.add(one.id)) return;
     final session = widget.session;
     setState(() {
-      _trouble = null;
+      _troubleSaid = null;
       _mark(one.id, holds: !one.holds);
     });
     try {
@@ -93,7 +94,7 @@ class _AddToState extends State<AddTo> {
         final older = _older(error);
         setState(() {
           _mark(one.id, holds: one.holds);
-          _trouble = older ? context.words.tvHandTitle : humanError(error);
+          _troubleSaid = (w) => older ? w.tvHandTitle : humanError(error);
         });
         if (older && widget.phone) _overToPhone();
       }

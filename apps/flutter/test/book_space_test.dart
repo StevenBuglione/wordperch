@@ -6,7 +6,8 @@ import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/conversations.dart';
 import 'package:wordperch_playground/data/task_feed.dart';
-import 'package:wordperch_playground/domain/chat_answer.dart';
+import 'package:wordperch_playground/reader/chat/chat_words.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 
 const _item = {
   'id': 'i',
@@ -121,7 +122,7 @@ void main() {
       'state': 'done',
     };
     expect(
-      lookedUp({
+      lookedUp(const ReaderStrings('en'), {
         'parts': [used('list_chats'), used('read_chat'), used('remember')],
       }),
       'Looked in your other chats, kept something for next time',

@@ -277,9 +277,7 @@ class _CouchSearchState extends State<CouchSearch> with Rereads<CouchSearch> {
                     erase: words.tvSearchDelete,
                     clear: words.tvSearchClear,
                   ),
-                  extra: Localizations.localeOf(context).languageCode == 'es'
-                      ? 'ñ'
-                      : '',
+                  letters: words.keyboardLetters,
                 ),
               ),
             ),

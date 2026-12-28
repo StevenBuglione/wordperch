@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/ai_problems.dart';
 import '../../kit.dart';
+import '../../ui/spoken_barrier.dart';
 import '../chat/phone_sheet.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -11,6 +11,7 @@ import '../library_session.dart';
 import '../notebook/one_task.dart';
 import 'accounts.dart';
 import 'missing_account.dart';
+import 'problem_words.dart';
 
 Future<void> connectAnAccount(
   BuildContext context,
@@ -20,7 +21,7 @@ Future<void> connectAnAccount(
   if (displayOf(context).touchTools) {
     return showChatSheet<void>(
       context,
-      context.words.composerConnect,
+      (w) => w.composerConnect,
       (_) => IntelligenceAccounts(
         session,
         fromChat: true,
@@ -29,7 +30,7 @@ Future<void> connectAnAccount(
       ),
     );
   }
-  return showDialog<void>(
+  return showSpokenDialog<void>(
     context: context,
     builder: (context) => Dialog(
       backgroundColor: Tones.of(context).raised,

@@ -6559,6 +6559,7 @@ dependencies = [
  "wordperch-net",
  "wordperch-permissions-api",
  "wordperch-store",
+ "wordperch-testkit",
  "workspace-hack",
  "zeroize",
 ]
@@ -6625,6 +6626,7 @@ dependencies = [
  "tracing",
  "wordperch-artifacts",
  "wordperch-contract",
+ "wordperch-core",
  "wordperch-signals",
  "workspace-hack",
 ]
@@ -6835,6 +6837,7 @@ dependencies = [
 name = "wordperch-creations-api"
 version = "0.0.0"
 dependencies = [
+ "wordperch-core",
  "workspace-hack",
 ]
 
@@ -7210,6 +7213,7 @@ name = "wordperch-manager-cli"
 version = "0.0.0"
 dependencies = [
  "clap",
+ "png",
  "qrcode",
  "rqrr",
  "rustix",
@@ -7336,6 +7340,7 @@ dependencies = [
  "wordperch-accounts-api",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-library-api",
  "wordperch-net",
  "wordperch-notify-api",
  "wordperch-reading-api",
@@ -7354,6 +7359,7 @@ dependencies = [
  "wordperch-accounts-api",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-library-api",
  "wordperch-reading-api",
  "workspace-hack",
 ]
@@ -7719,6 +7725,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "wordperch-core",
  "wordperch-signals",
  "wordperch-store",
  "wordperch-telemetry-api",
@@ -7745,6 +7752,7 @@ dependencies = [
  "regex",
  "ring",
  "rmcp",
+ "rusqlite",
  "rustls",
  "serde_json",
  "sha2 0.11.3",

@@ -11,6 +11,8 @@ import '../../domain/wire_values.dart' show items;
 import '../../kit.dart';
 import '../../ui/answer_card.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/selectable_words.dart';
+import '../chat/chat_words.dart';
 import '../composer/desk.dart';
 import '../helpers/suggested.dart';
 import '../i18n/language.dart';
@@ -113,7 +115,7 @@ class ClearAnswer extends StatelessWidget {
       for (final part in parts(message, 'citation')) AnswerSource.read(part),
     ]);
     final task = desk.chat.feed?.state.tasks[message['task']];
-    final problem = problemText(message, task);
+    final problem = problemText(context.words, message, task);
     final pieces = _pieces;
     final quiet = led && stopped;
     final place = doorsOf(context, desk);
@@ -174,7 +176,7 @@ class ClearAnswer extends StatelessWidget {
     OpenPlace place,
   ) {
     var chosen = '';
-    return SelectionArea(
+    return SelectableWords(
       onSelectionChanged: (value) => chosen = value?.plainText ?? '',
       contextMenuBuilder: (context, region) =>
           AdaptiveTextSelectionToolbar.buttonItems(

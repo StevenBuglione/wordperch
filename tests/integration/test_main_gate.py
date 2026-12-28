@@ -21,7 +21,9 @@ class MainGateTests(unittest.TestCase):
         self.home = base / "cache" / "wordperch"
         self.gate = self.home / "main-gate"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        self.env.update(XDG_CACHE_HOME=str(base / "cache"), MAIN_GATE_MIN_FREE_GB="0",
+        inventory = base / "machines.toml"
+        inventory.write_text('[machines.fixture]\nroles = ["build"]\n[machines.phones]\nroles = ["ios"]\n')
+        self.env.update(XDG_CACHE_HOME=str(base / "cache"), MAIN_GATE_MIN_FREE_GB="0", WORDPERCH_MACHINES=str(inventory),
                         GIT_AUTHOR_NAME="Fixture", GIT_AUTHOR_EMAIL="fixture@example.test",
                         GIT_COMMITTER_NAME="Fixture", GIT_COMMITTER_EMAIL="fixture@example.test")
         for path in (self.source, self.gate):
@@ -33,6 +35,7 @@ class MainGateTests(unittest.TestCase):
         self.write("tools/dev/remote", """#!/usr/bin/env bash
 set -eu
 if [[ "$*" == 'run fixture -- tools/dev/rust-gate coverage' ]]; then shift 3; exec "$@"; fi
+if [[ "$*" == 'run fixture -- tools/dev/rust-gate pages-daily'* ]]; then shift 3; exec "$@"; fi
 [[ "$*" == 'run fixture --back apps/flutter/build/reader -- '* ]]
 shift 5
 echo "$*" >>../commands
@@ -49,6 +52,13 @@ exec "$@"
 set -eu
 echo "rust${1:+-$1}" >>../steps
 if [[ ${SIMULATE:-} == rust${1:+-$1} ]]; then exit 1; fi
+if [[ ${1:-} == pages-daily ]]; then
+  echo "${*:2}" >>../pages
+  case ${SIMULATE:-} in
+    pages-lost) exit 1 ;;
+    pages-*) echo "test-files: failed: tests/integration/flutter_${SIMULATE#pages-}.py" >&2; exit 1 ;;
+  esac
+fi
 if [[ ${1:-} == coverage ]]; then
   case ${SIMULATE:-} in
     no-nix) echo 'COVERAGE NOT MEASURED: this machine has no Nix' ;;
@@ -102,6 +112,17 @@ fi
         return subprocess.run([ROOT / "tools/dev/main-gate", "--once", "fixture"], cwd=self.source,
                               env=dict(self.env, SIMULATE=mode), timeout=20, capture_output=True, text=True)
 
+    def test_a_word_that_names_no_builder_starts_nothing(self):
+        self.commit()
+        for word, inventory in (("status", None), ("phones", None), ("fixture", "gone.toml")):
+            env = dict(self.env, **({"WORDPERCH_MACHINES": inventory} if inventory else {}))
+            result = subprocess.run([ROOT / "tools/dev/main-gate", word], cwd=self.source, env=env, timeout=20,
+                                    capture_output=True, text=True)
+            self.assertEqual(2, result.returncode, result.stderr)
+            self.assertIn(f"{word} isn't a builder in", result.stderr)
+            self.assertIn("nothing was started", result.stderr)
+        self.assertFalse((self.home / "steps").exists() or (self.home / "main-gate.log").exists())
+
     def gate_commit(self, revision, mode=""):
         return subprocess.run([ROOT / "tools/dev/main-gate", "--commit", revision, "fixture"], cwd=self.source,
                               env=dict(self.env, SIMULATE=mode), timeout=20, capture_output=True, text=True)
@@ -143,7 +164,7 @@ fi
         # flutter-gate runs its checks as parallel lanes, so each run's steps come in any order.
         steps = (self.home / "steps").read_text().splitlines()
         run = sorted(["rust-conformance-build", "rust-check-lints", "rust-check-tests", "rust-ship", "review", "native", "reader",
-                      "rust-conformance-run", "rust-perf-run", "rust-large-run", "rust-server-run", "files",
+                      "rust-conformance-run", "rust-perf-run", "rust-large-run", "rust-server-run", "rust-pages-run", "files",
                       "files--app-browser", "files--reader", "files--clone"])
         self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
 
@@ -194,19 +215,20 @@ fi
 
     def test_the_log_names_the_lane_that_failed(self):
         for failure, lane in {"rust-check-lints": "lints", "rust-check-tests": "rust", "rust-ship": "ship",
-                              "rust-server-run": "server", "rust-conformance-run": "compare", "rust-perf-run": "perf",
+                              "rust-server-run": "server", "rust-conformance-run": "compare", "rust-pages-run": "pages", "rust-perf-run": "perf",
                               "rust-large-run": "perf", "review": "flutter", "native": "android", "files": "files",
                               "files--clone": "clone", "files--app-browser": "browser",
                               "files--reader": "browser",
                               # The lanes that need what was never made fail with the one that should have made it.
-                              "reader": "reader server compare perf",
-                              "rust-conformance-build": "build rust server compare perf"}.items():
+                              "reader": "reader server compare pages perf",
+                              "rust-conformance-build": "build rust server compare pages perf"}.items():
             with self.subTest(failure=failure):
                 self.verify(failure, "FAIL")
                 self.assertTrue(self.last_line().endswith(f"| {lane}"), self.last_line())
 
     def test_a_failure_hides_nothing_that_can_still_run(self):
-        needs_reader = {"rust-conformance-run", "rust-perf-run", "rust-large-run", "rust-server-run", "files--reader"}
+        needs_reader = {"rust-conformance-run", "rust-perf-run", "rust-large-run", "rust-server-run", "rust-pages-run",
+                        "files--reader"}
         needs_binaries = needs_reader - {"files--reader"} | {"rust-check-tests"}
         lanes = {"rust-conformance-build", "rust-check-lints", "rust-check-tests", "rust-ship", "review", "native", "reader",
                  "files", "files--app-browser"} | needs_reader
@@ -342,6 +364,62 @@ fi
         self.verify("no-nix")
         self.verify()
         self.assertEqual(2, self.coverage_runs())
+
+    def daily_pages(self):
+        """Gives the commit two page checks for once a day. Returns what each run of them was asked for."""
+        self.write("tests/gate.toml", 'daily = ["tests/integration/flutter_tide.py", "tests/integration/flutter_lamp.py"]\n')
+        for name in ("tide", "lamp"):
+            self.write(f"tests/integration/flutter_{name}.py", "")
+        return lambda: (self.home / "pages").read_text().splitlines()
+
+    def a_day_passes(self):
+        yesterday = (self.home / "main-gate-pages").stat().st_mtime - 25 * 3600
+        os.utime(self.home / "main-gate-pages", (yesterday, yesterday))
+
+    def test_the_daily_pages_run_once_a_day_on_a_commit_that_passed(self):
+        asked = self.daily_pages()
+        self.verify("rust-conformance-run", "FAIL")
+        self.assertFalse((self.home / "pages").exists())
+        self.verify()
+        self.verify()
+        self.assertEqual([""], asked())
+        self.assertTrue(self.last_line().endswith("| "), self.last_line())
+        self.a_day_passes()
+        self.verify()
+        self.assertEqual(["", ""], asked())
+
+    def test_a_daily_page_that_fails_is_told_until_it_passes_and_holds_up_nothing(self):
+        asked = self.daily_pages()
+        tide = "tests/integration/flutter_tide.py"
+        self.commit()
+        told = self.gate_once("pages-tide")
+        self.assertIn(f"BUT daily pages failed: {tide}", told.stderr)
+        self.assertTrue(self.last_line().startswith("PASS ") and self.last_line().endswith(f"| daily pages failed: {tide}"))
+        self.verify("pages-tide")
+        self.assertTrue(self.last_line().endswith(f"| daily pages failed: {tide}"))
+        self.verify()
+        self.assertTrue(self.last_line().endswith("| "), self.last_line())
+        self.verify()
+        self.assertEqual(["", tide, tide], asked())
+
+    def test_repeating_a_failed_page_does_not_put_off_the_whole_list(self):
+        asked = self.daily_pages()
+        self.verify("pages-tide")
+        self.a_day_passes()
+        self.verify("pages-lamp")
+        self.verify()
+        self.assertEqual(["", "", "tests/integration/flutter_lamp.py"], asked())
+        self.a_day_passes()
+        (self.source / "tests/integration/flutter_lamp.py").unlink()
+        self.verify()
+        self.assertEqual("", asked()[-1])
+
+    def test_daily_pages_that_never_ran_to_their_end_stay_due(self):
+        asked = self.daily_pages()
+        self.verify("pages-lost")
+        self.assertTrue(self.last_line().endswith("| daily pages failed: they did not run to their end"))
+        self.verify()
+        self.assertEqual(["", ""], asked())
 
     def test_a_full_disk_at_the_last_copy_is_named(self):
         self.verify("full", "FAIL")

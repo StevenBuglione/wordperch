@@ -3,16 +3,27 @@ import Flutter
 import UIKit
 import UserNotifications
 
+protocol AlertCenter {
+  func add(_ request: UNNotificationRequest, withCompletionHandler done: (@Sendable (Error?) -> Void)?)
+  func removePendingNotificationRequests(withIdentifiers ids: [String])
+}
+
+extension UNUserNotificationCenter: AlertCenter {}
+
 final class AlertBridge: NSObject, UNUserNotificationCenterDelegate {
-  private let center = UNUserNotificationCenter.current()
+  private let system = UNUserNotificationCenter.current()
+  private let center: AlertCenter
+  private let asking = DispatchQueue(label: "wordperch.alerts", qos: .userInitiated)
   private let channel: FlutterMethodChannel
   private var waiting: FlutterResult?
   private var generation = 0
 
-  init(_ messenger: FlutterBinaryMessenger, background: Bool = false) {
+  init(_ messenger: FlutterBinaryMessenger, background: Bool = false,
+       center: AlertCenter = UNUserNotificationCenter.current()) {
+    self.center = center
     channel = FlutterMethodChannel(name: "wordperch/alerts", binaryMessenger: messenger)
     super.init()
-    if !background { center.delegate = self }
+    if !background { system.delegate = self }
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self else { result(nil); return }
       let args = call.arguments as? [String: Any]
@@ -23,22 +34,19 @@ final class AlertBridge: NSObject, UNUserNotificationCenterDelegate {
         return
       case "show":
         if let id = args?["id"] as? String {
-          self.show(id, args, nil)
+          self.asking.async {
+            self.show(id, args, nil)
+            DispatchQueue.main.async { result(nil) }
+          }
+          return
         }
       case "allow" where !background:
-        self.center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+        self.system.requestAuthorization(options: [.alert, .sound]) { granted, _ in
           DispatchQueue.main.async { result(granted) }
         }
         return
       case "reminders" where !background:
-        self.removeReminders()
-        let now = Date().timeIntervalSince1970
-        for (index, value) in ((args?["times"] as? [NSNumber]) ?? []).prefix(8).enumerated() {
-          let wait = value.doubleValue - now
-          if wait >= 1 {
-            self.show("reminder-\(index)", args, UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false))
-          }
-        }
+        self.asking.async { self.remind(args) }
       case "subscribe" where !background:
         guard args?["relay"] as? Bool == true else { result(nil); return }
         self.token(nil)
@@ -68,8 +76,15 @@ final class AlertBridge: NSObject, UNUserNotificationCenterDelegate {
     center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger), withCompletionHandler: nil)
   }
 
-  private func removeReminders() {
+  private func remind(_ args: [String: Any]?) {
     center.removePendingNotificationRequests(withIdentifiers: (0..<8).map { "reminder-\($0)" })
+    let now = Date().timeIntervalSince1970
+    for (index, value) in ((args?["times"] as? [NSNumber]) ?? []).prefix(8).enumerated() {
+      let wait = value.doubleValue - now
+      if wait >= 1 {
+        show("reminder-\(index)", args, UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false))
+      }
+    }
   }
 
   func userNotificationCenter(_ center: UNUserNotificationCenter,

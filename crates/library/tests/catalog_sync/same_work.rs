@@ -80,7 +80,7 @@ fn opened(store: &Store, copy: &str, file: &str) -> (String, String) {
 fn suggested(store: &Store) -> Vec<(BTreeSet<String>, &'static str)> {
     store
         .read(|db| -> wordperch_store::Result<_> {
-            let found = Library::matches(db, &[])?.suggestions.into_iter();
+            let found = Library::matches(db, &[], "")?.suggestions.into_iter();
             Ok(found.map(|s| ([s.a.work, s.b.work].into(), s.reason)).collect())
         })
         .unwrap()

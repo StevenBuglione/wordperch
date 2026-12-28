@@ -21,13 +21,12 @@ class _PersonAiSwitchState extends State<PersonAiSwitch> {
   bool busy = false;
 
   Future<void> change(Json current, {required bool on}) async {
-    final w = context.words;
     if (current['setBy'] == 'groups' &&
         !await confirm(
           context,
-          w.serverGroupTitle,
-          w.serverGroupBody,
-          w.serverGroupYes,
+          (w) => w.serverGroupTitle,
+          (w) => w.serverGroupBody,
+          (w) => w.serverGroupYes,
         )) {
       return;
     }

@@ -1,4 +1,5 @@
 use super::date::Date;
+use wordperch_core::language::Language;
 pub use wordperch_library_api::home::calendar::{DateDraft, OwnerDate};
 
 pub const HOLIDAYS: [&str; 5] = ["halloween", "thanksgiving", "holiday", "new-year", "valentines"];
@@ -26,7 +27,6 @@ impl Window {
 pub struct Theme {
     pub id: &'static str,
     pub tag: &'static str,
-    pub title: &'static str,
     pub words: &'static [&'static str],
     pub accent: &'static str,
 }
@@ -48,7 +48,6 @@ pub const THEMES: [Theme; 10] = [
     theme(
         "halloween",
         "spooky",
-        "For October nights",
         "ember",
         &[
             "halloween",
@@ -67,21 +66,18 @@ pub const THEMES: [Theme; 10] = [
     theme(
         "thanksgiving",
         "cozy",
-        "Cozy reads for Thanksgiving",
         "amber",
         &["thanksgiving", "cozy", "cosy", "family", "cooking", "cookbook", "food"],
     ),
     theme(
         "holiday",
         "holiday",
-        "Holiday reads",
         "pine",
         &["christmas", "holiday", "hanukkah", "festive", "advent", "yuletide"],
     ),
     theme(
         "new-year",
         "fresh-start",
-        "A fresh start",
         "frost",
         &[
             "new year",
@@ -95,61 +91,38 @@ pub const THEMES: [Theme; 10] = [
     theme(
         "valentines",
         "romance",
-        "Love stories",
         "rose",
         &["romance", "romantic", "love story", "love stories"],
     ),
     theme(
         "school",
         "school",
-        "Back to school",
         "ink",
         &["school", "boarding school", "academia", "campus", "coming of age"],
     ),
     theme(
         "winter",
         "winter",
-        "For winter evenings",
         "frost",
         &["winter", "snow", "arctic", "polar", "ice"],
     ),
     theme(
         "spring",
         "spring",
-        "Spring reads",
         "bloom",
         &["spring", "garden", "gardening", "nature", "botany"],
     ),
     theme(
         "summer",
         "summer",
-        "Summer reads",
         "tide",
         &["summer", "beach", "seaside", "vacation", "travel"],
     ),
-    theme(
-        "autumn",
-        "autumn",
-        "Autumn reads",
-        "ember",
-        &["autumn", "autumnal", "harvest"],
-    ),
+    theme("autumn", "autumn", "ember", &["autumn", "autumnal", "harvest"]),
 ];
 
-const fn theme(
-    id: &'static str,
-    tag: &'static str,
-    title: &'static str,
-    accent: &'static str,
-    words: &'static [&'static str],
-) -> Theme {
-    Theme {
-        id,
-        tag,
-        title,
-        words,
-        accent,
-    }
+const fn theme(id: &'static str, tag: &'static str, accent: &'static str, words: &'static [&'static str]) -> Theme {
+    Theme { id, tag, words, accent }
 }
 
 fn thanksgiving(year: i64) -> Date {
@@ -175,21 +148,50 @@ impl Theme {
         Window { from, peak, to }
     }
 
-    pub fn why(&self, window: &Window, day: Date) -> String {
+    pub fn title(&self, language: Language) -> &'static str {
         match self.id {
-            "holiday" if day > Date::of(window.to.year(), 12, 25) => "It's still the holidays".into(),
-            "new-year" if day > Date::of(window.to.year(), 1, 1) => "It's a new year".into(),
-            "halloween" => "Halloween is on October 31".into(),
-            "thanksgiving" => format!("Thanksgiving is on {}", window.to.month_day()),
-            "holiday" => "Christmas is on December 25".into(),
-            "new-year" => "A new year begins on January 1".into(),
-            "valentines" => "Valentine's Day is February 14".into(),
-            "school" => "It's back-to-school season".into(),
-            "winter" => "It's winter".into(),
-            "spring" => "It's spring".into(),
-            "summer" => "It's summer".into(),
-            _ => "It's autumn".into(),
+            "halloween" => language.pick("For October nights", "Para noches de octubre"),
+            "thanksgiving" => language.pick(
+                "Cozy reads for Thanksgiving",
+                "Lecturas acogedoras para Acción de Gracias",
+            ),
+            "holiday" => language.pick("Holiday reads", "Lecturas navideñas"),
+            "new-year" => language.pick("A fresh start", "Un nuevo comienzo"),
+            "valentines" => language.pick("Love stories", "Historias de amor"),
+            "school" => language.pick("Back to school", "Vuelta a clase"),
+            "winter" => language.pick("For winter evenings", "Para tardes de invierno"),
+            "spring" => language.pick("Spring reads", "Lecturas de primavera"),
+            "summer" => language.pick("Summer reads", "Lecturas de verano"),
+            _ => language.pick("Autumn reads", "Lecturas de otoño"),
         }
+    }
+
+    pub fn why(&self, window: &Window, day: Date, language: Language) -> String {
+        let fixed = match self.id {
+            "holiday" if day > Date::of(window.to.year(), 12, 25) => {
+                language.pick("It's still the holidays", "Todavía son fiestas")
+            }
+            "new-year" if day > Date::of(window.to.year(), 1, 1) => {
+                language.pick("It's a new year", "Empieza un año nuevo")
+            }
+            "halloween" => language.pick("Halloween is on October 31", "Halloween es el 31 de octubre"),
+            "thanksgiving" => {
+                let on = window.to.month_day_in(language);
+                return language.pick(
+                    format!("Thanksgiving is on {on}"),
+                    format!("Acción de Gracias es el {on}"),
+                );
+            }
+            "holiday" => language.pick("Christmas is on December 25", "Navidad es el 25 de diciembre"),
+            "new-year" => language.pick("A new year begins on January 1", "El año nuevo empieza el 1 de enero"),
+            "valentines" => language.pick("Valentine's Day is February 14", "San Valentín es el 14 de febrero"),
+            "school" => language.pick("It's back-to-school season", "Es época de volver a clase"),
+            "winter" => language.pick("It's winter", "Es invierno"),
+            "spring" => language.pick("It's spring", "Es primavera"),
+            "summer" => language.pick("It's summer", "Es verano"),
+            _ => language.pick("It's autumn", "Es otoño"),
+        };
+        fixed.to_owned()
     }
 
     fn words(&self) -> Vec<String> {
@@ -242,7 +244,7 @@ fn occurrence(date: &OwnerDate, day: Date) -> Option<Window> {
         .find(|w| w.covers(day))
 }
 
-pub fn active(day: Date, owner: &[OwnerDate], off: &[String]) -> Vec<Active> {
+pub fn active(day: Date, owner: &[OwnerDate], off: &[String], language: Language) -> Vec<Active> {
     let mut out: Vec<Active> = owner
         .iter()
         .filter(|d| !off.contains(&d.id))
@@ -252,9 +254,11 @@ pub fn active(day: Date, owner: &[OwnerDate], off: &[String]) -> Vec<Active> {
             tag: None,
             title: d.title.clone(),
             why: if w.from == w.to {
-                format!("On {}", w.from.month_day())
+                let on = w.from.month_day_in(language);
+                language.pick(format!("On {on}"), format!("El {on}"))
             } else {
-                format!("Until {}", w.to.month_day())
+                let to = w.to.month_day_in(language);
+                language.pick(format!("Until {to}"), format!("Hasta el {to}"))
             },
             words: wanted(d),
             any: d.words.is_empty(),
@@ -270,8 +274,8 @@ pub fn active(day: Date, owner: &[OwnerDate], off: &[String]) -> Vec<Active> {
             window(t, day).map(|w| Active {
                 id: t.id.into(),
                 tag: Some(t.tag),
-                title: t.title.into(),
-                why: t.why(&w, day),
+                title: t.title(language).into(),
+                why: t.why(&w, day, language),
                 words: t.words(),
                 any: false,
                 accent: t.accent,
@@ -285,14 +289,17 @@ pub fn active(day: Date, owner: &[OwnerDate], off: &[String]) -> Vec<Active> {
     out
 }
 
-pub fn pinned(id: &str, day: Date, owner: &[OwnerDate]) -> Option<Active> {
-    const PINNED: &str = "Pinned by your server's owner";
+pub fn pinned(id: &str, day: Date, owner: &[OwnerDate], language: Language) -> Option<Active> {
+    let by_the_owner = language.pick(
+        "Pinned by your server's owner",
+        "Fijado por el propietario de tu servidor",
+    );
     if let Some(d) = owner.iter().find(|d| d.id == id) {
         return Some(Active {
             id: d.id.clone(),
             tag: None,
             title: d.title.clone(),
-            why: PINNED.into(),
+            why: by_the_owner.into(),
             words: wanted(d),
             any: d.words.is_empty(),
             accent: "ink",
@@ -309,8 +316,12 @@ pub fn pinned(id: &str, day: Date, owner: &[OwnerDate]) -> Option<Active> {
     Some(Active {
         id: t.id.into(),
         tag: Some(t.tag),
-        title: t.title.into(),
-        why: if w.covers(day) { t.why(&w, day) } else { PINNED.into() },
+        title: t.title(language).into(),
+        why: if w.covers(day) {
+            t.why(&w, day, language)
+        } else {
+            by_the_owner.into()
+        },
         words: t.words(),
         any: false,
         accent: t.accent,
@@ -361,6 +372,8 @@ pub fn matches(words: &[String], tag: Option<&str>, labels: &[String], model_tag
 mod tests {
     use super::*;
 
+    const EN: Language = Language::English;
+
     fn day(text: &str) -> Date {
         Date::parse(text).unwrap_or_else(|| Date::of(1970, 1, 1))
     }
@@ -369,12 +382,12 @@ mod tests {
     fn holidays_ramp_up_and_seasons_cross_the_year() {
         assert_eq!(thanksgiving(2026).to_string(), "2026-11-26");
         assert_eq!(thanksgiving(2025).to_string(), "2025-11-27");
-        let shown = active(day("2026-12-18"), &[], &[]);
+        let shown = active(day("2026-12-18"), &[], &[], EN);
         let ids: Vec<&str> = shown.iter().map(|a| a.id.as_str()).collect();
         assert_eq!(ids, ["holiday", "winter"]);
         assert!(shown[0].lead && !shown[1].lead);
         assert_eq!(shown[1].window.to.to_string(), "2027-02-28");
-        let new_year = active(day("2027-01-03"), &[], &["winter".to_owned()]);
+        let new_year = active(day("2027-01-03"), &[], &["winter".to_owned()], EN);
         assert_eq!(new_year[0].id, "new-year");
         assert_eq!(upcoming(&THEMES[0], day("2026-12-18")).from.to_string(), "2027-10-01");
     }
@@ -382,7 +395,7 @@ mod tests {
     #[test]
     fn a_line_never_speaks_of_a_past_day_as_ahead() {
         let line = |on: &str, id: &str| {
-            let shown = active(day(on), &[], &[]);
+            let shown = active(day(on), &[], &[], EN);
             shown.into_iter().find(|a| a.id == id).map(|a| a.why)
         };
         for (on, id, why) in [
@@ -402,7 +415,7 @@ mod tests {
         ] {
             assert_eq!(line(on, id).as_deref(), why, "{id} on {on}");
         }
-        let pin = pinned("holiday", day("2026-12-26"), &[]).map(|a| a.why);
+        let pin = pinned("holiday", day("2026-12-26"), &[], EN).map(|a| a.why);
         assert_eq!(pin.as_deref(), Some("It's still the holidays"));
     }
 
@@ -417,7 +430,7 @@ mod tests {
             yearly,
         };
         let why = |d: &OwnerDate, on: &str| {
-            let shown = active(day(on), std::slice::from_ref(d), &[]);
+            let shown = active(day(on), std::slice::from_ref(d), &[], EN);
             shown.into_iter().find(|a| a.tag.is_none()).map(|a| a.why)
         };
         let birthday = date("1990-05-04", "1990-05-04", true);

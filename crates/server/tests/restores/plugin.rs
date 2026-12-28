@@ -97,9 +97,9 @@ fn nothing_is_copied_while_the_plugin_is_away_and_everything_works_once_it_is_ba
             server.removes_storage();
         }
         assert_eq!(server.missing(), state);
-        let before = server.newest("nightly");
+        let before = server.by_hand();
         server.copy_now();
-        server.until("the backup is made", || server.newest("nightly") != before);
+        server.until("the backup is made", || server.by_hand() != before);
         pause();
         let storage = server.storage();
         assert_eq!((&storage["problem"], &storage["sending"]), (&Value::Null, &Value::Null));

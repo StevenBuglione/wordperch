@@ -15,6 +15,7 @@ use wordperch_contract::types::{
     MarketplaceCategory, MarketplaceGet, MarketplaceItem, MarketplaceState, PluginChangeHow, PluginStatus,
     PluginUpdateKind,
 };
+use wordperch_core::language::Language;
 use wordperch_harness_api::Harnesses as _;
 use wordperch_plugins::harness::Installed;
 use wordperch_plugins::market::Market;
@@ -128,7 +129,7 @@ fn asked(version: &str, permissions: &[&str]) -> MarketplaceGet {
 }
 
 async fn item(market: &Market, id: &str) -> MarketplaceItem {
-    let offers = market.offers().await.unwrap().offers;
+    let offers = market.offers(Language::English).await.unwrap().offers;
     offers
         .into_iter()
         .map(|offer| offer.item)
@@ -156,7 +157,7 @@ const ALONE: PluginChangeHow = PluginChangeHow::Automatic;
 async fn the_marketplace_works_with_nothing_to_paste_and_nothing_installed() {
     let shop = Shop::new();
     let market = shop.shipping();
-    let offers = market.offers().await.unwrap();
+    let offers = market.offers(Language::English).await.unwrap();
     assert_eq!(offers.unread, []);
     let shown: Vec<_> = offers
         .offers
@@ -228,7 +229,7 @@ async fn go_back_returns_to_the_version_before_and_is_never_undone_automatically
     let first = shop.stocked("1.0.0", LAB_PERMISSIONS);
     first.get(LAB, &asked("1.0.0", LAB_PERMISSIONS), OWNER).await.unwrap();
     let market = shop.stocked("1.1.0", LAB_PERMISSIONS);
-    let updates = market.updates().await.unwrap();
+    let updates = market.updates(Language::English).await.unwrap();
     assert_eq!(
         (updates[0].from.as_str(), updates[0].to.as_str(), updates[0].automatic),
         ("1.0.0", "1.1.0", true)
@@ -236,13 +237,13 @@ async fn go_back_returns_to_the_version_before_and_is_never_undone_automatically
     let request = asked("1.1.0", LAB_PERMISSIONS);
     let info = market.get(LAB, &request, ALONE).await.unwrap();
     assert_eq!((info.version.as_str(), info.status), ("1.1.0", PluginStatus::Active));
-    assert_eq!(market.updates().await.unwrap(), []);
+    assert_eq!(market.updates(Language::English).await.unwrap(), []);
     assert!(market.recent().unwrap()[0].can_go_back);
 
     let back = market.go_back(LAB).await.unwrap();
     assert_eq!((back.version.as_str(), back.status), ("1.0.0", PluginStatus::Active));
     assert_eq!(back.reviewed, Some(true));
-    let update = market.updates().await.unwrap().remove(0);
+    let update = market.updates(Language::English).await.unwrap().remove(0);
     assert!(update.rejected && !update.automatic);
     assert_eq!(code(market.get(LAB, &request, ALONE).await), "update_rejected");
     let recent = market.recent().unwrap();
@@ -275,7 +276,7 @@ async fn a_version_that_asks_for_more_waits_while_the_old_one_works() {
     first.get(LAB, &asked("1.0.0", LAB_PERMISSIONS), OWNER).await.unwrap();
     let more: Vec<&str> = LAB_PERMISSIONS.iter().copied().chain(["network:new.example"]).collect();
     let market = shop.stocked("1.1.0", &more);
-    let update = market.updates().await.unwrap().remove(0);
+    let update = market.updates(Language::English).await.unwrap().remove(0);
     assert_eq!(update.asks, ["Connect to new.example"]);
     assert!(!update.automatic);
     let mut request = asked("1.1.0", &more);
@@ -288,7 +289,7 @@ async fn a_version_that_asks_for_more_waits_while_the_old_one_works() {
     );
     assert_eq!(shop.lab.host.info(LAB).unwrap().unwrap().version, "1.0.0");
     market.decide(KIND, LAB, "1.1.0", Some(Decision::Later)).unwrap();
-    assert!(market.updates().await.unwrap()[0].later);
+    assert!(market.updates(Language::English).await.unwrap()[0].later);
     let info = market.get(LAB, &request, OWNER).await.unwrap();
     assert_eq!((info.version.as_str(), info.status), ("1.1.0", PluginStatus::Active));
 }
@@ -306,7 +307,7 @@ async fn a_custom_plugin_never_updates_itself() {
     assert!(!item(&market, LAB).await.reviewed);
     market.get(LAB, &request, OWNER).await.unwrap();
     registry.set_entries(vec![row(LAB, "1.1.0", LAB_PERMISSIONS)]);
-    let update = market.updates().await.unwrap().remove(0);
+    let update = market.updates(Language::English).await.unwrap().remove(0);
     assert_eq!((update.to.as_str(), update.automatic), ("1.1.0", false));
     request.version = "1.1.0".into();
     assert_eq!(code(market.get(LAB, &request, OWNER).await), "plugin_release_changed");
@@ -315,7 +316,7 @@ async fn a_custom_plugin_never_updates_itself() {
     assert_eq!(shop.lab.host.info(LAB).unwrap().unwrap().version, "1.0.0");
     market.get(LAB, &request, OWNER).await.unwrap();
     market.go_back(LAB).await.unwrap();
-    assert!(market.updates().await.unwrap()[0].rejected);
+    assert!(market.updates(Language::English).await.unwrap()[0].rejected);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -330,7 +331,7 @@ async fn a_registry_signed_by_wordperch_may_update_a_reviewed_plugin() {
     request.receipt = item(&market, LAB).await.release.map(|r| r.receipt);
     market.get(LAB, &request, OWNER).await.unwrap();
     registry.set_entries(vec![row(LAB, "1.1.0", LAB_PERMISSIONS)]);
-    assert!(market.updates().await.unwrap()[0].automatic);
+    assert!(market.updates(Language::English).await.unwrap()[0].automatic);
     request.version = "1.1.0".into();
     request.receipt = item(&market, LAB).await.release.map(|r| r.receipt);
     let info = market.get(LAB, &request, ALONE).await.unwrap();
@@ -463,7 +464,7 @@ async fn a_source_installed_from_a_file_stands_with_the_other_sources() {
     let sample = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/samples/hello-facts/hello-facts.wasm");
     let bytes = std::fs::read(sample).unwrap();
     shop.lab.host.install(bytes.into()).await.unwrap();
-    let offers = market.offers().await.unwrap().offers;
+    let offers = market.offers(Language::English).await.unwrap().offers;
     let item = &offers.iter().find(|offer| offer.item.id == "hello-facts").unwrap().item;
     assert_eq!(
         (item.category, item.state),
@@ -513,7 +514,7 @@ async fn after_an_interrupted_origin_write_only_the_activated_hash_is_adopted() 
             db.execute("UPDATE server_setting SET value=json_set(value,'$.sha256','different') WHERE name='plugin.registry.activating' AND NOT ?",[matches])?;
             Ok(())
         }).unwrap();
-        shop.shipping().offers().await.unwrap();
+        shop.shipping().offers(Language::English).await.unwrap();
         shop.registries().remove(request.registry.as_deref().unwrap()).unwrap();
         let recovered = item(&shop.shipping(), LAB).await;
         assert_eq!(recovered.release.is_some(), matches);

@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/personalization.dart';
 import '../kit.dart';
+import '../ui/hand_speed.dart';
 import '../ui/navigation_mark.dart';
+import '../ui/spoken_barrier.dart';
 import 'destinations.dart';
 import 'i18n/language.dart';
 
@@ -19,10 +21,9 @@ Future<void> showTabletSidebar(
   final direction = Directionality.of(context) == TextDirection.rtl
       ? 1.0
       : -1.0;
-  final next = await showGeneralDialog<VoidCallback>(
+  final next = await showSpokenPanel<VoidCallback>(
     context: context,
     useRootNavigator: false,
-    barrierDismissible: true,
     barrierLabel: context.words.commonClose,
     barrierColor: Colors.black38,
     transitionDuration: motion(context, 310),
@@ -125,7 +126,7 @@ class TabletSidebar extends StatelessWidget {
     );
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: GestureDetector(
+      child: HandDetector(
         onHorizontalDragEnd: (event) {
           if ((event.primaryVelocity ?? 0) * direction > 120) {
             close();

@@ -3,11 +3,9 @@
 <resources>
     <!-- Shared across the notebook -->
     <string name="notes_chapter">Capítulo %1$d</string>
-    <string name="notes_quoted">“%1$s”</string>
     <string name="notes_highlight_only">Solo el resaltado</string>
     <string name="notes_read_passage">Leer el pasaje</string>
     <string name="notes_open_book">Abrir el libro</string>
-    <string name="notes_back_to_notes">Volver a Notas</string>
     <string name="notes_related">Notas relacionadas</string>
     <string name="notes_new_note">Nueva nota</string>
     <string name="notes_note_options">Opciones de notas</string>
@@ -18,13 +16,10 @@
     <string name="notes_review">Repasar</string>
     <string name="notes_review_notes">Repasar notas</string>
     <string name="notes_suggest_changes">Sugerir cambios</string>
-    <string name="notes_save_note">Guardar la nota</string>
     <string name="notes_saved_offline">Guardada en este dispositivo. Irá a tu servidor cuando vuelva a estar disponible.</string>
     <string name="notes_not_saved">No se pudo guardar este cambio. Revisa el almacenamiento del dispositivo y vuelve a intentarlo.</string>
     <string name="notes_reveal_answer">Mostrar la respuesta</string>
     <string name="notes_flashcard_saved">Tarjeta guardada</string>
-    <string name="notes_saved_to_notes">Guardado en Notas</string>
-    <string name="notes_manage_usage">Gestionar el uso</string>
     <plurals name="notes_entries_count">
         <item quantity="one">%1$d entrada</item>
         <item quantity="other">%1$d entradas</item>
@@ -39,15 +34,12 @@
     <string name="notes_kind_questions">Preguntas</string>
     <string name="notes_kind_quote">Cita</string>
     <string name="notes_kind_quotes">Citas</string>
-    <string name="notes_saved_explanation_title">Explicación</string>
     <string name="notes_saved_explanation_shortcut">Explicación guardada</string>
     <string name="notes_saved_recap_title">Resumen</string>
     <string name="notes_saved_recap_shortcut">Resumen guardado</string>
 
     <!-- The notebook -->
-    <string name="notes_title">Notas</string>
     <string name="notes_saved_note_gone">Esa nota guardada cambió o ya no está disponible.</string>
-    <string name="notes_original_gone">La nota original cambió o ya no está disponible.</string>
     <string name="notes_search">Buscar notas, libros o #etiquetas</string>
     <string name="notes_clear_search">Borrar la búsqueda</string>
     <plurals name="notes_due_count">
@@ -55,7 +47,6 @@
         <item quantity="other">%1$d pendientes</item>
     </plurals>
     <string name="notes_review_due">Repasar  ·  %1$d</string>
-    <string name="notes_review_due_description">Repasar las tarjetas pendientes</string>
     <string name="notes_suggest_for">Sugerir para %1$d</string>
     <string name="notes_stop_selecting">Dejar de seleccionar</string>
     <string name="notes_select">Seleccionar notas</string>
@@ -64,7 +55,6 @@
         <item quantity="one">%1$d seleccionada</item>
         <item quantity="other">%1$d seleccionadas</item>
     </plurals>
-    <string name="notes_recent_entries">Entradas recientes</string>
     <plurals name="notes_entries_shown">
         <item quantity="one">%1$d de %2$d entrada</item>
         <item quantity="other">%1$d de %2$d entradas</item>
@@ -78,10 +68,6 @@
         <item quantity="one">%1$d resultado</item>
         <item quantity="other">%1$d resultados</item>
     </plurals>
-    <string name="notes_none_pinned">No hay notas fijadas aquí</string>
-    <string name="notes_none_matching">Ninguna nota coincide</string>
-    <string name="notes_none_matching_detail">Prueba con otra palabra o muestra todas tus notas.</string>
-    <string name="notes_only_own">Aquí solo se pueden cambiar tus propias notas y resaltados.</string>
     <plurals name="notes_reviews_waiting">
         <item quantity="one">%1$d repaso pendiente de sincronizar</item>
         <item quantity="other">%1$d repasos pendientes de sincronizar</item>
@@ -92,7 +78,7 @@
     </plurals>
     <string name="notes_empty_title">Guarda un pasaje</string>
     <string name="notes_empty_write">Escribe donde vas, o mantén pulsado un pasaje mientras lees para resaltarlo.</string>
-    <string name="notes_empty_tv">Guarda un resaltado o una nota mientras lees. Puedes volver a verlo aquí en tu TV.</string>
+    <string name="notes_empty_tv">Guarda un resaltado o una nota mientras lees. Puedes volver a verlo aquí en tu televisor.</string>
     <string name="notes_choose_book">Elegir un libro</string>
     <string name="notes_browse_library">Explorar la biblioteca</string>
 
@@ -109,7 +95,6 @@
     <string name="notes_ask_question">Hacer esta pregunta</string>
     <string name="notes_ask">Preguntar</string>
     <string name="notes_on_passage">En este pasaje</string>
-    <string name="notes_pinned_from_ask">Fijado desde un chat en este dispositivo</string>
 
     <!-- Explain and practise a note -->
     <string name="notes_reading_passage">Leyendo tu pasaje…</string>
@@ -119,67 +104,8 @@
     <string name="notes_source_only">Para esta nota solo está disponible el pasaje original.</string>
     <string name="notes_card_front">¿Qué significa este pasaje?\n“%1$s”</string>
     <string name="notes_make_flashcard">Crear tarjeta</string>
-    <string name="notes_fill_in">Completa la palabra que falta</string>
     <string name="notes_from_memory">De memoria</string>
-    <string name="notes_result_expired">Este resultado caducó o cambió. Vuelve a abrir el pasaje para guardar una respuesta nueva.</string>
-    <string name="notes_model_gone">Este modelo ya no está disponible. Tus notas guardadas están a salvo.</string>
     <string name="notes_recall_fallback">¿Qué guardaste aquí?</string>
-
-    <!-- Explaining a highlight with a connected model -->
-    <string name="notes_open_usage">Abre los ajustes de ChatGPT para revisar el uso.</string>
-    <string name="notes_connection_failed">No se pudo comprobar esta conexión.</string>
-    <string name="notes_connection_checking">Comprobando tu conexión…</string>
-    <string name="notes_connection_ended">Esta solicitud única terminó. Puedes cerrar la vista previa o volver a tus notas.</string>
-    <string name="notes_connection_unavailable">Esta conexión no está disponible. Termina esta sesión y abre una vista previa nueva.</string>
-    <string name="notes_connection_live">Elige Explicar en la nota de ejemplo y luego ChatGPT. Revisa el modelo y el pasaje antes de usar tu plan.</string>
-    <string name="notes_connection_practice">Elige Explicar en la nota de ejemplo y luego Modelos de práctica. La respuesta es simulada.</string>
-    <string name="notes_check_again">Volver a comprobar</string>
-    <string name="notes_explain_unavailable">Explicación no disponible</string>
-    <string name="notes_explain_checking">Comprobando tu explicación…</string>
-    <string name="notes_plan_limit">Se alcanzó el límite del plan</string>
-    <string name="notes_request_declined">Solicitud rechazada</string>
-    <string name="notes_connection_changed">La conexión cambió</string>
-    <string name="notes_request_ended">La solicitud terminó</string>
-    <string name="notes_waiting_approval">Esperando la aprobación</string>
-    <string name="notes_detail_to_notice">Un detalle en el que fijarse</string>
-    <string name="notes_your_explanation">Tu explicación</string>
-    <string name="notes_original_passage">Pasaje original</string>
-    <string name="notes_choose_model">Elige un modelo</string>
-    <string name="notes_explain_highlight">¿Explicar este resaltado?</string>
-    <string name="notes_library_unavailable">Tu biblioteca no está disponible por ahora. Puedes volver a abrir esta respuesta sin preguntar a un modelo.</string>
-    <string name="notes_answer_expired">Esta respuesta caducó o no se pudo verificar. No se envió ninguna solicitud nueva a un modelo.</string>
-    <string name="notes_checking_access">Comprobando el acceso a tu respuesta anterior.</string>
-    <string name="notes_nothing_sent">No se envió nada al modelo.</string>
-    <string name="notes_limit_detail">Revisa tu uso de ChatGPT antes de volver a intentarlo. No se usó ninguna otra cuenta.</string>
-    <string name="notes_changed_detail">La cuenta o el modelo cambiaron. Revisa tu conexión antes de volver a intentarlo.</string>
-    <string name="notes_failed_live">No llegó ninguna explicación verificada. Una solicitud enviada puede haber usado parte de tu plan. WordPerch no lo volverá a intentar.</string>
-    <string name="notes_failed">La solicitud se rechazó, caducó o no se pudo verificar. No se usó ningún otro modelo.</string>
-    <string name="notes_unsupported_answer">El pasaje no respaldaba la explicación recibida.</string>
-    <string name="notes_supporting_passage">Pasaje de apoyo  ·  Capítulo %1$d</string>
-    <string name="notes_model_using_plan">%1$s  ·  Con tu plan de ChatGPT</string>
-    <string name="notes_model_simulated">%1$s  ·  Respuesta simulada</string>
-    <string name="notes_live_intro">Solo este pasaje ficticio va a OpenAI tras tu aprobación. Esto usa tu plan o tus créditos de ChatGPT. Tu nota sigue siendo privada.</string>
-    <string name="notes_practice_intro">Prueba una explicación con un modelo simulado. Tu nota sigue siendo privada. No necesitas cuenta ni créditos.</string>
-    <string name="notes_plan_model">Plan de ChatGPT  ·  %1$s</string>
-    <string name="notes_stop">Detener</string>
-    <string name="notes_chapter_short">Cap. %1$d</string>
-    <string name="notes_read_in_chapter">Leer el pasaje en el capítulo %1$d</string>
-    <string name="notes_save_to_notes">Guardar en Notas</string>
-
-    <!-- Finishing a note started on the TV -->
-    <string name="notes_finish_title">Termina tu nota</string>
-    <string name="notes_finish_gone">Esta nota ya se terminó o se descartó. Las notas que guardas están en tu cuaderno.</string>
-    <string name="notes_finish_started_on">Empezada en %1$s</string>
-    <string name="notes_finish_started_elsewhere">Empezada en otro dispositivo</string>
-    <string name="notes_finish_passage">El pasaje</string>
-    <string name="notes_finish_write">Escribe tu nota</string>
-    <string name="notes_finish_yours">Tu nota</string>
-    <string name="notes_finish_let_go">Descartarla</string>
-    <string name="notes_finish_let_go_done">Descartada. No se guardó nada.</string>
-    <string name="notes_finish_let_go_failed">No se pudo descartar. %1$s</string>
-    <string name="notes_finish_saved">Guardada en tu cuaderno.</string>
-    <string name="notes_finish_save_failed">No se pudo guardar tu nota. %1$s</string>
-    <string name="notes_finish_read_there">Leer allí</string>
 
     <!-- Two versions of a note -->
     <string name="notes_compare_title">Comparar ediciones</string>
@@ -191,38 +117,20 @@
     <string name="notes_compare_keep_synced">Conservar la sincronizada</string>
 
     <!-- Writing and reviewing notes -->
-    <string name="notes_panel_flashcards">Tarjetas</string>
-    <string name="notes_panel_sources">Filtrar por libro</string>
-    <string name="notes_panel_types">Tipos y etiquetas</string>
     <string name="notes_tags_everywhere">Etiquetas de todos los libros</string>
-    <string name="notes_sort_by">Ordenar por</string>
-    <string name="notes_order_recent">Recientes</string>
-    <string name="notes_order_book">Libro</string>
     <string name="notes_order_chapter">Capítulo</string>
-    <string name="notes_list_size">Tamaño de la lista</string>
-    <string name="notes_roomy">Amplia</string>
     <string name="notes_compact">Compacta</string>
     <string name="notes_show">Mostrar</string>
-    <string name="notes_hide">Ocultar</string>
     <string name="notes_practice_all">Practicar todo</string>
     <string name="notes_refresh">Actualizar las notas</string>
     <string name="notes_export_all">Exportar todos los libros</string>
     <string name="notes_export_book">Exportar este libro</string>
-    <string name="notes_unavailable">Nota no disponible</string>
-    <string name="notes_unavailable_detail">Puede que esta entrada haya cambiado en otro dispositivo.</string>
-    <string name="notes_return">Volver a las notas</string>
     <string name="notes_choose_book_intro">Elige un libro para escribir en tu posición de lectura.</string>
     <string name="notes_find_book">Buscar un libro</string>
     <string name="notes_no_books">No se encontraron libros.</string>
     <string name="notes_change_book">Cambiar de libro</string>
     <string name="notes_choose_passage">Elige un pasaje</string>
     <string name="notes_no_text_here">No hay texto en esta posición. Mantén pulsado un pasaje del libro para escribir allí.</string>
-    <string name="notes_resolve_failed">No se pudo resolver esta versión. Revisa la nota más reciente.</string>
-    <string name="notes_save_flashcard">Guardar la tarjeta</string>
-    <string name="notes_save_reflection">Guardar la reflexión</string>
-    <string name="notes_save_highlight">Guardar el resaltado</string>
-    <string name="notes_keep_highlight_only">Conservar solo el resaltado</string>
-    <string name="notes_save_changes">Guardar los cambios</string>
     <string name="notes_review_complete">Repaso terminado</string>
     <plurals name="notes_review_revisited">
         <item quantity="one">Repasaste %1$d entrada guardada.</item>
@@ -270,83 +178,26 @@
     <string name="notes_skip_failed">No se pudo omitir. %1$s</string>
 
     <!-- A note's history -->
-    <string name="notes_reason_made">Creada</string>
-    <string name="notes_reason_edited">Editada</string>
-    <string name="notes_reason_restored">Se restauró una versión anterior</string>
-    <string name="notes_reason_merged">Fusionada con otra nota</string>
-    <string name="notes_reason_tagged">Etiqueta añadida</string>
-    <string name="notes_reason_filed_in">Archivada en el capítulo %1$d</string>
-    <string name="notes_reason_filed">Archivada en un capítulo</string>
-    <string name="notes_reason_moved">Movida al archivo nuevo</string>
-    <string name="notes_reason_changed">Cambiada</string>
-    <string name="notes_history_now">Ahora</string>
     <string name="notes_history_version">Versión %1$d</string>
-    <string name="notes_history_line">%1$s, %2$s</string>
-    <string name="notes_history_just_now">ahora mismo</string>
-    <plurals name="notes_history_minutes">
-        <item quantity="one">hace %1$d min</item>
-        <item quantity="other">hace %1$d min</item>
-    </plurals>
-    <plurals name="notes_history_hours">
-        <item quantity="one">hace %1$d h</item>
-        <item quantity="other">hace %1$d h</item>
-    </plurals>
-    <string name="notes_history_yesterday">ayer</string>
-    <plurals name="notes_history_days">
-        <item quantity="one">hace %1$d día</item>
-        <item quantity="other">hace %1$d días</item>
-    </plurals>
-    <string name="notes_history_took_in">Incorporó: “%1$s”</string>
-    <string name="notes_history_restore">Restaurar esta versión</string>
-    <string name="notes_history_restored">Restaurada. El historial de la nota conserva todas las versiones.</string>
-    <string name="notes_history_changed">Esta nota cambió en otro dispositivo. Este es su historial actual.</string>
-    <string name="notes_history_restore_failed">No se pudo restaurar. %1$s</string>
 
     <!-- Export -->
     <string name="notes_export_this_book">Este libro</string>
     <string name="notes_export_every_book">Todos los libros</string>
-    <string name="notes_export_summary">%1$s  ·  %2$s</string>
     <string name="notes_export_download">Descargar</string>
     <string name="notes_export_started">Tu exportación se está descargando.</string>
-    <string name="notes_export_failed">No se pudo exportar. %1$s</string>
-    <string name="notes_export_title">Exportar</string>
     <string name="notes_export_intro">Todo viene de %1$s. WordPerch no guarda ninguna copia en ningún otro lugar.</string>
-    <string name="notes_export_format">Formato</string>
     <string name="notes_export_zip">Todo, en un ZIP</string>
-    <string name="notes_export_zip_about">Las notas en Markdown, la lectura en CSV, las preguntas en JSON, y wordperch.json para restaurarlo.</string>
     <string name="notes_export_markdown">Archivos Markdown</string>
     <string name="notes_export_markdown_about">Un archivo por nota, con su id y versión de WordPerch, para Obsidian o cualquier editor.</string>
     <string name="notes_export_archive">Archivo de WordPerch</string>
     <string name="notes_export_archive_about">Solo wordperch.json, para importarlo en otro servidor de WordPerch.</string>
-    <string name="notes_export_folder">Carpeta</string>
     <string name="notes_export_folder_name">Nombre de la carpeta</string>
-    <string name="notes_export_vault">Descomprímelo en tu bóveda: cada libro tiene una carpeta de notas y una página que las enumera.</string>
     <string name="notes_export_contents">Qué incluye</string>
-    <string name="notes_export_notes">Notas y resaltados</string>
     <string name="notes_export_notes_about">notes.md, por libro, con cada pasaje.</string>
-    <string name="notes_export_reading">Lectura</string>
     <string name="notes_export_reading_about">Dónde vas en cada libro, y un archivo para Goodreads.</string>
-    <string name="notes_export_ask">Historial de preguntas</string>
     <string name="notes_export_ask_about">Tus preguntas y hasta dónde pudo leer cada respuesta.</string>
-    <string name="notes_export_books">Libros</string>
     <string name="notes_export_only">Solo %1$s</string>
     <string name="notes_export_only_this">Solo este libro</string>
-    <string name="notes_export_only_about">Solo las notas y la lectura de este libro.</string>
-    <string name="notes_export_every_about">Todo lo que has leído y guardado.</string>
-
-    <!-- Sharing a quote -->
-    <string name="notes_quote_style_cover">Portada</string>
-    <string name="notes_quote_style_night">Noche</string>
-    <string name="notes_quote_style_paper">Papel</string>
-    <string name="notes_quote_text">“%1$s”\n— %2$s</string>
-    <string name="notes_share_picture_copied">Imagen copiada.</string>
-    <string name="notes_share_quote_copied">Cita copiada.</string>
-    <string name="notes_share_unavailable">Este dispositivo no puede compartir desde aquí.</string>
-    <string name="notes_share_title">Compartir la cita</string>
-    <string name="notes_share_card">Tarjeta de la cita: %1$s</string>
-    <string name="notes_share_image">Compartir imagen</string>
-    <string name="notes_share_picture_failed">No se pudo crear la imagen. Compártela como texto.</string>
-    <string name="notes_share_text">Compartir texto</string>
 
     <!-- Suggest changes from selected notes -->
     <string name="notes_block_link">Enlazar dos notas</string>
@@ -393,14 +244,6 @@
     <string name="notes_reject_card_length">Falta la pregunta o la respuesta, o es demasiado larga.</string>
     <string name="notes_reject_answer">Su respuesta no está en las notas que cita.</string>
     <string name="notes_reject_repeat">Repite otra sugerencia.</string>
-    <plurals name="notes_disclose_external_made">
-        <item quantity="one">%2$s leyó %1$d nota seleccionada, su pasaje y nada más.</item>
-        <item quantity="other">%2$s leyó las %1$d notas seleccionadas, sus pasajes y nada más.</item>
-    </plurals>
-    <plurals name="notes_disclose_external">
-        <item quantity="one">Sugerir cambios envía %1$d nota seleccionada y su pasaje a %2$s. Nada más sale de tu servidor.</item>
-        <item quantity="other">Sugerir cambios envía las %1$d notas seleccionadas y sus pasajes a %2$s. Nada más sale de tu servidor.</item>
-    </plurals>
     <plurals name="notes_disclose_local_made">
         <item quantity="one">Hecho en este dispositivo a partir de %1$d nota seleccionada. No se envió nada a un modelo ni a otro servidor.</item>
         <item quantity="other">Hecho en este dispositivo a partir de las %1$d notas seleccionadas. No se envió nada a un modelo ni a otro servidor.</item>
@@ -425,9 +268,6 @@
     <string name="notes_local_proposer">WordPerch en este dispositivo</string>
 
     <!-- The Suggest changes screen -->
-    <string name="notes_proposal_reselect">Vuelve a seleccionar notas en Notas para sugerir cambios en ellas.</string>
-    <string name="notes_proposal_unreachable">No se pudo conectar con %1$s. No cambió nada.</string>
-    <string name="notes_proposal_none_this_time">Esta vez no hay sugerencias. No cambió nada.</string>
     <string name="notes_proposal_waiting">No se pudo conectar con tu servidor. Los cambios aún sin aplicar se guardan aquí para volver a intentarlo.</string>
     <string name="notes_proposal_conflict">Una nota cambió desde que la seleccionaste. Elige cómo seguir.</string>
     <plurals name="notes_proposal_applied">
@@ -437,7 +277,6 @@
     <string name="notes_proposal_added_newer">Añadido a la versión más reciente.</string>
     <string name="notes_proposal_left">Se dejó como estaba.</string>
     <string name="notes_proposal_undone">Deshecho. Tus notas están como antes.</string>
-    <string name="notes_proposal_suggesting">Sugiriendo…</string>
     <string name="notes_proposal_reject">Rechazar</string>
     <string name="notes_proposal_nothing_changed">No cambió nada.</string>
     <plurals name="notes_proposal_apply">
@@ -453,7 +292,6 @@
     <string name="notes_proposal_not_shown">No se muestran</string>
     <string name="notes_proposal_selected">Seleccionadas  ·  %1$s</string>
     <string name="notes_proposal_included">Incluido</string>
-    <string name="notes_proposal_not_included">Sin incluir</string>
     <string name="notes_proposal_before_at">Antes  ·  %1$s</string>
     <string name="notes_proposal_new_note">Nota nueva en el pasaje de “%1$s”</string>
     <string name="notes_proposal_question">Pregunta: %1$s</string>
@@ -497,26 +335,7 @@
     <string name="notes_highlights_empty_tv">Aquí se reúnen los resaltados que haces al leer en tu teléfono, tableta u ordenador.</string>
     <string name="notes_highlights_no_match_title">Ningún resaltado coincide</string>
     <string name="notes_highlights_no_match">Prueba con otra palabra o muestra todos los resaltados.</string>
-    <string name="notes_highlights_loading_more">Cargando más…</string>
-    <string name="notes_highlights_more_failed">No se pudieron cargar más resaltados. %1$s</string>
-    <string name="notes_highlights_sheet_book">Libro</string>
-    <string name="notes_highlights_sheet_tag">Etiqueta</string>
-    <string name="notes_highlights_sheet_when">Cuándo</string>
-    <string name="notes_highlights_tagged">Mostrar resaltados con la etiqueta %1$s</string>
     <string name="notes_highlights_waiting">Esperando su lugar en un libro que cambió</string>
-    <plurals name="notes_highlights_export_some">
-        <item quantity="one">El %1$d resaltado que coincide con lo que elegiste.</item>
-        <item quantity="other">Los %1$d resaltados que coinciden con lo que elegiste.</item>
-    </plurals>
-    <plurals name="notes_highlights_export_all">
-        <item quantity="one">Tu %1$d resaltado, agrupado por libro.</item>
-        <item quantity="other">Tus %1$d resaltados, agrupados por libro.</item>
-    </plurals>
-    <string name="notes_highlights_markdown_about">Para una app de notas como Obsidian: cada pasaje citado, con tus notas y etiquetas.</string>
-    <string name="notes_highlights_csv_about">Para una hoja de cálculo: una fila por resaltado, con su libro, capítulo, nota, etiquetas y fechas.</string>
-    <string name="notes_highlights_share">Compartir</string>
-    <string name="notes_highlights_downloading">Tus resaltados se están descargando.</string>
-    <string name="notes_highlights_copied">Resaltados copiados.</string>
     <string name="notes_highlights_any_time">Cualquier fecha</string>
     <string name="notes_highlights_past_week">Última semana</string>
     <string name="notes_highlights_past_month">Último mes</string>
@@ -525,4 +344,13 @@
     <string name="notes_added_by">Añadida por %1$s</string>
     <string name="notes_anchored_elsewhere">Anclada a otra edición</string>
     <string name="notes_recent_title">Notas recientes</string>
+    <string name="notes_filter_due">Para repasar</string>
+    <string name="notes_filter_unplaced">Sin pasaje</string>
+    <string name="notes_from_television">Televisor</string>
+    <string name="notes_kept_closed">Las notas de un libro que ahora no puedes abrir se quedan en este dispositivo. Irán a tu servidor cuando puedas volver a abrirlo.</string>
+    <string name="notes_review_place">%1$s   ·   %2$s de %3$s</string>
+    <string name="notes_ask_plainly">Explica el primer pasaje con palabras sencillas. ¿Por qué es importante?</string>
+    <string name="notes_moment_who">¿Qué pasa con %1$s en %2$s?</string>
+    <string name="notes_moment_quote">¿Qué significa este pasaje de %1$s?: «%2$s»</string>
+    <string name="notes_moment_recap">Resume %1$s</string>
 </resources>

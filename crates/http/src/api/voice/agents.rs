@@ -6,12 +6,14 @@ use axum::response::Response;
 use wordperch_contract::types::{
     OwnerVoice, PluginPayer, SpeechVoice, VoiceAgentChange, VoiceAgentInfo, VoiceAgents, VoiceProblem,
 };
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::voice::purpose::Purpose;
+use wordperch_intelligence_api::voice::session::Lost;
 use wordperch_providers_api::accounts::Accounts as _;
 use wordperch_reading_api::account::Account as _;
 use wordperch_store::{Error, now};
 use wordperch_voice_api::{
-    Choices as _, Chosen, Connect as _, Consent, Obstacle, Payer, QUESTION_WAITING, Refusal, Saved, VoiceAgent,
+    About, Choices as _, Chosen, Connect as _, Consent, Obstacle, Payer, QUESTION_WAITING, Refusal, Saved, VoiceAgent,
 };
 
 use super::sample::Samples;
@@ -21,7 +23,7 @@ use crate::api::Api;
 use crate::api::access::Token;
 use crate::api::account::{Call, Stop, ok, trusted, untrusted};
 use crate::api::catalog;
-use crate::api::support::{cookie, error, query};
+use crate::api::support::{cookie, error, language, query};
 
 type Agent = Arc<dyn VoiceAgent>;
 
@@ -117,7 +119,7 @@ impl Listed {
         }
     }
 
-    fn shown(&self, waiting: &[OwnerVoice]) -> VoiceAgents {
+    fn shown(&self, waiting: &[OwnerVoice], language: Language) -> VoiceAgents {
         let turn_on = |found: &Found| waiting.iter().find(|voice| found.is(&voice.id)).cloned();
         let hidden = self.withheld.iter().filter(|found| turn_on(found).is_some());
         let shown = self.found.iter().chain(hidden);
@@ -127,7 +129,7 @@ impl Listed {
             agents: shown
                 .map(|found| VoiceAgentInfo {
                     turn_on: turn_on(found),
-                    ..told(found, self.voice(found))
+                    ..told(found, self.voice(found), language)
                 })
                 .collect(),
         }
@@ -138,7 +140,15 @@ pub(super) fn purposes() -> Vec<String> {
     Purpose::ALL.map(|purpose| purpose.code().to_owned()).to_vec()
 }
 
-fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
+pub(super) fn named(about: &About, language: Language) -> String {
+    if about.id == SERVER {
+        language.pick(about.name.as_str(), "Voz de casa").to_owned()
+    } else {
+        about.name.clone()
+    }
+}
+
+fn told(found: &Found, voice: Option<String>, language: Language) -> VoiceAgentInfo {
     let (about, abilities) = (found.agent.about(), found.agent.abilities());
     let voices = abilities.voices.iter().map(|voice| SpeechVoice {
         id: voice.id.clone(),
@@ -148,11 +158,11 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
     });
     VoiceAgentInfo {
         id: about.id.clone(),
-        name: about.name.clone(),
+        name: named(about, language),
         destination: about.destination.clone(),
         provider: about.supplier.clone(),
         account: about.connects.clone(),
-        kept: about.kept.clone(),
+        kept: about.kept.as_ref().map(|kept| kept.pick(language).to_owned()),
         paid_by: match about.payer {
             Payer::Nobody => PluginPayer::Nobody,
             Payer::Owner => PluginPayer::Owner,
@@ -231,6 +241,17 @@ pub(super) async fn server<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Agen
     Ok(held.as_ref().map(|(_, _, agent)| Arc::clone(agent)))
 }
 
+pub(super) fn lost<S: Services>(
+    db: &rusqlite::Connection,
+    session: &str,
+    reader: &str,
+    agent: &str,
+) -> wordperch_store::Result<Option<Lost>> {
+    let lost = crate::api::access::lost::<S>(db, session, reader)?;
+    let gone = agent == SERVER && S::VoiceChoices::service(db)?.is_none();
+    Ok(lost.or_else(|| gone.then_some(Lost::Voice)))
+}
+
 pub(super) async fn everyone<S: Services>(api: &Arc<Api<S>>, reader: Option<&str>) -> Result<Vec<Agent>, Stop> {
     let mut agents = crate::api::ai_accounts::accounts(api).await?.voices().await;
     agents.extend(server(api).await?);
@@ -307,7 +328,7 @@ async fn answered_by<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str
 async fn shown<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str) -> Result<Response, Stop> {
     let waiting = private::waiting(api, parts, reader).await?;
     let listed = listed(api, reader).await?;
-    let mut shown = listed.shown(&waiting);
+    let mut shown = listed.shown(&waiting, language(parts));
     if listed.helped().next().is_some() {
         listed.answered(&mut shown, answered_by(api, parts, reader).await.as_deref());
     }
@@ -405,9 +426,9 @@ mod tests {
             off: false,
         };
         let ids = |shown: &VoiceAgents| shown.agents.iter().map(|agent| agent.id.clone()).collect::<Vec<_>>();
-        assert_eq!(ids(&listed.shown(&[])), ["near"]);
-        assert_eq!(ids(&listed.shown(&[waiting("other")])), ["near"]);
-        let shown = listed.shown(&[waiting("far")]);
+        assert_eq!(ids(&listed.shown(&[], Language::English)), ["near"]);
+        assert_eq!(ids(&listed.shown(&[waiting("other")], Language::English)), ["near"]);
+        let shown = listed.shown(&[waiting("far")], Language::English);
         assert_eq!(ids(&shown), ["near", "far"]);
         assert_eq!(shown.chosen.as_deref(), Some("near"));
         let [near, far] = shown.agents.as_slice() else {
@@ -422,6 +443,29 @@ mod tests {
     }
 
     #[test]
+    fn a_running_call_is_lost_once_the_owners_voice_service_is_disconnected() {
+        use crate::api::ai::space::tests::world::{ANN, World, cookie_of};
+        type Choices = <crate::Tested as Services>::VoiceChoices;
+        let world = World::new();
+        let calling = |session: &str, agent: &str| lost::<crate::Tested>(&world.db, session, ANN, agent).unwrap();
+        let signed_in = cookie_of(ANN);
+        let service = wordperch_voice_api::Service {
+            address: "ws://10.0.0.9/v1".into(),
+            ..wordperch_voice_api::Service::default()
+        };
+        Choices::save(&world.db, &service, wordperch_voice_api::KeyChange::Keep, 5).unwrap();
+        assert_eq!(calling(&signed_in, SERVER), None);
+        Choices::forget(&world.db).unwrap();
+        assert_eq!(calling(&signed_in, SERVER), Some(Lost::Voice));
+        assert_eq!(
+            calling(&signed_in, "another-voice"),
+            None,
+            "every other voice looks for itself"
+        );
+        assert_eq!(calling("nobody", SERVER), Some(Lost::SignIn));
+    }
+
+    #[test]
     fn only_a_voice_that_leaves_questions_to_an_account_names_it() {
         let listed = Listed {
             found: vec![found("near", None).0, found("helped", None).0],
@@ -431,7 +475,7 @@ mod tests {
             off: false,
         };
         assert_eq!(listed.helped().collect::<Vec<_>>(), ["helped"]);
-        let mut shown = listed.shown(&[]);
+        let mut shown = listed.shown(&[], Language::English);
         listed.answered(&mut shown, Some("Lantern"));
         let named = |shown: &VoiceAgents| {
             let names = shown.agents.iter().map(|agent| agent.answered_by.clone());
@@ -446,7 +490,7 @@ mod tests {
     fn every_voice_takes_a_purpose_and_says_whether_it_speaks_first() {
         for (id, first) in [("opens-first", true), ("near", false)] {
             let (voice, _) = found(id, None);
-            let told = told(&voice, None);
+            let told = told(&voice, None, Language::English);
             assert_eq!((told.purposes, told.speaks_first), (purposes(), Some(first)));
         }
         assert_eq!(purposes(), ["catchUp", "remember"]);
@@ -454,9 +498,25 @@ mod tests {
 
     #[test]
     fn a_providers_question_is_told_apart_from_a_missing_sign_in() {
-        let question = |code| told(&found("far", Some(refused(Obstacle::SignedOut, code))).0, None).question;
+        let question = |code| {
+            told(
+                &found("far", Some(refused(Obstacle::SignedOut, code))).0,
+                None,
+                Language::English,
+            )
+            .question
+        };
         assert!(question(QUESTION_WAITING));
         assert!(!question("signed_out"));
-        assert!(!told(&found("near", None).0, None).question);
+        assert!(!told(&found("near", None).0, None, Language::English).question);
+    }
+
+    #[test]
+    fn the_owners_own_voice_service_is_named_in_the_readers_language() {
+        let mut about = found("near", None).0.agent.about().clone();
+        assert_eq!(named(&about, Language::Spanish), about.name);
+        about.id = SERVER.to_owned();
+        assert_eq!(named(&about, Language::English), about.name);
+        assert_eq!(named(&about, Language::Spanish), "Voz de casa");
     }
 }

@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../hand_speed.dart';
 import '../haptics.dart';
 import '../typography.dart';
 import 'models.dart';
@@ -189,7 +190,7 @@ class _DeckState extends State<Deck> with TickerProviderStateMixin {
           : face,
     );
     if (top) {
-      body = GestureDetector(
+      body = HandDetector(
         onTap: turn,
         dragStartBehavior: DragStartBehavior.down,
         onHorizontalDragUpdate: (d) => fly.value += d.delta.dx,

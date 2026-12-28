@@ -7,6 +7,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/item.dart';
 import 'sign_in.dart';
+import 'usage_words.dart';
 
 Future<void> promptForKey(
   BuildContext context,
@@ -53,9 +54,11 @@ class _ConsentRowState extends State<ConsentRow> {
               : null;
           return SettingsItem(
             context.words.settingsSendingText,
-            detail:
-                terms?.summary ??
-                (s.hasError ? 'Couldn’t check. Try again.' : 'Checking…'),
+            detail: terms != null
+                ? consentSummary(context.words, terms)
+                : s.hasError
+                ? context.words.aiConsentUnchecked
+                : context.words.settingsChecking,
             disclose: true,
             onTap: terms == null
                 ? (s.hasError ? reload : null)
@@ -85,13 +88,14 @@ class _ConsentPanelState extends State<ConsentPanel> {
   late final t = widget.terms;
   late int request = t.bounds.request, day = t.bounds.day;
   bool saving = false, stale = false;
-  String? notice;
+  Retold? noticeSaid;
+  String? get notice => noticeSaid?.call(shownWords);
   SpendBounds get selected => SpendBounds(request, day);
   Future<void> save({bool withdraw = false}) async {
     if (saving || stale || (!withdraw && !t.changed(selected))) return;
     setState(() {
       saving = true;
-      notice = null;
+      noticeSaid = null;
     });
     try {
       await holdPage(
@@ -108,7 +112,7 @@ class _ConsentPanelState extends State<ConsentPanel> {
         setState(() {
           saving = false;
           stale = true;
-          notice = '${humanError(e)} Reopen to check your latest limits.';
+          noticeSaid = (w) => w.aiConsentReopen(humanError(e));
         });
       }
     }
@@ -156,7 +160,9 @@ class _ConsentPanelState extends State<ConsentPanel> {
         Semantics(
           header: true,
           child: Text(
-            t.given ? '${t.label} spending' : 'Use your ${t.label} key?',
+            t.given
+                ? context.words.optionsConsentSpending(t.label)
+                : context.words.optionsConsentTitle(t.label),
             style: Theme.of(context).textTheme.titleLarge,
           ),
         ),
@@ -169,16 +175,24 @@ class _ConsentPanelState extends State<ConsentPanel> {
         ),
         title(context.words.optionsConsentLeavesTitle),
         Text(
-          'Only the passages you ask about leave, for ${t.recipients.join(', ')}. ${t.handling}',
+          context.words.optionsConsentLeaves(
+            t.recipients.join(', '),
+            t.handling,
+          ),
         ),
         title(context.words.optionsConsentPay),
         Text(t.cost),
         if (t.metered) ...[
-          bound('Most per request', t.bounds.requests, request, (n) {
-            request = n;
-            if (day < n) day = t.bounds.days.firstWhere((v) => v >= n);
-          }),
-          bound('Most per day', t.bounds.days, day, (n) {
+          bound(
+            context.words.optionsConsentPerRequest,
+            t.bounds.requests,
+            request,
+            (n) {
+              request = n;
+              if (day < n) day = t.bounds.days.firstWhere((v) => v >= n);
+            },
+          ),
+          bound(context.words.optionsConsentPerDay, t.bounds.days, day, (n) {
             day = n;
             if (request > n) {
               request = t.bounds.requests.lastWhere((v) => v <= n);
@@ -187,9 +201,7 @@ class _ConsentPanelState extends State<ConsentPanel> {
           Text(context.words.optionsConsentReserve),
         ] else ...[
           title(context.words.optionsConsentLimitTitle),
-          Text(
-            '$company doesn’t report a cost for each request. Set a spending limit on your $company account’s limits page.',
-          ),
+          Text(context.words.optionsConsentNoCost(company)),
           if (t.limits?.isAbsolute == true)
             OutlinedButton(
               onPressed: () => openProvider(context, t.limits!),
@@ -201,7 +213,9 @@ class _ConsentPanelState extends State<ConsentPanel> {
           FilledButton(
             onPressed: saving || stale || !t.changed(selected) ? null : save,
             child: Text(
-              t.given ? context.words.optionsConsentSave : 'Allow $company',
+              t.given
+                  ? context.words.optionsConsentSave
+                  : context.words.optionsConsentAllow(company),
             ),
           ),
         if (!t.given || stale)
@@ -216,15 +230,13 @@ class _ConsentPanelState extends State<ConsentPanel> {
         else
           OutlinedButton(
             onPressed: saving ? null : () => save(withdraw: true),
-            child: Text('Stop using $company'),
+            child: Text(context.words.optionsConsentStop(company)),
           ),
         TextButton(
           onPressed: () => openProvider(context, t.keys),
           child: Text(context.words.optionsManageKeys),
         ),
-        Text(
-          'Stopping here, or removing the key from WordPerch, doesn’t disable it at $company. Disable or delete it on $company’s keys page.',
-        ),
+        Text(context.words.optionsConsentDisable(company)),
       ],
     );
   }

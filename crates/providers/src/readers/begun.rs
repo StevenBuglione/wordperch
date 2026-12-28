@@ -14,6 +14,15 @@ pub(super) struct Handoff {
     pub(super) owner: String,
     pub(super) digest: [u8; 32],
     pub(super) expires: i64,
+    pub(super) redeemed: bool,
+    pub(super) flow: Option<String>,
+    pub(super) ended: Option<&'static str>,
+}
+
+impl Handoff {
+    pub(super) const fn open(&self) -> bool {
+        !self.redeemed && self.ended.is_none()
+    }
 }
 
 #[derive(Default)]

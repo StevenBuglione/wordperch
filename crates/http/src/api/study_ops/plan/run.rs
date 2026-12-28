@@ -1,5 +1,6 @@
 use crate::hosts::{Choice, Gated, Ticket};
 use std::sync::Arc;
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::assistant::asking::AskingCalls as _;
 use wordperch_intelligence_api::assistant::models::Choice as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
@@ -47,6 +48,7 @@ pub(in crate::api::study_ops) async fn start<S: Services>(
         choice: planned.choice.as_ref().map(|c| c.gate().clone()),
         ticket,
         original: planned.original.clone(),
+        language: planned.language,
     };
     let draft = match (&work.cached, &planned.choice) {
         (Some(cached), _) => Some(cached.clone()),
@@ -122,7 +124,7 @@ pub(super) fn published<S: Services>(
                 tx,
                 id,
                 &check.book,
-                asked(&check.input.mode),
+                asked(&check.input.mode, check.language),
                 check.input.chapter.or(reach),
                 at,
             )?;
@@ -131,11 +133,11 @@ pub(super) fn published<S: Services>(
     })
 }
 
-pub(super) fn asked(mode: &str) -> &'static str {
+fn asked(mode: &str, language: Language) -> &'static str {
     match mode {
-        "quiz" => "Quiz me",
-        "explain" => "Explain a highlight",
-        _ => "Recap my reading",
+        "quiz" => language.pick("Quiz me", "Ponme a prueba"),
+        "explain" => language.pick("Explain a highlight", "Explica un resaltado"),
+        _ => language.pick("Recap my reading", "Resume mi lectura"),
     }
 }
 
@@ -284,8 +286,7 @@ pub(super) fn commit<S: Services>(
             .filter(|a| a.authorized(&now_reading))
             .unwrap_or_else(|| StudyPage {
                 record: latest.summary(),
-                message: Some("Your quiz changed on another device.".into()),
-                ..StudyPage::of("progress")
+                ..StudyPage::of("progress").saying("study_quiz_changed", "Your quiz changed on another device.")
             }));
     }
     let fresh = StudyPage {
@@ -300,4 +301,22 @@ pub(super) fn commit<S: Services>(
     };
     S::AiStudyStore::save(tx, reader, book, edition, &next)?;
     Ok(fresh)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Language, asked};
+
+    #[test]
+    fn a_study_is_remembered_in_the_language_it_was_asked_in() {
+        let said = |language| ["quiz", "explain", "recap"].map(|mode| asked(mode, language));
+        assert_eq!(
+            said(Language::English),
+            ["Quiz me", "Explain a highlight", "Recap my reading"]
+        );
+        assert_eq!(
+            said(Language::Spanish),
+            ["Ponme a prueba", "Explica un resaltado", "Resume mi lectura"]
+        );
+    }
 }

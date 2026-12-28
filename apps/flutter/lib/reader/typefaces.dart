@@ -72,7 +72,7 @@ class _Typefaces extends State<Typefaces> {
 
   List<Widget> phoneGroups(FontCatalog data) {
     final w = context.words;
-    final used = (data.used / 1048576).toStringAsFixed(1);
+    final used = w.figures((data.used / 1048576).toStringAsFixed(1));
     return [
       PhoneGroup([
         if (data.faces.isEmpty)
@@ -104,7 +104,7 @@ class _Typefaces extends State<Typefaces> {
   Widget build(BuildContext context) {
     final tv = widget.fonts.api.isDisplay || displayOf(context).couch;
     return Subpage.flowing(
-      context.words.settingsYourFonts,
+      (w) => w.settingsYourFonts,
       (context) => Pending(
         result,
         (data) => Center(
@@ -134,7 +134,9 @@ class _Typefaces extends State<Typefaces> {
                           context.words.readerFontFilesRoom(
                             data.faces.length,
                             data.maxFonts,
-                            (data.used / 1048576).toStringAsFixed(1),
+                            context.words.figures(
+                              (data.used / 1048576).toStringAsFixed(1),
+                            ),
                             data.maxTotalBytes ~/ 1048576,
                           ),
                         ),
@@ -197,9 +199,9 @@ class _FamilyState extends State<_Family> {
     if (remove &&
         !await confirmChange(
           context,
-          context.words.settingsRemoveNamedTitle(face.style),
-          context.words.clientTheFileWillBeRemovedFromYour,
-          context.words.commonRemove,
+          (w) => w.settingsRemoveNamedTitle(face.style),
+          (w) => w.clientTheFileWillBeRemovedFromYour,
+          (w) => w.commonRemove,
         )) {
       return;
     }
@@ -325,7 +327,7 @@ class _FamilyState extends State<_Family> {
     final han = faces.any((f) => f.scripts.contains('Han'));
     if (displayOf(context).mobile) {
       return Subpage.flowing(
-        name,
+        (_) => name,
         (context) => ListView(
           padding: accountInsets(context) + HeadingRoom.inset(context),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -334,7 +336,7 @@ class _FamilyState extends State<_Family> {
       );
     }
     return Subpage.flowing(
-      name,
+      (_) => name,
       (context) => Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(

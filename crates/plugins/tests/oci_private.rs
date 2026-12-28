@@ -5,6 +5,7 @@ mod common;
 use std::sync::Arc;
 use wordperch_artifacts::registry::{PullAccess, Registry, pin};
 use wordperch_artifacts::signing::{Keys, decode_key, key_id};
+use wordperch_core::language::Language;
 use wordperch_plugins::registry::wire::Catalog;
 use wordperch_plugins::registry::{CATALOG, MAX_PACKAGE};
 
@@ -95,10 +96,18 @@ async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
     let input = private_input();
     let grant = input.access.clone().unwrap();
     let private = restart().add(&channel(&input)).unwrap();
-    let selection = restart().listing(&private.id, &lab.host).await.unwrap();
+    let selection = restart()
+        .listing(&private.id, &lab.host, Language::English)
+        .await
+        .unwrap();
     assert_eq!(selection.plugins[0].name, "Wikipedia");
     restart().change_access(&private.id, None).unwrap();
-    assert!(restart().listing(&private.id, &lab.host).await.is_err());
+    assert!(
+        restart()
+            .listing(&private.id, &lab.host, Language::English)
+            .await
+            .is_err()
+    );
     restart().remove(&private.id).unwrap();
     let source = restart().add(&input).unwrap();
     assert!(!format!("{input:?}").contains(&grant.secret));
@@ -107,7 +116,7 @@ async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
     assert!(!public_list.contains(&grant.secret));
     assert!(!public_list.contains("CERTIFICATE"));
     let id = source.id;
-    let listing = registries.listing(&id, &lab.host).await.unwrap();
+    let listing = registries.listing(&id, &lab.host, Language::English).await.unwrap();
     let entry = &listing.plugins[0];
     let request = InstallRequest {
         plugin: entry.id.clone(),
@@ -119,12 +128,18 @@ async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
     let mut wrong = grant.clone();
     wrong.secret = "invalid".into();
     registries.change_access(&id, Some(&wrong)).unwrap();
-    assert!(restart().listing(&id, &lab.host).await.is_err());
+    assert!(restart().listing(&id, &lab.host, Language::English).await.is_err());
     registries.change_access(&id, Some(&grant)).unwrap();
-    assert!(restart().listing(&id, &lab.host).await.is_ok());
-    assert!(restart().with_clock(|| 300).listing(&id, &lab.host).await.is_err());
+    assert!(restart().listing(&id, &lab.host, Language::English).await.is_ok());
+    assert!(
+        restart()
+            .with_clock(|| 300)
+            .listing(&id, &lab.host, Language::English)
+            .await
+            .is_err()
+    );
     registries.change_access(&id, None).unwrap();
-    assert!(restart().listing(&id, &lab.host).await.is_err());
+    assert!(restart().listing(&id, &lab.host, Language::English).await.is_err());
     assert!(registries.remove(&id).unwrap());
     assert!(
         wordperch_plugins::registry::Host::plugins(&lab.host)
@@ -222,7 +237,7 @@ async fn private_wikipedia_upgrades_and_rolls_back_without_access_to_the_registr
     wordperch_plugins::state::put(&lab.store, id, "reference", "keep").unwrap();
     let source = restart().add(&input).unwrap();
     let offer = market()
-        .offers()
+        .offers(Language::English)
         .await
         .unwrap()
         .offers
@@ -239,7 +254,12 @@ async fn private_wikipedia_upgrades_and_rolls_back_without_access_to_the_registr
     assert_ne!(first.version, updated.version);
     assert_eq!(first.granted, updated.granted);
     restart().change_access(&source.id, None).unwrap();
-    assert!(restart().listing(&source.id, &lab.host).await.is_err());
+    assert!(
+        restart()
+            .listing(&source.id, &lab.host, Language::English)
+            .await
+            .is_err()
+    );
     let previous = market().go_back(id).await.unwrap();
     assert_eq!(previous.version, first.version);
     assert_eq!(previous.granted, first.granted);

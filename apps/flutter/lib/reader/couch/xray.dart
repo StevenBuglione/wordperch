@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart' show Json;
 import '../../data/discovery.dart';
 import '../../data/reader_lookup.dart';
-import '../../domain/ai_problems.dart';
 import '../../domain/lent_ai.dart';
 import '../../domain/reader_citation.dart';
 import '../../kit.dart';
@@ -15,6 +14,7 @@ import '../chapter_name.dart';
 import '../components.dart';
 import '../first_met.dart';
 import '../i18n/language.dart';
+import '../intelligence/problem_words.dart';
 import '../listen_controller.dart';
 import '../reading_session.dart';
 import '../xray_person.dart' show Mentions, Moment, Question, XrayTarget;
@@ -267,7 +267,8 @@ class _PersonState extends State<_Person> {
 
   Completer<void>? _request;
   late Json? _about = widget.person['about'] as Json?;
-  String? _notice;
+  Retold? _noticeSaid;
+  String? get _notice => _noticeSaid?.call(shownWords);
 
   @override
   void dispose() {
@@ -282,7 +283,6 @@ class _PersonState extends State<_Person> {
   }
 
   Future<void> _describe(Json offer) async {
-    final words = context.words;
     if (_request != null) {
       setState(_stop);
       return;
@@ -296,14 +296,14 @@ class _PersonState extends State<_Person> {
       if (answer['name'] == widget.name && about?['written'] == true) {
         _about = about;
       } else {
-        _notice = words.readerXrayUnverified;
+        _noticeSaid = (w) => w.readerXrayUnverified;
       }
     } on Object catch (e) {
       if (mounted && _request == pending) {
         final problem = humanError(e);
         final off = problem == aiNotOnThisTv;
         _costs = off && _lent.any;
-        _notice = off ? null : problem;
+        _noticeSaid = off ? null : (_) => humanError(e);
       }
     } finally {
       if (mounted && _request == pending) setState(() => _request = null);

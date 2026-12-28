@@ -4,6 +4,7 @@ use std::sync::Arc;
 use wordperch_agents::host::AgentHost;
 use wordperch_agents::images::{ImageReport, ProgramImages};
 use wordperch_contract::types::{PluginChange, PluginChangeHow, PluginUpdateKind};
+use wordperch_core::language::Language;
 use wordperch_plugins_api::market::{Changed, Decision, Market as _};
 
 use super::rows::Row;
@@ -94,7 +95,7 @@ fn kept(images: Option<&ProgramImages>, change: &PluginChange) -> bool {
 }
 
 async fn read<S: Services>(plugins: &Plugins<S>, programs: &Programs) -> Result<Vec<Event>, Stop> {
-    let offers = plugins.market.offers().await.map_err(refused)?.offers;
+    let offers = plugins.market.offers(Language::English).await.map_err(refused)?.offers;
     let ais: Vec<Ai> = offers
         .into_iter()
         .filter_map(|offer| {

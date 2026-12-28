@@ -19,7 +19,7 @@ pub fn title(db: &Connection, book: &str) -> rusqlite::Result<String> {
         )
         .optional()?
         .flatten()
-        .unwrap_or_else(|| "A book no longer on the server".to_owned()))
+        .unwrap_or_else(|| wordperch_core::gone::book(wordperch_core::language::Language::English).to_owned()))
 }
 
 pub fn writers(db: &Connection, book: &str) -> rusqlite::Result<Vec<String>> {

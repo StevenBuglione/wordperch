@@ -161,7 +161,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                     ),
                     gap(20),
                     text(
-                      'Welcome, ${widget.reader.name}',
+                      context.words.setupWelcomeName(widget.reader.name),
                       29,
                       bold: true,
                       tracking: -.6,
@@ -287,14 +287,19 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                       gap(12),
                     ],
                     action(
-                      'Open Notebook',
+                      context.words.libraryOpenNotebook,
                       Icons.edit_note_rounded,
                       () => showPage<void>(
                         context,
                         phone
                             ? _OwnNotebook(session)
                             : Scaffold(
-                                appBar: AppBar(title: const Text('Notebook')),
+                                appBar: AppBar(
+                                  title: Builder(
+                                    builder: (context) =>
+                                        Text(context.words.webTitleNotebook),
+                                  ),
+                                ),
                                 body: SafeArea(child: NotebookPage(session)),
                               ),
                       ),
@@ -303,14 +308,14 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                     gap(12),
                     TextButton(
                       onPressed: reset,
-                      child: const Text('Check library access'),
+                      child: Text(context.words.libraryCheckAccess),
                     ),
                     if (widget.access.browser) ProviderSignIn(widget.access),
                     if (WordPerchAccounts(widget.access.api).passkeys)
                       TextButton(
                         onPressed: () =>
                             PasskeySettings.open(context, widget.access.api),
-                        child: const Text('Passkeys'),
+                        child: Text(context.words.phonePasskeys),
                       ),
                     const Divider(),
                     TextButton(
@@ -324,7 +329,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                         reset,
                         everywhere: true,
                       ),
-                      child: const Text('Sign out everywhere'),
+                      child: Text(context.words.phoneSignOutEverywhere),
                     ),
                   ],
                 );

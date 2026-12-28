@@ -45,7 +45,7 @@ class _NoteComparison extends State<NoteComparison> {
 
   @override
   Widget build(BuildContext context) => Subpage.flowing(
-    context.words.notesCompareTitle,
+    (w) => w.notesCompareTitle,
     (context) => Pending(synced, (server) {
       final wide = displayOf(context).split;
       final mine = widget.change['body'] as String;

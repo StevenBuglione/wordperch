@@ -22,6 +22,7 @@ import 'parts.dart';
 import 'progress.dart';
 import 'release_review.dart';
 import 'sign_in_after.dart';
+import 'voice_service_page.dart';
 
 class PluginItemPage extends StatefulWidget {
   const PluginItemPage(
@@ -90,26 +91,23 @@ class _PluginItemPageState extends State<PluginItemPage> {
     MarketplaceItem item,
     LiveState<MarketplaceItem> live,
   ) async {
-    final w = context.words;
     final keeps = item.isAi || item.keeps == true;
     final choice = await showRemoval(
       context,
-      w.marketRemoveTitle(item.name_),
-      [
+      (w) => w.marketRemoveTitle(item.name_),
+      (w) => [
         ?item.stops,
         if (!item.isAi) w.marketRemoveTakes,
         if (keeps) item.isAi ? w.marketRemoveAi : w.marketRemovePlain,
       ],
-      keep: !keeps
+      keep: (w) => !keeps
           ? w.commonRemove
           : item.isAi
           ? w.marketRemoveKeep
           : w.marketRemoveKeepData,
       everything: !keeps
           ? null
-          : item.isAi
-          ? w.marketRemoveDelete
-          : w.marketRemoveDeleteData,
+          : (w) => item.isAi ? w.marketRemoveDelete : w.marketRemoveDeleteData,
     );
     if (choice == null || !mounted) return;
     final removed = await live.change(() async {
@@ -117,7 +115,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
       return null;
     });
     if (!removed || !mounted) return;
-    toastUnseen(context, w.marketRemoved(item.name_));
+    toastUnseen(context, context.words.marketRemoved(item.name_));
     if (!shop.powers.browse) {
       leavePage(context);
       return;
@@ -137,12 +135,11 @@ class _PluginItemPageState extends State<PluginItemPage> {
     final off = item.state == MarketplaceState.off;
     final stops = item.stops;
     if (!off && stops != null) {
-      final w = context.words;
       final agreed = await showDecision(
         context,
-        w.marketTurnOffTitle(item.name_),
-        [stops, w.marketTurnOffKeeps],
-        w.marketTurnOff,
+        (w) => w.marketTurnOffTitle(item.name_),
+        (w) => [stops, w.marketTurnOffKeeps],
+        (w) => w.marketTurnOff,
       );
       if (!agreed || !mounted) return;
     }
@@ -205,7 +202,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
                 program: program == null
                     ? null
                     : '${program.name_} ${program.version} · ${program.vendor}',
-                confirm: action == MarketplaceAction.update
+                confirm: (w) => action == MarketplaceAction.update
                     ? w.marketUpdate
                     : action == MarketplaceAction.approve
                     ? w.marketAllow
@@ -265,6 +262,20 @@ class _PluginItemPageState extends State<PluginItemPage> {
           () => unawaited(_addItsFile(live)),
           quiet: true,
         ),
+      if (item.state == MarketplaceState.off) ...[
+        MarketButton(
+          w.marketTurnOn,
+          live.changing ? null : () => unawaited(_switch(item, live)),
+        ),
+        const SizedBox(height: 12),
+        _Line(w.marketOffNote),
+      ] else if (item.isVoiceService && item.isInstalled)
+        MarketButton(
+          w.adminVoiceConnect,
+          () => unawaited(
+            openPreference<void>(context, VoiceServicePage(shop.api)),
+          ),
+        ),
       if (item.isAi && item.isInstalled) ..._signedIn(context, item),
     ];
   }
@@ -293,10 +304,11 @@ class _PluginItemPageState extends State<PluginItemPage> {
     return [
       if (!item.reviewed)
         PhoneGroup([
-          PhoneRow(switch (item.registry) {
-            final source? => w.marketNotReviewed(source),
-            null => w.marketNotReviewedFile,
-          }),
+          PhoneRow(
+            item.registry == null
+                ? w.marketNotReviewedFile
+                : w.marketNotReviewed(item.release?.source ?? item.maker),
+          ),
         ]),
       MarketPoints(w.marketYouGet, item.gets, icon: Icons.check),
       MarketPoints(w.marketKnow, item.know, icon: Icons.info_outline),
@@ -486,7 +498,7 @@ class _Terms extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final program = item.program;
-    final size = megabytes(item.size);
+    final size = w.figures(megabytes(item.size));
     return Column(
       children: [
         _Line(

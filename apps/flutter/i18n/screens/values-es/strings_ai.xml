@@ -18,6 +18,8 @@
 
     <!-- Who answered and how long it took -->
     <string name="ai_free_model">modelo gratuito</string>
+    <string name="ai_chatgpt_chooses">Lo que elija ChatGPT</string>
+    <string name="ai_home_voice">Voz de casa</string>
     <string name="ai_elapsed_seconds">%1$d s</string>
 
     <!-- The activity indicator, as a screen reader says it -->
@@ -34,7 +36,6 @@
         <item quantity="other">%1$d tareas de IA en espera</item>
     </plurals>
     <string name="ai_tally_finished">Tareas de IA terminadas</string>
-    <string name="ai_indicator_done">Listo</string>
 
     <!-- Activity -->
     <string name="ai_activity_title">Actividad</string>
@@ -83,10 +84,10 @@
     <string name="ai_failed_timeout">El modelo no respondió a tiempo</string>
 
     <!-- Why a task never ran, and where to change it -->
-    <string name="ai_path_intelligence">Ajustes → Inteligencia</string>
-    <string name="ai_path_account">Ajustes → Inteligencia → %1$s</string>
-    <string name="ai_path_openrouter">Ajustes → Inteligencia → OpenRouter</string>
-    <string name="ai_service_fallback">IA</string>
+    <string name="ai_path_intelligence">Ajustes → Cuentas de IA</string>
+    <string name="ai_path_account">Ajustes → Cuentas de IA → %1$s</string>
+    <string name="ai_path_openrouter">Ajustes → Cuentas de IA → OpenRouter</string>
+    <string name="ai_service_fallback">servicio de IA</string>
     <string name="ai_refused_free_terms">Acepta el aviso de los modelos gratuitos en %1$s</string>
     <string name="ai_refused_spend_limits">Pon un límite de gasto a tu clave de OpenRouter en %1$s</string>
     <string name="ai_refused_consent">Aprueba enviar tu texto con tu clave de %1$s en %2$s</string>
@@ -97,8 +98,8 @@
     <string name="ai_refused_book_private">Este libro es privado para la IA. Cámbialo en el menú del libro</string>
     <string name="ai_refused_limit_daily">Alcanzaste el límite de IA de hoy. Consulta tu uso en %1$s</string>
     <string name="ai_refused_limit_monthly">Alcanzaste el límite de IA de este mes. Consulta tu uso en %1$s</string>
-    <string name="ai_refused_account_required">Elige otra cuenta de IA para esto en %1$s</string>
-    <string name="ai_refused_grant">Elige un modelo que tengas permitido usar en %1$s</string>
+    <string name="ai_refused_account_required">La cuenta de IA que elegiste ya no está conectada. No se envió nada. Elige otra en %1$s</string>
+    <string name="ai_refused_grant">Tus ajustes de IA cambiaron mientras se respondía. Envíalo de nuevo</string>
     <string name="ai_refused_confirmation">Confirma lo que cuesta y vuelve a preguntar</string>
     <string name="ai_refused_study_consent">Permite las preguntas de estudio de este libro al empezar el cuestionario</string>
     <string name="ai_refused_comparisons">Ya usaste tus comparaciones por ahora</string>
@@ -127,11 +128,9 @@
     <string name="ai_thread_writing">%1$s · escribiendo %2$s</string>
 
     <!-- A chat -->
-    <string name="ai_send_unreachable">No se pudo contactar con tu servidor. No se envió nada.</string>
     <string name="ai_send_no_model">Conecta una cuenta de IA para preguntar. No se envió nada.</string>
     <string name="ai_send_busy">Este chat aún está respondiendo. Vuelve a preguntar cuando termine.</string>
     <string name="ai_send_unsupported">Este tipo de chat aún no admite preguntas nuevas. No se envió nada.</string>
-    <string name="ai_send_refused">Tu servidor no aceptó la pregunta. No se envió nada.</string>
     <string name="ai_placeholder_follow_up">Haz otra pregunta</string>
     <string name="ai_placeholder_explain">Pregunta sobre este pasaje</string>
     <string name="ai_placeholder_words">Pregunta sobre una palabra</string>
@@ -150,10 +149,7 @@
     <string name="ai_ask_again">Volver a preguntar</string>
     <string name="ai_send">Enviar</string>
     <string name="ai_remove_context">No incluir %1$s</string>
-    <string name="ai_model_chip_description">Modelo: %1$s. Cambiar</string>
     <string name="ai_model_sheet_title">Modelo para este chat</string>
-    <string name="ai_any_free_model">Cualquier modelo gratuito</string>
-    <string name="ai_connect_another">Conectar otra cuenta</string>
     <string name="ai_selected_passage">Pasaje seleccionado</string>
     <string name="ai_open_full_screen">Abrir a pantalla completa</string>
 
@@ -195,29 +191,17 @@
     </plurals>
 
     <!-- AI accounts -->
-    <string name="ai_sign_in">Iniciar sesión</string>
-    <string name="ai_state_connected">Conectada</string>
-    <string name="ai_state_not_for_you">No disponible para ti</string>
-    <string name="ai_state_unavailable">No disponible ahora mismo</string>
-    <string name="ai_state_needs_sign_in">Tienes que volver a iniciar sesión</string>
-    <string name="ai_state_not_connected">Sin conectar</string>
     <string name="ai_chatgpt_privacy">Envía a OpenAI el pasaje que elijas y tu pregunta.</string>
     <string name="ai_free_cost">Modelos gratuitos · no se cobra nada</string>
     <string name="ai_free_privacy">Los modelos gratuitos pueden guardar y usar lo que envías, incluidos pasajes de libros.</string>
     <string name="ai_paid_router_cost">Se cobra a tu propia clave de OpenRouter, dentro de los límites que fijes.</string>
     <string name="ai_paid_router_privacy">Solo modelos sin retención de datos. Envía a OpenRouter el pasaje que elijas y tu pregunta.</string>
     <string name="ai_connect_title">Conectar una cuenta</string>
-    <string name="ai_connect_note">Tu inicio de sesión o tu clave se quedan en tu servidor. Cada respuesta indica qué cuenta usó y qué se envió.</string>
-    <string name="ai_connect_unreachable">No se pudo contactar con tu servidor.</string>
     <string name="ai_connect_none">El propietario de tu servidor no ha activado Claude, ChatGPT ni OpenRouter.</string>
-    <string name="ai_openrouter_free">OpenRouter · modelos gratuitos</string>
 
     <!-- Before a chat first uses a free model -->
     <string name="ai_free_title">Antes de usar un modelo gratuito</string>
-    <string name="ai_free_cost_note">Gratis a través de OpenRouter. No se te cobra nada.</string>
-    <string name="ai_free_queue_note">Responde una solicitud a la vez, así que una respuesta puede esperar su turno.</string>
     <string name="ai_free_privacy_note">El proveedor del modelo gratuito puede guardar los pasajes, las notas y las preguntas que envía WordPerch, y usarlos para mejorar su servicio. No lo uses para nada que quieras mantener en privado.</string>
-    <string name="ai_free_same_agreement">Es el mismo acuerdo que en Ajustes, para todos tus dispositivos. Puedes retirarlo allí y elegir otro modelo cuando quieras.</string>
     <string name="ai_free_scan">Escanea con tu teléfono para aceptar allí. Aquí no hay que escribir nada.</string>
     <string name="ai_free_qr">Código para escanear con la cámara de tu teléfono</string>
     <string name="ai_free_save_failed">No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.</string>
@@ -231,6 +215,7 @@
     <string name="ai_model_show_all">Mostrar los %1$d</string>
     <string name="ai_model_no_match">Ningún modelo coincide con «%1$s»</string>
     <string name="ai_model_context">Contexto de %1$s</string>
+    <string name="ai_model_price">%1$s de entrada · %2$s de salida por millón</string>
     <string name="ai_model_free">Gratis</string>
     <string name="ai_model_reasoning">Razona</string>
     <string name="ai_model_tools">Herramientas</string>
@@ -280,7 +265,6 @@
         <item quantity="other">%1$d respuestas nuevas</item>
     </plurals>
     <string name="ai_chats_about">Chats sobre %1$s</string>
-    <string name="ai_book_open_chat">Abrir chat</string>
     <string name="ai_book_forget_title">¿Olvidar esto?</string>
     <plurals name="ai_book_due">
         <item quantity="one">%1$d tarjeta pendiente</item>
@@ -297,7 +281,7 @@
     <string name="ai_book_by_you">Corregido por ti</string>
     <string name="ai_book_known_later">Verás más a medida que avances.</string>
     <string name="ai_book_known_only_later">WordPerch guarda algo de más adelante en este libro. Aparecerá aquí a medida que avances.</string>
-    <string name="ai_book_marks">Subrayados y notas</string>
+    <string name="ai_book_marks">Resaltados y notas</string>
     <string name="ai_book_chapter">Capítulo %1$s</string>
     <string name="ai_book_forget_all_body">No se volverá a aprender de nada dicho hasta ahora en estos chats. Los chats se quedan, y las preguntas nuevas pueden enseñarle algo a WordPerch. No se puede deshacer.</string>
     <string name="ai_book_forget_all_action">Olvidar todo</string>
@@ -314,4 +298,241 @@
     <string name="ai_choice_default">Tu predeterminada</string>
     <string name="ai_choice_none">No hay ninguna cuenta de IA conectada</string>
     <string name="ai_choice_note">Lo que elijas aquí va antes que tu cuenta predeterminada. Un libro que mantienes privado nunca se envía a la IA, elijas lo que elijas.</string>
+    <string name="ai_refused_unsupported">Este modelo no puede hacer eso en WordPerch. Elige otro modelo</string>
+    <string name="ai_retry_failed">No se pudo volver a intentar. Revisa la conexión con tu servidor.</string>
+    <string name="ai_problem_plan_claude">Tu plan de Claude</string>
+    <string name="ai_problem_plan_chatgpt">Tu plan de ChatGPT</string>
+    <string name="ai_problem_plan_openrouter">Tu cuenta de OpenRouter</string>
+    <string name="ai_problem_plan_other">Tu cuenta de IA</string>
+    <string name="ai_problem_account_inside">tu cuenta de IA</string>
+    <string name="ai_problem_too_long">Tu mensaje es demasiado largo. Envía como máximo %1$s caracteres cada vez. No se envió nada.</string>
+    <string name="ai_problem_turned_off">La IA está desactivada para ti en este servidor. Su propietario puede activártela. No se envió nada.</string>
+    <string name="ai_problem_too_many_projects">Tienes 50 proyectos. Elimina primero uno que ya no uses.</string>
+    <string name="ai_problem_project_gone">Ese proyecto ya no existe.</string>
+    <string name="ai_problem_chat_busy">Aquí todavía se está respondiendo un chat. Inténtalo de nuevo cuando termine.</string>
+    <string name="ai_problem_stopped">Detenido. No se enviará nada más.</string>
+    <string name="ai_problem_no_account">Conecta una cuenta de IA en Ajustes, en Cuentas de IA, para usar esto.</string>
+    <string name="ai_problem_empty">El modelo no respondió esta vez. Inténtalo de nuevo o elige otro modelo.</string>
+    <string name="ai_problem_budget">Esta pregunta necesitó más tiempo o más consultas de lo que permite una respuesta. Inténtalo de nuevo o pregunta por menos cosas a la vez.</string>
+    <string name="ai_problem_unusable">El modelo respondió, pero WordPerch no pudo relacionar la respuesta con tu libro, así que no se muestra. Inténtalo de nuevo o elige otro modelo.</string>
+    <string name="ai_problem_book_private">Este libro es privado para la IA. No se envió nada.</string>
+    <string name="ai_problem_limit_daily">Alcanzaste el límite de IA de hoy. No se envió nada.</string>
+    <string name="ai_problem_limit_monthly">Alcanzaste el límite de IA de este mes. No se envió nada.</string>
+    <string name="ai_problem_limit_spend">Alcanzaste tu límite de gasto en IA. No se envió nada.</string>
+    <string name="ai_problem_grant">Tus ajustes de IA cambiaron mientras se respondía. Inténtalo de nuevo.</string>
+    <string name="ai_problem_unsupported_here">Este modelo no puede hacer eso en WordPerch. Elige otro modelo.</string>
+    <string name="ai_problem_consent">Permite tu clave de IA en Ajustes, en Cuentas de IA, antes de que WordPerch le envíe texto.</string>
+    <string name="ai_problem_free_terms">Acepta primero el aviso de los modelos gratuitos en Ajustes, en Cuentas de IA.</string>
+    <string name="ai_problem_spend_limits">Pon primero un límite de gasto a tu clave de OpenRouter en Ajustes, en Cuentas de IA.</string>
+    <string name="ai_problem_model_busy">El modelo está ocupado. Inténtalo de nuevo en un momento.</string>
+    <string name="ai_problem_credit">El crédito de tu clave de OpenRouter está agotado. Súbelo en openrouter.ai.</string>
+    <string name="ai_problem_quota">Esto podría costar más que tu límite por solicitud. Súbelo en Ajustes, en Cuentas de IA.</string>
+    <string name="ai_problem_no_answer">El modelo no respondió. Inténtalo de nuevo en un momento.</string>
+    <string name="ai_problem_signed_out">%1$s cerró la sesión. Vuelve a iniciar sesión en Ajustes, en Cuentas de IA.</string>
+    <string name="ai_problem_plan_refuses">%1$s no responde ahora mismo. Puede que hayas alcanzado su límite. Revisa tu plan o inténtalo más tarde.</string>
+    <string name="ai_problem_unavailable">%1$s no respondió. Puede que tu servidor aún lo esté preparando o actualizando. Inténtalo de nuevo en unos minutos.</string>
+    <string name="ai_problem_failed">%1$s no pudo terminar esta respuesta. Inténtalo de nuevo o elige otro modelo.</string>
+    <string name="ai_problem_not_allowed">%1$s intentó algo que WordPerch no permite, así que se detuvo esta respuesta. Inténtalo de nuevo o elige otro modelo.</string>
+    <string name="ai_problem_outcome_unknown">%1$s se detuvo a medias. Revisa el uso de tu plan antes de volver a intentarlo.</string>
+    <string name="ai_problem_busy">%1$s sigue con tu última solicitud. Inténtalo de nuevo en un momento.</string>
+    <string name="ai_problem_unsupported">%1$s no puede hacer esto en WordPerch. Elige otro modelo.</string>
+    <string name="ai_problem_agreement">Antes de que %1$s pueda responder, lee lo que conserva y acéptalo en Ajustes, en Inteligencia. No se envió nada.</string>
+    <string name="ai_problem_adults_only">%1$s es solo para mayores de 18 años. Elige otro modelo.</string>
+    <string name="ai_problem_owner_only">Aquí solo el propietario de tu servidor puede usar %1$s. Elige otro modelo.</string>
+    <string name="ai_told_restarted">El servidor se reinició antes de escribir la respuesta. Inténtalo de nuevo.</string>
+    <string name="ai_told_comparisons">Ya usaste tus comparaciones por ahora. No se envió nada.</string>
+    <string name="ai_told_confirmation">Confirma lo que cuesta antes de que WordPerch lo envíe. No se envió nada.</string>
+    <string name="ai_told_study_consent">Permite las preguntas de estudio en Ajustes, en Inteligencia. No se envió nada.</string>
+    <string name="ai_told_owner">El propietario de tu servidor no te lo ha permitido. No se envió nada.</string>
+    <string name="ai_told_question">Pregunta en pocas palabras, con 300 caracteres como máximo.</string>
+    <string name="ai_told_word">Elige una palabra o una frase corta.</string>
+    <string name="ai_told_no_book">Ese libro ya no está en tu biblioteca.</string>
+    <string name="ai_told_voice_dropped">La conversación de voz se cortó. Vuelve a empezarla.</string>
+    <string name="ai_told_notes_unusable">WordPerch no pudo usar lo que escribió el modelo, así que no se añadió nada a tu cuaderno. Inténtalo de nuevo.</string>
+    <string name="ai_told_notes_changed">Tu cuaderno cambió mientras se escribían estas notas, así que no se añadió nada. Inténtalo de nuevo.</string>
+    <string name="ai_told_notes_moved">Volviste atrás en el libro mientras se escribían estas notas, así que no se añadió nada. Inténtalo de nuevo.</string>
+    <string name="ai_told_notes_full">Tu cuaderno está lleno. Elimina una página que ya no necesites. No se añadió nada.</string>
+    <string name="ai_told_notes_waited">Empezaste un chat o una llamada, así que estas notas esperan. Todavía no se añadió nada y no se pierde nada.</string>
+    <string name="ai_told_notes_daily">WordPerch ya escribió notas seis veces hoy. Las demás esperan hasta mañana. No se pierde nada.</string>
+    <string name="ai_told_moved_on">Tu posición de lectura o tus ajustes de IA cambiaron. Vuelve a empezar.</string>
+    <string name="ai_told_no_provider">Tu servidor ya no ofrece esta cuenta de IA. Elige otra en Ajustes.</string>
+    <string name="ai_told_no_library">Tu cuenta todavía no tiene biblioteca. Añade libros o conecta una biblioteca primero.</string>
+    <string name="ai_told_sign_in">Tu sesión terminó antes de que la respuesta estuviera lista. Vuelve a iniciar sesión.</string>
+    <string name="ai_told_voice_off">La voz está desactivada en tu servidor. Pide a su propietario que la active.</string>
+    <string name="ai_told_voice_unavailable">La voz no está disponible ahora mismo. Inténtalo de nuevo en unos minutos.</string>
+    <string name="ai_told_server">Algo falló en tu servidor antes de que la respuesta estuviera lista. Inténtalo de nuevo.</string>
+    <string name="ai_thread_unsent">No se envió nada.</string>
+    <string name="ai_thread_unfinished">No se pudo terminar la respuesta.</string>
+    <string name="ai_step_writing">Escribiendo</string>
+    <string name="ai_step_wrote">Escribió la respuesta</string>
+    <string name="ai_ask_recap">Hazme un resumen de dos minutos de lo que he leído hasta ahora.</string>
+    <string name="ai_did_read">leyó %1$s</string>
+    <string name="ai_did_read_chapter">leyó el capítulo %1$s</string>
+    <string name="ai_did_read_chapters">leyó los capítulos %1$s</string>
+    <string name="ai_did_search">buscó en el libro</string>
+    <string name="ai_did_search_often">buscó en el libro %1$s veces</string>
+    <plurals name="ai_did_open">
+        <item quantity="one">abrió %1$d capítulo</item>
+        <item quantity="other">abrió %1$d capítulos</item>
+    </plurals>
+    <string name="ai_did_contents">miró el índice</string>
+    <string name="ai_did_xray">usó X-Ray</string>
+    <string name="ai_did_notes">miró tus notas</string>
+    <string name="ai_did_library">buscó en tu biblioteca</string>
+    <string name="ai_did_chat">releyó este chat</string>
+    <string name="ai_did_chats">miró en tus otros chats</string>
+    <string name="ai_did_keep">guardó algo para la próxima vez</string>
+    <string name="ai_source_spoken">, fuente %1$s</string>
+    <string name="ai_send_no_project">Ese proyecto ya no existe. Empieza un chat nuevo para preguntar esto.</string>
+    <string name="ai_look_the_book">el libro</string>
+    <string name="ai_look_notebook_doing">Buscando en tu cuaderno</string>
+    <string name="ai_look_notebook_done">Buscó en tu cuaderno</string>
+    <string name="ai_look_page_doing">Leyendo una página de tu cuaderno</string>
+    <string name="ai_look_page_done">Leyó una página de tu cuaderno</string>
+    <string name="ai_look_new_page_doing">Escribiendo una página nueva</string>
+    <string name="ai_look_new_page_done">Escribió una página nueva</string>
+    <string name="ai_look_named_page_doing">Escribiendo «%1$s»</string>
+    <string name="ai_look_named_page_done">Escribió «%1$s»</string>
+    <string name="ai_look_change_doing">Escribiendo en tu página</string>
+    <string name="ai_look_change_done">Escribió en tu página</string>
+    <string name="ai_look_link_doing">Enlazando dos páginas</string>
+    <string name="ai_look_link_done">Enlazó dos páginas</string>
+    <string name="ai_look_undo_doing">Deshaciendo el último cambio</string>
+    <string name="ai_look_undo_done">Deshizo el último cambio</string>
+    <string name="ai_look_rules_doing">Mirando cómo se guardan tus notas</string>
+    <string name="ai_look_rules_done">Miró cómo se guardan tus notas</string>
+    <string name="ai_look_new_rules_doing">Cambiando cómo se guardan tus notas</string>
+    <string name="ai_look_new_rules_done">Cambió cómo se guardan tus notas</string>
+    <string name="ai_look_try_doing">Probándolo en una de tus páginas</string>
+    <string name="ai_look_try_done">Lo probó en una de tus páginas</string>
+    <string name="ai_look_answered_doing">Haciendo lo que respondiste</string>
+    <string name="ai_look_answered_done">Hizo lo que respondiste</string>
+    <string name="ai_look_yours_stayed">Lo cambiaste antes, así que se quedaron tus palabras</string>
+    <string name="ai_look_unchanged">Todavía no ha cambiado nada</string>
+    <string name="ai_usage_reported">Costo informado · %1$s</string>
+    <string name="ai_usage_unknown">Costo desconocido · %1$s</string>
+    <string name="ai_usage_plan">Mira %1$s para ver las solicitudes hechas con tu plan de ChatGPT.</string>
+    <string name="ai_usage_day_spent">Has usado %1$s solicitudes de IA en las últimas 24 horas. Tus libros, notas y fuentes siguen funcionando.</string>
+    <string name="ai_usage_month_spent">Has usado %1$s solicitudes de IA en los últimos 30 días. Tus libros, notas y fuentes siguen funcionando.</string>
+    <string name="ai_usage_day_near">Has usado %1$s de %2$s solicitudes de IA de las últimas 24 horas.</string>
+    <string name="ai_usage_month_near">Has usado %1$s de %2$s solicitudes de IA de los últimos 30 días.</string>
+    <string name="ai_usage_over">Otra solicitud podría superar tu límite de gasto diario.</string>
+    <string name="ai_usage_close">Estás cerca de tu límite de gasto diario.</string>
+    <string name="ai_receipt_compared">Comparada con la respuesta de %1$s</string>
+    <string name="ai_receipt_unconfirmed">%1$s todavía no ha confirmado esta solicitud.</string>
+    <string name="ai_receipt_unchecked">No se pudo comprobar ese recibo.</string>
+    <string name="ai_consent_unchecked">No se pudo comprobar. Inténtalo de nuevo.</string>
+    <string name="ai_consent_reopen">%1$s Vuelve a abrirlo para ver tus límites actuales.</string>
+    <string name="ai_model_automatic">Automático · %1$s</string>
+    <plurals name="ai_model_overrides">
+        <item quantity="one">%1$d excepción</item>
+        <item quantity="other">%1$d excepciones</item>
+    </plurals>
+    <string name="ai_model_everywhere">Todas las funciones usan %1$s, salvo que elijas otro modelo en Por función.</string>
+    <string name="ai_model_by_default">Las funciones usan tu modelo predeterminado, salvo que elijas otro en Por función.</string>
+    <string name="ai_look_helpers_doing">Mirando tus ayudantes</string>
+    <string name="ai_look_helpers_done">Miró tus ayudantes</string>
+    <string name="ai_look_helper_doing">Mirando uno de tus ayudantes</string>
+    <string name="ai_look_helper_done">Miró uno de tus ayudantes</string>
+    <string name="ai_look_helper_change_doing">Preparando un cambio en tu ayudante</string>
+    <string name="ai_look_helper_change_done">Preparó un cambio en tu ayudante</string>
+    <string name="ai_look_name_doing">Buscando un nombre</string>
+    <string name="ai_look_name_done">Buscó un nombre</string>
+    <string name="ai_look_on_screen">El pasaje de la pantalla</string>
+    <string name="ai_look_read">Leído</string>
+    <string name="ai_look_written">Escrito</string>
+    <string name="ai_look_changed">Cambiado</string>
+    <string name="ai_look_undone">Deshecho</string>
+    <string name="ai_look_undone_partly">Deshecho, salvo lo que cambiaste después</string>
+    <string name="ai_look_kept">Guardado</string>
+    <string name="ai_look_removed">Quitado</string>
+    <string name="ai_look_left">Se quedó como estaba</string>
+    <string name="ai_look_waits">Espera a que elijas «Quedármelo»</string>
+    <string name="ai_look_kept_book">Guardado para los chats de este libro</string>
+    <string name="ai_look_kept_project">Guardado para los chats de este proyecto</string>
+    <string name="ai_look_forgotten_book">Olvidado en los chats de este libro</string>
+    <string name="ai_look_forgotten_project">Olvidado en los chats de este proyecto</string>
+    <plurals name="ai_look_books">
+        <item quantity="one">%1$d libro</item>
+        <item quantity="other">%1$d libros</item>
+    </plurals>
+    <plurals name="ai_look_pages">
+        <item quantity="one">%1$d página</item>
+        <item quantity="other">%1$d páginas</item>
+    </plurals>
+    <plurals name="ai_look_chats">
+        <item quantity="one">%1$d chat</item>
+        <item quantity="other">%1$d chats</item>
+    </plurals>
+    <plurals name="ai_look_helpers">
+        <item quantity="one">%1$d ayudante</item>
+        <item quantity="other">%1$d ayudantes</item>
+    </plurals>
+    <plurals name="ai_look_chapters">
+        <item quantity="one">%1$d capítulo</item>
+        <item quantity="other">%1$d capítulos</item>
+    </plurals>
+    <string name="ai_step_not_in_project">Ese libro no está abierto en este proyecto</string>
+    <string name="ai_step_helper_private">Usa un libro que es privado para la IA</string>
+    <string name="ai_step_helpers_off">Los ayudantes están desactivados para ti en este servidor</string>
+    <string name="ai_step_looking">Buscándolo</string>
+    <string name="ai_step_read_both">Leyó %1$s y %2$s</string>
+    <string name="ai_step_sent_message">Envió tu mensaje a %1$s</string>
+    <string name="ai_step_sent_notes">Envió tus notas a %1$s</string>
+    <string name="ai_step_sent_details">Envió los datos del libro a %1$s</string>
+    <plurals name="ai_step_sent_passages">
+        <item quantity="one">Envió %1$d pasaje a %2$s</item>
+        <item quantity="other">Envió %1$d pasajes a %2$s</item>
+    </plurals>
+    <plurals name="ai_step_read_notes">
+        <item quantity="one">Leyó %1$d nota</item>
+        <item quantity="other">Leyó %1$d notas</item>
+    </plurals>
+    <plurals name="ai_step_read_passages">
+        <item quantity="one">Leyó %1$d pasaje</item>
+        <item quantity="other">Leyó %1$d pasajes</item>
+    </plurals>
+    <string name="ai_job_translate">Traducir «%1$s»</string>
+    <string name="ai_job_define">Definir «%1$s»</string>
+    <string name="ai_job_tidy">Ordenar las notas de %1$s</string>
+    <string name="ai_job_one_page">Una sola página para %1$s</string>
+    <string name="ai_job_rule">Probar una regla en %1$s</string>
+    <string name="ai_job_layout">Probar un diseño en %1$s</string>
+    <string name="ai_job_catch_up">Ponerte al día con %1$s</string>
+    <string name="ai_job_test_me">Ponerte a prueba con %1$s</string>
+    <string name="ai_job_place">Buscar el lugar de «%1$s»</string>
+    <string name="ai_job_which">Averiguar qué libro es «%1$s»</string>
+    <string name="ai_act_back">Ir hacia atrás</string>
+    <string name="ai_act_forward">Avanzar</string>
+    <string name="ai_act_chapter">Ir a un capítulo</string>
+    <string name="ai_act_return">Volver al lugar anterior</string>
+    <string name="ai_act_pause">Pausar la lectura en voz alta</string>
+    <string name="ai_act_aloud">Leer en voz alta</string>
+    <string name="ai_act_bookmark">Marcar este pasaje</string>
+    <string name="ai_act_note">Escribir una nota</string>
+    <string name="ai_act_undo">Deshacer</string>
+    <string name="ai_act_asked">Te preguntó antes</string>
+    <string name="ai_act_sent">Aún sin confirmar</string>
+    <string name="ai_act_saved">Guardado</string>
+    <string name="ai_act_already">Ya estaba</string>
+    <string name="ai_act_edge">No se puede ir más allá</string>
+    <string name="ai_act_done">Hecho</string>
+    <string name="ai_act_done_chapter">Hecho, en el capítulo %1$s</string>
+    <string name="ai_act_done_in">Hecho, en %1$s</string>
+    <string name="ai_look_outline">Su esquema</string>
+    <string name="ai_look_outline_of">Esquema de %1$s</string>
+    <string name="ai_look_outline_chapter">Esquema del capítulo %1$s</string>
+    <string name="ai_look_chapters_range">Capítulos %1$s–%2$s</string>
+    <plurals name="ai_look_parts">
+        <item quantity="one">%1$d parte</item>
+        <item quantity="other">%1$d partes</item>
+    </plurals>
+    <plurals name="ai_look_parts_read">
+        <item quantity="one">%1$d parte leída</item>
+        <item quantity="other">%1$d partes leídas</item>
+    </plurals>
+    <plurals name="ai_look_words">
+        <item quantity="one">%1$d palabra</item>
+        <item quantity="other">%1$d palabras</item>
+    </plurals>
 </resources>

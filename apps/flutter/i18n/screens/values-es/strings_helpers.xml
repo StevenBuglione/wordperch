@@ -8,7 +8,7 @@
     <string name="helpers_preview_changed">Algo cambió en tu biblioteca. Míralo otra vez y quédatelo.</string>
     <string name="helpers_read">Leer</string>
     <string name="helpers_on">Activado</string>
-    <string name="helpers_on_tv">Mostrarlo en la TV</string>
+    <string name="helpers_on_tv">Mostrarlo en el televisor</string>
     <string name="helpers_messages">Mensajes al día</string>
     <string name="helpers_messages_most">Como mucho %1$d</string>
     <string name="helpers_changes">Cambios</string>
@@ -40,12 +40,10 @@
     <string name="helpers_use_again">Volver a usar este</string>
     <string name="helpers_in_use">En uso ahora</string>
     <string name="helpers_word_now">%1$s: %2$s</string>
-    <string name="helpers_none_chosen">Nada elegido</string>
     <string name="helpers_no_collections">Todavía no tienes colecciones. Crea una en tu Biblioteca.</string>
     <string name="helpers_enough">Ya tienes todos los ayudantes que caben. Elimina uno primero.</string>
     <string name="helpers_rests">Ya se ha usado 100 veces hoy. Podrás pulsarlo otra vez mañana.</string>
     <string name="helpers_turned_off">Quien lleva tu servidor desactivó los ayudantes.</string>
-    <string name="helpers_admin_row">Pequeñas cosas que se hacen para los lectores</string>
     <string name="helpers_admin_on">Los lectores pueden tener ayudantes</string>
     <string name="helpers_admin_note">Al desactivarlos, se paran y se ocultan. No se pierde nada.</string>
     <string name="helpers_admin_cost">Los últimos siete días</string>
@@ -90,6 +88,7 @@
         <item quantity="other">%1$d minutos</item>
     </plurals>
     <string name="helpers_keep_change">Guardar este cambio</string>
+    <string name="helpers_not_now">Ahora no</string>
     <string name="helpers_kept">Guardado</string>
     <string name="helpers_now">Ahora</string>
     <string name="helpers_then">Con este cambio</string>

@@ -9,6 +9,7 @@ import '../../ui/whole_label.dart';
 import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../leaving.dart';
 
 typedef PluginAction = void Function(Json node, {bool? on, String? value});
@@ -108,7 +109,10 @@ class ViewPart extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(
             icon: const WpGlyph(Icons.open_in_new),
-            label: Text(label, semanticsLabel: 'Open $label in browser'),
+            label: Text(
+              label,
+              semanticsLabel: context.words.adminOpenInBrowser(label),
+            ),
             onPressed: () => unawaited(leaveFor(context, target)),
           ),
         );
@@ -122,7 +126,9 @@ class ViewPart extends StatelessWidget {
             LinearProgressIndicator(
               value: percent,
               semanticsLabel: label,
-              semanticsValue: '${(percent * 100).toInt()}%',
+              semanticsValue: context.words.readerChapterShare(
+                (percent * 100).toInt(),
+              ),
             ),
           ],
         );

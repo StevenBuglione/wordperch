@@ -11,18 +11,18 @@ The server is close: it installs, updates, goes back and restores without losing
 - Setting up a server from nothing to an open book passed on Debian 12, Ubuntu 24.04 and Fedora 45. The one-line install command was tried on Debian and Ubuntu. The release page and Tailscale were stand-ins.
 - An update survives a power cut, a full disk and a lost connection, and goes back with what readers wrote since.
 - From the app, on an emulator: updating, going back once, and four refusals: a changed file, a wrong signature, no connection and a full disk.
-- The bundles for x86-64 and ARM are built and signed with a throwaway key. The ARM one has never been started.
+- The bundles for x86-64 and ARM are built and signed with a throwaway key. The unsigned ARM bundle of build 296 (`5d4d10c75`) passed set-up, reading, backup, restore and restarts, but only on an [emulated ARM processor](platform/server-manager.md#the-bundle-for-arm) without an ARM kernel. No ARM computer has run it.
 - A server contacts nobody by itself, except GitHub when it looks for a new release.
 - Chromium, Firefox and WebKit on Linux read books, also without a connection.
 
 **Waits for the owner:**
 
 - The release key: make it, keep it safe, and sign.
-- Which open issues can wait. On December 27 there were more than 150 open ones.
+- Which open issues can wait. On December 27 there were about 150 open ones.
 - Whether readers may use their own Claude plan ([#69](https://github.com/StevenBuglione/wordperch/issues/69)), and whether anyone but the owner may use a ChatGPT plan ([#170](https://github.com/StevenBuglione/wordperch/issues/170)).
 - Whether the licence texts and the archive of sources may be published with the release ([#347](https://github.com/StevenBuglione/wordperch/issues/347)).
 - Whether asking to join and signing in with Google, Microsoft or GitHub can wait ([#336](https://github.com/StevenBuglione/wordperch/issues/336), [#335](https://github.com/StevenBuglione/wordperch/issues/335)).
-- One sitting with an iPhone, the TV and a computer, estimated at 52 minutes for the part that has to be done.
+- One sitting with an iPhone, the TV and a computer. A [throwaway server](../contributing/sitting-machine.md) and [made-up books for it](../contributing/one-sitting.md) are ready.
 - The yes to [merge the release PR](../contributing/releases.md#merge-the-first-release).
 
 **Nobody has it, as far as we know:** a real Android phone, an iPad, an Android tablet, a Raspberry Pi or other ARM computer, Firefox on Windows or a Mac, Safari on a Mac, or a fluent Spanish reader. The [notes for the first release](first-release-notes.md) say so for each.
@@ -32,8 +32,7 @@ The server is close: it installs, updates, goes back and restores without losing
 | | |
 | --- | --- |
 | Version | `0.1.0`, a prerelease |
-| Commit | `main` as it was on December 27, 2026, at `7c62f132d`. The full local gate passed there, and the owner's own server and iPhone have run it since that morning |
-| Not on `main` yet | Round 292. Anything below that needs it says so |
+| Commit | `main` as it was on December 27, 2026, at `5d4d10c75`, which is build 296. The full local gate passed there at 13:49, with 9,849 app tests. Of the 66 daily browser checks 64 passed. `flutter_listen.py` looked for Start where the page rightly said Resume. The corrected script passed on the same build in Chromium 156 and WebKit 27.2. `flutter_firefox.py` didn't run, because it found no Firefox there. Many findings below come from earlier builds. The linked record has the date or the build. The owner's own server follows `main` |
 | The candidate | **None is chosen.** The release pull request moves with every push. [#86](https://github.com/StevenBuglione/wordperch/issues/86) repeats the checks on its last commit. **It must not be merged as it stands:** it would close unfinished issues ([why, and the safe way](../contributing/releases.md#merge-the-first-release)) |
 | Left out | App Store, TestFlight and Google Play. macOS and Windows servers ([#348](https://github.com/StevenBuglione/wordperch/issues/348)). AI accounts and live voice, which stay off until an admin turns them on and have [their own list](intelligence/support.md) |
 
@@ -50,17 +49,30 @@ The server is close: it installs, updates, goes back and restores without losing
 | --- | --- | --- |
 | Debian 12, Ubuntu 24.04 and Fedora 45, x86-64 | Tested: set up, update, power cuts, going back, uninstall | [Server manager](platform/server-manager.md#where-the-code-is), December 24 |
 | Ubuntu 24.04, from one command to an open book in the app | Stand-in for Tailscale, the release page and the phone. The server was real | [#344](https://github.com/StevenBuglione/wordperch/issues/344#issuecomment-8119624654), December 27 |
-| AI programs on a fresh Ubuntu 24.04 | Its own Podman 4.9.3 installs and the server accepts it. No AI program was started with it. The command shown before round 292 fails there | [Podman](platform/agent-runtime.md#without-a-working-podman-and-through-an-update) |
+| AI programs on a fresh Ubuntu 24.04 | Its own Podman 4.9.3 installs and the server accepts it. No AI program was started with it | [Podman](platform/agent-runtime.md#without-a-working-podman-and-through-an-update) |
 | Installing and updating from a signed release | Stand-in: a page on the test machine and a throwaway key. Nothing was downloaded from GitHub | [Releases](platform/server-manager.md#releases), [#346](https://github.com/StevenBuglione/wordperch/issues/346#issuecomment-8119625301) |
 | NixOS, x86-64 | Tested, only for taking over an older server. It needs `nix-ld` | [Takeover](platform/server-takeover.md) |
 | Other Linux with systemd and glibc 2.28 or newer | Should work. Not tested | [Install guide](../../deploy/server-manager.md) |
-| Linux on 64-bit ARM, such as a Raspberry Pi | Built and signed with a throwaway key. Never run on such a computer | [Install guide](../../deploy/server-manager.md#build-the-file) |
+| Linux on 64-bit ARM, such as a Raspberry Pi | Built and signed with a throwaway key. The unsigned bundle of build 296 worked on an emulated ARM processor, with an x86-64 kernel and Nix's C library. Never run on such a computer. The secure address, updates and AI programs weren't tried | [The bundle for ARM](platform/server-manager.md#the-bundle-for-arm), December 27 |
 | Docker Compose | Tested on Linux x86-64 | [Verification record](IMPLEMENTATION_STATUS.md) |
 | macOS, Windows | Not supported | [#348](https://github.com/StevenBuglione/wordperch/issues/348) |
 | Kavita 0.9.1.4 | Tested against the unmodified program | [Kavita](platform/kavita-component.md) |
 | Other Kavita versions | Not tested | |
 | 20,000 books | Tested with a generated library and a pretend Kavita | [Large libraries](platform/large-libraries.md) |
 | A secure address through Tailscale | Real account, tried once with a browser. No phone, music or voice through it | [Server address](platform/server-address.md#checking-and-updating-it) |
+
+## Which versions go together
+
+A web reader always comes from its server, so the two have the same version. The phone and TV apps update on their own, and either side can be the newer one.
+
+| Pair | State | Proof |
+| --- | --- | --- |
+| Build 296 with the app or the server of December 24, 2026 (`500fab108`, the last version before Updates) | Tested as contracts: every call the app makes is compared both ways. No old app was run for it, and the versions in between aren't compared one by one | [Apps from before and after](platform/server-manager.md#apps-from-before-and-after), `test_app_versions.py`, passed for build 296 |
+| Builds 287 to 295 | Tested by running some pairs, named under [the review](#the-review-81-asks-for) | [Rehearsals](WP-10-OPERATIONS.md#rehearsal-with-two-versions) |
+| An app from before `500fab108` | Not compared, so nothing is promised. Where a request had to go, the server answers `app_update_required` and the app says to update it | the same |
+| An older server on the data of a newer one | Going back does this. If the update changed the database, the older server refuses it, and the backup from before the update returns with what readers wrote since | [Server manager](platform/server-manager.md) |
+
+Once there are releases, each one joins that comparison ([#346](https://github.com/StevenBuglione/wordperch/issues/346)).
 
 ## Browsers
 
@@ -82,9 +94,9 @@ The page needs Chrome or Edge 119, Firefox 120 or Safari 18.2. [Those numbers](D
 | --- | --- | --- |
 | iPhone, iOS 17 or newer | Real: the app was updated in place and kept its identity. Reading, listening, calls and turning the phone: simulator only | [#253](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807), [#4](https://github.com/StevenBuglione/wordperch/issues/4) |
 | iPad | Stand-in: simulator | [Study checks](intelligence/qualification.md), [#294](https://github.com/StevenBuglione/wordperch/issues/294) |
-| Android phone, Android 8 or newer | Stand-in: Android 16 emulator, also for setting up, updating and going back. Never updated on a real phone | [#4](https://github.com/StevenBuglione/wordperch/issues/4#issuecomment-8102607123), [device support](DEVICE_SUPPORT.md#by-device) |
-| Android tablet | Stand-in: emulator | [Interrupted edits](../contributing/flutter-client.md#interrupted-notebook-edits) |
-| Android TV | Real, in part: on a Sony BRAVIA a script sent the remote's keys. Library, a book, Back and sleep worked. Pairing, playing and changing readers: emulator only | [#5](https://github.com/StevenBuglione/wordperch/issues/5#issuecomment-8103315317) |
+| Android phone, Android 8 or newer | Stand-in: Android 16 emulator, also for setting up, updating and going back. In a debug build of 296's code, by touch, a sample book opened, turned a page, played and paused in Focus, and closed again on the same page. Never updated on a real phone | [#4](https://github.com/StevenBuglione/wordperch/issues/4#issuecomment-8102607123), [device support](DEVICE_SUPPORT.md#by-device) |
+| Android tablet | Stand-in: emulator, with earlier builds. The try with build 296 ended when the emulator stopped | [Interrupted edits](../contributing/flutter-client.md#interrupted-notebook-edits) |
+| Android TV | Real, in part: on a Sony BRAVIA a script sent the remote's keys. Library, a book, Back and sleep worked. Pairing, playing and changing readers: emulator only. In a debug build of 296's code, pairing by code and opening a book in Focus worked on the emulator. Then the emulator itself stopped, so playing wasn't seen on that build | [#5](https://github.com/StevenBuglione/wordperch/issues/5#issuecomment-8103315317) |
 | Samsung, LG and Apple TV | Not supported | [#115](https://github.com/StevenBuglione/wordperch/issues/115) |
 
 The oldest Android and iOS versions haven't been run. The iPhone app can't be downloaded: someone with a Mac has to build and sign it. Everyone else uses the web reader.
@@ -113,27 +125,30 @@ The oldest Android and iOS versions haven't been run. The iPhone app can't be do
 ## Without a connection
 
 - **Works, tested in Chromium and WebKit and on an Android emulator:** the open chapter and the next one, and any text or comic kept on the device. A place read offline arrives later ([#93](https://github.com/StevenBuglione/wordperch/issues/93#issuecomment-8111397834)).
-- **Doesn't work:** scanned PDFs, a TV that starts without the server, and anything after 30 days without the library ([limits](platform/offline.md#limits)).
+- **Works, tested in Chromium and WebKit:** a saved explanation opens after the connection is cut, and a card answered offline is sent once, also after its tab was closed ([#85](https://github.com/StevenBuglione/wordperch/issues/85)).
+- **Signing out** removes the books kept on that device. A place that wasn't sent yet waits for its reader ([devices](platform/devices.md#signing-a-device-out)).
+- **Doesn't work:** scanned PDFs, the Notebook in a page that was reloaded without a connection, a TV that starts without the server, and anything after 30 days without the library ([limits](platform/offline.md#limits)).
 - **Can be lost:** a page turned less than two seconds before the app is killed ([rehearsal](WP-10-OPERATIONS.md#rehearsal-with-two-versions)).
-- **Not tested:** a real phone, tablet or TV, and an iPhone or iPad at all.
+- **Not tested:** a real phone, tablet or TV, and an iPhone or iPad at all ([#4](https://github.com/StevenBuglione/wordperch/issues/4), [#294](https://github.com/StevenBuglione/wordperch/issues/294)). A TV keeps no books on purpose.
 
 ## Reading with assistive technology
 
 Labels, order, large text and Reduce Motion are checked by widget tests and in browsers. **No recorded check has a person using VoiceOver, TalkBack or Switch Access.** Typing with a screen reader's view on was tested, without a screen reader ([#366](https://github.com/StevenBuglione/wordperch/issues/366#issuecomment-8103295990)).
 
-What a reader can use instead: Listen in place of Page, Focus for one word at a time, larger text and spacing, their own fonts, and a keyboard in a browser. Large text still cuts words on some pages ([#373](https://github.com/StevenBuglione/wordperch/issues/373)). The Spanish text was drafted by a machine and nobody fluent has read it ([#224](https://github.com/StevenBuglione/wordperch/issues/224)). There is no right-to-left layout ([#226](https://github.com/StevenBuglione/wordperch/issues/226)).
+What a reader can use instead: Listen in place of Page, Focus for one word at a time, larger text and spacing, their own fonts, and a keyboard in a browser. At the largest text size, tests check that words stay whole on the server's pages ([#373](https://github.com/StevenBuglione/wordperch/issues/373)) and on Home, Library, Search and the pages beside them ([#376](https://github.com/StevenBuglione/wordperch/issues/376)). Other pages weren't all looked at that way. The Spanish text was drafted by a machine and nobody fluent has read it ([#224](https://github.com/StevenBuglione/wordperch/issues/224)). There is no right-to-left layout ([#226](https://github.com/StevenBuglione/wordperch/issues/226)).
 
 ## The review #81 asks for
 
 | Topic | Result |
 | --- | --- |
-| Cold start | Measured before the new opening was added: about 1.6 s to a usable Home in Chromium and 0.8 s to the first picture on an Android emulator, [measured on Linux](../contributing/flutter-client.md#browser-startup-and-updates) by December 16. No real device. The [new opening](platform/web-opening.md) was measured in Chromium and WebKit, and three of its goals for speed and smoothness aren't met in both. In Chromium without a graphics card, a second visit was usable after 4.6 s, and after 1.7 s without the opening ([#386](https://github.com/StevenBuglione/wordperch/issues/386)) |
+| Cold start | Measured before the new opening was added: about 1.6 s to a usable Home in Chromium and 0.8 s to the first picture on an Android emulator, [measured on Linux](../contributing/flutter-client.md#browser-startup-and-updates) by December 16. No real device. The [new opening](platform/web-opening.md) was measured in Chromium and WebKit, and three of its goals for speed and smoothness aren't shown in both yet. In Chromium on Linux it costs a second visit next to nothing: the first page had its content after 0.72 s with a graphics card and 1.14 s without one, against 0.76 and 1.11 s without the opening ([#386](https://github.com/StevenBuglione/wordperch/issues/386)) |
 | Reading again and again | Places survive reloads, restarts and updates in tests. No long session with memory measured |
-| Two devices, one reader | [Tested](https://github.com/StevenBuglione/wordperch/issues/9#issuecomment-7679708179) on December 13 with the retired app. The Flutter app has [checks for competing places and notes](../contributing/flutter-client.md#interrupted-edits-and-study-reviews), not that whole walk |
-| Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) up to 288 to 289 and back, and in a shorter run from 288 to 290. Web reader only |
+| Two devices, one reader | `tests/integration/flutter_two_devices.py` passed on 2026-12-27: the Android app on an emulator and Chromium at once, with the app of `fix/letters-after-save` and the server of build 295. The phone read and changed a note without a connection while the browser went further, changed the same note and the server restarted. Nothing newer was replaced, the note asked which version to keep, going back on purpose reached the phone, and a second reader saw none of it. Not on real devices, an iPhone or a TV |
+| Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) with apps up to 290 to 291 and back, also without a network and with a full disk. From 289 to 291 the server alone. From 291 to 292 and from 294 to 295, back and forward again with a script in place of the app. The apps were web readers. On an Android emulator the app of 290 and of 291 also [went back and forth](DEVICE_SUPPORT.md#go-back-on-a-phone-or-tv) with the server of 291 |
 | Updating the server and the iPhone together | [Stand-in](WP-10-OPERATIONS.md#rehearsal-of-the-household-updater) for the Mac and the phone. The server was real |
-| A signed TV update | Real once, on [December 19](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807). Not rehearsed with mixed versions |
-| Restore on another computer | [Tested](https://github.com/StevenBuglione/wordperch/issues/10#issuecomment-7685241886) on December 13 with the retired Kotlin server. Not repeated from end to end with this one |
+| A signed TV update | Real on [December 19](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807) and [December 27](WP-10-OPERATIONS.md#rehearsal-with-a-television). With mixed versions on an emulator |
+| Restore on another computer | [Tested](WP-10-OPERATIONS.md#rehearsal-of-december-27-2026) on December 27 with the release bundle of build 295, Kavita included: every check passed. Also without the encryption key, with a wrong one, and with the right one back |
+| Locking the phone app | [Tested](platform/app-lock.md#checks) on an Android emulator with a fingerprint and in an iPhone simulator with Face ID. No real finger or face |
 | Privacy | Tests keep readers apart, and keep secrets and book text out of records ([verification record](IMPLEMENTATION_STATUS.md)). What a reader or an admin closed stays closed when a backup is restored ([#433](https://github.com/StevenBuglione/wordperch/issues/433)) |
 | Whom a server contacts | [Recorded](platform/server-manager.md#what-a-server-contacts-by-itself) at a virtual machine's network card: nobody, from setup to removal. Last repeated on December 27, on Debian 12 without internet |
 
@@ -146,11 +161,10 @@ Release Please is still the only GitHub Action.
 | Risk | When | Who | Issue |
 | --- | --- | --- | --- |
 | There is nothing to download: no release key and no published bundle | Before | The owner makes the key, signs and approves | [#347](https://github.com/StevenBuglione/wordperch/issues/347), [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
-| Merging the release PR as it stands closes unfinished issues, 22 of them when last counted on December 27, and its list has only the last day's changes | Before | The team replaces its text right before the merge and checks that nothing would be closed ([the safe way](../contributing/releases.md#merge-the-first-release)) | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
+| Merging the release PR as it stands closes unfinished issues, 29 of them when last counted on December 27, and its list has only the last day's changes | Before | The team replaces its text right before the merge and checks that nothing would be closed ([the safe way](../contributing/releases.md#merge-the-first-release)) | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
 | Nobody has read on a real iPhone, in the app and in Safari, and written down what happened | Before | Someone with an iPhone, about an hour | [#4](https://github.com/StevenBuglione/wordperch/issues/4), [#6](https://github.com/StevenBuglione/wordperch/issues/6) |
 | Issues that are neither done nor put off. On December 13 the owner decided to wait for that | Before | The owner says what can wait | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
 | A person with a screen reader may meet a page they can't use | Before, one short walk. Otherwise say so | Someone with VoiceOver or TalkBack | [#7](https://github.com/StevenBuglione/wordperch/issues/7), [#31](https://github.com/StevenBuglione/wordperch/issues/31) |
-| Restoring everything on another computer, Kavita included, was last done with the old server | Before | The team. No person needed | [#80](https://github.com/StevenBuglione/wordperch/issues/80) |
 | Android phones: emulator only | Say so | Someone with an Android phone | [#4](https://github.com/StevenBuglione/wordperch/issues/4), [#253](https://github.com/StevenBuglione/wordperch/issues/253) |
 | The TV remote, and changing readers on a real TV | Say so | Someone at the TV | [#5](https://github.com/StevenBuglione/wordperch/issues/5) |
 | ARM computers, Firefox outside Linux, Safari on a Mac | Say so | Anyone who has one | [#362](https://github.com/StevenBuglione/wordperch/issues/362) |
@@ -168,12 +182,10 @@ Release Please is still the only GitHub Action.
 
 ## From "not yet" to "go"
 
-1. Round 292 is on `main` and the full gate has passed there.
-2. The restore on another computer is repeated with this server.
-3. Someone spends an hour with an iPhone and writes down the result: one book in Page, Focus and Listen, a call, turning the phone, Safari and the Home Screen, then ten minutes with VoiceOver.
-4. The owner answers the open questions, says which issues can wait, and makes the release key.
-5. #86 repeats the checks on the last commit, also those the full gate doesn't run because they need a real Kavita, Docker and a browser: `tools/verify household`, the same with `--private-ca` and with `--same-origin-replacement`, and `tests/integration/flutter_fresh_kavita.py` ([what each one covers](platform/kavita-component.md#isolated-verification)). This page then gets that commit, its date and a new recommendation.
-6. The release PR gets the [notes for readers](first-release-notes.md) as its text, GitHub answers that it would close nothing, and the owner says yes.
-7. After the signed files are uploaded, the one-line command installs WordPerch once from GitHub itself.
+1. Someone spends an hour with an iPhone and writes down the result: one book in Page, Focus and Listen, a call, turning the phone, Safari and the Home Screen, then ten minutes with VoiceOver.
+2. The owner answers the open questions, says which issues can wait, and makes the release key.
+3. #86 repeats the checks on the last commit, also those the full gate doesn't run because they need a real Kavita, Docker and a browser: `tools/verify household`, the same with `--private-ca` and with `--same-origin-replacement`, and `tests/integration/flutter_fresh_kavita.py` ([what each one covers](platform/kavita-component.md#isolated-verification)). This page then gets that commit, its date and a new recommendation.
+4. The release PR gets the [notes for readers](first-release-notes.md) as its text, GitHub answers that it would close nothing, and the owner says yes.
+5. After the signed files are uploaded, the one-line command installs WordPerch once from GitHub itself.
 
 **For 1.0: put it off.** It also needs a real Android phone, iPad and TV with its remote, screen readers on each, and a signed update on each. Those are the open criteria of [#294](https://github.com/StevenBuglione/wordperch/issues/294), [#253](https://github.com/StevenBuglione/wordperch/issues/253) and [#7](https://github.com/StevenBuglione/wordperch/issues/7).

@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/chat_shelf.dart';
 import '../../ui/pane_stack.dart';
 import '../account_controls.dart' show confirmChange;
-import '../i18n/language.dart';
 import '../navigation.dart';
 import '../phone_chrome.dart';
 import '../wide/chats.dart';
@@ -94,7 +93,11 @@ class ChatStageState extends State<ChatStage> {
   }
 
   void _sent() {
-    if (widget.history) widget.toggleHistory(false);
+    if (widget.history) {
+      widget.toggleHistory(false);
+    } else if (WideChats.fits(context)) {
+      rooms.follow();
+    }
   }
 
   void _fresh({bool anew = false}) {
@@ -106,12 +109,11 @@ class ChatStageState extends State<ChatStage> {
 
   Future<void> _choose(SavedChat chat) async {
     if (chat.later) {
-      final w = context.words;
       final sure = await confirmChange(
         context,
-        w.aiChatsLaterOpenTitle,
-        w.aiChatsLaterOpenBody,
-        w.aiChatsLaterOpen,
+        (w) => w.aiChatsLaterOpenTitle,
+        (w) => w.aiChatsLaterOpenBody,
+        (w) => w.aiChatsLaterOpen,
       );
       if (!sure || !mounted) return;
     }

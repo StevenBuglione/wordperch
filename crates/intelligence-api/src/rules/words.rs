@@ -30,15 +30,31 @@ pub struct WordLookup {
     pub definition: Option<String>,
     pub defined_by: Option<String>,
     pub define_reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub define_code: Option<String>,
     pub translate_to: Option<String>,
     pub translation: Option<String>,
     pub sentence_translation: Option<String>,
     pub translate_reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub translate_code: Option<String>,
     pub needs_account: bool,
     pub up_to: Option<i32>,
     pub count: i32,
     pub first_chapter: Option<i32>,
     pub moments: Vec<WordMoment>,
+}
+
+impl WordLookup {
+    fn undefined(&mut self, (code, said): (&str, &str)) {
+        self.define_code = Some(code.to_owned());
+        self.define_reason = Some(said.to_owned());
+    }
+
+    fn untranslated(&mut self, (code, said): (&str, &str)) {
+        self.translate_code = Some(code.to_owned());
+        self.translate_reason = Some(said.to_owned());
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -347,7 +363,28 @@ fn confirmed_sentence(scope: &Scope, edition: Option<&str>, input: &WordInput, w
     })
 }
 
-const MISSING_CONTEXT: &str = "This word isn’t in the synced passage yet. Reopen it after your reading position syncs.";
+type Why = (&'static str, &'static str);
+
+const NOT_SYNCED: Why = (
+    "word_not_synced",
+    "This word isn’t in the synced passage yet. Reopen it after your reading position syncs.",
+);
+const NO_ONE_DEFINES: Why = (
+    "word_account_required",
+    "Defining words needs an AI account. Connect one and choose it for Word.",
+);
+const NO_ONE_TRANSLATES: Why = (
+    "word_account_required",
+    "Translating needs an AI account. Connect one and choose it for Word.",
+);
+const UNDEFINED: Why = (
+    "word_undefined",
+    "The model didn't define this word. Try again or pick another model.",
+);
+const UNTRANSLATED: Why = (
+    "word_untranslated",
+    "The model didn't translate this word. Try again or pick another model.",
+);
 
 const RETHROWN: [&str; 6] = [
     "intelligence_conflict",
@@ -402,10 +439,12 @@ impl Lookup {
             definition: None,
             defined_by: None,
             define_reason: None,
+            define_code: None,
             translate_to: input.translate_to.clone(),
             translation: None,
             sentence_translation: None,
             translate_reason: None,
+            translate_code: None,
             needs_account: false,
             up_to: scope.reached(),
             count,
@@ -421,11 +460,10 @@ impl Lookup {
                 out.definition = Some(definition.clone());
                 out.defined_by = Some("dictionary".into());
             } else if !model {
-                out.define_reason =
-                    Some("Defining words needs an AI account. Connect one and choose it for Word.".into());
+                out.undefined(NO_ONE_DEFINES);
                 out.needs_account = true;
             } else {
-                out.define_reason = Some(MISSING_CONTEXT.into());
+                out.undefined(NOT_SYNCED);
             }
         }
         Ok(Self {
@@ -446,8 +484,7 @@ impl Lookup {
         match reply {
             Ok(d) => match clean_line(&d.definition, 240) {
                 None => {
-                    self.out.define_reason =
-                        Some("The model didn't define this word. Try again or pick another model.".into());
+                    self.out.undefined(UNDEFINED);
                 }
                 Some(definition) => {
                     self.out.part_of_speech = clean_line(&d.part_of_speech, 20).map(|p| string(&lower(&u(&p))));
@@ -456,7 +493,7 @@ impl Lookup {
                 }
             },
             Err(reason) if RETHROWN.contains(&reason.as_str()) => return Err(reason),
-            Err(reason) => self.out.define_reason = Some(problems::words(&reason).to_owned()),
+            Err(reason) => self.out.undefined((&reason, problems::words(&reason))),
         }
         Ok(())
     }
@@ -464,13 +501,12 @@ impl Lookup {
     pub fn translate(&mut self, model: bool) -> Option<(String, String, &'static str)> {
         let language = self.language?;
         if !model {
-            self.out.translate_reason =
-                Some("Translating needs an AI account. Connect one and choose it for Word.".into());
+            self.out.untranslated(NO_ONE_TRANSLATES);
             self.out.needs_account = true;
             return None;
         }
         let Some(sentence) = self.sentence.clone() else {
-            self.out.translate_reason = Some(MISSING_CONTEXT.into());
+            self.out.untranslated(NOT_SYNCED);
             return None;
         };
         Some((self.word.clone(), sentence, language))
@@ -480,8 +516,7 @@ impl Lookup {
         match reply {
             Ok(t) => match clean_line(&t.translation, 80) {
                 None => {
-                    self.out.translate_reason =
-                        Some("The model didn't translate this word. Try again or pick another model.".into());
+                    self.out.untranslated(UNTRANSLATED);
                 }
                 Some(translation) => {
                     self.out.translation = Some(translation);
@@ -490,7 +525,7 @@ impl Lookup {
                 }
             },
             Err(reason) if RETHROWN.contains(&reason.as_str()) => return Err(reason),
-            Err(reason) => self.out.translate_reason = Some(problems::words(&reason).to_owned()),
+            Err(reason) => self.out.untranslated((&reason, problems::words(&reason))),
         }
         Ok(())
     }

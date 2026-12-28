@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Añadir libros propios: la tarjeta de la biblioteca, su pregunta y los detalles de un libro (#374). Borrador automático: necesita revisión de un hablante nativo. -->
 <resources>
-    <string name="adding_waiting_turn">Esperando su turno</string>
     <string name="adding_sent_of">%1$s de %2$s MB</string>
     <string name="adding_checking">Ya casi está.</string>
     <string name="adding_away">No se puede llegar a tu servidor. Esto seguirá solo.</string>
@@ -79,7 +78,7 @@
     <string name="adding_remove_stays">El archivo compartido desaparece para todos. El libro se queda, porque también está en otra biblioteca.</string>
     <string name="adding_shared_by">Lo compartió %1$s.</string>
     <string name="adding_remove_reason">Quitar un libro compartido</string>
-    <string name="adding_profile_body">Se eliminan tus notas, tu historial de lectura, tus resúmenes privados, tus programaciones y tus TV vinculadas. Se cierra tu sesión en todas partes. Tu cuenta de Kavita se queda como está. Los libros que solo tú puedes ver se eliminan.</string>
+    <string name="adding_profile_body">Se eliminan tus notas, tu historial de lectura, tus resúmenes privados, tus programaciones y tus televisores vinculados, y también lo que escribiste en este dispositivo y aún no se ha enviado. Se cierra tu sesión en todas partes. Tu cuenta de Kavita se queda como está. Los libros que solo tú puedes ver se eliminan.</string>
     <string name="adding_profile_shared">Los libros que compartiste se quedan en la biblioteca.</string>
     <string name="adding_ask_book">¿Es uno de estos?</string>
     <string name="adding_ask_one_book">¿Es este?</string>
@@ -143,7 +142,6 @@
     <string name="adding_stays_over">Lo que escribas se queda, aunque %1$s cambie.</string>
     <string name="adding_stays">Lo que escribas se queda, aunque se vuelva a buscar el libro.</string>
     <string name="adding_authors_lines">¿Varios autores? Uno por línea.</string>
-    <string name="adding_question_waits">Hay una pregunta pendiente</string>
     <plurals name="adding_batch_adding">
         <item quantity="one">Añadiendo %1$s libro</item>
         <item quantity="other">Añadiendo %1$s libros</item>

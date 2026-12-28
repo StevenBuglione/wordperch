@@ -1,6 +1,32 @@
 import 'dart:async';
 
+import '../../domain/waiting_writes.dart';
+import '../../domain/wire_values.dart';
 import 'storage.dart';
+
+enum QueueTrouble {
+  noteUnsaved,
+  noteWaiting,
+  noteChanged,
+  notesClosed,
+  notesRefused,
+  cardsWaiting,
+  cardChanged,
+  nothingKept,
+  libraryNeeded,
+  serverRefuses,
+}
+
+QueueTrouble? heldNotice(ApiFailure refusal, {bool long = false}) {
+  if (needsLibrary(refusal)) return QueueTrouble.libraryNeeded;
+  if (refusal.signedOut || refusal.libraryAway) return null;
+  final passing = refusal.status >= 500 || refusal.status == 429;
+  return long || !passing ? QueueTrouble.serverRefuses : null;
+}
+
+typedef QueueNotice = ({QueueTrouble trouble, int count});
+
+const _away = 30, _refused = 900, _worthSaying = 60;
 
 abstract class Replay {
   final _events = StreamController<void>.broadcast();
@@ -8,10 +34,12 @@ abstract class Replay {
   late final StoredQueue storage;
   bool active = true, _busy = false, _again = false;
   int _delay = 2;
-  Timer? _retry;
+  ApiFailure? _refusal;
+  bool _told = false;
+  Timer? _retry, _wait;
   void Function()? _cancel;
-  void Function(String message)? notice;
-  String get storageMessage;
+  void Function(QueueNotice notice)? notice;
+  QueueTrouble get unstored;
   bool get pending;
   Future<void> send();
   void changes() {
@@ -32,7 +60,7 @@ abstract class Replay {
       changes();
       sync();
     } on StorageFailure {
-      if (active && pending) notice?.call(storageMessage);
+      if (active && pending) notice?.call((trouble: unstored, count: 1));
     }
   }
 
@@ -43,15 +71,34 @@ abstract class Replay {
       _again = true;
       return;
     }
+    if (_wait?.isActive ?? false) return;
     _busy = true;
     unawaited(_run());
   }
 
+  void put(ApiFailure refusal) {
+    if (refusal.status != 0) _refusal = refusal;
+    if (refusal.wait case final wait?) {
+      _wait?.cancel();
+      _wait = Timer(wait, sync);
+    }
+  }
+
+  void _tell() {
+    final refusal = _refusal;
+    if (refusal == null || _told) return;
+    final trouble = heldNotice(refusal, long: _delay >= _worthSaying);
+    if (trouble == null) return;
+    _told = true;
+    notice?.call((trouble: trouble, count: storage.items.length));
+  }
+
   Future<void> _run() async {
+    _refusal = null;
     try {
       await storage.drain(send);
     } on Object catch (_) {
-      if (active) notice?.call(storageMessage);
+      if (active) notice?.call((trouble: unstored, count: 1));
     } finally {
       _busy = false;
       if (active && pending) {
@@ -59,12 +106,15 @@ abstract class Replay {
           _again = false;
           sync();
         } else {
-          _retry = Timer(Duration(seconds: _delay), sync);
-          _delay = (_delay * 2).clamp(2, 30);
+          _tell();
+          final longest = _refusal == null ? _away : _refused;
+          _retry = Timer(Duration(seconds: _delay.clamp(2, longest)), sync);
+          _delay = (_delay * 2).clamp(2, longest);
         }
       } else {
         _again = false;
         _delay = 2;
+        _told = false;
       }
     }
   }
@@ -73,6 +123,7 @@ abstract class Replay {
     active = false;
     _cancel?.call();
     _retry?.cancel();
+    _wait?.cancel();
     unawaited(_events.close());
   }
 }

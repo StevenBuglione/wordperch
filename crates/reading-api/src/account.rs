@@ -71,5 +71,5 @@ pub trait Account<D: Db> {
     fn change(db: &D::Conn, principal: &str, values: &[(String, String)], now: i64) -> Result<Preferences, D::Failure>;
     fn prune(db: &D::Conn, principal: &str, now: i64) -> Result<(), D::Error>;
     fn data(db: &D::Conn, principal: &str) -> Result<Data, D::Error>;
-    fn ai_log(db: &D::Conn, principal: &str) -> Result<AiLog, D::Error>;
+    fn ai_log(db: &D::Conn, principal: &str, language: wordperch_core::language::Language) -> Result<AiLog, D::Error>;
 }

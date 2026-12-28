@@ -101,13 +101,13 @@ class _PrintImage extends State<PrintImage> {
             text(quote, 17, lines: 5),
             gap(12),
             action(
-              context.words.readerOriginalHighlight,
+              c.words.readerOriginalHighlight,
               Icons.border_color_outlined,
               () => Navigator.pop(c, true),
             ),
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: Text(context.words.commonCancel),
+              child: Text(c.words.commonCancel),
             ),
           ],
         ),

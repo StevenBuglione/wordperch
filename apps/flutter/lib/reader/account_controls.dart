@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/dialog_choice.dart';
+import '../ui/spoken_barrier.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -249,46 +250,46 @@ class AccountGroup extends StatelessWidget {
 
 Future<bool> confirmChange(
   BuildContext context,
-  String title,
-  String detail,
-  String accept,
+  Worded title,
+  Worded detail,
+  Worded accept,
 ) async {
   if (displayOf(context).mobile) {
     return await showCupertinoDialog<bool>(
           context: context,
           builder: (c) => CupertinoAlertDialog(
-            title: dialogWords(title),
-            content: dialogWords(detail),
+            title: dialogWords(title(c.words)),
+            content: dialogWords(detail(c.words)),
             actions: [
               DialogChoice(
                 isDefaultAction: true,
                 onPressed: () => Navigator.of(c).pop(false),
-                child: dialogWords(context.words.commonCancel),
+                child: dialogWords(c.words.commonCancel),
               ),
               DialogChoice(
                 isDestructiveAction: true,
                 onPressed: () => Navigator.of(c).pop(true),
-                child: dialogWords(accept),
+                child: dialogWords(accept(c.words)),
               ),
             ],
           ),
         ) ??
         false;
   }
-  return await showDialog<bool>(
+  return await showSpokenDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(title),
-          content: Text(detail),
+          title: Text(title(c.words)),
+          content: Text(detail(c.words)),
           actions: [
             TextButton(
               autofocus: true,
               onPressed: () => Navigator.pop(c, false),
-              child: Text(context.words.commonCancel),
+              child: Text(c.words.commonCancel),
             ),
             TextButton(
               onPressed: () => Navigator.pop(c, true),
-              child: Text(accept),
+              child: Text(accept(c.words)),
             ),
           ],
         ),

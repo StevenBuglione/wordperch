@@ -16,6 +16,7 @@ from flutter_contract import reading_server
 from flutter_reader import accessible, button, click, focus_field, sign_out
 from kavita_contract import PASSPHRASE, before_accounts
 from intelligence_demo import fixture_server, stop, wait_for_server
+from wording import WORDS
 
 
 @contextmanager
@@ -62,61 +63,61 @@ def check(browser, wp, invitation, owner):
     page.on("pageerror", lambda _e: errors.append("page error"))
     page.goto(origin + "/reader/#/join?invite=wp-" + invitation)
     accessible(page)
-    page.get_by_role("textbox", name="Invitation code", exact=True).wait_for()
+    page.get_by_role("textbox", name=WORDS.joinCode, exact=True).wait_for()
     assert invitation not in page.url and "invite=" not in page.url
     secret = "Six blue lanterns by the sea."
     for label, value in [("Username", "Alex"), ("New password", secret)]:
         enter(page, page.get_by_role("textbox", name=label, exact=True), value)
     with page.expect_response(lambda r: r.url.endswith("/auth/enroll")) as enrolled:
-        click(page, "Continue")
+        click(page, WORDS.setupContinue)
     recovery = enrolled.value.json()["recoveryCode"]
-    click(page, "I’ve saved them")
+    click(page, WORDS.setupPhoneSavedCode)
     button(page, "Open Notebook").wait_for()
-    click(page, "Passkeys")
+    click(page, WORDS.phonePasskeys)
     enter(page, page.get_by_role("textbox", name="WordPerch password", exact=True), secret)
     with page.expect_response(lambda r: r.url.endswith("/auth/passkeys/save")) as added:
         click(page, "Add passkey")
     assert added.value.status == 204
-    button(page, "Sign out").wait_for()
+    button(page, WORDS.settingsSignOut).wait_for()
     sign_out(page)
-    click(page, "Use a passkey")
+    click(page, WORDS.signInPasskey)
     button(page, "Open Notebook").wait_for()
     sign_out(page)
-    button(page, "Use a passkey").wait_for()
-    click(page, "Can’t sign in?")
+    button(page, WORDS.signInPasskey).wait_for()
+    click(page, WORDS.signInHelp)
     page.get_by_role("button", name=re.compile("^Reset your password")).click()
     page.wait_for_timeout(350)
     changed = "Three umbrellas in the park."
     for label, value in [("Username", "Alex"), ("Recovery code", recovery), ("New password", changed)]:
         enter(page, page.get_by_role("textbox", name=label, exact=True), value)
     with page.expect_response(lambda r: r.url.endswith("/auth/recover")) as recovered:
-        click(page, "Continue")
+        click(page, WORDS.setupContinue)
     assert recovered.value.status == 200, recovered.value.status
-    click(page, "I’ve saved them")
-    button(page, "Use a passkey").wait_for()
+    click(page, WORDS.setupPhoneSavedCode)
+    button(page, WORDS.signInPasskey).wait_for()
     with page.expect_response(lambda r: r.url.endswith("/auth/passkeys/authenticate")) as gone:
-        click(page, "Use a passkey")
+        click(page, WORDS.signInPasskey)
     assert gone.value.status == 401
     wp.request("auth/wordperch", body=dict(username="Alex", password=secret), status=401)
     profile, _ = wp.request("auth/wordperch", body=dict(username="Alex", password=changed))
     assert profile["wordPerchAccount"] and not profile["libraryAvailable"]
 
     # Each code opens its own page, in the words the admin's boxes use.
-    click(page, "I have an invitation")
-    page.get_by_role("heading", name="Accept your invitation", exact=True).wait_for()
-    click(page, "Back")
+    click(page, WORDS.clientIHaveAnInvitation)
+    page.get_by_role("heading", name=WORDS.joinTitle, exact=True).wait_for()
+    click(page, WORDS.commonBack)
     reset, _ = wp.request("admin/account-invitations", session=owner, body={"readerId": profile["id"]})
-    click(page, "Can’t sign in?")
+    click(page, WORDS.signInHelp)
     page.get_by_role("button", name=re.compile("^Use a code from the admin")).click()
     page.wait_for_timeout(350)
-    page.get_by_role("heading", name="Use your code", exact=True).wait_for()
+    page.get_by_role("heading", name=WORDS.returnTitle, exact=True).wait_for()
     chosen = "Two kites above the harbour."
     for label, value in [("Username", reset["username"]), ("One-time code", reset["code"]), ("New password", chosen)]:
         enter(page, page.get_by_role("textbox", name=label, exact=True), value)
     with page.expect_response(lambda r: r.url.endswith("/auth/enroll")) as returned:
-        click(page, "Continue")
+        click(page, WORDS.setupContinue)
     assert returned.value.status == 200, returned.value.status
-    click(page, "I’ve saved them")
+    click(page, WORDS.setupPhoneSavedCode)
     button(page, "Open Notebook").wait_for()
     assert wp.request("auth/wordperch", body=dict(username="Alex", password=chosen))[0]["id"] == profile["id"]
     wp.request("auth/wordperch", body=dict(username="Alex", password=changed), status=401)
@@ -131,7 +132,7 @@ def signed_in(browser, wp, session):
     page.context.add_cookies([{"url": wp.origin, "name": name, "value": value, "httpOnly": True}])
     page.goto(wp.origin + "/reader/")
     accessible(page)
-    click(page, "Start reading")
+    click(page, WORDS.libraryStart)
     return page
 
 
@@ -153,17 +154,17 @@ def upgrade(browser):
 
         # Signed in: the app asks on opening. The person's other devices stay signed in once the account exists.
         page = signed_in(browser, wp, original)
-        page.get_by_role("heading", name="Finish your WordPerch account", exact=True).wait_for()
-        focus_field(page, page.get_by_role("textbox", name="Username", exact=True))
+        page.get_by_role("heading", name=WORDS.finishAccountTitle, exact=True).wait_for()
+        focus_field(page, page.get_by_role("textbox", name=WORDS.settingsUsername, exact=True))
         page.keyboard.press("ControlOrMeta+a")
         page.keyboard.insert_text("Rowan")
-        enter(page, page.get_by_role("textbox", name="Password", exact=True), PASSPHRASE)
+        enter(page, page.get_by_role("textbox", name=WORDS.settingsPassword, exact=True), PASSPHRASE)
         with page.expect_response(lambda r: r.url.endswith("/me/account")) as made:
-            click(page, "Create account")
+            click(page, WORDS.finishAccountCreate)
         assert made.value.request.post_data_json == {"username": "Rowan", "password": PASSPHRASE}, made.value.request.post_data_json
         assert made.value.status == 200 and made.value.json()["recoveryCode"]
-        click(page, "I’ve saved them")
-        button(page, "Library").wait_for()
+        click(page, WORDS.setupPhoneSavedCode)
+        button(page, WORDS.libraryLibrary).wait_for()
         page.close()
         assert wp.request("me", session=original)[0]["id"] == profile["id"]
         assert wp.request("me", session=elsewhere)[0]["id"] == profile["id"]
@@ -203,23 +204,23 @@ def refused_key(browser):
                 super().do_GET()
 
         page = signed_in(browser, wp, wp.reader_session)
-        button(page, "Library").wait_for()
+        button(page, WORDS.libraryLibrary).wait_for()
         accepting, wp.library.RequestHandlerClass = wp.library.RequestHandlerClass, Refusing
         wp.request("books", session=wp.reader_session, status=(200, 401))
         page.reload()
         accessible(page)
-        reconnect = button(page, "Reconnect Kavita")
+        reconnect = button(page, WORDS.kavitaReconnect)
         reconnect.wait_for()
-        assert page.get_by_role("textbox", name="Username", exact=True).count() == 0
+        assert page.get_by_role("textbox", name=WORDS.settingsUsername, exact=True).count() == 0
         profile, _ = wp.request("me", session=wp.reader_session)
         assert profile["wordPerchAccount"] and not profile["libraryAvailable"]
         wp.library.RequestHandlerClass = accepting
         reconnect.click()
         page.wait_for_timeout(350)
-        enter(page, page.get_by_role("textbox", name="Username", exact=True), "reader")
-        enter(page, page.get_by_role("textbox", name="Password", exact=True), "synthetic-reader-password")
-        click(page, "Connect")
-        button(page, "Library").wait_for()
+        enter(page, page.get_by_role("textbox", name=WORDS.settingsUsername, exact=True), "reader")
+        enter(page, page.get_by_role("textbox", name=WORDS.settingsPassword, exact=True), "synthetic-reader-password")
+        click(page, WORDS.optionsAiConnectButton)
+        button(page, WORDS.libraryLibrary).wait_for()
         page.close()
         print("A refused library key kept the reader signed in, and the app reconnected Kavita")
 

@@ -9,6 +9,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::assistant::models::Choice as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::gate::Route;
@@ -53,6 +54,7 @@ pub(super) struct Planned<S: Services> {
     comparison_allowed: bool,
     cost: Option<wordperch_intelligence_api::study::operations::StudyCost>,
     original: Option<Arc<Ticket<S>>>,
+    language: Language,
 }
 
 struct Work {
@@ -67,6 +69,10 @@ struct Work {
 }
 
 impl<S: Services> Planned<S> {
+    pub(super) fn said_in(self, language: Language) -> Self {
+        Self { language, ..self }
+    }
+
     pub(super) fn by_use(&self) -> bool {
         self.choice.as_ref().is_some_and(|choice| choice.gate().route.by_use)
     }
@@ -157,15 +163,10 @@ fn check(input: &StudyRequest) -> std::result::Result<(), Stop> {
 const LENSES: [&str; 7] = ["meaning", "simple", "context", "people", "reason", "analogy", "terms"];
 
 pub(super) fn require_current<S: Services>(db: &Connection, reader: &Reader, now: i64) -> Result<()> {
-    let live = if reader.scheduled {
-        crate::api::prepare::still::<S>(db, reader)?
+    if reader.scheduled {
+        crate::api::prepare::require_current::<S>(db, reader)
     } else {
-        S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now)?
-    };
-    if live {
-        Ok(())
-    } else {
-        Err(Error::Failure("sign_in_required"))
+        S::AccountsReader::require_current(db, &reader.grant, &reader.connection, now)
     }
 }
 
@@ -208,6 +209,7 @@ fn immediate<S: Services>(
         comparison_allowed: false,
         cost: None,
         original: None,
+        language: Language::default(),
     }
 }
 
@@ -243,6 +245,7 @@ pub(super) async fn plan<S: Services>(
             comparison_allowed: false,
             cost: None,
             original: None,
+            language: Language::default(),
         });
     }
     let edition = match existing {
@@ -403,8 +406,7 @@ async fn grade<S: Services>(
                 if state.active.is_none() && state.last_session.is_some() && i.session == state.last_session {
                     return Ok(StudyPage {
                         record: state.summary(),
-                        message: Some("Quiz already completed.".into()),
-                        ..StudyPage::of("progress")
+                        ..StudyPage::of("progress").saying("study_quiz_done", "Quiz already completed.")
                     });
                 }
                 let answered = state.answer(&i).map_err(Error::Failure)?;
@@ -431,11 +433,13 @@ async fn grade<S: Services>(
     Ok(planned)
 }
 
-pub(super) fn study_problem(code: &str) -> &'static str {
+pub(super) fn study_problem(code: &str) -> StudyPage {
+    let page = StudyPage::of("error");
     match code {
-        STALE | "invalid_question" => {
-            "Your reading place or AI settings changed while this was being written. Start it again."
-        }
-        _ => problems::words(code),
+        STALE | "invalid_question" => page.saying(
+            "intelligence_conflict",
+            "Your reading place or AI settings changed while this was being written. Start it again.",
+        ),
+        _ => page.saying(code, problems::words(code)),
     }
 }

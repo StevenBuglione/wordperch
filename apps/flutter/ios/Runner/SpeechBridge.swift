@@ -2,9 +2,11 @@ import AVFoundation
 import Flutter
 
 final class SpeechBridge: NSObject, AVSpeechSynthesizerDelegate {
+  private let looking = DispatchQueue(label: "wordperch.voices", qos: .userInitiated)
   private let synth = AVSpeechSynthesizer()
   private var active: AVSpeechUtterance?
   private var turn = 0
+  private var asked = 0
   private let events: FlutterMethodChannel
 
   init(_ messenger: FlutterBinaryMessenger) {
@@ -15,10 +17,13 @@ final class SpeechBridge: NSObject, AVSpeechSynthesizerDelegate {
       guard let self else { reply(FlutterMethodNotImplemented); return }
       switch call.method {
       case "voices":
-        reply(self.voices.map { v in
-          ["id": v.identifier, "name": v.name,
-           "language": Locale.current.localizedString(forIdentifier: v.language) ?? v.language]
-        })
+        self.looking.async {
+          let found = Self.voices.map { v in
+            ["id": v.identifier, "name": v.name,
+             "language": Locale.current.localizedString(forIdentifier: v.language) ?? v.language]
+          }
+          DispatchQueue.main.async { reply(found) }
+        }
       case "speak":
         guard let input = call.arguments as? [String: Any],
               let text = input["text"] as? String,
@@ -28,28 +33,23 @@ final class SpeechBridge: NSObject, AVSpeechSynthesizerDelegate {
           return
         }
         self.stop()
+        self.turn = id
+        let mine = self.asked
         let local = input["local"] as? Bool == true
         let choice = input["voice"] as? String
-        let found = choice.flatMap { AVSpeechSynthesisVoice(identifier: $0) }
-        let retired = found.map(self.isNovelty) ?? false
-        let selected = retired || choice == nil
-          ? self.usual
-          : found ?? (local ? nil : self.usual)
-        if local && !self.voices.contains(where: { $0.identifier == selected?.identifier }) {
-          reply(FlutterError(code: "missing_voice", message: nil, details: nil))
-          return
+        self.looking.async {
+          let selected = Self.voice(choice, local)
+          let missing = local && !Self.voices.contains { $0.identifier == selected?.identifier }
+          DispatchQueue.main.async {
+            guard self.asked == mine else { reply(nil); return }
+            if missing {
+              reply(FlutterError(code: "missing_voice", message: nil, details: nil))
+              return
+            }
+            self.say(text, selected, rate.floatValue)
+            reply(nil)
+          }
         }
-        let audio = AVAudioSession.sharedInstance()
-        try? audio.setCategory(.playback, mode: .spokenAudio)
-        try? audio.setActive(true)
-        let phrase = AVSpeechUtterance(string: text)
-        phrase.voice = selected
-        phrase.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * rate.floatValue)
-        self.active = phrase
-        self.turn = id
-        self.synth.speak(phrase)
-        PlaybackGap.shared.close()
-        reply(nil)
       case "stop":
         self.stop()
         reply(nil)
@@ -59,7 +59,26 @@ final class SpeechBridge: NSObject, AVSpeechSynthesizerDelegate {
     }
   }
 
-  private var voices: [AVSpeechSynthesisVoice] {
+  private func say(_ text: String, _ voice: AVSpeechSynthesisVoice?, _ rate: Float) {
+    let audio = AVAudioSession.sharedInstance()
+    try? audio.setCategory(.playback, mode: .spokenAudio)
+    try? audio.setActive(true)
+    let phrase = AVSpeechUtterance(string: text)
+    phrase.voice = voice
+    phrase.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * rate)
+    active = phrase
+    synth.speak(phrase)
+    PlaybackGap.shared.close()
+  }
+
+  private static func voice(_ choice: String?, _ local: Bool) -> AVSpeechSynthesisVoice? {
+    let found = choice.flatMap { AVSpeechSynthesisVoice(identifier: $0) }
+    let retired = found.map(isNovelty) ?? false
+    if retired || choice == nil { return usual }
+    return found ?? (local ? nil : usual)
+  }
+
+  private static var voices: [AVSpeechSynthesisVoice] {
     let language = Locale.current.languageCode ?? "en"
     return AVSpeechSynthesisVoice.speechVoices()
       .filter { $0.language.hasPrefix(language) && !isNovelty($0) }
@@ -70,22 +89,23 @@ final class SpeechBridge: NSObject, AVSpeechSynthesizerDelegate {
       }
   }
 
-  private var usual: AVSpeechSynthesisVoice? {
+  private static var usual: AVSpeechSynthesisVoice? {
     let system = AVSpeechSynthesisVoice(language: Locale.current.languageCode)
     let region = system?.language ?? Locale.current.identifier(.bcp47)
     let better = voices.filter { $0.quality != .default }
     return better.first { $0.language == region } ?? better.first ?? system ?? voices.first
   }
 
-  private func isNovelty(_ voice: AVSpeechSynthesisVoice) -> Bool {
+  private static func isNovelty(_ voice: AVSpeechSynthesisVoice) -> Bool {
     voice.voiceTraits.contains(.isNoveltyVoice)
   }
 
-  private func isSynthetic(_ voice: AVSpeechSynthesisVoice) -> Bool {
+  private static func isSynthetic(_ voice: AVSpeechSynthesisVoice) -> Bool {
     voice.identifier.hasPrefix("com.apple.eloquence.")
   }
 
   private func stop() {
+    asked += 1
     active = nil
     if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
   }

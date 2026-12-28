@@ -167,7 +167,7 @@ Home keeps the server’s featured book centered. Resume opens the last reading 
 
 Settings → Personalize uses the existing device-local `appearance.v1` object. The navigation options control the initial tab, labels, order, Series and Authors, the mobile resume strip and the Chat shortcut. Reordering keeps hidden destinations in place. A change preserves unrelated player and Notebook fields. No part of this device preference belongs in a server update.
 
-Run `python3 tests/integration/flutter_home.py --screens <new-local-directory>` after building the browser reader. It captures Home from synthetic input on eleven phone, tablet and web layouts. It requires Chromium with WebGL 2. Keep captures out of Git. Check the twelfth layout separately with the Android TV emulator, since an ordinary browser at TV resolution still displays the web reader.
+Run `python3 tests/integration/flutter_motion.py` after building the browser reader. It times Home, Library, a book and the notes from synthetic input at phone, tablet and web sizes. Keep captures out of Git. Check the TV layout separately with the Android TV emulator, since an ordinary browser at TV resolution still displays the web reader.
 
 Home saves its shape on the device as `home.shape`: whether it had a featured book, whether it showed Catch up (never on a portrait phone), and how many shelves up to three. It holds no titles, and signing out clears it. A portrait phone draws that outline while a slow start loads. The blocks wait a fifth of a second, so a fast start shows only the title. A start with no saved shape shows the app’s name. An empty library offers an administrator Add books, which opens the library settings. `test/home_start_test.dart` covers these.
 
@@ -175,7 +175,7 @@ A portrait phone opens Library on a list of ways to browse. Books, Series, Autho
 
 Other layouts of Library use a cover grid. Sort and Search remain visible. More filters opens reading status, counts, saved items, lists, shelves, series and authors as available. Series and Authors retain their search state across width changes. A book’s progress has its own accessibility node so the cover remains a button. The app requests display-sized decodes for covers and a smaller image for the ambient background. The request to Kavita still uses the existing authorized cover route. The public shell contains no book images.
 
-Run `tests/integration/flutter_home.py --library --screens <new-directory>` to check the production grid with a synthetic library. `test/reader_library_test.dart` exercises all 12 layouts, duplicate IDs, unavailable lists, sorting and search.
+Run `python3 tests/integration/flutter_large_library.py` to scroll a library of 20,000 synthetic books and check that Back returns to the same covers. `flutter_scroll_place.py` checks the place kept while a book is read by scrolling.
 
 Library’s filters open Shelves and Lists. Use a book’s actions to change its membership. Collections and smart shelves use the reader’s server, while reading lists use the connected library. The client keeps opaque provider IDs intact. A shared TV can browse and arrange Up next. Personal devices manage collection contents, smart rules and sharing. Shared collections stay read-only for other readers.
 
@@ -187,7 +187,7 @@ Run `python3 tests/integration/flutter_shelves.py` with the release browser buil
 
 Details keeps the cover centered and places the summary, author and available series on the same page. The title sits below the cover on a portrait phone and beside it on large screens. Choosing Notebook or Details on a phone collapses the header. The chapter rail opens at the current chapter and includes every numbered chapter. Front matter counts toward progress. Listen opens paused and leaves the saved mode unchanged. A paired TV shows a book guide when available. Borrowed books cannot be downloaded.
 
-Run `tests/integration/flutter_home.py --details --screens <new-directory>` with both browser distributions for paired synthetic captures. The Flutter widget checks in `test/reader_book_test.dart` exercise all twelve layouts, including opening a passage from a note and saving its offset. The browser speech test checks the temporary Listen shortcut separately from changing the saved reading mode.
+The browser speech test checks the temporary Listen shortcut separately from changing the saved reading mode.
 
 ## Finishing a chapter or book
 
@@ -383,6 +383,10 @@ The browser keeps the earlier worker’s Inbox target. Sign-out removes the serv
 
 Android restores the existing alarm identities, UnifiedPush keys and registration. The periodic job remains available without a distributor. iOS uses local reminders, background fetch and the existing conditional relay. The OS decides when to wake the client. Neither host requests notification permission during a wake. The background engine reads the protected session and checks the Inbox through the same API. A pending sign-out prevents that check. The foreground reader rereads the delivery cutoff before showing news. Sign-out cancels the local schedule and background work.
 
+**Never wait for a system service on the iPhone's main thread.** iOS answers some calls only when another process has replied. Until then the thread stands still, and on the main thread the whole app stands still with it. On a new iOS 27.2 simulator the notification service never replied to a request to remove reminders, and Home stayed empty for as long as the app ran. The first request for the list of voices took about 100 seconds there. Reminders, the next background check, Face ID's availability and the list of voices are therefore asked for on queues of their own. Each queue is serial, so quick changes keep their order. `tools/dev/verify-ios-alerts`, on the Mac under its lock, checks both with a service that never answers and with iOS's own. `tools/dev/verify-ios-voice` checks the voices.
+
+One such call stays on the main thread on purpose: turning the audio session on and off. Reading aloud, music and calls share that session, and each expects it in the state the one before left it. Moving it means giving all of them one shared order, which only a real iPhone can prove. Until then a stalled audio service can hold up the app.
+
 The Android upgrade rehearsal inserts a new book into the disposable Inbox after sending the app to the background. It forces job 4701, checks the news notification and opens the Inbox. The iOS test injects a local silent notification into each simulator and waits for a new authenticated request. These rehearsals cannot establish delivery through a real distributor or APNs.
 
 Run `tests/integration/flutter_alerts.py` against the browser release. The OS notification, subscription and delivery endpoints are synthetic. Account preferences use the disposable server. Run `test/reader_alerts_test.dart` from the Flutter suite for local days, reminder timing, permission refusal and sign-out during registration. Real push delivery requires separate device verification.
@@ -517,11 +521,11 @@ Run `python3 tests/integration/flutter_listen.py` against the release browser bu
 
 In Page mode the title and chapter stay above the text. Tap the page or use the reading-mode target on the chapter track for the shared controls. The outside 22% of each side turns a paged spread. The mode switch lists Focus, Listen and Page in that order. Drag the timeline to seek within this chapter. Tap it to check progress. More includes Find, the current bookmark and X-Ray when available. The regular library route can also open the book or Notebook after saving. A conflict or interrupted save keeps the existing choice of how to leave.
 
-Use `python3 tests/integration/flutter_home.py --reader --screens <new-directory>` with the Flutter reader built. The test builds the historical distribution. Compare reading and controls at each phone, tablet and desktop size. The check inspects mode order and position, the lower actions and dismissal. Use the separate display session for TV. `flutter_pane.py` substitutes a clipboard in the fixture page, verifies the selected word, then exercises the in-book conversation and a highlight. `flutter_markup.py` checks the footnote button separately from the passage and the progress indicator.
+Use `python3 tests/integration/flutter_tablet.py` with the Flutter reader built. It turns and resizes a tablet window while a note is written, presses Tab and Escape on every main page, reads the buttons' names, and repeats the pages with large text and reduced motion. Use the separate display session for TV. `flutter_pane.py` substitutes a clipboard in the fixture page, verifies the selected word, then exercises the in-book conversation and a highlight. `flutter_markup.py` checks the footnote button separately from the passage and the progress indicator.
 
 In Focus on phone, tablet and web, the mode switch and centered playback controls appear around a fixed recognition point. Tap the word or press Space to play or pause. Left and Right move by sentence within a chapter. The chapter track previews a word before seeking. Tap the speed to cycle through allowed values, drag it vertically to preview and release to commit, or swipe on the right edge to change speed during playback. Display controls the typeface, group size and theme. More controls speed, read-aloud and punctuation pauses. Speech uses the existing device speaker only during playback. Android touch exploration presents sentences.
 
-Run `python3 tests/integration/flutter_home.py --focus --screens <new-directory>` to capture the two release clients at eleven browser sizes, including playing samples and the two named sliders. The TV has a separate remote layout. `focus_playback_test.dart` covers the source offsets of split words, timing, sentence limits, interrupted speech and reflow. `focus_controls_test.dart` covers drag cancellation, nested menus, shortcuts and chapter preview. Browser screenshots do not establish hardware or screen-reader parity.
+Run `python3 tests/integration/flutter_focus.py` to start, stop and speed up Focus in Chromium and WebKit, at phone and tablet sizes, with plain clicks as a screen reader sends them. The TV has a separate remote layout. `focus_playback_test.dart` covers the source offsets of split words, timing, sentence limits, interrupted speech and reflow. Browser checks do not establish hardware or screen-reader parity.
 
 On a paired TV the Page view keeps the title, chapter and a short hint above the reading surface. Left and Right move 85% of the viewport. The phone’s page commands use the same movement. Further forward at the end opens the chapter step. Back dismisses it without completing the chapter. Down or Select reveals the shared bar with Contents focused. A reader without Intelligence sees neither Ask nor X-Ray. Up selects the chapter rail and Up again reaches Display. More holds bookmarks, the note handoff and the route back to book details when available. Reader plugins load independently for the open chapter and appear below those actions. TV search for mentions starts in X-Ray. Opening the bar keeps the text in place and suspends page commands.
 
@@ -674,7 +678,21 @@ The browser, Android and iOS use the same `notes.waiting` and `cards.waiting` fo
 
 Browser tabs share one IndexedDB coordination database, sequence marker and Web Locks. A tab rereads the queue before each mutation, releases the storage lock during HTTP, and acknowledges only the operation it sent. Unreadable queues stay intact. Unassigned changes from older clients require an explicit choice in Settings and a fresh account check. Conflicting versions stay on the device until the reader chooses one. Keeping the local version uses the revision seen during comparison.
 
-Run `python3 tests/integration/queue_visibility.py` after assembling this revision of the release reader. It stresses two tabs under Web Locks, IndexedDB alone, a combination of both and an insecure test origin. It checks that closing the lock holder releases its turn, a different browser context sees no data and a stale sequence cannot overwrite newer work. The counter is synthetic. Run again with `--engine webkit` and `--engine firefox`.
+Chromium writes local storage to disk late, so a crash can take back the sequence marker while the database keeps its count. The lock tells that apart from a tab that is only behind by the count each page finds when it opens. A crash ends every page. A count that grew after the page opened was therefore written in this run of the browser, and its storage is still on its way: the tab waits up to two seconds of its own waking time, then refuses. A count nobody has touched since the page opened, and that is still missing after two seconds of rereading under the lock, was lost. Only then does the lock go on from the database's count. When the device refuses a save, the reader says so once and asks to stay connected.
+
+What must outlive a crash is therefore kept in that coordination database, beside the count and in the same transaction: unsent notes, cards, places and notebook pages, chat drafts, and the lists of kept books and recordings. [kept_entries.dart](../../apps/flutter/lib/domain/kept_entries.dart) names the entries and holds the rules, and [storage_web.dart](../../apps/flutter/lib/data/offline/storage_web.dart) and `web_reader/offline.js` store them. Page storage gets a copy of each, for the builds before 297, which read nothing else. The books' text stays in its own database. Settings, recent searches and other choices stay in page storage alone.
+
+Going from 297 back to 296 and forward again leaves every unsent note, card, place, notebook page and draft where both builds find it: 296 reads and sends the copies in page storage, and what it leaves unsent there moves into the database when 297 opens.
+
+The database has the last word, so a copy that a crash took back is written again. Only an older build that ran in between can know better, and it leaves a trace: it moves the count. The entries are then compared once. Each has the number of the change that wrote it, and page storage has the number of the last change copied to it.
+
+- If page storage had received everything, the older build saw it all. What it left is taken as it is: a note it sent is gone, and one it added is there.
+- If a crash had taken copies back before the older build ran, each note, card, place, book and chat is looked at by itself. One the older build never saw stays. One it saw and removed is dropped. One that was sent or deleted here, and stood only in the old copy, doesn't come back. The last 200 removals of each entry are remembered for this.
+- A single value, such as the text of one unsent notebook page, can't be joined. The one in the database stays.
+
+Where the browser refuses the database, as some private windows do, changes are kept in page storage alone, as before, and move over when it opens again. A database that doesn't answer within three seconds counts as refused, so a note is still saved. The database of the kept texts has the same limit: the book then opens from the server.
+
+Run `python3 tests/integration/queue_visibility.py` after assembling this revision of the release reader. It stresses two tabs under Web Locks, IndexedDB alone, a combination of both and an insecure test origin. It checks that closing the lock holder releases its turn, a different browser context sees no data and a stale sequence cannot overwrite newer work. It freezes a tab, saves in another and wakes the first one late. It also kills the browser three times after unsaved storage and checks that two tabs of the next start can save. The counter is synthetic. Run again with `--engine webkit` and `--engine firefox`; the crash part leaves Firefox out.
 
 `flutter_queues.py` interrupts a grade, checks the saved fields, reloads and checks the server acknowledgement. It then interrupts a note and changes it in a second session. The test compares both versions and checks the revision on the conditional write. Run it against disposable data only. Downloads and offline book positions need separate checks.
 
@@ -683,8 +701,11 @@ Run `python3 tests/integration/queue_visibility.py` after assembling this revisi
 - a saved explanation and its passage open without a connection, and the reading place stays
 - a tab the browser dropped offline comes back to a page that says so, with the kept books and **Try again**. The Notebook itself needs the server after a reload
 - a card answered in a lost tab is sent once, although two tabs come back, and a second profile's later answer doesn't count again
-- with site data blocked, no room left or no database, the reader opens and says that a review wasn't kept
+- a kept book opens from the server when a database of the browser never answers
+- with site data blocked, the reader opens and says that a review wasn't kept. Without a database it is kept in page storage, and with no room there it is kept in the database
 - the next person in the same browser sees nothing of the one before, online or offline
+
+`flutter_closed_app.py` kills the browser with the reader open, as a crash does and as iOS does with an app that waits in the background, and starts it again with the same profile. It serves the same made-up library over HTTPS under `/private`, at iPhone size, in Chromium and WebKit. It checks that the reader is still signed in and at the same place, that a page turned without a connection in a kept book is sent afterwards, and that a note whose saving was cut off is sent once with all its words. It then saves a note as an older build did and checks that the reader takes it over and sends it. After that note is deleted, its unsent copy is put back, as a crash and an older build would, and the note must stay deleted. The kills come one second after the change. Only the first ending is a proper one in Chromium, which needs up to half a minute to write a new sign-in to the disk. WebKit on Linux isn't Safari, so an iPhone still has to be tried ([#6](https://github.com/StevenBuglione/wordperch/issues/6)).
 
 Signing out removes the books kept on the device from the browser's storage at once. A reading place not sent yet waits there, without its book, until that reader returns.
 
@@ -702,6 +723,14 @@ A program can also fill a field and go on to the next one, or press a button, be
 
 Run both in Chromium and with `--engine webkit` after changing the script and on every Flutter upgrade. `flutter_typing.py` fails when nothing is lost without the script: then remove `typing.js` and both tests. `test_typing_workaround.py` runs in the gate and fails when the pinned Flutter version changes, until the version in `typing.js` says it was tested again.
 
+### Turning the screen while writing
+
+With a screen reader's tree on, Flutter 3.50.3 puts that tree in a new order when the window changes its size. The field in use is moved with it, and a browser takes the focus from an element that is moved. The words stayed, but what was typed next went nowhere. It happened on every turn between 834 by 1194 and 1194 by 834 in Chromium and in Playwright's WebKit. Without the tree nothing is moved.
+
+The second part of `web_reader/typing.js` moves the field with `moveBefore` where the browser has it, which leaves the focus and the caret alone. Safari doesn't have it yet. It also doesn't tell Flutter that the focus is gone, so for 1.5 seconds after a new size the script gives a field that lost the focus to nothing the focus back. A tap, Tab, Escape or Enter ends that.
+
+`python3 tests/integration/flutter_tablet.py` turns the screen while a note is written, in both browsers. `flutter test test/page_resize_focus_test.dart` checks the app's own part, also at the widths of iPad's Split View.
+
 ### Reading appearance and bookmarks
 
 Web storage, Android shared preferences and iOS defaults use the same preference names. The native preference bridge allows only known display preferences, note ownership and pending queue keys. Page tone, text scale, typeface, line spacing, margins and justification inherit device defaults until changed for a book. **Make default** promotes those overrides. **Use device defaults** clears them. Other settings remain untouched. The Focus speed, ceiling, grouping, punctuation delay and typeface belong to the device. The reader restores the selected mode for this reader and book. Links into a passage open on the page. Focus and Listen wait for Play.
@@ -717,8 +746,6 @@ Bookmarks belong to the signed-in reader. The chapter sheet lists them in editio
 The paginated Library grid retains sorting, filters and scroll when details open. Search uses the existing ranked catalogue endpoint after 250 ms of quiet input, or 350 ms on TV. Matching notes from the reader’s projected Notebook index can arrive later. A result opens its book, note passage, author, series or named X-Ray entry. Intelligence permissions gate people, places and Ask. Only tapping Ask passes the question to chat. The paired display uses the display routes and remote keyboard.
 
 The device stores up to eight successful searches as newline-separated text at `search.recent`. Prefixes collapse into the completed term. The reader check and history write share a storage lock. Changing the stored owner or signing out clears the list. TV search does not record history.
-
-Use `tests/integration/flutter_home.py --search --screens <new-directory>` for the browser check. `test/reader_search_test.dart` checks ranked results and passage return across all twelve layouts, delayed responses, denied Intelligence access, history ownership and remote navigation at two TV densities.
 
 Author and series IDs may be text or JSON numbers. Treat them as opaque on navigation and preserve leading zeroes.
 
@@ -742,7 +769,7 @@ Select notes is available to the individual reader. A paired display cannot run 
 
 Practice uses a temporary list. Again puts a prompt at the end. Only the separate due-card review writes grades. Opening a note or changing its pin requests no explanation.
 
-- Check the Notebook list and split preview with `tests/integration/flutter_home.py --notebook --screens <new-directory>` on the local browser build.
+- Check the Notebook with `tests/integration/flutter_notebook.py` and `tests/integration/flutter_notes_tab.py` on the local browser build.
 - Run `tests/integration/flutter_notebook.py` on the isolated Flutter distribution to check pin persistence, passage offsets, an exact tag, a single note write, a local proposal, explicit acceptance and undo in Chromium and WebKit.
 - Run `tests/integration/flutter_notes_tab.py` on the same distribution for the phone's Notes tab: a new page, a lost connection, an edit from elsewhere, delete, undo and the journal.
 - Run `tests/integration/flutter_notebook_whole.py` on the same distribution for a finished book on one page: a novel and a book of ideas, the offer in the journal, an edit by hand, a line's sources and the passage behind it.
@@ -810,6 +837,32 @@ Baseline after c9aeb2b3 on the Pixel 6 profile with x86-64 SwiftShader, for 0.1.
 
 The universal APK includes 77,886,864 bytes of libraries across ARMv7, ARM64 and x86-64. This is a local artifact size, not a per-device store download. A second run measured 694 ms median, 736 ms slowest and 87.3 MiB median PSS.
 
+### Going back to an older Android app
+
+`tests/integration/flutter_android_going_back.py` installs the earlier code again under a higher build number, over the newer app, as [going back on a phone or TV](../v2.0/DEVICE_SUPPORT.md#go-back-on-a-phone-or-tv) says. It needs four packages, two from each commit, and a JDK:
+
+```bash
+WORDPERCH_BUILD_NUMBER=290 tools/dev/flutter-native emulator-profile   # in the earlier checkout; then again with 292
+WORDPERCH_BUILD_NUMBER=291 tools/dev/flutter-native emulator-profile   # in the later checkout; then again with 293
+python3 tests/integration/flutter_android_going_back.py 290.apk 291.apk 292.apk 293.apk --screens shots
+```
+
+Each build writes to the same `reader.apk`, so copy it away before the next one. The server is the later one. The check signs all four with one temporary key, reads without a connection on the newer app and goes back while there still is none. With `--tv` the same packages go onto a TV emulator, which is paired once and steered with the remote's keys.
+
+### One reader on a phone and in a browser
+
+`tests/integration/flutter_two_devices.py` walks one reader through the Android app and Chromium at the same time. It needs `tools/dev/flutter-native emulator-profile`, the web reader and a JDK:
+
+```bash
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_two_devices.py reader.apk
+```
+
+The phone goes offline, reads on and changes a note. Meanwhile the browser reads further and changes the same note, and the server restarts. When the phone comes back, nothing newer may be replaced, and the note must ask which version to keep. Then the reader goes back in the book on purpose, and the phone has to follow. A second reader must never see any of it.
+
+### A long reading session
+
+`tests/integration/flutter_long_session.py` reads for about half an hour in the Android app without closing it: 12 rounds of 150 page turns, with a second book in between. It fails if the page isn't the expected one, if the server has another place, if Android ended the app, or if its memory grew by more than 40 MiB. Memory is what Android counts for the whole app in the Library, after both books are closed. Change the length with `--rounds` and `--turns`.
+
 ### Architecture-specific Android packages
 
 For a known Android processor, pass its ABI explicitly to `tools/dev/flutter-native android` or `tools/dev/flutter-native tv-household`. Supported values are `armeabi-v7a`, `arm64-v8a` and `x86_64`. With no ABI argument the output remains universal. A single-target build is written separately to `apps/flutter/build/native/<target>/<abi>/reader.apk`. The script checks the compiled engine and app and rejects a package with extra native architectures. This only produces unsigned local artifacts. Keep the established application ID, signing identity and update sequence when comparing releases.
@@ -849,7 +902,11 @@ tools/dev/lock mac -- tools/dev/remote run mac --role ios -- python3 tests/integ
 
 The first build on a Mac takes about a minute and a half. Later ones reuse what hasn't changed, in every worktree: see [Fast iPhone builds](ios-builds.md). The simulator build contains only this Mac's processor type.
 
-The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic stored preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. Vision checks the visible book title and the fresh server entry screen. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
+The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic stored preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. It sends a silent notification and checks that the app asks for its Inbox in the background. Vision checks the visible book title and the fresh server entry screen. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
+
+The newest installed iOS is used unless `--ios 26.5` names another. Xcode 26.6 can't send a silent notification to an iOS 27.2 simulator ("Notification has no user visible content"), so there the check says that this part was not checked. `verify-ios-alerts` needs iOS 26.5 for a similar reason: the 27.2 simulator refuses every reminder even after Allow.
+
+Interface tests need one more step on that Mac. Xcode 26.6 on macOS 27.3 leaves the test's app stopped (state `T` in `ps`), and the test then waits forever. `kill -CONT` on the `-Runner` app in your own simulator lets it go on, as `verify-ios-alerts` does.
 
 ### Local Apple archive rehearsal
 

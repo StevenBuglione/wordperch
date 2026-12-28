@@ -2,6 +2,16 @@ use super::{Fact, Sql};
 
 pub(crate) const FACTS: &[Fact] = &[
     Fact {
+        name: "what a kept message is about",
+        since: super::NEWS_IN_EVERY_LANGUAGE,
+        sql: Sql::Same("SELECT id, facts FROM reader_inbox_item ORDER BY id"),
+    },
+    Fact {
+        name: "the language a device gets its notifications in",
+        since: super::NEWS_IN_EVERY_LANGUAGE,
+        sql: Sql::Same("SELECT device_id, language FROM push_device ORDER BY device_id"),
+    },
+    Fact {
         name: "which agent added a note",
         since: 115,
         sql: Sql::Same("SELECT id, author FROM reader_note ORDER BY id"),

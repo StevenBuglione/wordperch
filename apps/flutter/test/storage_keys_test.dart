@@ -19,6 +19,7 @@ const _neverOnTv = ['adding.shown.', 'ask.', 'places.left.'];
 const _keptElsewhere = {
   'admin.': 'the keychain, behind Face ID',
   'app.lock': 'the keychain',
+  'offline.': 'the browser, beside its own copy',
   'wordperch.': 'the browser and the device reports',
 };
 const _notKept = {
@@ -41,6 +42,7 @@ const _notKept = {
 const _startsOfKeys = {
   'cards.waiting',
   'notebook.unsent',
+  'notes.drafts',
   'places.left',
   'reader.mode',
   'reader.offered',

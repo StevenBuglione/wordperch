@@ -9,19 +9,18 @@ import '../i18n/language.dart';
 import 'activity.dart';
 import 'copy.dart';
 
-String _about(Json target) =>
+String _about(ReaderStrings w, Json target) =>
     target['reason'] as String? ??
     switch (target['target']) {
-      'markdown' =>
-        'A file for each book, with its highlights and notes, in a folder on this server.',
-      'webhook' => 'Each event as signed JSON to an address you choose.',
-      'readwise' => 'Each highlight and note to your Readwise library.',
-      _ => 'From the plugin ${target['plugin']}.',
+      'markdown' => w.settingsTargetMarkdownNote,
+      'webhook' => w.settingsTargetWebhookNote,
+      'readwise' => w.settingsTargetReadwiseNote,
+      _ => w.settingsTargetPluginNote(target['plugin']),
     };
-String _detail(String kind) => switch (kind) {
-  'webhook' => 'https:// address',
-  'markdown' => 'Folder, such as Reading',
-  'readwise' => 'Readwise access token',
+String _detail(ReaderStrings w, String kind) => switch (kind) {
+  'webhook' => w.settingsWebhookHint,
+  'markdown' => w.settingsFolderHint,
+  'readwise' => w.settingsReadwiseHint,
   _ => '',
 };
 
@@ -39,7 +38,8 @@ class _DestinationsState extends State<Destinations> {
   final name = TextEditingController(), detail = TextEditingController();
   Json? chosen;
   Set<String> events = {'highlight.created', 'note.created'};
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   @override
   void dispose() {
     name.dispose();
@@ -72,7 +72,7 @@ class _DestinationsState extends State<Destinations> {
   void select(Json? target) {
     detail.clear();
     chosen = target;
-    error = null;
+    errorSaid = null;
     if (target != null) {
       final available = (target['events'] as List).cast<String>();
       events = events.where(available.contains).toSet();
@@ -85,7 +85,7 @@ class _DestinationsState extends State<Destinations> {
         ? target['label'] as String
         : name.text.trim();
     final value = detail.text.trim(), store = widget.store;
-    setState(() => error = null);
+    setState(() => errorSaid = null);
     await widget.change(() async {
       String? secret;
       try {
@@ -93,14 +93,12 @@ class _DestinationsState extends State<Destinations> {
       } on ApiFailure catch (e) {
         if (!mounted) rethrow;
         setState(
-          () => error = switch (e.code) {
-            'automation_limit' =>
-              'You have 20 automations. Delete one you no longer use first.',
+          () => errorSaid = (w) => switch (e.code) {
+            'automation_limit' => w.settingsAutomationLimit,
             'invalid_automation' => switch (target['target']) {
-              'webhook' => 'Use an https:// address.',
-              'markdown' =>
-                'Use a folder name of letters, numbers, spaces and dashes.',
-              _ => 'Check the details and try again.',
+              'webhook' => w.settingsAutomationBadUrl,
+              'markdown' => w.settingsAutomationBadFolder,
+              _ => w.settingsAutomationBadOther,
             },
             _ => humanError(e),
           },
@@ -113,11 +111,10 @@ class _DestinationsState extends State<Destinations> {
         if (secret != null) {
           await revealOnce(
             context,
-            'Signing secret for $label',
-            'Secret',
+            context.words.settingsSigningSecretFor(label),
+            context.words.settingsSecret,
             secret,
-            help:
-                'Shown only once. Your receiver uses this to check each X-WordPerch-Signature.',
+            help: context.words.connectOnceSigning,
           );
         }
       }
@@ -144,9 +141,12 @@ class _DestinationsState extends State<Destinations> {
             subtitle: stacksRows(context)
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [Text(_about(target)), EndBelow(_state(target))],
+                    children: [
+                      Text(_about(context.words, target)),
+                      EndBelow(_state(target)),
+                    ],
                   )
-                : Text(_about(target)),
+                : Text(_about(context.words, target)),
             trailing: stacksRows(context) ? null : _state(target),
             onTap: target['available'] == false
                 ? null
@@ -158,7 +158,7 @@ class _DestinationsState extends State<Destinations> {
         AccountGroup(context.words.settingsWhatToSend, [
           for (final kind in (target['events'] as List).cast<String>())
             SwitchListTile.adaptive(
-              title: Text(eventLabel(kind)),
+              title: Text(eventLabel(context.words, kind)),
               value: events.contains(kind),
               onChanged: (enabled) => setState(() {
                 if (enabled) {
@@ -185,7 +185,10 @@ class _DestinationsState extends State<Destinations> {
                     counterText: '',
                   ),
                 ),
-                if (_detail(target['target'] as String).isNotEmpty)
+                if (_detail(
+                  context.words,
+                  target['target'] as String,
+                ).isNotEmpty)
                   TextField(
                     key: ValueKey(target['target']),
                     controller: detail,
@@ -197,7 +200,10 @@ class _DestinationsState extends State<Destinations> {
                     obscureText: target['target'] == 'readwise',
                     autofillHints: null,
                     decoration: InputDecoration(
-                      labelText: _detail(target['target'] as String),
+                      labelText: _detail(
+                        context.words,
+                        target['target'] as String,
+                      ),
                     ),
                   ),
                 if (error != null)

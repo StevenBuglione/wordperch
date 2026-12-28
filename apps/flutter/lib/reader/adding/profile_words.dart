@@ -14,11 +14,10 @@ Future<List<Arrival>?> _added(LibrarySession session) async {
   }
 }
 
-Future<String> deleteProfileWords(
+Future<Worded> deleteProfileWords(
   BuildContext context,
   LibrarySession session,
 ) async {
-  final words = context.words;
   final added = await _added(session);
   final kept = await KeptHere(
     session.api,
@@ -26,7 +25,7 @@ Future<String> deleteProfileWords(
     session.downloads,
   ).chosen;
   if (added != null && !added.any((item) => item.private)) {
-    return [
+    return (ReaderStrings words) => [
       words.settingsDeleteProfileBody,
       if (kept) words.signOutKeptHere,
     ].join(' ');
@@ -34,7 +33,7 @@ Future<String> deleteProfileWords(
   final shared =
       added == null ||
       added.any((item) => item.stage == ArrivalStage.added && item.everyone);
-  return [
+  return (ReaderStrings words) => [
     words.addingProfileBody,
     if (shared) words.addingProfileShared,
     if (kept) words.signOutKeptHere,

@@ -374,6 +374,9 @@ Search never wait for a plugin. The [budgets for large libraries](large-librarie
 - **Changes.** As soon as a plugin has written down what changed in its folders, when an admin asks, and otherwise every
   15 minutes, the server reads the changes or compares revisions, then fetches only what differs. An item counts as gone
   only after a complete list without it.
+- **A failed or late answer.** The server asks that plugin again after 10 seconds, then after 1 and 5 minutes, then as
+  usual. A service that names a longer wait gets it. Each plugin is looked at on its own, so one that hangs holds up no
+  other (`crates/http/src/api/screen/rounds.rs`).
 - **Source off or unreachable.** Its items stay, marked "Your Plex server isn't answering". Another copy plays if there
   is one.
 - **One film, many copies.** The server's own record of a film, series, season or episode is a **screen work**. Copies
@@ -700,8 +703,10 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
   bar and full size alike. Opening or hearing a book ends it, since the bar can show only one of the two. A call pauses it.
   The next episode follows as it does full size, and where that would ask *Still watching?* the bar goes back to rest.
   `FilmRun` holds the one player and outlives the page that shows it. A browser has a single video element for a film,
-  which stops when it leaves the page, so `FilmHands` moves that element from place to place in one frame and keeps it
-  out of sight while no place shows it.
+  which stops when it leaves the page, so `FilmHands` moves that element from place to place in one frame. While no bar
+  shows it, `FilmRoom`, which lies above all pages, draws it: for the few frames of a tab change exactly where the bar
+  had it, and otherwise as one faint point. It must never be hidden with `Offstage` or an opacity of 0. Flutter then
+  takes the element out of the page, and the browser pauses the film.
 - **Opening the film draws only what can be seen.** Its black ground covers the page at 70 % of the way up
   (`FilmRoute.covered`). From there the page underneath is no longer drawn, and only then do the controls fade in. The
   player's glass buttons share their background in three `GlassGroup`s, by place. Measured on the Android emulator, on

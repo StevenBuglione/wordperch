@@ -48,7 +48,7 @@ class Fixture(BaseHTTPRequestHandler):
             self.send_error(401)
             return
         path = urlsplit(self.path).path
-        book = {"id": "example", "title": TITLE, "library": "Stories", "coverPath": ""}
+        book = {"id": "example", "title": TITLE, "library": "Stories", "coverPath": "", "progressPercent": 40}
         if path == "/api/v2/me":
             body = {"name": "Synthetic", "id": "demo", "role": "reader"}
         elif path == "/api/v2/me/preferences":
@@ -64,7 +64,7 @@ class Fixture(BaseHTTPRequestHandler):
         elif path in ("/api/v2/home", "/api/v2/books"):
             body = {"books": [book], "libraries": ["Stories"], "readerName": "Synthetic", "canRead": True}
             if path == "/api/v2/home":
-                body["featured"] = book
+                body.update(featured=book, notes=[])
         else:
             self.send_error(404)
             return
@@ -130,7 +130,22 @@ def seed(port, prefs, saved):
 def rendered(screenshot, *labels):
     # API requests can succeed even when an old scene failed to attach a window.
     subprocess.run(["swift", Path(__file__).with_name("flutter_signin.swift"), *labels, screenshot],
-                   check=True, timeout=60)
+                   check=True, timeout=240)
+
+
+def shown(identifier, screenshot, *labels):
+    """Waits until the page is drawn. A simulator that has just booted can take a while to draw what the server sent."""
+    begun = time.monotonic()
+    while True:
+        sim("io", identifier, "screenshot", screenshot)
+        looked = time.monotonic() - begun
+        try:
+            rendered(screenshot, *labels)
+            print(f"{', '.join(labels)} was drawn within {looked:.0f} s", flush=True)
+            return
+        except subprocess.CalledProcessError:
+            if looked > 60:
+                raise
 
 
 def check_flutter(identifier, name, prefs, saved, stage):
@@ -169,14 +184,22 @@ def check_flutter(identifier, name, prefs, saved, stage):
         if stage == "restore":
             INBOX.clear()
             # The simulator injects this silent wake-up locally. No APNs service or production token.
-            subprocess.run(["xcrun", "simctl", "push", identifier, BUNDLE, "-"],
-                           input='{"aps":{"content-available":1}}', text=True, check=True, timeout=20)
-            if not INBOX.wait(25):
+            woken = subprocess.run(["xcrun", "simctl", "push", identifier, BUNDLE, "-"],
+                                   input='{"aps":{"content-available":1}}', text=True, capture_output=True, timeout=60)
+            if "no user visible content" in woken.stderr:
+                print(name, "background Inbox NOT CHECKED: this simulator refuses silent notifications, use --ios 26.5",
+                      flush=True)
+            elif woken.returncode:
+                raise AssertionError(f"The silent notification was refused: {woken.stderr}")
+            elif not INBOX.wait(25):
                 raise AssertionError("Background wake did not reach the authenticated Inbox")
-            print(name, "background Inbox check passed", flush=True)
-        time.sleep(2)
-    finally:
+            else:
+                print(name, "background Inbox check passed", flush=True)
+        shown(identifier, screenshot, TITLE)
+    except Exception:
         sim("io", identifier, "screenshot", screenshot)
+        raise
+    finally:
         sim("terminate", identifier, BUNDLE)
     if plistlib.loads(prefs.read_bytes()).get("wordperch.session.cookies") != "[]":
         raise AssertionError("Legacy jar was not consumed")
@@ -184,8 +207,22 @@ def check_flutter(identifier, name, prefs, saved, stage):
     if (restored.get("wordperch.reader.indent@example") != "2.25" or
             restored.get("wordperch.reader.paragraphs") != "small"):
         raise AssertionError("Stored page appearance changed")
-    rendered(screenshot, TITLE)
     print(name, stage, "passed", flush=True)
+
+
+def notifications_answer(identifier):
+    """A new simulator's notification service can take minutes to answer. Its refusal, for want of permission, is one."""
+    ends = time.monotonic() + 300
+    while time.monotonic() < ends:
+        asked = time.monotonic()
+        try:
+            subprocess.run(["xcrun", "simctl", "push", identifier, BUNDLE, "-"], input='{"aps":{"alert":"Ready"}}',
+                           text=True, capture_output=True, timeout=60)
+            print(f"the notification service answered in {time.monotonic() - asked:.1f} s", flush=True)
+            return
+        except subprocess.TimeoutExpired:
+            print("the notification service gave no answer yet", flush=True)
+    raise AssertionError("The simulator's notification service never answered")
 
 
 def check_reinstall(identifier, name):
@@ -202,7 +239,7 @@ def check_reinstall(identifier, name):
         sim("io", identifier, "screenshot", screenshot)
     finally:
         sim("terminate", identifier, BUNDLE)
-    rendered(screenshot, "Connect to your server", "books.example.com")
+    rendered(screenshot, "Connect to your server", "Server address")
     print(name, "fresh install stayed offline", flush=True)
 
 
@@ -213,6 +250,7 @@ def exercise(port, runtime, kind, name):
         prefs, saved = install(identifier, BUILD / "native/simulator/Runner.app")
         seed(port, prefs, saved)
         check_flutter(identifier, name, prefs, saved, "import")
+        notifications_answer(identifier)
         check_flutter(identifier, name, prefs, saved, "restore")
         check_reinstall(identifier, name)
     finally:
@@ -222,10 +260,10 @@ def exercise(port, runtime, kind, name):
             sim("delete", identifier)
 
 
-def run():
+def run(version):
     (BUILD / "device-check").mkdir(exist_ok=True)
     runtimes = json.loads(sim("list", "runtimes", "-j"))["runtimes"]
-    available = [r for r in runtimes if r["isAvailable"] and ".iOS-" in r["identifier"]]
+    available = [r for r in runtimes if r["isAvailable"] and ".iOS-" in r["identifier"] and version in (None, r["version"])]
     runtime = max(available, key=lambda r: tuple(map(int, r["version"].split("."))))["identifier"]
     print(runtime, flush=True)
     with ThreadingHTTPServer((HOST, 0), Fixture) as server:
@@ -238,5 +276,6 @@ def run():
 
 
 if __name__ == "__main__":
-    argparse.ArgumentParser(description=__doc__).parse_args()
-    run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ios", help="the simulator's iOS version, such as 26.5; the newest one otherwise")
+    run(parser.parse_args().ios)

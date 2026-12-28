@@ -6,7 +6,11 @@ use wordperch_store::Result;
 
 use crate::automations::{HOOK, KINDS, Outcome, Record, Target};
 use crate::targets::{self, Event};
+use wordperch_core::language::Language;
 pub use wordperch_notify_api::hooks::{Called, Hook, Hooks};
+use wordperch_notify_api::words;
+
+const EN: Language = Language::English;
 
 pub fn chosen(db: &Connection, principal: &str, plugin: &str) -> Result<bool> {
     Ok(db.query_row(
@@ -55,42 +59,42 @@ fn find(hooks: &impl Hooks, record: &Record) -> Option<Hook> {
 
 pub async fn deliver(hooks: &impl Hooks, chosen: bool, record: &Record, event: &Event) -> Outcome {
     if !chosen {
-        return Outcome::Failed("You turned this plugin off.".into());
+        return Outcome::Failed(words::plugin_off(EN).into());
     }
     let Some(hook) = find(hooks, record) else {
-        return Outcome::Retry("The plugin isn't running.".into(), None);
+        return Outcome::Retry(words::plugin_stopped(EN).into(), None);
     };
     if !hook.events.contains(&event.kind) {
-        return Outcome::Skipped("The plugin no longer takes this event.".into());
+        return Outcome::Skipped(words::plugin_past(EN).into());
     }
     match hooks.deliver(&hook.plugin, &hook.id, event).await {
-        Called::Delivered => Outcome::Delivered(Some("Sent to the plugin.".into())),
+        Called::Delivered => Outcome::Delivered(Some(words::plugin_took(EN).into())),
         Called::Refused {
             message,
             retry,
             retry_after,
         } => {
-            let said = format!("The plugin said: {}", utf16::take(&message, 200));
+            let said = words::plugin_said(&utf16::take(&message, 200), EN);
             if retry {
                 Outcome::Retry(said, retry_after)
             } else {
                 Outcome::Failed(said)
             }
         }
-        Called::Unavailable => Outcome::Retry("The plugin isn't running.".into(), None),
-        Called::TimedOut => Outcome::Retry("It took too long to answer.".into(), None),
-        Called::Failed => Outcome::Retry("The plugin failed.".into(), None),
+        Called::Unavailable => Outcome::Retry(words::plugin_stopped(EN).into(), None),
+        Called::TimedOut => Outcome::Retry(words::too_slow(EN).into(), None),
+        Called::Failed => Outcome::Retry(words::plugin_failed(EN).into(), None),
     }
 }
 
-pub async fn test(hooks: &impl Hooks, chosen: bool, record: &Record, now: i64) -> Result<Outcome> {
+pub async fn test(hooks: &impl Hooks, chosen: bool, record: &Record, now: i64, language: Language) -> Result<Outcome> {
     if find(hooks, record).is_none() {
-        return Ok(Outcome::Failed("The plugin isn't running.".into()));
+        return Ok(Outcome::Failed(words::plugin_stopped(EN).into()));
     }
     let Some(kind) = record.events.first() else {
-        return Ok(Outcome::Retry("It couldn't be sent.".into(), None));
+        return Ok(Outcome::Retry(words::unsent(EN).into(), None));
     };
-    let event = targets::sample(kind, now)?;
+    let event = targets::sample(kind, now, language)?;
     Ok(deliver(hooks, chosen, record, &event).await)
 }
 
@@ -158,7 +162,7 @@ mod tests {
     }
 
     fn event(kind: &str) -> Event {
-        targets::sample(kind, 1_766_000_000).unwrap()
+        targets::sample(kind, 1_766_000_000, EN).unwrap()
     }
 
     async fn outcome(next: Called, chosen: bool, kind: &str) -> Outcome {
@@ -170,15 +174,15 @@ mod tests {
         let highlight = "highlight.created";
         assert_eq!(
             outcome(Called::Delivered, true, highlight).await,
-            Outcome::Delivered(Some("Sent to the plugin.".into()))
+            Outcome::Delivered(Some(words::plugin_took(EN).into()))
         );
         assert_eq!(
             outcome(Called::Delivered, false, highlight).await,
-            Outcome::Failed("You turned this plugin off.".into())
+            Outcome::Failed(words::plugin_off(EN).into())
         );
         assert_eq!(
             outcome(Called::Delivered, true, "note.created").await,
-            Outcome::Skipped("The plugin no longer takes this event.".into())
+            Outcome::Skipped(words::plugin_past(EN).into())
         );
         let busy = Called::Refused {
             message: "busy".into(),
@@ -212,11 +216,11 @@ mod tests {
         stopped.running = false;
         assert_eq!(
             deliver(&stopped, true, &record(&[highlight], "lab"), &event(highlight)).await,
-            Outcome::Retry("The plugin isn't running.".into(), None)
+            Outcome::Retry(words::plugin_stopped(EN).into(), None)
         );
         assert_eq!(
             deliver(&None::<Stand>, true, &record(&[highlight], "lab"), &event(highlight)).await,
-            Outcome::Retry("The plugin isn't running.".into(), None)
+            Outcome::Retry(words::plugin_stopped(EN).into(), None)
         );
         assert_eq!(stopped.sent.lock().unwrap().len(), 0);
     }
@@ -224,18 +228,25 @@ mod tests {
     #[tokio::test]
     async fn a_test_sends_a_sample_of_the_first_event_or_finds_no_plugin() {
         let stand = Stand::new(Called::Delivered);
-        let tested = test(&stand, true, &record(&["book.finished", "highlight.created"], "lab"), 1).await;
-        assert_eq!(tested.unwrap(), Outcome::Delivered(Some("Sent to the plugin.".into())));
+        let tested = test(
+            &stand,
+            true,
+            &record(&["book.finished", "highlight.created"], "lab"),
+            1,
+            EN,
+        )
+        .await;
+        assert_eq!(tested.unwrap(), Outcome::Delivered(Some(words::plugin_took(EN).into())));
         assert_eq!(
             *stand.sent.lock().unwrap(),
             [("lab".into(), "recorder".into(), "book.finished".into())]
         );
-        let missing = test(&stand, true, &record(&["book.finished"], "gone"), 1).await;
-        assert_eq!(missing.unwrap(), Outcome::Failed("The plugin isn't running.".into()));
-        let off = test(&stand, false, &record(&["book.finished"], "lab"), 1).await;
-        assert_eq!(off.unwrap(), Outcome::Failed("You turned this plugin off.".into()));
-        let none = test(&stand, true, &record(&[], "lab"), 1).await;
-        assert_eq!(none.unwrap(), Outcome::Retry("It couldn't be sent.".into(), None));
+        let missing = test(&stand, true, &record(&["book.finished"], "gone"), 1, EN).await;
+        assert_eq!(missing.unwrap(), Outcome::Failed(words::plugin_stopped(EN).into()));
+        let off = test(&stand, false, &record(&["book.finished"], "lab"), 1, EN).await;
+        assert_eq!(off.unwrap(), Outcome::Failed(words::plugin_off(EN).into()));
+        let none = test(&stand, true, &record(&[], "lab"), 1, EN).await;
+        assert_eq!(none.unwrap(), Outcome::Retry(words::unsent(EN).into(), None));
     }
 
     #[test]

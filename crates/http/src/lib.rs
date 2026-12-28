@@ -104,6 +104,7 @@ async fn fixed<S: Services>(state: &Shared<S>, request: Request) -> Result<Respo
     if query::Query::of(request.uri()).is_err() {
         return Ok(query::refused());
     }
+    let asked = api::support::language_in(request.headers());
     let path = request.uri().path();
     if path == "/health/live" {
         return Ok(json(StatusCode::OK, r#"{"status":"ok"}"#.to_owned()));
@@ -119,7 +120,7 @@ async fn fixed<S: Services>(state: &Shared<S>, request: Request) -> Result<Respo
         return Ok(response);
     }
     if local == "/release-notes" {
-        return Ok(state.release.notes_response());
+        return Ok(state.release.notes_response(asked));
     }
     let file = local.strip_prefix("/reader/").map(str::to_owned);
     if let Some(file) = file

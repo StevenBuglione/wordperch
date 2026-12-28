@@ -12,6 +12,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import 'answer_save.dart';
 import 'book_evidence.dart';
+import 'book_lines.dart';
 import 'explore.dart';
 
 class NoteAnswer extends StatefulWidget {
@@ -31,7 +32,7 @@ class _NoteAnswerState extends State<NoteAnswer> {
     widget.session.api,
     widget.session.reader.id,
     book,
-  ).explain(widget.item['id'] as String, stop);
+  ).explain(widget.item['id'] as String, shownWords.notesAskPlainly, stop);
   late Future<BookAnswer> pending = request();
   @override
   void dispose() {
@@ -77,7 +78,15 @@ class _NoteAnswerState extends State<NoteAnswer> {
               tv: tv,
             ),
           ] else if (a.empty != null || a.components.isEmpty) ...[
-            text(a.empty ?? w.notesExplainUnsupported, size, color: muted),
+            text(
+              a.empty == null
+                  ? w.notesExplainUnsupported
+                  : w.asWritten
+                  ? a.empty!
+                  : w.studyHighlightUnread,
+              size,
+              color: muted,
+            ),
             action(w.notesReadPassage, Icons.menu_book, () {
               final anchor = n['href'] as String;
               final i = anchor.lastIndexOf('#');
@@ -130,9 +139,9 @@ class _NoteAnswerState extends State<NoteAnswer> {
                   context,
                   widget.session,
                   book,
-                  a.next.first,
+                  w.asking(a.next.first),
                 ),
-                child: text(a.next.first, size),
+                child: text(w.asking(a.next.first), size),
               ),
           ],
           action(w.commonDone, Icons.check, widget.close, tv: tv),

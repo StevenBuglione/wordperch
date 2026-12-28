@@ -58,11 +58,6 @@ class ProviderTerms {
   late final SpendBounds bounds;
   bool get given => revision != null;
   String get company => label.replaceFirst(RegExp(' API\$'), '');
-  String get summary => !given
-      ? 'WordPerch sends nothing with this key until you allow it.'
-      : !metered
-      ? 'Set a spending limit on your $label account.'
-      : 'Up to ${spendText(bounds.request, currency)} a request, ${spendText(bounds.day, currency)} a day.';
   bool changed(SpendBounds next) =>
       (!metered || next.valid) &&
       (!given ||

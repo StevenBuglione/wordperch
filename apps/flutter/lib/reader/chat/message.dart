@@ -9,7 +9,9 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../notes/writing.dart';
+import '../study/book_lines.dart';
 import 'answer_text.dart';
+import 'chat_words.dart';
 import 'phone_passage.dart';
 
 class ReaderTurn extends StatelessWidget {
@@ -93,20 +95,20 @@ class AssistantTurn extends StatelessWidget {
   final VoidCallback? retry;
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context);
+    final d = displayOf(context), w = context.words;
     final tv = d.couch;
     final phone = d.readerChrome;
     final content = bodyText(message);
     final hasText = content.trim().isNotEmpty;
     final cites = parts(message, 'citation');
     final steps =
-        lookedUp(message) ??
+        lookedUp(w, message) ??
         (task == null
             ? null
-            : stepsLine(task!, DateTime.now().millisecondsSinceEpoch));
-    final error = problemText(message, task);
+            : stepsLine(w, task!, DateTime.now().millisecondsSinceEpoch));
+    final error = problemText(w, message, task);
     final answered = hasText && (task == null || task?['status'] == 'done');
-    final line = answered ? answerLine(message, task, short: tv) : '';
+    final line = answered ? answerLine(w, message, task, short: tv) : '';
     final grouped =
         phone &&
         cites.length == 1 &&
@@ -114,7 +116,7 @@ class AssistantTurn extends StatelessWidget {
         hasText &&
         MediaQuery.textScalerOf(context).scale(14) <= 18;
     Widget source(Json c) =>
-        PhoneAttribution(c['label'] as String, c['quote'] as String?);
+        PhoneAttribution(w.placed(c['label'] as String), c['quote'] as String?);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: tv
@@ -163,7 +165,7 @@ class AssistantTurn extends StatelessWidget {
                       ),
                       Flexible(
                         child: text(
-                          cite['label'] as String,
+                          w.placed(cite['label'] as String),
                           tv ? 22 : 13,
                           lines: 1,
                           color: muted,
@@ -186,7 +188,7 @@ class AssistantTurn extends StatelessWidget {
                     : line.isEmpty
                     ? const SizedBox.shrink()
                     : Semantics(
-                        label: answerLine(message, task),
+                        label: answerLine(w, message, task),
                         excludeSemantics: true,
                         child: text(
                           line,

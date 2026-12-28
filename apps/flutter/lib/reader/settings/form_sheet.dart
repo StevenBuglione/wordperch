@@ -177,14 +177,15 @@ Future<DateTime?> pickFinishDate(
   DateTime today,
   DateTime? previous,
 ) async {
-  final w = context.words;
   final selected = previous ?? today;
   var draft = DateTime(selected.year, selected.month, selected.day);
   final saved = await showPhoneForm(
     context,
     Builder(
       builder: (c) => PhoneForm(
-        previous == null ? w.clientAddFinishDate : w.settingsChangeFinish,
+        previous == null
+            ? c.words.clientAddFinishDate
+            : c.words.settingsChangeFinish,
         [
           SizedBox(
             height: 210,
@@ -205,7 +206,7 @@ Future<DateTime?> pickFinishDate(
           ),
         ],
         busy: false,
-        submit: w.commonSave,
+        submit: c.words.commonSave,
         onSave: () => Navigator.pop(c, true),
       ),
     ),

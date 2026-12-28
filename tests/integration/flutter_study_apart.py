@@ -9,7 +9,7 @@ from contextlib import closing
 import re
 import sqlite3
 
-from browser import expect, sync_playwright
+from browser import BrowserTimeout, expect, sync_playwright
 from flutter_reader import accessible, button, click, note_errors, older_notes
 from kavita_contract import PASSPHRASE
 from secure_origin import secure_study
@@ -23,8 +23,26 @@ STORAGE = {
     "no room": "Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError') };",
     "no database": f"Object.defineProperty(window, 'indexedDB', {DENIED});",
 }
+# A database that is asked to open and never says a word.
+SILENT = """const real = IDBFactory.prototype.open;
+IDBFactory.prototype.open = function(name, version) {
+  return %s ? new EventTarget() : real.call(this, name, version);
+};"""
 WAITING = """() => Object.entries(localStorage).filter(([key]) => key.includes('cards.waiting'))
   .flatMap(([, value]) => JSON.parse(value))"""
+WAITING_IN_DATABASE = """() => new Promise((resolve, reject) => {
+  const open = indexedDB.open('wordperch.offline.lock', 1);
+  open.onerror = reject;
+  open.onsuccess = () => {
+    const store = open.result.transaction('lock').objectStore('lock');
+    const names = store.getAllKeys(), values = store.getAll();
+    values.onsuccess = () => {
+      open.result.close();
+      resolve(names.result.flatMap((name, i) => name.startsWith('entry:cards.waiting')
+        ? JSON.parse(JSON.parse(values.result[i]).value ?? '[]') : []));
+    };
+  };
+})"""
 SENT = "() => !Object.entries(localStorage).some(([key, value]) => key.includes('cards.waiting') && value !== '[]')"
 KEPT = """() => { const book = JSON.parse(localStorage.getItem('wordperch.saved.books') || '[]')[0];
   return book && !book.automatic }"""
@@ -106,8 +124,40 @@ def keep_book(page):
     page.wait_for_function("() => navigator.serviceWorker?.controller != null")
 
 
+def opened(page):
+    """Opens the book from Home. One that was begun may open at its place without its own page in between."""
+    click(page, "The Lantern")
+    begin = page.get_by_role("button", name=re.compile("^(Start|Resume|Continue)")).first
+    reading = page.get_by_role("button", name=re.compile("^Reading mode")).first
+    try:
+        begin.or_(reading).first.wait_for()
+        if not reading.count():
+            begin.click()
+        reading.wait_for()
+    except BrowserTimeout:
+        raise AssertionError("the book didn't open:\n" + tree(page)[:2500]) from None
+
+
+def silent_database(evening):
+    """A kept book still opens, from the server, when a database of the browser never answers."""
+    context = evening.profile()
+    page = evening.open(context)
+    keep_book(page)
+    page.close()
+    for name, which in {"the kept texts": "name === 'wordperch.books'", "every database": "true"}.items():
+        page = context.new_page()
+        page.add_init_script(SILENT % which)
+        page.goto(f"{evening.wp.origin}/reader/#/")
+        accessible(page)
+        assert page.evaluate(KEPT), name
+        opened(page)
+        page.close()
+    context.close()
+
+
 def storage_refused(evening):
-    """The reader opens, and a review that can't be kept is neither lost without a word nor half sent."""
+    """The reader opens. A review that can't be kept is said to be unsaved, and isn't half sent. One of the two places
+    it can be kept in is enough: page storage without a database, or the database when page storage has no room."""
     before = evening.card()
     for name, script in STORAGE.items():
         context = evening.profile(script=script)
@@ -119,9 +169,18 @@ def storage_refused(evening):
             click(page, "Notebook")
         show_card(page)
         evening.writes.clear()
-        answer(page, "Got it")
-        expect(page.get_by_text("Review unsaved. Check device storage and try again.").first).to_be_visible()
-        assert not evening.reviews() and evening.card() == before, name
+        unsaved = page.get_by_text("Review unsaved. Check device storage and try again.").first
+        if name == "no site data":
+            answer(page, "Got it")
+            expect(unsaved).to_be_visible()
+            assert not evening.reviews()
+        else:
+            context.set_offline(True)
+            answer(page, "Got it")
+            expect(page.get_by_text("Saved on this device. Waiting to sync.").last).to_be_visible()
+            expect(unsaved).to_have_count(0)
+            assert len(page.evaluate(WAITING if name == "no database" else WAITING_IN_DATABASE)) == 1, name
+        assert evening.card() == before, name
         context.close()
 
 
@@ -249,7 +308,7 @@ def run(engines):
             flags = {"args": ["--mute-audio", "--ignore-certificate-errors"]} if name == "chromium" else {}
             with secure_study() as (wp, book, reader, door), getattr(pw, name).launch(**flags) as browser:
                 evening = Evening(browser, wp, book, reader, door)
-                for part in (storage_refused, explanation, review, next_person):
+                for part in (silent_database, storage_refused, explanation, review, next_person):
                     part(evening)
                     print(name, browser.version, part.__name__.replace("_", " "), "passed", flush=True)
                 assert not wp.asked and wp.request("me/intelligence/usage", session=reader)[0] == []

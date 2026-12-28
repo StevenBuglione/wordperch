@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/location.dart';
 import '../ui/adaptive.dart';
+import '../ui/said_afresh.dart';
 import '../ui/tokens.dart';
 import 'dock_scroll.dart';
 import 'landscape_dock.dart';
@@ -92,7 +93,7 @@ class _CollectionDockState extends State<CollectionDock> {
   @override
   Widget build(BuildContext context) {
     final display = displayOf(context);
-    final child = KeyedSubtree(key: _page, child: widget.child);
+    final child = SaidAfresh(key: _page, child: widget.child);
     if (display.roomy) {
       return CollectionChrome(
         bar,

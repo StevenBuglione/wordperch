@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'hand_speed.dart';
 import 'haptics.dart';
 import 'press.dart';
 import 'wp_glyph.dart';
@@ -115,7 +116,7 @@ class _SwipeRowState extends State<SwipeRow>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       width = box.maxWidth;
-      return GestureDetector(
+      return HandDetector(
         onHorizontalDragStart: (_) {
           shift.stop();
           if (widget.opened.value != this) widget.opened.value = null;

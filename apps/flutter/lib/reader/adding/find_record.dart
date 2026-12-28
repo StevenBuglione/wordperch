@@ -102,7 +102,8 @@ class _FindRecordState extends State<FindRecord> {
     text: widget.arrival.book?.authors.firstOrNull ?? '',
   );
   RecordsFound? found;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
   bool busy = false;
   int request = 0;
 
@@ -130,14 +131,14 @@ class _FindRecordState extends State<FindRecord> {
       return setState(() {
         busy = false;
         found = null;
-        problem = title.text.trim().isEmpty
+        problemSaid = title.text.trim().isEmpty
             ? null
-            : context.words.addingFindRecordIsbn;
+            : (ReaderStrings w) => w.addingFindRecordIsbn;
       });
     }
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
     RecordsFound? after;
     final wrong = await problemIn(
@@ -149,7 +150,7 @@ class _FindRecordState extends State<FindRecord> {
     setState(() {
       busy = false;
       found = after;
-      problem = wrong;
+      problemSaid = wrong;
     });
   }
 
@@ -242,13 +243,14 @@ class _FindSheet extends StatefulWidget {
 class _FindSheetState extends State<_FindSheet> {
   late final arrival = widget.desk.queue[widget.key_]!;
   bool busy = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   Future<void> _take(RecordsFound among, BookChoice choice) async {
     if (busy) return;
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
     final wrong = await problemIn(
       context,
@@ -261,7 +263,7 @@ class _FindSheetState extends State<_FindSheet> {
     if (wrong == null) return leavePage(context);
     setState(() {
       busy = false;
-      problem = wrong;
+      problemSaid = wrong;
     });
   }
 

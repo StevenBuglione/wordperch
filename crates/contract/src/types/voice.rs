@@ -149,6 +149,10 @@ pub struct VoiceConnected {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub thinks: Option<bool>,
+    #[wire(description = "Present when the app asked for cards and the reader may change their helpers by talking.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub cards: Option<bool>,
     #[wire(description = "Present when the words of this session are saved in the reader's chat.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -199,7 +203,7 @@ pub struct VoiceAction {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[wire(
-    description = "The voice stopped on its own (such as `voice_dropped`) or lost its account (`signed_out`), or the reader lost their sign-in (`sign_in_required`) or the use of AI (`permission_denied`); `ended` follows."
+    description = "The voice stopped on its own (such as `voice_dropped`), lost its account (`signed_out`) or was turned off (`voice_agent_not_found`), or the reader lost their sign-in (`sign_in_required`) or the use of AI (`permission_denied`); `ended` follows."
 )]
 pub struct VoiceDropped {
     #[wire(constant = "dropped")]
@@ -467,6 +471,16 @@ pub struct VoiceStep {
     #[wire(constant = "step")]
     pub r#type: String,
     pub call: Box<AiPart>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "A card that waits for the reader's own press, as a `card` part: a change to one of their helpers. Nothing has changed yet, and a yes by voice changes nothing. A later card about the same helper takes its place. Sent to an app that asked for `cards`."
+)]
+pub struct VoiceCard {
+    #[wire(constant = "card")]
+    pub r#type: String,
+    pub card: Box<AiPart>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

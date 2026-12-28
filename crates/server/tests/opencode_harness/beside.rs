@@ -76,15 +76,20 @@ impl Household {
     }
 
     fn accounts(&self, environment: Set) -> Accounts {
+        self.accounts_with(environment, Hosting::unavailable())
+    }
+
+    fn accounts_with(&self, environment: Set, hosting: Hosting) -> Accounts {
         let wiring = Wiring {
             store: Arc::clone(&self.store),
             aead: Arc::new(|| None),
-            hosting: Hosting::unavailable(),
+            hosting,
             openrouter_api: String::new(),
             codex_revoke: String::new(),
             relay: Arc::new(|| Box::pin(async { Err(wordperch_agents::Error::refused("no relay")) })),
             keys: keys::Keys::of::<wordperch_accounts::Accounts>(),
             settings: Settings::of::<Intelligence>(),
+            may_use_ai: Arc::new(|_| true),
             begun: wordperch_providers::readers::Begun::default(),
         };
         let env = |name: &str| {
@@ -132,6 +137,65 @@ fn turning_opencode_on_hides_and_changes_no_other_sign_in() {
     let routes = home.accounts(ONLY_PROGRAMS).routes().unwrap();
     let choices: Vec<String> = routes.iter().map(|route| route.choice_id()).collect();
     assert_eq!(choices, ["account:claude", "account:codex", "account:openrouter"]);
+}
+
+#[test]
+fn an_account_already_in_use_notices_that_the_owner_turned_it_off() {
+    let home = Household::new();
+    home.opens_its_programs();
+    home.set("ai.reader_opencode", "true");
+    let accounts = home.accounts(ONLY_PROGRAMS);
+    let held = |id: &str| accounts.get(id).unwrap().connections;
+    for (id, switch, off, on) in [
+        ("claude", "ai.claude_readers", "false", "true"),
+        ("codex", "ai.codex_operator", "bob", "ann"),
+        ("openrouter", "ai.reader_opencode", "false", "true"),
+    ] {
+        let in_use = held(id);
+        assert!(in_use.offered("ann"), "{id}");
+        home.set(switch, off);
+        assert!(!in_use.offered("ann"), "{id}");
+        home.set(switch, on);
+        assert!(in_use.offered("ann"), "{id}");
+    }
+    let named = home.accounts(ROUTER_NAMED_FIRST).get("openrouter").unwrap().connections;
+    home.set("ai.reader_opencode", "false");
+    assert!(named.offered("ann"), "the server's own settings file names this one");
+}
+
+#[derive(Debug)]
+struct Plugins(Mutex<Vec<String>>);
+
+impl wordperch_harness_api::Harnesses for Plugins {
+    fn find<'a>(&'a self, program: &'a str) -> wordperch_harness_api::Pending<'a, Arc<wordperch_harness_api::Loaded>> {
+        unreachable!("nothing starts {program} here")
+    }
+
+    fn connected(&self) -> Option<Vec<String>> {
+        Some(self.0.lock().unwrap().clone())
+    }
+}
+
+#[test]
+fn an_account_already_in_use_notices_that_its_plugin_was_turned_off() {
+    let home = Household::new();
+    home.opens_its_programs();
+    home.set("ai.reader_opencode", "true");
+    let every = ["claude", "codex", "opencode"].map(str::to_owned);
+    let plugins = Arc::new(Plugins(Mutex::new(every.to_vec())));
+    let hosting = Hosting {
+        harnesses: Arc::<Plugins>::clone(&plugins),
+        ..Hosting::unavailable()
+    };
+    let accounts = home.accounts_with(ONLY_PROGRAMS, hosting);
+    for (id, program) in [("claude", "claude"), ("codex", "codex"), ("openrouter", "opencode")] {
+        let in_use = accounts.get(id).unwrap().connections;
+        assert!(in_use.offered("ann"), "{id}");
+        plugins.0.lock().unwrap().retain(|on| on != program);
+        assert!(!in_use.offered("ann"), "{id}");
+        plugins.0.lock().unwrap().push(program.to_owned());
+        assert!(in_use.offered("ann"), "{id}");
+    }
 }
 
 #[test]

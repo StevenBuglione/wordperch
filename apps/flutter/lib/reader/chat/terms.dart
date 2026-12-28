@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/free_models.dart';
 import '../../ui/leave_page.dart';
 import '../../ui/scan_code.dart';
+import '../../ui/spoken_barrier.dart';
 import '../i18n/language.dart';
 
 Future<bool> reviewTerms(
@@ -18,17 +19,15 @@ Future<bool> reviewTerms(
     return false;
   }
   if (accepted && fromSettings && !store.api.isDisplay) {
-    return await showDialog<bool>(
+    return await showSpokenDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: Text(context.words.settingsFreeTermsTitle),
-            content: Text(
-              context.words.clientYouVeAlreadyReviewedThisChoiceYou,
-            ),
+            title: Text(c.words.settingsFreeTermsTitle),
+            content: Text(c.words.clientYouVeAlreadyReviewedThisChoiceYou),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c, true),
-                child: Text(context.words.commonDone),
+                child: Text(c.words.commonDone),
               ),
             ],
           ),
@@ -36,7 +35,7 @@ Future<bool> reviewTerms(
         false;
   }
   if (accepted) return true;
-  return await showDialog<bool>(
+  return await showSpokenDialog<bool>(
         context: context,
         builder: (c) => _Notice(store),
       ) ??
@@ -118,7 +117,7 @@ class _NoticeState extends State<_Notice> {
             Center(
               child: ScanCode(
                 widget.store.link.toString(),
-                'Code to scan with your phone’s camera',
+                context.words.aiFreeQr,
                 side: 260,
               ),
             ),

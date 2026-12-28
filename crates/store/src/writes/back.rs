@@ -74,6 +74,7 @@ pub(crate) fn bring_back(written: &Written<'_>, staged: &Path) -> Result<Brought
     let mut left_out = brought.left_out();
     left_out.extend(aside.as_ref().map(Aside::named));
     left_out.extend(choices_without_a_place(&tx)?);
+    left_out.extend(notifications_in_english(&tx)?);
     left_out.extend(not_understood(&tx)?);
     tx.commit()?;
     db.execute_batch("DETACH DATABASE today")?;
@@ -85,6 +86,7 @@ pub(crate) fn bring_back(written: &Written<'_>, staged: &Path) -> Result<Brought
 }
 
 const ENDED_WITHOUT: &str = "own_ai";
+const SPOKEN: (&str, &str) = ("push_device", "language");
 
 fn choices_without_a_place(db: &Connection) -> Result<Vec<String>, WritesError> {
     let mut named = Vec::new();
@@ -93,7 +95,9 @@ fn choices_without_a_place(db: &Connection) -> Result<Vec<String>, WritesError> 
         let lost: Vec<String> = db
             .prepare("SELECT name, coalesce(dflt_value,'NULL') FROM pragma_table_info(?,'today')")?
             .query_map([table], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?
-            .filter(|column| !matches!(column, Ok((name, _)) if held.contains(name) || name == ENDED_WITHOUT))
+            .filter(|column| {
+                !matches!(column, Ok((name, _)) if held.contains(name) || name == ENDED_WITHOUT || (table, name.as_str()) == SPOKEN)
+            })
             .map(|column| column.map(|(name, usual)| format!("{name} IS NOT ({usual})")))
             .collect::<Result<_, _>>()?;
         if held.is_empty() || lost.is_empty() {
@@ -115,6 +119,24 @@ fn choices_without_a_place(db: &Connection) -> Result<Vec<String>, WritesError> 
         }
     }
     Ok(named)
+}
+
+fn notifications_in_english(db: &Connection) -> Result<Option<String>, WritesError> {
+    let (table, language) = SPOKEN;
+    let has = |schema| query::columns_of(db, schema, table).map(|held| held.iter().any(|name| name == language));
+    if has("main")? || !has("today")? {
+        return Ok(None);
+    }
+    let count: i64 = db.query_row(
+        "SELECT count(*) FROM today.push_device WHERE language<>'en'",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok((count > 0).then(|| {
+        format!(
+            "the language of notifications: this version sends them in English. After the next update, close and open the app on these devices to have its language again ({count})"
+        )
+    }))
 }
 
 fn not_understood(db: &Connection) -> Result<Vec<String>, WritesError> {

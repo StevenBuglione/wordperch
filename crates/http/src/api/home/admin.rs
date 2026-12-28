@@ -4,6 +4,7 @@ use wordperch_library_api::home::editions::Editions as _;
 
 use axum::http::request::Parts;
 use axum::response::Response;
+use wordperch_core::language::Language;
 use wordperch_library_api::home::admin::{Change, DateInput};
 use wordperch_library_api::home::calendar::DateDraft;
 use wordperch_library_api::home::date::Date;
@@ -11,10 +12,12 @@ use wordperch_store::{Error, now};
 
 use super::super::Api;
 use super::super::account::{Call, Stop, library, ok, sent_from_here};
+use super::super::support::language;
 use crate::Services;
 
 async fn answer<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
+    language: Language,
     change: impl FnOnce(&rusqlite::Connection, &str, Date, i64) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<Response, Stop> {
     let home = api
@@ -24,23 +27,23 @@ async fn answer<S: Services, T: Send + 'static>(
                 let now = now();
                 let today = S::LibraryHomeEditions::today(now);
                 change(tx, &connection, today, now)?;
-                S::LibraryHomeAdmin::view(tx, &connection, today, now)
+                S::LibraryHomeAdmin::view(tx, &connection, today, now, language)
             })
         })
         .await?;
     Ok(ok(&home))
 }
 
-pub(super) async fn view<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+pub(super) async fn view<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     library(api).await?;
-    answer(api, |_, _, _, _| Ok(())).await
+    answer(api, language(parts), |_, _, _, _| Ok(())).await
 }
 
 pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     sent_from_here(api, &call.parts)?;
     library(api).await?;
     let change: Change = call.json(2048, "invalid_home_change").await?;
-    answer(api, move |tx, connection, today, now| {
+    answer(api, language(&call.parts), move |tx, connection, today, now| {
         S::LibraryHomeAdmin::change(tx, connection, today, &change, now)
     })
     .await
@@ -50,7 +53,7 @@ pub(super) async fn add_date<S: Services>(api: &Arc<Api<S>>, call: &mut Call) ->
     sent_from_here(api, &call.parts)?;
     library(api).await?;
     let (input, starts, ends) = dated(call).await?;
-    answer(api, move |tx, _, today, now| {
+    answer(api, language(&call.parts), move |tx, _, today, now| {
         S::LibraryHomeEditions::add_date(tx, today, draft(&input, starts, ends), now)
     })
     .await
@@ -87,7 +90,7 @@ pub(super) async fn change_date<S: Services>(api: &Arc<Api<S>>, call: &mut Call,
     library(api).await?;
     shaped(&id)?;
     let (input, starts, ends) = dated(call).await?;
-    answer(api, move |tx, _, today, _| {
+    answer(api, language(&call.parts), move |tx, _, today, _| {
         S::LibraryHomeEditions::change_date(tx, today, &id, draft(&input, starts, ends))
     })
     .await
@@ -97,7 +100,7 @@ pub(super) async fn remove_date<S: Services>(api: &Arc<Api<S>>, parts: &Parts, i
     sent_from_here(api, parts)?;
     library(api).await?;
     shaped(&id)?;
-    answer(api, move |tx, _, today, _| {
+    answer(api, language(parts), move |tx, _, today, _| {
         S::LibraryHomeEditions::remove_date(tx, today, &id)
     })
     .await

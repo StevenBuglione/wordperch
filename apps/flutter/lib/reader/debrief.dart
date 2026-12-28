@@ -122,7 +122,7 @@ class _Debrief extends State<Debrief> {
         askingPage(
           context,
           widget.session,
-          context.words.appTabAsk,
+          (w) => w.appTabAsk,
           book: widget.book,
           question: prompt,
         ),
@@ -134,16 +134,17 @@ class _Debrief extends State<Debrief> {
   String _name() => widget.chapter.name(context.words);
 
   String question(Json item) {
+    final w = context.words;
     final names = (item['names'] as List? ?? []).take(3).toList();
-    final who = [
-      if (names.length > 1) names.take(names.length - 1).join(', '),
-      ?names.lastOrNull,
-    ].join(' and ');
-    if (who.isNotEmpty) {
-      return "What's happening with $who in ${_name()}?";
+    if (names.isNotEmpty) {
+      final last = '${names.last}';
+      final who = names.length == 1
+          ? last
+          : w.settingsListAnd(names.take(names.length - 1).join(', '), last);
+      return w.notesMomentWho(who, _name());
     }
     final quote = (item['quote'] as String).characters.take(160).join();
-    return 'What does this passage in ${_name()} mean: “$quote”';
+    return w.notesMomentQuote(_name(), quote);
   }
 
   Widget moment(Json item, bool tv) {
@@ -263,7 +264,9 @@ class _Debrief extends State<Debrief> {
             read: (item) =>
                 widget.read(item['href'] as String, item['start'] as int),
             ask: asks ? (item) => ask(question(item)) : null,
-            recap: asks ? () => ask('Recap ${_name()}') : null,
+            recap: asks
+                ? () => ask(context.words.notesMomentRecap(_name()))
+                : null,
             test: round == null ? null : () => unawaited(_test(round)),
             onward: _keep,
           ),
@@ -300,7 +303,7 @@ class _Debrief extends State<Debrief> {
                   action(
                     context.words.libraryHomeRecap,
                     null,
-                    () => ask('Recap ${_name()}'),
+                    () => ask(context.words.notesMomentRecap(_name())),
                     tv: tv,
                   ),
                 if (round case final round?)

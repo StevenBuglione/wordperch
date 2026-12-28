@@ -157,15 +157,14 @@ class _PluginState extends State<_Plugin> {
   bool get waiting => plugin['status'] == 'AWAITING_APPROVAL';
   bool open = false;
   Future<void> remove() async {
-    final w = context.words;
     final all = await ownerDecision(
       context,
-      '${waiting ? w.adminDeny : w.commonRemove} ${plugin['name']}?',
-      waiting
+      (w) => '${waiting ? w.adminDeny : w.commonRemove} ${plugin['name']}?',
+      (w) => waiting
           ? w.clientThePluginAndItsDataWillBe
           : w.clientYouCanKeepItsSavedDataFor,
-      waiting ? w.adminDenyRemove : w.adminRemoveDeleteData,
-      alternative: waiting ? null : w.commonRemove,
+      (w) => waiting ? w.adminDenyRemove : w.adminRemoveDeleteData,
+      alternative: waiting ? null : (w) => w.commonRemove,
       destructive: true,
     );
     if (!mounted || all == null) return;
@@ -184,10 +183,13 @@ class _PluginState extends State<_Plugin> {
     final settings = items(plugin, 'settings');
     final heading = CardHeading(plugin['name'] as String, [
       [
-        plugin['author'] as String?,
-        if (plugin['version'] case final String version) 'Version $version',
-      ].nonNulls.join(' · '),
-      pluginState(plugin['status'] as String),
+        if (plugin['author'] case final String author
+            when author.trim().isNotEmpty)
+          author,
+        if (plugin['version'] case final String version)
+          context.words.notesHistoryVersion(version),
+      ].join(' · '),
+      pluginState(context.words, plugin['status'] as String),
     ]);
     return OwnerCard(
       heading,
@@ -256,10 +258,14 @@ class _PluginState extends State<_Plugin> {
   }
 }
 
-String pluginState(String status) {
-  final words = status.replaceAll('_', ' ').toLowerCase();
-  return words.isEmpty ? '' : words[0].toUpperCase() + words.substring(1);
-}
+String pluginState(ReaderStrings w, String status) => switch (status) {
+  'RUNNING' => w.adminPluginRunning,
+  'AWAITING_APPROVAL' => w.adminPluginAwaitingApproval,
+  'NEEDS_SETTINGS' => w.adminPluginNeedsSettings,
+  'DISABLED' => w.adminPluginDisabled,
+  'FAILED' => w.adminPluginFailed,
+  _ => w.adminPluginInvalid,
+};
 
 class PluginSettings extends StatefulWidget {
   const PluginSettings(this.fields, this.id, this.page, {super.key});
@@ -338,7 +344,7 @@ class _PluginSettingsState extends State<PluginSettings> {
       decoration: InputDecoration(
         labelText: label,
         helperText: secret && entry['isSet'] == true
-            ? 'Saved. Leave blank to keep it.'
+            ? context.words.adminSpeechCertificateSaved
             : spec['help'] as String?,
         helperMaxLines: 5,
       ),

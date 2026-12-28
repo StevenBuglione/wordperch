@@ -168,9 +168,9 @@ ButtonStyle? destructiveStyle(BuildContext context) =>
 
 Future<bool> confirm(
   BuildContext context,
-  String title,
-  String body,
-  String yes, {
+  Worded title,
+  Worded body,
+  Worded yes, {
   bool destructive = false,
 }) async =>
     await ownerDecision(context, title, body, yes, destructive: destructive) ??
@@ -209,7 +209,8 @@ class OwnerSectionState extends State<OwnerSection>
   Api get api => widget.api;
   Timer? _timer;
   Json? data;
-  String? failure;
+  Retold? failureSaid;
+  String? get failure => failureSaid?.call(shownWords);
   bool busy = false;
   int _request = 0;
   @override
@@ -238,14 +239,14 @@ class OwnerSectionState extends State<OwnerSection>
         if (!same) {
           setState(() {
             data = result;
-            failure = null;
+            failureSaid = null;
           });
         }
       }
     } on Object catch (e) {
       if (mounted && turn == _request) {
         setState(() {
-          failure = humanError(e);
+          failureSaid = (_) => humanError(e);
           if (e is ApiFailure && (e.signedOut || e.status == 403)) data = null;
         });
         if (e is ApiFailure && e.code == 'owner_required') {
@@ -269,7 +270,7 @@ class OwnerSectionState extends State<OwnerSection>
     _request++;
     setState(() {
       busy = true;
-      failure = null;
+      failureSaid = null;
     });
     try {
       await work();

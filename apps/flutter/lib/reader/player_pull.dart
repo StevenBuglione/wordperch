@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/hand_speed.dart';
 import '../ui/page_blur.dart';
 import 'landscape_dock.dart';
 import 'player_motion.dart';
@@ -37,6 +38,21 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   @override
   bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) =>
       !mobile && super.canTransitionFrom(previousRoute);
+
+  bool _worded = false;
+
+  static void wordsCame(State page) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!page.mounted) return;
+        if (ModalRoute.of(page.context) case final ReaderRoute<Object?> route) {
+          route._worded = true;
+        }
+      });
+
+  @override
+  bool get allowSnapshotting =>
+      super.allowSnapshotting &&
+      (_worded || animation?.status != AnimationStatus.forward);
 
   final Rect? dockBounds, lifted;
   final ReadingLaunch? reading;
@@ -413,7 +429,7 @@ class _PlayerPull extends State<PlayerPull> {
         if (pointers.length > 1) cancel();
       },
       onPointerUp: (e) => pointers.remove(e.pointer),
-      child: GestureDetector(
+      child: HandDetector(
         behavior: HitTestBehavior.translucent,
         excludeFromSemantics: true,
         onVerticalDragStart: widget.enabled ? start : null,
@@ -426,8 +442,14 @@ class _PlayerPull extends State<PlayerPull> {
 }
 
 class ReaderPullRegion extends StatelessWidget {
-  const ReaderPullRegion({this.enabled = true, this.child, super.key});
+  const ReaderPullRegion({
+    this.enabled = true,
+    this.startsBook,
+    this.child,
+    super.key,
+  });
   final bool enabled;
+  final bool Function()? startsBook;
   final Widget? child;
 
   @override
@@ -436,7 +458,9 @@ class ReaderPullRegion extends StatelessWidget {
     if (pull == null) return child ?? const SizedBox.shrink();
     final scroll = Scrollable.maybeOf(context, axis: Axis.vertical);
     bool canStart() =>
-        enabled && (scroll == null || scroll.position.extentBefore <= .5);
+        enabled &&
+        (scroll == null || scroll.position.extentBefore <= .5) &&
+        startsBook?.call() != false;
     return RawGestureDetector(
       behavior: HitTestBehavior.translucent,
       excludeFromSemantics: true,
@@ -446,6 +470,7 @@ class ReaderPullRegion extends StatelessWidget {
           (gesture) {
             gesture
               ..allowed = canStart
+              ..velocityTrackerBuilder = handSpeed
               ..dragStartBehavior = DragStartBehavior.down
               ..onStart = pull.start
               ..onUpdate = pull.update

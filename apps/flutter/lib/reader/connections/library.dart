@@ -4,6 +4,7 @@ import '../../data/api.dart';
 import '../../data/reader_automations.dart';
 import '../../data/reader_grants.dart';
 import '../account_controls.dart';
+import '../admin/plugin_grants.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -34,7 +35,7 @@ class LibraryConnections extends StatelessWidget {
           onTap: () => openPreference<void>(context, page),
         );
     Widget grant(ReaderGrant kind, String description) => destination(
-      kind.title,
+      kind.title(context.words),
       description,
       GrantPage(api, kind, agents: agents),
     );
@@ -109,20 +110,17 @@ class LibraryConnections extends StatelessWidget {
   }
 }
 
-String _permission(String value) => switch (value) {
-  'library:read' => 'Read book titles and details in the library',
-  'storage' => 'Keep its own data on your server',
-  'folders:read' => 'Read files in the folders the owner chose',
-  'text:read' => 'Read passages only as far as you’ve read',
-  _ when value.startsWith('network:') =>
-    'Send requests to ${value.substring(8)}',
-  _ => value,
+String _permission(ReaderStrings w, String value) => switch (value) {
+  'folders:read' => w.connectMayFolders,
+  'text:read' => w.connectMayText,
+  _ => pluginMay(w, value),
 };
 
-String _about(Json row) => [
+String _about(ReaderStrings w, Json row) => [
   if ((row['description'] ?? '') != '') row['description'],
-  if ((row['publisher'] ?? '') != '') 'From ${row['publisher']}',
-  for (final p in row['permissions'] as List? ?? []) _permission(p as String),
+  if ((row['publisher'] ?? '') != '') w.addingFromSource(row['publisher']),
+  for (final p in row['permissions'] as List? ?? [])
+    _permission(w, p as String),
 ].join('\n');
 
 class PluginList extends StatelessWidget {
@@ -145,7 +143,7 @@ class PluginList extends StatelessWidget {
                 row['on'] == true,
                 (on) =>
                     change(() => plugins.choose(list, row['id'] as String, on)),
-                subtitle: _about(row),
+                subtitle: _about(context.words, row),
               ),
           ], footer: context.words.clientAPluginRunsForYouOnlyWhile)
         else ...[
@@ -159,7 +157,7 @@ class PluginList extends StatelessWidget {
               SwitchListTile.adaptive(
                 value: row['on'] == true,
                 title: Text(row['name'] as String),
-                subtitle: Text(_about(row)),
+                subtitle: Text(_about(context.words, row)),
                 onChanged: (on) =>
                     change(() => plugins.choose(list, row['id'] as String, on)),
               ),

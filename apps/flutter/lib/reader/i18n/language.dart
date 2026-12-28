@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../domain/figures.dart';
+
 part 'messages.g.dart';
 
 const readerLocales = [
@@ -29,8 +31,21 @@ class ReaderStringsDelegate extends LocalizationsDelegate<ReaderStrings> {
   bool shouldReload(ReaderStringsDelegate old) => false;
 }
 
+typedef Worded = String Function(ReaderStrings w);
+typedef Retold = String? Function(ReaderStrings w);
+
+extension SourceLanguage on ReaderStrings {
+  bool get asWritten => _language == 'en';
+  String figures(String written) => figuresIn(_language, written);
+  String get keyboardLetters => _language == 'es'
+      ? 'abcdefghijklmnñopqrstuvwxyz'
+      : 'abcdefghijklmnopqrstuvwxyz';
+}
+
 extension ReaderCopy on BuildContext {
   ReaderStrings get words =>
       Localizations.of<ReaderStrings>(this, ReaderStrings) ??
       const ReaderStrings('en');
+
+  void followLanguage() => Localizations.localeOf(this);
 }

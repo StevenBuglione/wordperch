@@ -24,29 +24,12 @@ class FinishPlan extends StatelessWidget {
   final ValueChanged<int> change;
   final VoidCallback start;
 
-  static const _days = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-    'Sunday',
-  ];
-  static const _months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
+  static String _said(BuildContext context, DateTime day) {
+    final dates = MaterialLocalizations.of(context);
+    final weekday = dates.formatFullDate(day).split(',').first;
+    return '${weekday[0].toUpperCase()}${weekday.substring(1)},\n'
+        '${dates.formatShortMonthDay(day)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +57,7 @@ class FinishPlan extends StatelessWidget {
               layoutBuilder: (current, previous) =>
                   Stack(children: [...previous, ?current]),
               child: Text(
-                '${_days[end.weekday - 1]},\n${_months[end.month - 1]} ${end.day}',
+                _said(context, end),
                 key: ValueKey(end),
                 style: type(
                   43,

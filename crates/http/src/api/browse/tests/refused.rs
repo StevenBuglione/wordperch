@@ -1,13 +1,24 @@
 use std::time::Duration;
 
-use serde_json::Value;
-use wordperch_store::Error;
+use axum::body::Body;
+use axum::extract::Request;
+use axum::http::header;
+use rusqlite::{Connection, Transaction};
+use serde_json::{Value, json};
+use wordperch_store::{Error, Store, uuid};
 use wordperch_testkit::library::data::{Account, OWNER};
 
-use super::linked::{Linked, bind};
+use super::linked::{LIBRARY, Linked, bind, sync};
 use crate::api::access::Token;
 use crate::api::account::Stop;
-use crate::api::catalog::{combined, reader, with_upstream};
+use crate::api::catalog::{Reader, combined, current, linked, linked_sources, reader, with_upstream};
+use crate::api::prepare::require_current;
+use crate::api::signed_in::tests::{ORIGIN, Reply};
+use crate::{Services, Tested};
+use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::{Binding, Linked as Link, Upstream as _};
+use wordperch_crypto::tink::Aead;
+use wordperch_testkit::between::change_before;
 
 const REFUSED: Account = Account {
     secret: "a-key-this-library-does-not-know",
@@ -64,6 +75,237 @@ async fn a_request_under_way_when_the_library_is_taken_away_says_there_is_none()
     let under_way = reader(server, Some(token), false).await.ok().unwrap();
     ada.house.db.execute("DELETE FROM library_member_account", []).unwrap();
     assert_eq!(said(&combined(server, &under_way).await), Some("no_library"));
+}
+
+async fn admitted(ada: &Linked) -> Reader {
+    let token = Token::from(ada.cookie.split_once('=').unwrap().1.to_owned());
+    reader(&ada.house.server, Some(token), false).await.ok().unwrap()
+}
+
+fn by_session_alone<S: Services>(db: &Connection, asked: &Reader) -> wordperch_store::Result<()> {
+    S::AccountsReader::require_current(db, &asked.grant, &asked.connection, wordperch_store::now())
+}
+
+async fn at_the_end(ada: &Linked, under_way: &Reader) -> [Option<&'static str>; 3] {
+    let asked = under_way.clone();
+    let within = ada
+        .house
+        .server
+        .db(move |store| store.read(|db| require_current::<Tested>(db, &asked)))
+        .await
+        .map_err(Stop::from);
+    let asked = under_way.clone();
+    let by_session = ada
+        .house
+        .server
+        .db(move |store| store.read(|db| by_session_alone::<Tested>(db, &asked)))
+        .await
+        .map_err(Stop::from);
+    [
+        said(&current(&ada.house.server, under_way).await),
+        said(&within),
+        said(&by_session),
+    ]
+}
+
+#[tokio::test]
+async fn a_request_that_ends_after_the_key_was_refused_never_says_signed_out() {
+    let ada = Linked::new().await;
+    let under_way = admitted(&ada).await;
+    assert_eq!(at_the_end(&ada, &under_way).await, [None; 3]);
+
+    bind(&ada.house, &person(&ada), &REFUSED);
+    let relinked = at_the_end(&ada, &under_way).await;
+    assert_eq!(
+        relinked,
+        [Some("upstream_unavailable"), Some("upstream_unavailable"), None]
+    );
+
+    let under_way = admitted(&ada).await;
+    assert_eq!(
+        answer(&ada, "books").await,
+        (401, Some("upstream_key_rejected".to_owned()))
+    );
+    assert_eq!(at_the_end(&ada, &under_way).await, [Some("upstream_key_rejected"); 3]);
+}
+
+#[tokio::test]
+async fn a_request_that_ends_after_the_library_was_taken_away_says_there_is_none() {
+    let ada = Linked::new().await;
+    let under_way = admitted(&ada).await;
+    ada.house.db.execute("DELETE FROM library_member_account", []).unwrap();
+    assert_eq!(at_the_end(&ada, &under_way).await, [Some("no_library"); 3]);
+}
+
+#[tokio::test]
+async fn a_request_that_ends_after_its_session_did_says_signed_out_whatever_became_of_the_key() {
+    let ada = Linked::new().await;
+    let under_way = admitted(&ada).await;
+    ada.house.db.execute("DELETE FROM reader_session", []).unwrap();
+    assert_eq!(at_the_end(&ada, &under_way).await, [Some("sign_in_required"); 3]);
+
+    let ada = Linked::new().await;
+    bind(&ada.house, &person(&ada), &REFUSED);
+    let under_way = admitted(&ada).await;
+    assert_eq!(answer(&ada, "books").await.0, 401);
+    ada.house.db.execute("DELETE FROM reader_session", []).unwrap();
+    assert_eq!(at_the_end(&ada, &under_way).await, [Some("sign_in_required"); 3]);
+}
+
+async fn admitted_while(ada: &Linked, meanwhile: fn(&Transaction<'_>, &Link)) -> Option<&'static str> {
+    let token = ada.cookie.split_once('=').unwrap().1.to_owned();
+    let asked = move |store: &Store| {
+        let now = wordperch_store::now();
+        <Tested as Services>::AccountsReader::reading(store, Some(&token), false, now, |db, grant, connection| {
+            let link = linked::<Tested>(db, grant, &connection)?;
+            store.write(|tx| {
+                meanwhile(tx, &link);
+                Ok::<_, Error>(())
+            })?;
+            linked::<Tested>(db, grant, &connection)
+        })
+    };
+    said(&ada.house.server.db(asked).await.map_err(Stop::from))
+}
+
+#[tokio::test]
+async fn a_key_refused_while_a_request_is_admitted_never_says_signed_out() {
+    let ada = Linked::new().await;
+    let refused = |tx: &Transaction<'_>, link: &Link| {
+        <Tested as Services>::AccountsUpstream::reject_member(tx, LIBRARY, link, wordperch_store::now()).unwrap();
+    };
+    assert_eq!(admitted_while(&ada, refused).await, Some("upstream_key_rejected"));
+
+    let ada = Linked::new().await;
+    let taken_away = |tx: &Transaction<'_>, _: &Link| {
+        tx.execute("DELETE FROM library_member_account", []).unwrap();
+    };
+    assert_eq!(admitted_while(&ada, taken_away).await, Some("no_library"));
+
+    let ada = Linked::new().await;
+    let signed_out = |tx: &Transaction<'_>, _: &Link| {
+        tx.execute_batch("DELETE FROM library_member_account; DELETE FROM reader_session;")
+            .unwrap();
+    };
+    assert_eq!(admitted_while(&ada, signed_out).await, Some("sign_in_required"));
+}
+
+const SECOND: &str = "member-south";
+
+fn link_the_second(db: &mut Connection, aead: &Aead, reader: &str) {
+    let id = OWNER.id.to_string();
+    let theirs = Binding {
+        source: SECOND,
+        upstream: &id,
+        name: OWNER.name,
+        created: OWNER.created,
+        secret: OWNER.secret,
+        label: None,
+    };
+    let tx = db.transaction().unwrap();
+    <Tested as Services>::AccountsUpstream::bind(&tx, aead, reader, theirs, wordperch_store::now()).unwrap();
+    tx.commit().unwrap();
+}
+
+#[tokio::test]
+async fn a_second_library_refused_at_any_moment_is_left_out_and_asks_to_be_linked_again() {
+    let ada = Linked::new().await;
+    let id = person(&ada);
+    let db = &ada.house.db;
+    db.execute(
+        "INSERT INTO library_connection(id,base_url) SELECT ?,base_url FROM library_connection WHERE id=?",
+        [SECOND, LIBRARY],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO library_member(connection_id,key,name,provider,position,owner_link,added_at,reader_accounts)
+         VALUES(?,'south','South','kavita',2,X'01',0,1)",
+        [SECOND],
+    )
+    .unwrap();
+    let path = std::path::PathBuf::from(db.path().unwrap());
+    let aead = ada.house.server.aead().unwrap();
+    let mut again = Connection::open(&path).unwrap();
+    let mut landings = 0;
+    loop {
+        link_the_second(&mut again, &aead, &id);
+        let under_way = admitted(&ada).await;
+        let reader = id.clone();
+        let refused = move |db: &mut Connection| {
+            let link = <Tested as Services>::AccountsUpstream::scheduled(db, &reader, SECOND).unwrap();
+            let tx = db.transaction().unwrap();
+            <Tested as Services>::AccountsUpstream::reject_member(&tx, SECOND, &link, wordperch_store::now()).unwrap();
+            tx.commit().unwrap();
+        };
+        let ask = |db: &Connection| linked_sources::<Tested>(db, &under_way);
+        let Some(found) = change_before(landings, &path, refused, ask).unwrap() else {
+            break;
+        };
+        let found: Vec<String> = found.unwrap().into_iter().map(|source| source.connection).collect();
+        assert_eq!(found, [LIBRARY], "before statement {landings}");
+        let members = <Tested as Services>::AccountsUpstream::members(&again, &id).unwrap();
+        let second = members.iter().find(|member| member.id == "south").unwrap();
+        assert_eq!(second.state, "needs_relink");
+        landings += 1;
+    }
+    assert!(landings > 1, "{landings}");
+}
+
+async fn sent_from_the_queue(ada: &Linked, book: &str, key: Option<&Account>) -> [(u16, Option<String>); 3] {
+    let id = person(ada);
+    let refusing = || {
+        if let Some(key) = key {
+            bind(&ada.house, &id, key);
+        }
+    };
+    let code = |reply: &Reply| (reply.status, reply.body["code"].as_str().map(str::to_owned));
+    let note = json!({
+        "id": uuid().unwrap(), "href": "one", "quote": "The lamp", "start": 0, "end": 8, "body": "Whose lamp?",
+    });
+    refusing();
+    let note = ada
+        .house
+        .call("POST", &format!("books/{book}/notes"), &ada.cookie, note)
+        .await;
+    refusing();
+    let finished = json!({ "finished": true });
+    let finished = ada
+        .house
+        .call("PUT", &format!("me/books/{book}/marks"), &ada.cookie, finished)
+        .await;
+    refusing();
+    let place = Request::builder()
+        .method("PUT")
+        .uri("/api/v2/editions/e1/progress")
+        .header(header::ORIGIN, ORIGIN)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::COOKIE, &ada.cookie)
+        .header("WordPerch-Reader", &id)
+        .header("Idempotency-Key", "left-on-the-train")
+        .header(header::IF_NONE_MATCH, "*")
+        .body(Body::from(json!({ "href": "one", "offset": 4 }).to_string()))
+        .unwrap();
+    let place = ada.house.send(place).await;
+    [code(&note), code(&finished), code(&place)]
+}
+
+#[tokio::test]
+async fn what_an_app_kept_for_later_is_not_taken_as_delivered_when_the_key_is_refused() {
+    let ada = Linked::new().await;
+    sync(&ada.house, &[&ada.cookie]).await;
+    let listed = ada.house.call("GET", "books", &ada.cookie, Value::Null).await;
+    let book = listed.body["books"][0]["id"].as_str().unwrap().to_owned();
+    ada.house
+        .db
+        .execute(
+            "INSERT INTO reading_edition(id,series_id,source_sha256,text_version) VALUES('e1',?,'s','v')",
+            [&book],
+        )
+        .unwrap();
+    let later = (503, Some("reader_unavailable".to_owned()));
+    let later = [later.clone(), later.clone(), later];
+    assert_eq!(sent_from_the_queue(&ada, &book, Some(&REFUSED)).await, later);
+    assert_eq!(sent_from_the_queue(&ada, &book, None).await, later);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

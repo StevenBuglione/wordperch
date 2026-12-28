@@ -16,6 +16,7 @@ import '../../speech/music_output.dart';
 import '../../speech/native_music.dart'
     if (dart.library.js_interop) '../../speech/web_music.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../music/desk.dart' show MusicChapter;
 import '../music/reading_music.dart';
 import '../music/scored_book.dart';
@@ -130,8 +131,9 @@ class RecordedBook extends ChangeNotifier
   @override
   bool renewing = false;
   bool _tried = false;
+  Retold? errorSaid;
   @override
-  String? error;
+  String? get error => errorSaid?.call(shownWords);
   @override
   ReadingMusic? music;
   @override
@@ -188,7 +190,7 @@ class RecordedBook extends ChangeNotifier
   void _go(RecordedPlace place) {
     if (_closed || refusal != null) return;
     _ended = false;
-    error = null;
+    errorSaid = null;
     _moves++;
     _at = place;
     if (_loaded == place.part) {
@@ -233,7 +235,7 @@ class RecordedBook extends ChangeNotifier
       finished?.call(false);
     }
     _interrupted = false;
-    error = null;
+    errorSaid = null;
     _on = speaking.value = true;
     _saving ??= Timer.periodic(saveEvery, (_) => unawaited(_keep()));
     _await();
@@ -297,7 +299,7 @@ class RecordedBook extends ChangeNotifier
   void _fail(ApiFailure failure) {
     _drop();
     _rest();
-    error = humanError(failure);
+    errorSaid = (_) => humanError(failure);
     unawaited(_keep());
     _notify();
   }
@@ -580,7 +582,7 @@ class RecordedBook extends ChangeNotifier
       await shelf.leaveEarlier(id, audiobook.place);
     } on ApiFailure catch (failure) {
       if (_closed) return;
-      error = humanError(failure);
+      errorSaid = (_) => humanError(failure);
     }
     _notify();
   }

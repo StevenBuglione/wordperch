@@ -15,9 +15,9 @@ class PendingNotes extends StatelessWidget {
   Future<void> recover(BuildContext context) async {
     if (!await confirmNote(
           context,
-          'Recover changes for $name?',
-          context.words.settingsRecoverBody,
-          context.words.settingsRecoverAction,
+          (w) => w.settingsRecoverTitle(name),
+          (w) => w.settingsRecoverBody,
+          (w) => w.settingsRecoverAction,
         ) ||
         !context.mounted) {
       return;
@@ -34,9 +34,10 @@ class PendingNotes extends StatelessWidget {
     stream: queue.events,
     builder: (context, _) {
       final w = context.words;
-      final waiting = queue.waiting.length == 1
-          ? w.client1Note
-          : '${queue.waiting.length} notes';
+      final waiting = w.settingsNotesCount(
+        queue.waiting.length,
+        queue.waiting.length,
+      );
       if (displayOf(context).mobile) {
         return Column(
           children: [

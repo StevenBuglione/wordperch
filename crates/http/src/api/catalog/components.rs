@@ -1,7 +1,8 @@
 use serde::Serialize;
 use wordperch_contract::types::{PluginNeed, PluginStatus};
+use wordperch_core::language::Language;
 use wordperch_kavita_api::client::Adapt as _;
-use wordperch_library_api::members::{AdminLibraries, AdminLibrary, LibraryKind, Members as _};
+use wordperch_library_api::members::{AdminLibraries, AdminLibrary, LibraryKind, Members as _, kinds as built_in};
 use wordperch_library_api::offline::PLUGIN_OFF;
 use wordperch_plugins_api::host::{Host as _, KAVITA};
 
@@ -41,7 +42,7 @@ pub(in crate::api) async fn endpoint<S: Services>(
     let ca = api.config.kavita_ca.as_deref();
     match host.library_provider(id, base, ca).await {
         Some(provider) => Ok(S::KavitaClient::remote(provider)),
-        None if need(api, id).await.is_some() => Err(Unopened::PluginOff),
+        None if need(api, id, Language::English).await.is_some() => Err(Unopened::PluginOff),
         None => Err(Unopened::Failed),
     }
 }
@@ -79,11 +80,15 @@ pub(in crate::api) struct Presented {
     kinds: Vec<With<LibraryKind>>,
 }
 
-pub(in crate::api) async fn present<S: Services>(api: &Arc<Api<S>>, listed: AdminLibraries) -> Presented {
+pub(in crate::api) async fn present<S: Services>(
+    api: &Arc<Api<S>>,
+    listed: AdminLibraries,
+    language: Language,
+) -> Presented {
     let mut kinds = Vec::new();
-    for it in listed.kinds {
+    for it in built_in(language) {
         let plugin = match plugin_of(&it.id) {
-            Some(id) => need(api, id).await,
+            Some(id) => need(api, id, language).await,
             None => None,
         };
         kinds.push(With { it, plugin });
@@ -96,9 +101,9 @@ pub(in crate::api) async fn present<S: Services>(api: &Arc<Api<S>>, listed: Admi
             let it = LibraryKind {
                 id: format!("wasm:{}", info.id),
                 name: info.name,
-                location: "Server address",
+                location: language.pick("Server address", "Dirección del servidor"),
                 example: "https://books.example.org",
-                credential: Some("Administrator API key"),
+                credential: Some(language.pick("Administrator API key", "Clave de API de administrador")),
                 accounts: true,
             };
             kinds.push(With { it, plugin: None });
@@ -107,7 +112,7 @@ pub(in crate::api) async fn present<S: Services>(api: &Arc<Api<S>>, listed: Admi
     let mut libraries = Vec::new();
     for mut it in listed.libraries {
         let plugin = match plugin_of(&it.kind) {
-            Some(id) => need(api, id).await,
+            Some(id) => need(api, id, language).await,
             None => None,
         };
         if plugin.is_some() && it.state == "connected" {

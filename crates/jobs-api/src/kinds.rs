@@ -1,29 +1,38 @@
-#[derive(Debug)]
+use wordperch_core::language::Language;
+
 pub struct Kind {
     pub id: &'static str,
     pub lanes: usize,
     pub pausable: bool,
-    reasons: &'static [(&'static str, &'static str)],
+    reasons: &'static [(&'static str, Advice)],
 }
 
-impl Kind {
-    pub fn advice(&self, reason: &str) -> &'static str {
-        self.reasons
-            .iter()
-            .find(|(r, _)| *r == reason)
-            .map_or_else(|| advice(reason), |(_, advice)| advice)
+type Advice = fn(Language) -> &'static str;
+
+impl std::fmt::Debug for Kind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Kind").field("id", &self.id).finish_non_exhaustive()
     }
 }
 
-pub fn advice(reason: &str) -> &'static str {
+impl Kind {
+    pub fn advice(&self, reason: &str, language: Language) -> &'static str {
+        self.reasons
+            .iter()
+            .find(|(r, _)| *r == reason)
+            .map_or_else(|| advice(reason, language), |(_, advice)| advice(language))
+    }
+}
+
+pub fn advice(reason: &str, language: Language) -> &'static str {
     match reason {
         "interrupted_repeatedly" => {
-            "The server stopped during this job 5 times. Check the server's log and free disk space, then try again."
+            language.pick("The server stopped during this job 5 times. Check the server's log and free disk space, then try again.", "El servidor se detuvo 5 veces durante esta tarea. Mira el registro del servidor y el espacio libre en disco, y vuelve a intentarlo.")
         }
         "unexpected_error" => {
-            "Something unexpected stopped it. The server's log has the details; try again, and report it if it fails again."
+            language.pick("Something unexpected stopped it. The server's log has the details; try again, and report it if it fails again.", "Algo inesperado la detuvo. El registro del servidor tiene los detalles; vuelve a intentarlo y avisa si falla de nuevo.")
         }
-        _ => "Try again. If it fails again, the server's log has the details.",
+        _ => language.pick("Try again. If it fails again, the server's log has the details.", "Vuelve a intentarlo. Si falla de nuevo, el registro del servidor tiene los detalles."),
     }
 }
 
@@ -32,26 +41,21 @@ pub const CATALOG_SYNC: Kind = Kind {
     lanes: 8,
     pausable: true,
     reasons: &[
-        (
-            "reader_signed_out",
-            "This reader isn't signed in any more, so the server can't reach Kavita for them. Their next sync starts by itself when they open WordPerch again.",
-        ),
-        (
-            "upstream_key_rejected",
-            "Kavita refused this reader's key. They connect Kavita again in Settings, and their next sync starts by itself.",
-        ),
-        (
-            "library_changed",
-            "The library this sync was for has been replaced or removed. Nothing to do: the current library syncs when its readers open it.",
-        ),
-        (
-            "library_plugin_off",
-            "This library's plugin isn't running. Open Plugins to turn it on or install it, then try again.",
-        ),
-        (
-            "library_unreachable",
-            "The library didn't answer. Check that Kavita is running and that the server can reach it, then try again.",
-        ),
+        ("reader_signed_out", |language| {
+            language.pick("This reader isn't signed in any more, so the server can't reach Kavita for them. Their next sync starts by itself when they open WordPerch again.", "Este lector ya no tiene la sesión iniciada, así que el servidor no puede acceder a Kavita en su nombre. Su próxima sincronización empieza sola cuando vuelva a abrir WordPerch.")
+        }),
+        ("upstream_key_rejected", |language| {
+            language.pick("Kavita refused this reader's key. They connect Kavita again in Settings, and their next sync starts by itself.", "Kavita rechazó la clave de este lector. Debe volver a conectar Kavita en Ajustes, y su próxima sincronización empezará sola.")
+        }),
+        ("library_changed", |language| {
+            language.pick("The library this sync was for has been replaced or removed. Nothing to do: the current library syncs when its readers open it.", "La biblioteca de esta sincronización se reemplazó o se quitó. No hay nada que hacer: la biblioteca actual se sincroniza cuando sus lectores la abren.")
+        }),
+        ("library_plugin_off", |language| {
+            language.pick("This library's plugin isn't running. Open Plugins to turn it on or install it, then try again.", "El complemento de esta biblioteca no está en marcha. Abre Complementos para activarlo o instalarlo y vuelve a intentarlo.")
+        }),
+        ("library_unreachable", |language| {
+            language.pick("The library didn't answer. Check that Kavita is running and that the server can reach it, then try again.", "La biblioteca no respondió. Comprueba que Kavita esté en marcha y que el servidor pueda acceder a él, y vuelve a intentarlo.")
+        }),
     ],
 };
 
@@ -59,10 +63,9 @@ pub const PDF_PAGES: Kind = Kind {
     id: "pdf_pages",
     lanes: 1,
     pausable: true,
-    reasons: &[(
-        "original_missing",
-        "The book's file is no longer on the server. Its pages are drawn again the next time a reader opens it.",
-    )],
+    reasons: &[("original_missing", |language| {
+        language.pick("The book's file is no longer on the server. Its pages are drawn again the next time a reader opens it.", "El archivo del libro ya no está en el servidor. Sus páginas se vuelven a dibujar la próxima vez que alguien lo abra.")
+    })],
 };
 
 pub const COVER_CHECK: Kind = Kind {
@@ -70,14 +73,12 @@ pub const COVER_CHECK: Kind = Kind {
     lanes: 1,
     pausable: true,
     reasons: &[
-        (
-            "reader_signed_out",
-            "The reader whose library this was isn't signed in any more. The covers left over are checked after the next library sync.",
-        ),
-        (
-            "library_unreachable",
-            "The library didn't answer. The covers left over are checked after the next library sync. Until then they are shown as they are.",
-        ),
+        ("reader_signed_out", |language| {
+            language.pick("The reader whose library this was isn't signed in any more. The covers left over are checked after the next library sync.", "El lector de esta biblioteca ya no tiene la sesión iniciada. Las portadas que faltan se comprueban después de la próxima sincronización.")
+        }),
+        ("library_unreachable", |language| {
+            language.pick("The library didn't answer. The covers left over are checked after the next library sync. Until then they are shown as they are.", "La biblioteca no respondió. Las portadas que faltan se comprueban después de la próxima sincronización. Hasta entonces se muestran como están.")
+        }),
     ],
 };
 
@@ -86,14 +87,12 @@ pub const WHOLE_COVERS: Kind = Kind {
     lanes: 1,
     pausable: true,
     reasons: &[
-        (
-            "reader_signed_out",
-            "The reader whose library this was isn't signed in any more. The covers left over are fetched after the next library sync.",
-        ),
-        (
-            "library_unreachable",
-            "The library didn't answer. The covers left over are fetched after the next library sync. Until then they are shown as the library sends them.",
-        ),
+        ("reader_signed_out", |language| {
+            language.pick("The reader whose library this was isn't signed in any more. The covers left over are fetched after the next library sync.", "El lector de esta biblioteca ya no tiene la sesión iniciada. Las portadas que faltan se descargan después de la próxima sincronización.")
+        }),
+        ("library_unreachable", |language| {
+            language.pick("The library didn't answer. The covers left over are fetched after the next library sync. Until then they are shown as the library sends them.", "La biblioteca no respondió. Las portadas que faltan se descargan después de la próxima sincronización. Hasta entonces se muestran como las envía la biblioteca.")
+        }),
     ],
 };
 
@@ -102,18 +101,15 @@ pub const BACKUP: Kind = Kind {
     lanes: 1,
     pausable: false,
     reasons: &[
-        (
-            "backup_no_space",
-            "There isn't enough free space for another backup. Free some space on the server, or delete a backup you no longer need, then try again.",
-        ),
-        (
-            "backup_write_failed",
-            "The server couldn't write the backup. Check that the backup folder has free space and the server may write to it, then try again.",
-        ),
-        (
-            "backup_check_failed",
-            "The backup didn't match what it copied, so it was thrown away. A book's original may be missing or changing; try again, and check the server's log if it fails again.",
-        ),
+        ("backup_no_space", |language| {
+            language.pick("There isn't enough free space for another backup. Free some space on the server, or delete a backup you no longer need, then try again.", "No hay espacio suficiente para otra copia de seguridad. Libera espacio en el servidor o elimina una copia que ya no necesites y vuelve a intentarlo.")
+        }),
+        ("backup_write_failed", |language| {
+            language.pick("The server couldn't write the backup. Check that the backup folder has free space and the server may write to it, then try again.", "El servidor no pudo escribir la copia de seguridad. Comprueba que la carpeta de copias tenga espacio libre y que el servidor pueda escribir en ella, y vuelve a intentarlo.")
+        }),
+        ("backup_check_failed", |language| {
+            language.pick("The backup didn't match what it copied, so it was thrown away. A book's original may be missing or changing; try again, and check the server's log if it fails again.", "La copia de seguridad no coincidía con lo que copió, así que se descartó. Puede que falte el original de un libro o que esté cambiando; vuelve a intentarlo y, si falla de nuevo, mira el registro del servidor.")
+        }),
     ],
 };
 
@@ -165,7 +161,8 @@ impl Registered {
         self.kind(id).is_some_and(|k| k.pausable)
     }
 
-    pub fn advice(self, id: &str, reason: &str) -> &'static str {
-        self.kind(id).map_or_else(|| advice(reason), |k| k.advice(reason))
+    pub fn advice(self, id: &str, reason: &str, language: Language) -> &'static str {
+        self.kind(id)
+            .map_or_else(|| advice(reason, language), |k| k.advice(reason, language))
     }
 }

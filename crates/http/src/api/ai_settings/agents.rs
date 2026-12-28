@@ -1,3 +1,5 @@
+mod told;
+
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::agent_tokens::AgentTokensCalls as _;
@@ -14,7 +16,7 @@ use wordperch_store::now;
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, early, library, no_content, ok, trusted, untrusted};
-use crate::api::support::{cookie, private_json};
+use crate::api::support::{cookie, language, private_json};
 
 const READER_COOKIE: &str = "wordperch-reader";
 
@@ -40,9 +42,15 @@ fn token_id(id: &str) -> Result<(), Stop> {
 pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answer {
     let answer = async {
         let principal = early(principal(api, parts).await)?;
-        let list = api
+        let mut list = api
             .db(move |store| store.read(|db| S::AiAgentTokens::list(db, &principal)))
             .await?;
+        let language = language(parts);
+        list.tokens = list
+            .tokens
+            .into_iter()
+            .map(|token| told::told(token, language))
+            .collect();
         Ok(ok(&list))
     };
     (Private::Before, answer.await)
@@ -78,7 +86,7 @@ pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: 
                 store.write(|tx| S::AiAgentTokens::allow_changes(tx, &principal, &id, change.allow_changes))
             })
             .await?;
-        Ok(ok(&token))
+        Ok(ok(&told::told(token, language(&call.parts))))
     };
     (Private::Before, answer.await)
 }

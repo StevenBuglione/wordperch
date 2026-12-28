@@ -52,7 +52,7 @@ Back always takes one step. An open sheet, menu or panel closes first, then a st
 - **The last chapter.** It ends on "The End", with Finish, Look back and Done.
 - **Paused.** The lines around the word appear, within its paragraph. Starting again fades them, and the first words are slower before the chosen pace returns.
 
-Tablets and TV keep the earlier card. The rules are in `lib/domain/focus_turn.dart`, `book_line.dart` and `focus_surroundings.dart`. To see every case, build `lib/focus_preview.dart` for the web.
+Tablets and wide windows turn the chapter the same way. A TV shows a page of its own for it (`lib/reader/tv/turn.dart`), also in Listen and Page. The rules are in `lib/domain/focus_turn.dart`, `book_line.dart` and `focus_surroundings.dart`. To see every case, build `lib/focus_preview.dart` for the web.
 
 ## Review the flow
 
@@ -68,7 +68,7 @@ Tablets and TV keep the earlier card. The rules are in `lib/domain/focus_turn.da
 ```sh
 tools/dev/flutter-review check          # format, analyzer and Flutter tests
 tools/dev/flutter-reader                # the production web reader
-python3 tests/integration/flutter_home.py --screens <empty folder> --reader
+tools/dev/test-files run --pages          # the pages in Chromium and WebKit, phone and wide
 ```
 
-`flutter_home.py` also takes `--library`, `--details`, `--search`, `--notebook` and `--focus`. Inspect the affected screens and transitions. Record the device, build, input, transport and any untested states in the handoff. Follow the [platform instructions](../contributing/README.md#choose-a-client) for device verification.
+`tools/dev/test-files run --daily` runs the longer list. Inspect the affected screens and transitions. Record the device, build, input, transport and any untested states in the handoff. Follow the [platform instructions](../contributing/README.md#choose-a-client) for device verification.

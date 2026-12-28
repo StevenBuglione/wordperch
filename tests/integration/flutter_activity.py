@@ -4,6 +4,7 @@ import re
 import sqlite3
 from browser import expect, sync_playwright
 from flutter_reader import button, click, open_reader, reading_server
+from wording import WORDS
 
 
 def add_activity(database, book):
@@ -25,7 +26,7 @@ def verify(engine, width, height):
         writes = []
         page.on("request", lambda r: writes.append(r.post_data_json)
                 if r.url == privacy and r.method != "GET" else None)
-        switch = page.get_by_role("switch", name=re.compile("Keep this book private"))
+        switch = page.get_by_role("switch", name=re.compile("^" + WORDS.libraryMenuKeepPrivate))
 
         def expect_change(blocked, perform):
             with page.expect_response(lambda r: r.url == privacy and r.request.method == "PUT") as response:
@@ -36,33 +37,26 @@ def verify(engine, width, height):
             expect(switch).to_be_checked(checked=blocked)
 
         try:
-            click(page, "Close book")
-            click(page, "Back")
-            phone = width < 600
-            if phone:
-                expect(page.get_by_role("button", name="Account 1 new", exact=True)).to_be_visible()
-                click(page, "Account")
-                page.get_by_role("button", name=re.compile("^AI activity")).click()
-            else:
-                click(page, "AI tasks finished")
+            click(page, WORDS.clientCloseBook)
+            click(page, WORDS.commonBack)
+            expect(page.get_by_role("button", name="Account 1 new", exact=True)).to_be_visible()
+            click(page, WORDS.settingsAccount)
+            page.get_by_role("button", name=re.compile("^AI activity")).click()
             review = page.get_by_role("button", name=re.compile("^Review")).first
             expect(review).to_be_visible()
             assert not writes
             review.click()
             expect(switch).to_be_checked()
             switch.click()
-            click(page, "Cancel")
+            click(page, WORDS.commonCancel)
             assert not writes
             expect(switch).to_be_checked()
             switch.click()
-            expect_change(False, lambda: click(page, "Use usual settings"))
+            expect_change(False, lambda: click(page, WORDS.optionsPrivacyUseUsual))
             expect_change(True, switch.click)
             assert writes == [dict(revision=1, private=False), dict(revision=2, private=True)]
             page.keyboard.press("Escape")
-            if phone:
-                expect(review).to_have_count(0)
-            else:
-                expect(button(page, "AI tasks finished")).to_have_count(0)
+            expect(review).to_have_count(0)
             assert not errors, errors
             print(engine.name, "finished task, review, privacy cancel, confirm and restore passed", flush=True)
         except Exception:

@@ -110,7 +110,7 @@ The storage plugin has to be running first. Without it, `PUT`, `find` and `resto
 
 1. **`PUT`** takes the address, the bucket, the region and the key. The region may be left out, and is then read from the address or is `us-east-1`. The server writes, reads and deletes a small test file first, and saves nothing if that fails. The first time, the reply holds the recovery key. That is the only time it leaves the server.
 2. **`POST /confirm`** takes the key's last four characters, so nobody turns this on without having written the key down. Copying starts then, from the newest local backup, or a new one if that is more than a day old.
-3. After every nightly or manual backup, the newest one is copied. `POST /copy` makes a backup now and copies it. `GET /admin/backups` says when the last copy was sent and checked, how far the current one is, and what is wrong.
+3. After every nightly or manual backup, the newest one is copied. `POST /copy` makes a backup now and copies it. That backup counts as made by hand, so it stays on the server until someone deletes it. `GET /admin/backups` says when the last copy was sent and checked, how far the current one is, and what is wrong.
 4. **`POST /recovery-key`** shows a new recovery key. The earlier one stays in use until the new one is confirmed.
 5. **`DELETE`** stops copying and forgets the storage's key. The files stay.
 

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use wordperch_accounts_api::household::Household as _;
+use wordperch_core::language::Language;
 use wordperch_library_api::source::SourceCalls as _;
 
 use axum::extract::Request;
@@ -114,7 +115,7 @@ fn parsed<S: Services>(api: &Api<S>, origin: &str) -> Result<String, Stop> {
 }
 
 async fn client<S: Services>(api: &Arc<Api<S>>, base: &str) -> Result<S::KavitaClient, Stop> {
-    if super::marketplace::need(api, KAVITA).await.is_some() {
+    if super::marketplace::need(api, KAVITA, Language::English).await.is_some() {
         return Err(fail(PLUGIN_OFF));
     }
     S::KavitaClient::new(base, api.config.kavita_ca.as_deref()).map_err(|_| fail("invalid_kavita_ca"))

@@ -1,8 +1,10 @@
+mod handoff;
 mod history;
 #[cfg(test)]
 mod tests;
 
 use crate::hosts::{Accounts, Entry};
+use handoff::{handed, handoff, redeem};
 use std::sync::{Arc, Weak};
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::vault::{Status, Vault as _};
@@ -10,7 +12,7 @@ use wordperch_agents::host::AgentHost;
 use wordperch_contract::types::{
     AiAccess, AiAnswer, AiDisconnected, AiQuestion, AiQuestionLink, AiQuestionState, AiSignInEvent, AiUnresolved,
 };
-use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked, Setup, Unresolved};
+use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked, MayUseAi, Setup, Unresolved};
 use wordperch_providers_api::readers::{Access, Agreement, Disclosure, ReaderProviders as _};
 
 use axum::http::request::Parts;
@@ -21,10 +23,11 @@ use wordperch_providers_api::AccountStatus;
 use wordperch_providers_api::Surface;
 use wordperch_providers_api::code;
 
-use wordperch_permissions_api::Permission;
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, now};
 
 use super::Api;
+use super::access::person_may;
 use super::account::{Call, Private, Stop, finish, id_in, no_content, ok, token, trusted, untrusted};
 use super::agents::HostStart;
 use super::support::{cookie, error};
@@ -46,6 +49,7 @@ pub(super) enum Route {
     Cancel(String, String),
     Handoff(String),
     Redeem(String),
+    Handed(String),
     Disconnect(String),
     Settle(String),
 }
@@ -66,6 +70,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::POST, ["sign-in"]) => Route::Begin(provider),
         (&Method::POST, ["handoff"]) => Route::Handoff(provider),
         (&Method::POST, ["handoff", "redeem"]) => Route::Redeem(provider),
+        (&Method::POST, ["handoff", "progress"]) => Route::Handed(provider),
         (method, ["sign-in", flow]) => {
             let flow = super::segment(flow)?;
             match *method {
@@ -142,6 +147,18 @@ async fn after<S: Services>(api: &Arc<Api<S>>, start: HostStart) -> Result<Arc<A
     }
 }
 
+pub(in crate::api) fn may_use_ai<S: Services>(api: &Weak<Api<S>>) -> MayUseAi {
+    let api = Weak::clone(api);
+    Arc::new(move |reader: &str| {
+        let Some(store) = api.upgrade().and_then(|api| api.store().ok()) else {
+            return false;
+        };
+        store
+            .read(|db| person_may::<S>(db, reader, Through::App, Permission::UseAi))
+            .unwrap_or(false)
+    })
+}
+
 async fn assemble<S: Services>(
     api: &Arc<Api<S>>,
     host: Option<&Arc<AgentHost>>,
@@ -150,6 +167,7 @@ async fn assemble<S: Services>(
     let store = api.store()?;
     let harnesses = S::harnesses(api.plugin_host().await);
     let weak: Weak<Api<S>> = Arc::downgrade(api);
+    let aead = Weak::clone(&weak);
     let openrouter_api = api
         .config
         .ai
@@ -158,13 +176,14 @@ async fn assemble<S: Services>(
         .unwrap_or_else(|| OPENROUTER_API.to_owned());
     Ok(Arc::new(S::ai_accounts(
         store,
-        Arc::new(move || weak.upgrade().and_then(|api| api.aead())),
+        Arc::new(move || aead.upgrade().and_then(|api| api.aead())),
         host,
         harnesses,
         Setup {
             openrouter_api,
             turns: Arc::new(super::ai_turns::Desk(Arc::downgrade(api))),
             earlier,
+            may_use_ai: may_use_ai(&weak),
         },
     )))
 }
@@ -186,6 +205,7 @@ pub(super) async fn serve<S: Services>(
         Route::Cancel(provider, flow) => cancel(api, &call.parts, &provider, &flow).await,
         Route::Handoff(provider) => handoff(api, &call.parts, &provider).await,
         Route::Redeem(provider) => redeem(api, &mut call, &provider).await,
+        Route::Handed(provider) => handed(api, &mut call, &provider).await,
         Route::Disconnect(provider) => disconnect(api, &call.parts, &provider).await,
         Route::Settle(provider) => settle(api, &call.parts, provider).await,
     };
@@ -241,7 +261,7 @@ struct Connection {
     tasks: Vec<String>,
     cost: Option<String>,
     data_handling: Option<String>,
-    reason: Option<&'static str>,
+    reason: Option<String>,
     harness: Option<String>,
     monogram: Option<String>,
     disclosure: Option<Disclosed>,
@@ -278,6 +298,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
     if owns {
         super::marketplace::claim(api, &reader).await?;
     }
+    let language = super::support::language(parts);
     let accounts = accounts(api).await?;
     let asking = Arc::clone(&accounts);
     let entries = api.db(move |_| accounts.entries()).await?;
@@ -294,7 +315,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
             .and_then(|slot| held.iter().find(|s| s.kind == slot.kind && s.provider == slot.provider));
         let not_for = (entry.not_for)(&reader);
         let agreement = entry.connections.agreement(&reader)?;
-        let state = match (not_for, kept.map(|k| k.state.as_str())) {
+        let state = match (&not_for, kept.map(|k| k.state.as_str())) {
             (Some(_), _) => "not_for_you".to_owned(),
             (None, Some("needs_relink" | "expired")) => "needs_sign_in".to_owned(),
             (None, _) if agreement == Agreement::Outdated => "needs_sign_in".to_owned(),
@@ -318,15 +339,16 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
                 .filter(|_| entry.method == "api_key")
                 .map(|slot| format!("{}/{}", slot.kind, slot.provider)),
             tasks: declared.task_names(),
-            cost: Some(entry.cost.as_ref().unwrap_or(&declared.cost).to_string()),
+            cost: Some(entry.cost.as_ref().unwrap_or(&declared.cost).pick(language).to_owned()),
             data_handling: Some(
                 entry
                     .data_handling
                     .as_ref()
                     .unwrap_or(&declared.data_handling)
-                    .to_string(),
+                    .pick(language)
+                    .to_owned(),
             ),
-            reason: not_for,
+            reason: not_for.map(|told| told.pick(language).to_owned()),
             harness: entry.harness.as_ref().map(ToString::to_string),
             monogram: declared.monogram.as_ref().map(ToString::to_string),
             disclosure: disclosed(entry.connections.disclosure(), agreement),
@@ -486,44 +508,6 @@ async fn cancel<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str, f
     let (reader, _) = signer(api, parts).await?;
     entry(api, provider).await?.connections.cancel_sign_in(&reader, flow);
     Ok(no_content())
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Handoff {
-    reference: String,
-    expires_at: i64,
-}
-
-async fn handoff<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
-    guarded(trusted(api, parts))?;
-    let (reader, surface) = if cookie(&parts.headers, READER_COOKIE).is_some() {
-        signer(api, parts).await?
-    } else if cookie(&parts.headers, DISPLAY_COOKIE).is_some() {
-        (reader(api, parts, true).await?, Surface::Tv)
-    } else {
-        return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
-    };
-    let reference = entry(api, provider).await?.connections.handoff(&reader, surface)?;
-    Ok(ok(&Handoff {
-        reference: reference.reference,
-        expires_at: reference.expires_at,
-    }))
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Redeem {
-    reference: String,
-}
-
-async fn redeem<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str) -> Result<Response, Stop> {
-    guarded(trusted(api, &call.parts))?;
-    let (reader, surface) = signer(api, &call.parts).await?;
-    let entry = entry(api, provider).await?;
-    let input: Redeem = call.json(512, code(&entry.id, "handoff_invalid")).await?;
-    let pending = entry.connections.redeem(&reader, surface, &input.reference).await?;
-    Ok(ok(&Started::from(pending)))
 }
 
 fn disclosed(shown: Option<&Disclosure>, agreement: Agreement) -> Option<Disclosed> {

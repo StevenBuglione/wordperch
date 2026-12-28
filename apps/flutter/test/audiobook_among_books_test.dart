@@ -177,7 +177,10 @@ class _Shelf {
 
 Future<List<HeardBook>> _watch(PhoneTour tour) async {
   final opened = <HeardBook>[];
-  tour.session.playRecording = opened.add;
+  tour.session.playRecording = (book) {
+    opened.add(book);
+    return true;
+  };
   return opened;
 }
 

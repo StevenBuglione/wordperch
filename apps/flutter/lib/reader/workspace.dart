@@ -10,6 +10,7 @@ import '../data/api/models.g.dart' show HomeHighlight;
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/films.dart' show VideoCard;
+import '../data/late_letters.dart';
 import '../data/plays_here.dart';
 import '../data/reading_settings.dart';
 import '../data/system_shelf.dart';
@@ -22,12 +23,14 @@ import '../domain/study_shortcuts.dart';
 import '../kit.dart';
 import '../speech/format_check.dart';
 import '../ui/couch/resume_key.dart';
+import '../ui/said_afresh.dart';
 import 'activity_page.dart';
 import 'again.dart';
 import 'ask.dart';
 import 'awake.dart';
 import 'book_route.dart';
 import 'chat/ask_workspace.dart';
+import 'chat/chat_words.dart';
 import 'chats/projects.dart';
 import 'chats/rooms.dart';
 import 'chats/stage.dart';
@@ -52,6 +55,7 @@ import 'details.dart';
 import 'device_style.dart';
 import 'devices/tv_question.dart';
 import 'download_watch.dart';
+import 'front/couch/going_on.dart';
 import 'front/couch/library.dart';
 import 'front/couch/linked_cover.dart';
 import 'front/couch/search.dart';
@@ -79,8 +83,10 @@ import 'notebook/doors.dart';
 import 'notebook/page/view.dart' show openNotePage;
 import 'notebook/stage.dart';
 import 'notebook_views.dart';
+import 'notes/queue_words.dart';
 import 'notes/writing.dart';
 import 'over_reader.dart';
+import 'pages_ahead.dart';
 import 'player_pull.dart';
 import 'primary_bar.dart';
 import 'reader_exit.dart';
@@ -219,6 +225,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     changedSpot();
   }
 
+  late final _pages = PagesAhead(context, session);
+  final LateLetters? _letters = LateLetters.here;
+
   void changedSpot() {
     if (mounted) setState(() {});
   }
@@ -278,7 +287,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   void leavePages({required bool keeps}) {
-    session.filmRun.value?.hands.stow();
+    session.filmRun.value?.stow();
     final nav = Navigator.of(context), above = routes?.above ?? const [];
     if (routes case final routes?
         when keeps && !routes.covered.value && !displayOf(context).couch) {
@@ -291,7 +300,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   void climbOut() {
-    session.filmRun.value?.hands.stow();
+    session.filmRun.value?.stow();
     final nav = Navigator.of(context), above = routes?.above ?? const [];
     if (above.length > 1 && above.last.isCurrent) {
       final between = above.sublist(0, above.length - 1);
@@ -477,6 +486,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _offerTv(on: paged);
     if (!session.api.isDisplay) _turns ??= TvTurns(session, _navigator);
     _sharing = SessionHost.peopleOf(context)?..leaving = _leaveTv;
+    _pages.ask();
   }
 
   TvPeople? _sharing;
@@ -726,7 +736,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   void initState() {
     super.initState();
     if (!session.api.isDisplay) recallMenu();
-    session.readingSpot.addListener(changedSpot);
+    session.readingSpot
+      ..addListener(changedSpot)
+      ..addListener(_pages.ask);
+    _letters?.addListener(_pages.ask);
     if (!session.api.isDisplay) {
       session.lastFilm.addListener(changedSpot);
       session.filmRun.addListener(changedSpot);
@@ -740,12 +753,15 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.api.onChanged = session.elsewhere.made;
     _back = AppLifecycleListener(
       onHide: session.elsewhere.left,
-      onShow: () => unawaited(session.elsewhere.returned()),
+      onShow: () {
+        unawaited(session.elsewhere.returned());
+        unawaited(session.alerts.returned());
+      },
     );
     session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());
-    session.resumePending((message) {
-      if (mounted) toast(context, message);
+    session.resumePending((notice) {
+      if (mounted) toast(context, queueNotice(context.words, notice));
     });
     unheardFormats.addListener(_heardFormats);
     FormatCheck.whenNeeded();
@@ -801,6 +817,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session
       ..readBook = ((book) => unawaited(read(book)))
       ..readAgain = ((book, {way}) => unawaited(again(book, way)))
+      ..readNext = ((book, way) => unawaited(readNext(book, way)))
       ..putDown = listening.putDown
       ..showBook = open
       ..openNote = ((context, id) =>
@@ -811,7 +828,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.takeHanded = (tv) =>
         unawaited(openHanded(context, session, tv, notesDoors()));
     session
-      ..playRecording = ((book) => unawaited(playRecording(book)))
+      ..playRecording = ((book) {
+        if (listening.saving || door.open) return false;
+        unawaited(playRecording(book));
+        return true;
+      })
       ..openListening = openListening
       ..followRecording = door.follow;
     session.catchUpOn = (book) => unawaited(catchUp(book));
@@ -819,6 +840,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       session.startProject = (name, books) =>
           unawaited(startProject(name, books));
     }
+    session.backAtBook = () {
+      unawaited(session.closeFilm());
+      if (listening.setDown()) setState(() {});
+    };
     session.keepDocked = (book) async {
       final item = listening.item;
       if (item == null || item.book.id != book) return false;
@@ -886,7 +911,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     watcher?.cancel();
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
-    session.readingSpot.removeListener(changedSpot);
+    session.readingSpot
+      ..removeListener(changedSpot)
+      ..removeListener(_pages.ask);
+    _letters?.removeListener(_pages.ask);
     if (!session.api.isDisplay) {
       session.lastFilm.removeListener(changedSpot);
       session.filmRun.removeListener(changedSpot);
@@ -1227,8 +1255,22 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           : unawaited(speak(parked.book));
     }
     final book = (await session.home).featured;
-    if (book != null && mounted && !atBook) unawaited(speak(book));
+    if (book != null && mounted && !atBook) unawaited(goOn(book));
   }
+
+  Future<void> goOn(CatalogBook book) async {
+    if (book.heard?.playable ?? false) return hear(book);
+    final way = await wayToGoOn(session, book);
+    if (mounted && !atBook) await _resumeIn(book, way);
+  }
+
+  Future<void> readNext(CatalogBook book, ReadingWay way) =>
+      book.recorded || way == ReadingWay.listen
+      ? hear(book)
+      : _resumeIn(book, way);
+
+  Future<void> _resumeIn(CatalogBook book, ReadingWay way) =>
+      readIn(session, book, way, () => unawaited(speak(book)));
 
   Future<void> speak(CatalogBook book) =>
       read(book, null, null, false, null, null, null, null, null, true);
@@ -1302,7 +1344,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Rect? lifted,
     bool contents = false,
   }) async {
-    if (listening.saving || atBook) return;
+    if (listening.saving || door.open) return;
     bookOpened();
     final same = door.holds(book.id);
     if (listening.item != null && !same) {
@@ -1315,6 +1357,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       final shelved? => routes?.showingBook(shelved.id) ?? false,
       null => false,
     };
+    final within = atBook;
     atBook = true;
     final onward = await door.show(
       context,
@@ -1323,7 +1366,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       lifted: from == null ? null : lifted,
       contents: contents,
     );
-    atBook = false;
+    atBook = within;
     if (!mounted) return;
     session.refresh();
     if (onward == null) return;
@@ -1369,6 +1412,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     final departing = same ? listening.take(expanding: true) : null;
     var resume = departing?.voice;
     CatalogBook? current = book;
+    final within = atBook;
     while (mounted && current != null) {
       lastBook = current;
       atBook = true;
@@ -1429,7 +1473,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ),
         ),
       );
-      atBook = false;
+      atBook = within;
       resume = null;
       href = null;
       citation = null;
@@ -1693,13 +1737,18 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         read,
         () => tab(Destination.library),
         openStudyNote,
-        (book, action) =>
-            openChat(null, book: book, question: action.prompt, askNow: true),
+        (book, action) => openChat(
+          null,
+          book: book,
+          question: action.prompt(context.words),
+          askNow: true,
+        ),
         scroll: displayOf(context).mobile || displayOf(context).narrow
             ? homeScroll
             : null,
         resume: displayOf(context).couch ? resume : null,
         listen: hear,
+        goOn: goOn,
         passage: (mark) => unawaited(openMark(mark)),
         visit: visitPassage,
         talk: session.reader.canAsk && newChatOn(context) ? hub : null,
@@ -1917,19 +1966,23 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     final activity = d.mobile
         ? const SizedBox.shrink()
         : ActivityButton(session, openChat);
-    final body = IndexedStack(
+    final body = SaidAfresh(
       key: pageStack,
-      index: selected.index,
-      children: [
-        for (final item in Destination.values)
-          TickerMode(
-            enabled: item == selected,
-            child: HeroMode(
+      child: IndexedStack(
+        index: selected.index,
+        children: [
+          for (final item in Destination.values)
+            TickerMode(
               enabled: item == selected,
-              child: used.contains(item) ? page(item) : const SizedBox.shrink(),
+              child: HeroMode(
+                enabled: item == selected,
+                child: used.contains(item)
+                    ? page(item)
+                    : const SizedBox.shrink(),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
     if (d.couch) {
       return ResumeKey(

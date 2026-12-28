@@ -219,6 +219,10 @@ pub struct StudyPage {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub message: Option<String>,
+    #[wire(description = "What `message` says, for an app that words it in the reader's language.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub code: Option<String>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub requested: Option<i64>,

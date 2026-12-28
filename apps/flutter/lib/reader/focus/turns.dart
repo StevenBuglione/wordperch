@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
+
+import '../../data/reading_settings.dart' show ReadingWay;
 import '../../domain/book_outline.dart';
 import '../../domain/focus_turn.dart';
 import '../../domain/reading_pace.dart';
@@ -15,6 +18,16 @@ List<int> _lengths(ReadingSession r) => [
 
 bool _looksBack(LibrarySession session, ReadingSession r) =>
     r.pastHere != null && !session.offline && session.reader.canAsk;
+
+bool turnWaits(
+  BuildContext context,
+  ReadingSession r,
+  ReadingWay way, {
+  bool stops = false,
+}) =>
+    stops ||
+    way == ReadingWay.focus && r.stretch.finishedChapter() ||
+    way != ReadingWay.listen && MediaQuery.accessibleNavigationOf(context);
 
 FocusTurn turnToNext(
   ReaderStrings words,

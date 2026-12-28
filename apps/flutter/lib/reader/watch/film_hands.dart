@@ -1,30 +1,28 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 class FilmHands extends ChangeNotifier {
-  FilmHands({this.single = kIsWeb});
+  FilmHands({required this.single});
   final bool single;
   final key = GlobalKey(debugLabel: 'the running film');
   final _seats = <Object>[];
   bool _staged = false, _closed = false;
-  OverlayEntry? _pocket;
+  Rect? _rests;
+  VoidCallback? _left;
 
   static const stage = #stage, pocket = #pocket;
+  static const _changing = 3;
 
   bool get staged => _staged;
+  bool get pocketed => _front == pocket;
+  Rect? get rests => _rests;
   Object get _front => _staged ? stage : _seats.lastOrNull ?? pocket;
 
   bool shows(Object who) => single ? _front == who : who != pocket;
 
-  void keep(OverlayState overlay, WidgetBuilder film) {
-    if (!single || _pocket != null) return;
-    final entry = _pocket = OverlayEntry(
-      maintainState: true,
-      builder: (context) => Offstage(child: film(context)),
-    );
-    overlay.insert(entry);
-  }
+  void whenLeft(VoidCallback done) => _left = done;
 
   void lift() => _stage(true);
   void land() => _stage(false);
@@ -35,10 +33,21 @@ class FilmHands extends ChangeNotifier {
     _tell();
   }
 
-  void stow() {
+  void stow({Rect? at}) {
     if (_seats.isEmpty) return;
     _seats.clear();
+    _rests = at;
     _tell();
+    if (single && at != null) unawaited(_shrink());
+  }
+
+  Future<void> _shrink() async {
+    for (var i = 0; i < _changing; i++) {
+      await SchedulerBinding.instance.endOfFrame;
+    }
+    if (_closed || _rests == null) return;
+    _rests = null;
+    notifyListeners();
   }
 
   void take(Object seat) {
@@ -67,9 +76,7 @@ class FilmHands extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
-    _pocket
-      ?..remove()
-      ..dispose();
+    _left?.call();
     super.dispose();
   }
 }
