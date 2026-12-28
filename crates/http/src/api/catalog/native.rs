@@ -211,11 +211,14 @@ fn arrives_behind<S: Services>(api: &Arc<Api<S>>) {
 pub(in crate::api) async fn arrived<S: Services>(api: &Arc<Api<S>>) {
     api.folders.none_waits();
     api.folders.outdate();
-    let done = match api.db(|store| store.read(readers::<S>)).await {
-        Ok(readers) => list_all(api, &readers).await,
+    let (readers, done) = match api.db(|store| store.read(readers::<S>)).await {
+        Ok(readers) => {
+            let done = list_all(api, &readers).await;
+            (readers, done)
+        }
         Err(error) => {
             unfinished(api, &error);
-            false
+            (Vec::new(), false)
         }
     };
     if done {
@@ -223,6 +226,9 @@ pub(in crate::api) async fn arrived<S: Services>(api: &Arc<Api<S>>) {
     }
     api.folders.forget_outdated();
     api.home.libraries_changed();
+    for reader in &readers {
+        api.live.shelf_changes_by_itself(reader);
+    }
 }
 
 async fn list_all<S: Services>(api: &Arc<Api<S>>, readers: &[String]) -> bool {

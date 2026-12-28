@@ -8,8 +8,9 @@ use wordperch_testkit::book;
 
 use crate::api::catalog::scheduled::tests::Shelves;
 use crate::api::signed_in::tests::{From, ORIGIN};
+use crate::api::tv::live::APART;
 
-use super::{Cache, State, arrived, go_on, scan, scanned};
+use super::{Cache, EVERY, SOON, State, arrived, go_on, scan, scanned};
 
 const PHONE: From<'static> = From::App("phone", "Phone");
 fn arrive(shelves: &Shelves, books: usize) {
@@ -98,6 +99,120 @@ async fn the_scan_an_owner_asks_for_answers_before_its_books_are_stored() {
     let asking = listed(&shelves, &ada);
     drop(turn);
     assert_eq!(asking.await, 2, "a reader waits for the new book rather than miss it");
+}
+
+async fn mark(shelves: &Shelves, who: &str) -> Value {
+    let now = shelves.house.call("GET", "devices/now", who, Value::Null).await;
+    assert_eq!(now.status, 200, "{}", now.body);
+    now.body["changed"].clone()
+}
+
+async fn hears(shelves: &Shelves, who: &str, before: &Value) -> Value {
+    for _ in 0..100 {
+        let now = mark(shelves, who).await;
+        if now != *before {
+            return now;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("nothing was told after {before}");
+}
+
+fn put(shelves: &Shelves, title: &str) {
+    let folder = shelves.house.server.library_files().root.join("Attic");
+    let about = format!("<dc:title>{title}</dc:title><dc:creator>Mara Ellison</dc:creator>");
+    std::fs::write(folder.join(format!("{title}.epub")), book::epub(&about, title)).unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_large_import_is_told_every_few_seconds_and_once_for_certain_at_its_end() {
+    let shelves = Shelves::new();
+    shelves.library("Attic", "A Fennel Morning", None);
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    let told = async || {
+        let mark = mark(&shelves, &ada).await;
+        let shelf = mark.as_str().unwrap().rsplit('-').nth(1).unwrap();
+        shelf.parse::<usize>().unwrap()
+    };
+    let before = told().await;
+    let begun = tokio::time::Instant::now();
+    for round in 0..30 {
+        put(&shelves, &format!("Harbour {round}"));
+        assert_eq!(scan(&shelves.house.server).await, EVERY);
+        tokio::time::sleep(SOON).await;
+    }
+    let during = told().await - before;
+    let most = usize::try_from(begun.elapsed().as_secs() / APART.as_secs()).unwrap() + 1;
+    assert!((2..=most).contains(&during), "{during} of 30 rounds were told");
+
+    tokio::time::sleep(APART * 2).await;
+    put(&shelves, "Harbour Lights");
+    scan(&shelves.house.server).await;
+    put(&shelves, "Harbour Bells");
+    scan(&shelves.house.server).await;
+    let last = told().await;
+    tokio::time::sleep(APART).await;
+    assert_eq!(told().await, last + 1, "the end is always told");
+    assert_eq!(listed(&shelves, &ada).await, 33);
+    tokio::time::sleep(APART * 12).await;
+    assert_eq!(told().await, last + 1, "and only once");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_book_put_in_a_folder_is_told_to_open_pages_once_it_can_be_listed() {
+    let shelves = Shelves::new();
+    shelves.library("Attic", "A Fennel Morning", None);
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    assert_eq!(listed(&shelves, &ada).await, 1);
+    scan(&shelves.house.server).await;
+    let before = mark(&shelves, &ada).await;
+    scan(&shelves.house.server).await;
+    assert_eq!(mark(&shelves, &ada).await, before, "nothing came");
+    let folder = shelves.house.server.library_files().root.join("Attic");
+    let about = "<dc:title>Harbour Lights</dc:title><dc:creator>Mara Ellison</dc:creator>";
+    std::fs::write(folder.join("new.epub"), book::epub(about, "The lamp is lit.")).unwrap();
+    scan(&shelves.house.server).await;
+    let came = hears(&shelves, &ada, &before).await;
+    assert_eq!(listed(&shelves, &ada).await, 2);
+    std::fs::rename(folder.join("new.epub"), shelves.house.state().join("away.epub")).unwrap();
+    scan(&shelves.house.server).await;
+    hears(&shelves, &ada, &came).await;
+    assert_eq!(listed(&shelves, &ada).await, 1);
+}
+
+#[tokio::test]
+async fn the_first_library_an_admin_adds_is_told_to_someone_who_had_none() {
+    let shelves = Shelves::new();
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    let before = mark(&shelves, &ada).await;
+    let me = async || shelves.house.call("GET", "me", &ada, Value::Null).await.body;
+    assert_eq!(me().await["libraryAvailable"], false);
+    std::fs::create_dir_all(shelves.house.server.library_files().root.join("Attic")).unwrap();
+    let new = serde_json::json!({ "provider": "folder", "name": "Attic", "location": "Attic" });
+    let owner = &shelves.house.owner;
+    let added = shelves.house.call("POST", "admin/libraries", owner, new).await;
+    assert_eq!(added.status, 201, "{}", added.body);
+    let library = mark(&shelves, &ada).await;
+    assert_ne!(library, before);
+    assert!(me().await.get("libraryAvailable").is_none());
+    put(&shelves, "Harbour Lights");
+    scan(&shelves.house.server).await;
+    hears(&shelves, &ada, &library).await;
+    assert_eq!(listed(&shelves, &ada).await, 1);
+}
+
+#[tokio::test]
+async fn a_library_taken_away_is_told_to_everyone() {
+    let shelves = Shelves::new();
+    let attic = shelves.library("Attic", "A Fennel Morning", None);
+    shelves.library("Cellar", "Harbour Lights", None);
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    let before = mark(&shelves, &ada).await;
+    let path = format!("admin/libraries/{attic}");
+    let owner = &shelves.house.owner;
+    let removed = shelves.house.call("DELETE", &path, owner, Value::Null).await;
+    assert_eq!(removed.status, 200, "{}", removed.body);
+    assert_ne!(mark(&shelves, &ada).await, before);
 }
 
 #[tokio::test]

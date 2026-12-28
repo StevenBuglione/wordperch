@@ -46,6 +46,12 @@ A TV keeps the people who have read on it. **Who's reading?** opens from the nam
 
 An open app waits on `GET devices/now` even while its reader has no TV. The first one is therefore known at once, wherever it was added, and can ask right away.
 
+The same wait tells an open page that something it shows has changed elsewhere. `changed` in the reply is a mark for the reader's shelf and places, and the reply comes as soon as the mark differs from the one the page knows.
+
+- **Who is told.** A change to a book everyone may see is told to every reader, and one to a private book to its owner alone. An administrator's corrections to authors, series, joined books and libraries are told to everyone. The mark says only that something changed.
+- **While books arrive.** Changes the server makes by itself, such as a folder being read or a book being looked up, are told to a reader at most every five seconds. What happened in between is told once those five seconds are over, so the end of a long import is never missed.
+- **Without a library.** An account with no library waits in the same way and is told when the first one arrives. The app then opens the library by itself, unless the reader has another page open on top or is still sending a book.
+
 A turn renews the 30 days of that person's sign-in. `TvPeople` in `lib/data/tv_people.dart` has the client rules.
 
 ### A reader's AI account on a TV

@@ -17,6 +17,7 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
+use super::changes::Change;
 use super::support::{failure, language};
 use crate::Services;
 
@@ -138,7 +139,7 @@ async fn split<S: Services>(api: &Arc<Api<S>>, parts: &Parts, work: String, copy
     let split = api
         .db(move |store| store.write(|tx| S::LibraryWorks::split(tx, &work, &copy, now)))
         .await?;
-    api.home.catalog_changed();
+    api.corrected();
     Ok(ok(&WorkSplit { work: split }))
 }
 
@@ -169,7 +170,7 @@ async fn decide<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
         })
     })
     .await?;
-    api.home.catalog_changed();
+    api.corrected();
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -177,7 +178,7 @@ async fn reverse<S: Services>(api: &Arc<Api<S>>, parts: &Parts, a: String, b: St
     sent_from_here(api, parts)?;
     api.db(move |store| store.write(|tx| S::LibraryWorks::reverse(tx, &a, &b)))
         .await?;
-    api.home.catalog_changed();
+    api.corrected();
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -300,6 +301,7 @@ async fn change_members<S: Services>(
     })
     .await?;
     api.home.libraries_changed();
+    api.live.changed_for_all_but(None, Change::Shelf);
     if !served
         && let Some(first) = api
             .db(|store| store.read(|db| Ok(S::LibrarySource::active(db)?)))
