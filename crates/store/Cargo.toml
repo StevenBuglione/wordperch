@@ -25,13 +25,11 @@ serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11"
 thiserror.workspace = true
-# Java's `Double.toString`, for a decimal in a writes file (`writes`).
+# Java's `Double.toString`, for a decimal in a writes file (`writes`), and the order of names (`filing`).
 wordperch-core = { path = "../core" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-signals = { path = "../signals" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# Tests stop a migration partway with a SQL function.
-rusqlite = { workspace = true, features = ["functions"] }
 tempfile = "3.27.0"

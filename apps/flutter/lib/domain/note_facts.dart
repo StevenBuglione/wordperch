@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 
+import 'filing.dart';
 import 'note_markup.dart';
 import 'study_entry.dart';
 import 'study_shortcuts.dart';
@@ -231,7 +232,7 @@ class NoteCatalog {
       found,
       compare: (a, b) {
         if (order == NoteOrder.recent) return b.time.compareTo(a.time);
-        final byBook = a.book.toLowerCase().compareTo(b.book.toLowerCase());
+        final byBook = titlesInOrder(a.book, b.book);
         if (byBook != 0 || order == NoteOrder.book) return byBook;
         final byChapter = a.chapter.compareTo(b.chapter);
         return byChapter != 0 ? byChapter : a.offset.compareTo(b.offset);

@@ -8,6 +8,7 @@ import '../data/notebook.dart';
 import '../data/offline/note_overlay.dart';
 import '../data/offline/platform_store.dart';
 import '../data/offline/storage.dart';
+import '../domain/filing.dart';
 import '../domain/note_facts.dart';
 import '../domain/study_entry.dart';
 import '../domain/study_forms.dart';
@@ -101,7 +102,7 @@ class NotebookIndex extends ChangeNotifier {
       order != NoteOrder.recent;
   List<NoteFacts> get sources =>
       catalog.sources.values.map((items) => items.first).toList()
-        ..sort((a, b) => a.book.toLowerCase().compareTo(b.book.toLowerCase()));
+        ..sort((a, b) => titlesInOrder(a.book, b.book));
   String? get exportBook {
     if (source == null || more || error != null) return null;
     return catalog.sources[source]?.first.note['bookId'] as String?;

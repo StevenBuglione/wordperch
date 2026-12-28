@@ -27,10 +27,9 @@ class FiledGroups {
   final LetterSteps letters;
 
   static String _filed(CollectionRef group) => switch (group.type) {
-    GroupType.author => PersonName.of(
-      group.name,
-      sort: group.sortName,
-    ).filed.toLowerCase(),
+    GroupType.author => plainName(
+      PersonName.of(group.name, sort: group.sortName).filed,
+    ),
     GroupType.series => filedTitle(group.name),
   };
 }

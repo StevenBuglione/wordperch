@@ -461,7 +461,7 @@ async fn my_keys<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respon
                     .into_iter()
                     .map(|(id, name)| keys::Library { id, name })
                     .collect();
-                libraries.sort_by_cached_key(|l| l.name.to_lowercase());
+                libraries.sort_by_cached_key(|l| wordperch_core::names::filed_title(&l.name).sortable());
                 libraries
             }
             Err(_) => Vec::new(),

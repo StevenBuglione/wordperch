@@ -7,7 +7,9 @@ import '../data/arrival.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/offline/kept_item.dart';
+import '../domain/filing.dart';
 import '../domain/loaded_pages.dart';
+import '../domain/person_name.dart';
 import '../kit.dart';
 import '../presets.dart';
 import '../ui/wp_glyph.dart';
@@ -312,13 +314,12 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
         dropped = await downloads.books.takeDropped() || dropped;
         if (!mounted || generation != version) return;
         saved = entries.where((e) => !e.automatic).toList();
-        String label(KeptItem e) =>
-            (sort == 'title' ? e.book.title : e.book.author ?? '')
-                .toLowerCase();
         saved.sort(
-          (a, b) => sort == 'added'
-              ? b.date.compareTo(a.date)
-              : label(a).compareTo(label(b)),
+          (a, b) => switch (sort) {
+            'added' => b.date.compareTo(a.date),
+            'title' => titlesInOrder(a.book.title, b.book.title),
+            _ => peopleInOrder(a.book.author ?? '', b.book.author ?? ''),
+          },
         );
         return;
       }

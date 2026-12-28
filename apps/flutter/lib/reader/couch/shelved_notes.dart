@@ -1,3 +1,4 @@
+import '../../domain/filing.dart';
 import '../../domain/note_facts.dart';
 import '../../domain/notebook/journal.dart';
 import '../../domain/study_entry.dart';
@@ -59,6 +60,6 @@ List<ShelvedBook> shelvedBooks(NotebookHome? home, NoteCatalog catalog) {
       ..marked += marked
       ..written += notes.length - marked;
   }
-  loose.sort((a, b) => same(a.title).compareTo(same(b.title)));
+  loose.sort((a, b) => titlesInOrder(a.title, b.title));
   return [...books, ...loose];
 }

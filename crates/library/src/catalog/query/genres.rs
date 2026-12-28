@@ -16,8 +16,9 @@ pub fn view_genres(this: &View, db: &Connection) -> rusqlite::Result<Vec<Genre>>
     };
     let mut found: HashMap<String, Found> = HashMap::new();
     let mut statement = db.prepare_cached(&format!(
-        "SELECT b.book_id, b.genres {JOINED} WHERE {} AND b.genres<>'[]' ORDER BY b.sort_title, b.book_id",
-        condition.text
+        "SELECT b.book_id, b.genres {JOINED} WHERE {} AND b.genres<>'[]' ORDER BY {}, b.book_id",
+        condition.text,
+        super::order::TITLE
     ))?;
     let mut rows = statement.query(rusqlite::params_from_iter(&condition.args))?;
     while let Some(row) = rows.next()? {
