@@ -11,6 +11,7 @@ String taskName(ReaderStrings w, String task) => switch (task) {
   'study_prompt' => w.optionsTaskStudyPrompt,
   'chapter_summary' => w.optionsTaskChapterSummary,
   'conversation' => w.optionsTaskConversation,
+  'read_aloud' => w.optionsTaskReadAloud,
   _ => w.optionsTaskReading,
 };
 

@@ -399,7 +399,7 @@
     <string name="settings_chatgpt_plan_unconfirmed">⟦ÇĥåţĜÞŢ þļåñ · Ûñçöñƒîŕɱéđ ŏñé ţŵŏ⟧</string>
     <string name="settings_chatgpt_plan_note">⟦ŴöŕđÞéŕçĥ ŵöñ’ţ ŕéţŕý åûţöɱåţîçåļļý. Ţĥé ļåšţ 20 ûñçöñƒîŕɱéđ ŕéǫûéšţš šţåý ĥéŕé ƒöŕ ûþ ţö 30 đåýš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧</string>
     <string name="settings_study_requests">⟦Šţûđý ŕéǫûéšţš ŏñé⟧</string>
-    <string name="settings_study_requests_note">⟦Ûþ ţö 20 ŕéǫûéšţš ƒŕöɱ ţĥé ļåšţ 30 đåýš. Ɓööķ ţéхţ åñđ åñšŵéŕš åŕé öɱîţţéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
+    <string name="settings_study_requests_note">⟦Ûþ ţö 20 ŕéǫûéšţš åñđ 20 ŕéåđîñĝš åļöûđ ƒŕöɱ ţĥé ļåšţ 30 đåýš. Ɓööķ ţéхţ åñđ åñšŵéŕš åŕé öɱîţţéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧</string>
     <string name="settings_no_recent_requests">⟦Ñö ŕéçéñţ ŕéǫûéšţš ŏñé ţ⟧</string>
     <string name="settings_outcome_unknown">⟦Öûţçöɱé ûñķñöŵñ ŏñé⟧</string>
     <string name="settings_outcome_unknown_note">⟦Ţĥé ɱöđéļ ɱåý ĥåʋé ŕûñ. ŴöŕđÞéŕçĥ ŵöñ’ţ ŕéţŕý åûţöɱåţîçåļļý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>

@@ -143,6 +143,7 @@
     {"installed_rank": 141, "version": "157", "description": "projects", "type": "SQL", "script": "V157__projects.sql", "checksum": 1147511719, "success": true},
     {"installed_rank": 142, "version": "158", "description": "reading starts", "type": "SQL", "script": "V158__reading_starts.sql", "checksum": -586959915, "success": true},
     {"installed_rank": 143, "version": "159", "description": "reader vault key before", "type": "SQL", "script": "V159__reader_vault_key_before.sql", "checksum": 404327725, "success": true},
-    {"installed_rank": 144, "version": "160", "description": "news in every language", "type": "SQL", "script": "V160__news_in_every_language.sql", "checksum": 1490055139, "success": true}
+    {"installed_rank": 144, "version": "160", "description": "news in every language", "type": "SQL", "script": "V160__news_in_every_language.sql", "checksum": 1490055139, "success": true},
+    {"installed_rank": 145, "version": "161", "description": "reading aloud receipts", "type": "SQL", "script": "V161__reading_aloud_receipts.sql", "checksum": 633210153, "success": true}
   ]
 }

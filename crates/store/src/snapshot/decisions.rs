@@ -76,7 +76,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 198] = [
+const AS_IN_THE_BACKUP: [&str; 199] = [
     "added_leftover",
     "agent_activity",
     "ai_message_search",
@@ -256,6 +256,7 @@ const AS_IN_THE_BACKUP: [&str; 198] = [
     "screen_links",
     "screen_works",
     "source_order",
+    "speech_receipt",
     "study_note_revision",
     "tidy_apart",
     "tidy_joined",

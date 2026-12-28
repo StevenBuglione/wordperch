@@ -15415,6 +15415,7 @@ final class ModelReceipt {
     this.requestedModel,
     this.resolution,
     this.compares,
+    this.aloud,
   });
 
   factory ModelReceipt.fromJson(Json json) => ModelReceipt(
@@ -15433,6 +15434,7 @@ final class ModelReceipt {
     requestedModel: switch (json['requestedModel']) { null => null, final v => v as String },
     resolution: switch (json['resolution']) { null => null, final v => ModelReceiptResolution.fromJson(v) },
     compares: switch (json['compares']) { null => null, final v => v as String },
+    aloud: switch (json['aloud']) { null => null, final v => ReadAloudReceipt.fromJson(v as Json) },
   );
 
   final String id;
@@ -15450,6 +15452,7 @@ final class ModelReceipt {
   final String? requestedModel;
   final ModelReceiptResolution? resolution;
   final String? compares;
+  final ReadAloudReceipt? aloud;
 
   Json toJson() => {
     'id': id,
@@ -15467,6 +15470,7 @@ final class ModelReceipt {
     if (requestedModel != null) 'requestedModel': requestedModel!,
     if (resolution != null) 'resolution': resolution!.toJson(),
     if (compares != null) 'compares': compares!,
+    if (aloud != null) 'aloud': aloud!.toJson(),
   };
 }
 
@@ -19886,6 +19890,34 @@ final class PushTestResult {
 
   Json toJson() => {
     'sent': sent,
+  };
+}
+
+final class ReadAloudReceipt {
+  const ReadAloudReceipt({
+    required this.book,
+    required this.characters,
+    required this.until,
+    required this.paidBy,
+  });
+
+  factory ReadAloudReceipt.fromJson(Json json) => ReadAloudReceipt(
+    book: switch (json['book']) { final v? => v as String, _ => throw const FormatException('book') },
+    characters: switch (json['characters']) { final v? => (v as num).toInt(), _ => throw const FormatException('characters') },
+    until: switch (json['until']) { final v? => (v as num).toInt(), _ => throw const FormatException('until') },
+    paidBy: switch (json['paidBy']) { final v? => PluginPayer.fromJson(v), _ => throw const FormatException('paidBy') },
+  );
+
+  final String book;
+  final int characters;
+  final int until;
+  final PluginPayer paidBy;
+
+  Json toJson() => {
+    'book': book,
+    'characters': characters,
+    'until': until,
+    'paidBy': paidBy.toJson(),
   };
 }
 

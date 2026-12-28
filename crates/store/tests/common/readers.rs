@@ -1,3 +1,5 @@
+#[path = "readers/aloud.rs"]
+mod aloud;
 #[path = "readers/editions.rs"]
 mod editions;
 #[path = "readers/facts.rs"]
@@ -37,9 +39,14 @@ const PROJECTS: u64 = 157;
 const READING_STARTS: u64 = 158;
 const VAULT_KEYS_BEFORE: u64 = 159;
 const NEWS_IN_EVERY_LANGUAGE: u64 = 160;
+const READING_ALOUD_RECEIPTS: u64 = 161;
 
 pub(crate) fn history() -> impl Iterator<Item = &'static (u64, &'static [&'static str])> {
-    history::HISTORY.iter().chain(films::FILM_HISTORY).chain(helped::HELPED)
+    history::HISTORY
+        .iter()
+        .chain(films::FILM_HISTORY)
+        .chain(helped::HELPED)
+        .chain(aloud::ALOUD_HISTORY)
 }
 
 pub(crate) fn facts() -> impl Iterator<Item = &'static Fact> {
@@ -48,6 +55,7 @@ pub(crate) fn facts() -> impl Iterator<Item = &'static Fact> {
         .chain(plugin_facts::PLUGIN_FACTS)
         .chain(editions::EDITION_FACTS)
         .chain(spaces::FACTS)
+        .chain(aloud::ALOUD_FACTS)
 }
 
 pub(crate) struct Fact {

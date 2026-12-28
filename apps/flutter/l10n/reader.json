@@ -4179,9 +4179,13 @@
     "en": "We couldn’t confirm whether this was charged.",
     "es": "No pudimos confirmar si se cobró."
   },
+  "phoneReadAloudSent": {
+    "en": "What a voice service read to you",
+    "es": "Lo que te leyó un servicio de voz"
+  },
   "phoneRequestsNote": {
-    "en": "The last 20 requests from the past 30 days. Book text and answers aren’t kept here.",
-    "es": "Las últimas 20 solicitudes de los últimos 30 días. Aquí no se guardan el texto de los libros ni las respuestas."
+    "en": "The last 20 requests and 20 readings aloud from the past 30 days. Book text and answers aren’t kept here.",
+    "es": "Las últimas 20 solicitudes y 20 lecturas en voz alta de los últimos 30 días. Aquí no se guardan el texto de los libros ni las respuestas."
   },
   "phoneUsageNote": {
     "en": "Requests you sent to a model. Requests and costs has the details of each one.",

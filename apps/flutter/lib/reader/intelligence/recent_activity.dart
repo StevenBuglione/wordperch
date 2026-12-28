@@ -97,7 +97,7 @@ class _RecentActivityState extends State<RecentActivity> {
     PhoneRow receipt(ModelReceipt r) => PhoneRow(
       taskName(context.words, r.task),
       key: ValueKey(r.id),
-      value: ago(context.words, r.time),
+      value: ago(context.words, r.last),
       subtitle: [
         r.line(context.words, true),
         ?r.comparison(context.words, rows),
@@ -330,7 +330,7 @@ class _ReceiptTile extends StatelessWidget {
                     Text(
                       r.destination == 'openai'
                           ? '${dayAndTime(context, r.planTime)} UTC'
-                          : ago(context.words, r.time),
+                          : ago(context.words, r.last),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
