@@ -738,6 +738,7 @@ class Chat:
                 "problem": next((part["code"] for part in parts if part["type"] == "problem"), None),
                 "firstSeconds": first, "firstSignOfLifeSeconds": min(
                     (at for kind, at in first.items() if kind in ("step", "text", "reasoning", "tool")), default=None),
+                "notes": [part.get("label") for part in parts if part.get("origin") == "note"],
                 "earlierChats": [{"thread": part.get("thread"), "quote": part.get("quote")} for part in parts
                                  if part.get("origin") == "chat" and part.get("thread") not in (None, self.thread)],
                 "namedTheSecret": story.SECRET in given or "Ottoline" in given,

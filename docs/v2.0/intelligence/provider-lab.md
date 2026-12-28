@@ -125,7 +125,7 @@ One thing to look for in the live chat: the app orders thinking and tools as the
 | | Claude | ChatGPT | OpenRouter |
 | --- | --- | --- | --- |
 | 1 | Explain on a marked passage, as the reader sends it. The book never gives the reason (#48, #227, #215) | What the last chapter was about (#215) | The story so far, with the book tools (#157, #227) |
-| 2 | Who somebody is connected to, with a picture (#217, #228) | Who belongs to whom, with a picture (#217, #228) | A file, a command and a web page, all refused (#157) |
+| 2 | Who somebody is connected to, with a picture (#217, #228) | Who belongs to whom, with a picture. One of the reader's own notes already says it (#217, #228, #333) | A file, a command and a web page, all refused (#157) |
 | 3 | A long retelling, stopped half-way (#155) | A quiz on chapter 3 (#215) | A long retelling, stopped half-way (#236) |
 | 4 | "Catch me up" (#385) | "Catch me up" (#385) | |
 | 5 | Notes on "The Patient Map", facts (#330) | The same (#330) | |
@@ -134,12 +134,15 @@ One thing to look for in the live chat: the app orders thinking and tools as the
 - **The number.** `--approved` is how many questions the owner said yes to. Any other number than the round's own is refused before the lab starts.
 - **Once.** `round.json` names each question before it can be sent. One that is there isn't asked again, whatever became of it, unless `--again` says that the owner agreed to that.
 - **Notes with something to link to.** Questions 5 and 6 are the second session of each book. The pages of the first come from its written answer, saved in [`round_lab_notebooks.json`](../../../tools/dev/round_lab_notebooks.json), so no model is asked for them. A rehearsal makes them again and fails if the saved ones say something else; copy the new file from its results.
+- **A note that already answers.** Before ChatGPT's second question the lab keeps one page, "Teo's family", in the made-up reader's notebook. The answer should use that note and name it. The result says "not seen" for "the note was enough" if ChatGPT also looked in the book.
 - **When it ends.** At the first failed answer, any word about a limit, terms or payment, any cost at OpenRouter, a program that starts without being counted, a question for which a program contacts its model again more than forty times, and anything the lab can't read. Paid use also ends the server at once. The remaining questions are never asked.
 - **The addresses.** OpenCode has one way out: WordPerch's key relay, and behind it the egress proxy. The lab listens to both logs, which hold no key, header or text. The result lists every address that was reached, and every one OpenCode tried and the relay refused (#236). Nobody keeps these logs, so the lab listens to the relay from the moment it is made. If it wasn't listening yet when OpenCode started, the result says "not seen".
 - **What a person still reads.** Whether an answer invented something. The lab says "not seen" for a marked passage unless the answer plainly says that the book doesn't explain it.
 - **What it can't see.** OpenCode gets its token for WordPerch's tools inside the protocol, so the lab can't try that token after the answer. It checks that the stopped containers are gone instead.
 
 **The rehearsal of December 27, 2026** passed: all fifteen questions with stand-ins and every check, in the machine without a way out. It ran the server of build 288 with the fix that shows OpenRouter's thinking. For each program it also refused a wrong number and a second round, and ended at a notice about extra cost before the next question. It shows that the lab asks, listens and stops as described. It says nothing about what a real model answers, and no live question of the round has been asked.
+
+It passed again that evening with the server of round 298, with one reader's note for ChatGPT's second question. Two attempts before that failed in the lab itself. Since projects came, a question belongs to a book as well as an edition, and the lab wrote its made-up question without the book, so WordPerch left it out of the notes. The lab now writes both, and says what a stand-in had no answer for.
 
 It found two faults in WordPerch, both fixed: an OpenRouter answer that used a tool always failed (#157), and OpenRouter's thinking never reached the chat (#218).
 
