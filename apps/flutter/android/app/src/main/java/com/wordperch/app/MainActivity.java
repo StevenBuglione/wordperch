@@ -4,16 +4,11 @@ import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.View;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
-import java.io.IOException;
-import java.security.GeneralSecurityException;
-import java.security.KeyStore;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -47,6 +42,7 @@ public class MainActivity extends FlutterActivity {
     private DownloadBridge downloads;
     private ReachBridge reach;
     private ScreenBridge screen;
+    private TvVaultBridge vault;
     private VoiceBridge voice;
     private AlertBridge alerts;
     private MethodChannel inbox;
@@ -123,6 +119,8 @@ public class MainActivity extends FlutterActivity {
         reach = null;
         if (screen != null) screen.dispose();
         screen = null;
+        if (vault != null) vault.dispose();
+        vault = null;
         if (diagnostics != null) diagnostics.dispose();
         diagnostics = null;
         if (biometrics != null) biometrics.dispose();
@@ -134,25 +132,6 @@ public class MainActivity extends FlutterActivity {
         if (inbox != null) inbox.setMethodCallHandler(null);
         inbox = null;
         super.cleanUpFlutterEngine(engine);
-    }
-
-    private void renewSecrets() {
-        for (String name : new String[] {
-            "FlutterSecureStorage",
-            "FlutterSecureKeyStorage",
-            "FlutterSecureStorageConfiguration:FlutterSecureStorage",
-        }) {
-            getSharedPreferences(name, MODE_PRIVATE).edit().clear().commit();
-        }
-        try {
-            KeyStore keys = KeyStore.getInstance("AndroidKeyStore");
-            keys.load(null);
-            for (String alias : Collections.list(keys.aliases())) {
-                if (alias.startsWith(getPackageName() + ".FlutterSecureStoragePluginKey")) keys.deleteEntry(alias);
-            }
-        } catch (GeneralSecurityException | IOException unavailable) {
-            Log.w("WordPerch", "The old key could not be removed", unavailable);
-        }
     }
 
     private static boolean displayKey(Object key) {
@@ -180,6 +159,7 @@ public class MainActivity extends FlutterActivity {
         downloads = new DownloadBridge(this, engine.getDartExecutor().getBinaryMessenger());
         reach = new ReachBridge(this, engine.getDartExecutor().getBinaryMessenger());
         screen = new ScreenBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        vault = new TvVaultBridge(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
         paragraphs = new ParagraphBridge(getAssets(), engine.getDartExecutor().getBinaryMessenger());
         speech = new SpeechBridge(this, engine.getDartExecutor().getBinaryMessenger());
@@ -253,10 +233,6 @@ public class MainActivity extends FlutterActivity {
                         break;
                     case "keepServer":
                         prefs.edit().putString("tv.server", (String) call.arguments).apply();
-                        result.success(null);
-                        break;
-                    case "renewSecrets":
-                        renewSecrets();
                         result.success(null);
                         break;
                     case "finishImport":

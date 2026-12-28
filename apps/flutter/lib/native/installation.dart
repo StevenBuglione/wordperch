@@ -219,9 +219,10 @@ Future<ServerState> serverState(Uri address, http.Client transport) async {
   }
 }
 
-class Vault implements CookieVault {
-  Vault({this.careful = false});
+class Vault implements Compartment {
+  Vault({this.careful = false, this.name});
   final bool careful;
+  final String? name;
   late final Future<String> _prefix =
       defaultTargetPlatform == TargetPlatform.iOS
       ? const MethodChannel(
@@ -229,7 +230,7 @@ class Vault implements CookieVault {
         ).invokeMethod<String>('namespace').then((v) => v!)
       : Future.value('');
   late final _storage = FlutterSecureStorage(
-    aOptions: AndroidOptions(resetOnError: !careful),
+    aOptions: AndroidOptions(resetOnError: !careful, storageNamespace: name),
   );
   Future<String> _key(String origin) async =>
       'wordperch.v2.${sha256.convert(utf8.encode((await _prefix) + origin))}';
@@ -240,6 +241,20 @@ class Vault implements CookieVault {
   Future<void> write(String origin, String? value) async => value == null
       ? _storage.delete(key: await _key(origin))
       : _storage.write(key: await _key(origin), value: value);
+  @override
+  Future<Map<String, String>> all() => _storage.readAll();
+  @override
+  Future<void> add(String origin, Map<String, String> others) async {
+    final here = await all();
+    final own = await _key(origin);
+    for (final MapEntry(:key, :value) in others.entries) {
+      if (key != own && !here.containsKey(key)) {
+        await _storage.write(key: key, value: value);
+      }
+    }
+  }
+
+  @override
   Future<void> clear() => _storage.deleteAll();
 }
 
@@ -247,7 +262,7 @@ class DeviceVault implements FragileVault {
   DeviceVault({this.channel = const MethodChannel('wordperch/installation')});
   final MethodChannel channel;
   late final Future<CookieVault> _inner = _choose();
-  FragileVault? _tv;
+  TvVault? _tv;
 
   Future<CookieVault> _choose() async {
     if (defaultTargetPlatform != TargetPlatform.android) return Vault();
@@ -260,8 +275,8 @@ class DeviceVault implements FragileVault {
       return Vault();
     }
     if (state?['tv'] != true) return Vault();
-    return _tv = TvVault(
-      Vault(careful: true),
+    return _tv = await TvVault.open(
+      (name) => Vault(careful: true, name: name),
       channel,
       kept: state?['kept'] as String?,
     );
@@ -274,7 +289,10 @@ class DeviceVault implements FragileVault {
   @override
   Future<void> write(String key, String? value) async =>
       (await _inner).write(key, value);
-  Future<void> clear() => Vault().clear();
+  Future<void> clear() async {
+    await _inner;
+    await (_tv?.clear() ?? Vault().clear());
+  }
 }
 
 typedef Installation = ({Uri? server, bool tv});
