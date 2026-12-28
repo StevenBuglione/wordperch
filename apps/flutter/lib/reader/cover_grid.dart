@@ -7,6 +7,7 @@ import '../kit.dart';
 import '../ui/browse_layout.dart';
 import '../ui/cover_lift.dart';
 import '../ui/cut_at_word.dart';
+import '../ui/follow_focused.dart';
 import '../ui/ground.dart';
 import 'artwork.dart';
 import 'collection_chrome.dart';
@@ -63,7 +64,7 @@ Future<void> showBookGrid(BuildContext context, Worded title, CoverGrid grid) =>
       allowSnapshotting: false,
     );
 
-class CoverGrid extends StatelessWidget {
+class CoverGrid extends StatefulWidget {
   const CoverGrid(
     this.session,
     this.books,
@@ -75,6 +76,31 @@ class CoverGrid extends StatelessWidget {
   final List<CatalogBook> books;
   final BookAction open;
   final bool framed;
+
+  @override
+  State<CoverGrid> createState() => _CoverGridState();
+}
+
+class _CoverGridState extends State<CoverGrid> {
+  ({int columns, double pitch})? _laid;
+
+  LibrarySession get session => widget.session;
+  List<CatalogBook> get books => widget.books;
+  BookAction get open => widget.open;
+
+  int? _placeOf(Key key) {
+    final place = books.indexWhere((book) => ValueKey(book.id) == key);
+    return place < 0 ? null : place;
+  }
+
+  @override
+  void didUpdateWidget(CoverGrid old) {
+    super.didUpdateWidget(old);
+    final laid = _laid;
+    if (laid == null) return;
+    followFocused(context, _placeOf, (i) => i ~/ laid.columns * laid.pitch);
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -82,6 +108,7 @@ class CoverGrid extends StatelessWidget {
     if (shown == CoversShown.list) {
       return SliverList.builder(
         itemCount: books.length,
+        findChildIndexCallback: _placeOf,
         itemBuilder: (context, i) => ShelfRow(
           session,
           books[i],
@@ -107,7 +134,7 @@ class CoverGrid extends StatelessWidget {
     SliverGrid? grid;
     return SliverPadding(
       padding: EdgeInsets.symmetric(
-        horizontal: framed && d.roomy
+        horizontal: widget.framed && d.roomy
             ? WideColumn.side(context)
             : libraryInset(context),
       ),
@@ -130,14 +157,17 @@ class CoverGrid extends StatelessWidget {
                   ),
                 );
           final h = (width - (columns - 1) * spacing) / columns / .68;
+          final tall = h + track + label * 4.2 + 12;
+          _laid = (columns: columns, pitch: tall + rowGap);
           return grid = SliverGrid.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               mainAxisSpacing: rowGap,
               crossAxisSpacing: spacing,
-              mainAxisExtent: h + track + label * 4.2 + 12,
+              mainAxisExtent: tall,
             ),
             itemCount: books.length,
+            findChildIndexCallback: _placeOf,
             itemBuilder: (context, i) => _LibraryTile(
               session,
               books[i],

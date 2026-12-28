@@ -48,6 +48,7 @@ class CouchFilmShelf extends StatelessWidget {
         ShelvedLook.books,
         memory: memory,
         count: feed.count,
+        id: feed.shown,
         handle: handle,
         reached: feed.reached,
         name: (i) => filmSpoken(words, feed.at(i)),

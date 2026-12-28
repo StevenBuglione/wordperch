@@ -39,6 +39,7 @@ class BookFeed extends ChangeNotifier {
   Iterable<CatalogBook> first(int most) =>
       Iterable.generate(count < most ? count : most, at).nonNulls;
   CatalogBook? at(int index) => _pages.at(index);
+  CatalogBook? Function(int index) get shown => _pages.at;
 
   void reached(int index) {
     _wanted = index;

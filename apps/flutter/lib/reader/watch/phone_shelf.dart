@@ -109,10 +109,12 @@ class _PhoneFilmShelfState extends State<PhoneFilmShelf> {
         mainAxisExtent: width * 1.5,
       ),
       itemCount: _feed.count,
+      findChildIndexCallback: _feed.placeOf,
       itemBuilder: (context, i) {
         _feed.reached(i);
         final card = _feed.at(i), session = widget.session;
         return PhonePoster(
+          key: ValueKey(card.work),
           session.films,
           card,
           width,
