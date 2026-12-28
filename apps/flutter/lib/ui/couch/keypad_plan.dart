@@ -57,17 +57,17 @@ class KeypadPlan {
             ),
         ],
       [
-        for (final (i, act) in const [
-          KeypadAct.space,
-          KeypadAct.erase,
-          KeypadAct.clear,
+        for (final (i, (act, left, width)) in const [
+          (KeypadAct.space, -4.0, 160.0),
+          (KeypadAct.erase, 160.0, 110.0),
+          (KeypadAct.clear, 274.0, 160.0),
         ].indexed)
           KeypadCap(
             act,
             '',
             rows.length + 1,
             i * 2 + .5,
-            Rect.fromLTWH(i * 146 - 4, 464, 142, 60),
+            Rect.fromLTWH(left, 464, width, 60),
           ),
       ],
     ]);
