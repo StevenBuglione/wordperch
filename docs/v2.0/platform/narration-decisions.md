@@ -109,6 +109,8 @@ never sent.
 
 **A reader sees what a paid voice will read, and can look up later what was sent.**
 
+The open points are tracked in [#446](https://github.com/StevenBuglione/wordperch/issues/446).
+
 - [ ] Before the first paid reading of a book, the app shows the characters left in the chapter and the book, and who
       pays. A voice nobody pays for shows nothing.
 - [ ] A plugin's price turns into an estimate. Without a price, no amount is shown.
