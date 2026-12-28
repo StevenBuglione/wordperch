@@ -11,6 +11,7 @@ import 'storage.dart';
 
 bool retryNote(ApiFailure e) =>
     e.unavailable ||
+    e.libraryRejected ||
     e.code.startsWith('http_') ||
     const {
       'checkpoint_reader_changed',

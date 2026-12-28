@@ -6147,6 +6147,10 @@
     "en": "%1$s isn’t answering",
     "es": "%1$s no responde"
   },
+  "problemLoanPaused": {
+    "en": "This book isn’t available right now. Your loan goes on, so try again later.",
+    "es": "Este libro no está disponible en este momento. Tu préstamo sigue en pie: inténtalo más tarde."
+  },
   "aiToldLibraryKey": {
     "en": "Your library no longer accepts your key. Reconnect it in Settings, then try again.",
     "es": "Tu biblioteca ya no acepta tu clave. Vuelve a conectarla en Ajustes y prueba otra vez."
