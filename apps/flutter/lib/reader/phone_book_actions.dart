@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
-import '../ui/adaptive.dart';
 import 'again.dart';
 import 'book_labels.dart';
 import 'i18n/language.dart';
@@ -83,7 +82,7 @@ class PhoneBookActions extends StatelessWidget {
           spacing: 11,
           children: [
             action(
-              home || displayOf(context).sidePanels
+              home
                   ? name
                   : resume
                   ? words.libraryBookResume

@@ -526,6 +526,14 @@ def sample(phone):
     return json.loads(found.read_text())
 
 
+def sample_age():
+    """Which commit the sample server is from. A page can fail on it only because the app is newer."""
+    try:
+        return (home() / "sample/server/commit").read_text().strip()
+    except OSError:
+        return "an unknown commit"
+
+
 def open_app(phone, mode, apk):
     phone.need()
     apk = Path(apk).resolve() if apk else app_of(worktree(), mode)
@@ -551,6 +559,7 @@ def open_app(phone, mode, apk):
     if not settle(phone, 20):
         say("Something on the page is still moving. Look at it before you count frames.")
     say(f"{phone.name}: installed in {installed - begun:.0f} s, on Home after {time.monotonic() - begun:.0f} s.")
+    say(f"The sample server is from {sample_age()}. If a page can't load, replace it: tools/dev/phone/machine sample.")
 
 
 def sign_in(phone, server):

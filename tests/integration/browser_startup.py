@@ -13,11 +13,13 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from browser import sync_playwright  # noqa: E402
+from wording import Words  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "apps/flutter/build/reader"
 ORIGIN = "https://wordperch.test/private"
 START = ORIGIN + "/reader/"
+SPANISH = Words("es")
 API = {
     "showcase": {"covers": [], "name": "Sample"},
     "me": {"code": "sign_in_required"},
@@ -62,6 +64,7 @@ def run(browser, web, phone, mode):
         "localStorage": [
             {"name": "wordperch.mode", "value": "PAPER"},
             {"name": "wordperch.recovery-test", "value": "preserved"},
+            *([{"name": "wordperch.ui.language", "value": "es"}] if mode == "unsupported" else []),
         ],
     }]}
     context = browser.new_context(**phone, service_workers="block", storage_state=storage)
@@ -122,6 +125,10 @@ def check_flutter(page, scripts, mode):
             page.clock.fast_forward(31000)
             assert "longer than usual" in page.locator("#detail").inner_text()
         page.locator("#retry").wait_for()
+        if mode == "unsupported":
+            assert page.locator("#problem").inner_text() == SPANISH.hostOpenFailed
+            assert page.locator("#detail").inner_text() == SPANISH.hostBrowserOld
+            assert page.locator("#retry").inner_text() == SPANISH.hostTryAgain
         assert len(scripts) == {"unsupported": 0, "entry": 2}.get(mode, 1), scripts
         assert page.locator("#recovery").evaluate("node => node.matches(':modal')")
         assert page.locator("#retry").evaluate("node => node === document.activeElement")

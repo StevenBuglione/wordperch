@@ -345,7 +345,7 @@ The server runs study questions and chapter summaries on an explicitly granted, 
 
 ## Usage, limits and uncertain charges
 
-A receipt ([#52](https://github.com/StevenBuglione/wordperch/issues/52)) is the `ai_operation` row written just before a request is sent. It never holds a question, passage or answer.
+A receipt ([#52](https://github.com/StevenBuglione/wordperch/issues/52)) is the `ai_operation` row written just before a request is sent. It never holds a question, passage or answer. The same list also has [what a voice service read aloud](../platform/reading-aloud.md#what-was-sent), which isn't an AI request and counts toward no limit.
 
 - **Charge.** A receipt keeps payment separate from the outcome. The charge is one of:
   - `none`: this server or a practice sample;

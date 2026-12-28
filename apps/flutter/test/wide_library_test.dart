@@ -8,6 +8,8 @@ import 'package:wordperch_playground/reader/wide/find_field.dart';
 import 'package:wordperch_playground/reader/wide/library.dart';
 import 'package:wordperch_playground/reader/wide/tabs.dart';
 
+import 'support/adding_door.dart';
+import 'support/adding_visit.dart';
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
 
@@ -39,6 +41,26 @@ void main() {
 
   Finder line(String name) =>
       find.byWidgetPredicate((one) => one is FoundRow && one.name == name);
+
+  for (final width in const [700.0, 712.0, 744.0, 768.0, 800.0, 834.0]) {
+    testWidgets('the tabs stay clear of add and sort at $width', (tester) {
+      return visitAdding(tester, AddingStandIn(), screen: Size(width, 1194), (
+        visit,
+      ) async {
+        await visit.tour.visit(['library']);
+        await visit.tour.settle(20);
+        final tabs = tester.getRect(find.byType(WideTabs).last);
+        final add = tester.getRect(
+          find.bySemanticsLabel('Add books').hitTestable().first,
+        );
+        expect(add.top < tabs.bottom, width >= 744, reason: '$tabs $add');
+        if (width >= 744) {
+          expect(add.left - tabs.right, greaterThanOrEqualTo(12));
+        }
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
 
   for (final window in const [
     Size(700, 1000),

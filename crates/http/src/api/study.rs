@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
+use wordperch_speech_api::Receipts as _;
 use wordperch_study_api::Common as _;
 use wordperch_study_api::jobs::Jobs as _;
 use wordperch_study_api::notes::Notes as _;
@@ -278,7 +279,8 @@ fn markdown<S: Services>(note: &notes::Note) -> Response {
 fn sweep<S: Services>(tx: &rusqlite::Transaction<'_>) -> wordperch_store::Result<()> {
     let now = wordperch_store::now();
     S::Study::sweep(tx, now)?;
-    S::AiLedger::expire_receipts(tx, now)
+    S::AiLedger::expire_receipts(tx, now)?;
+    S::SpeechReceipts::expire(tx, now)
 }
 
 pub(super) fn spawn_sweep<S: Services>(api: &Arc<Api<S>>) {

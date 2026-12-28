@@ -11,7 +11,6 @@ import '../ui/clear_top.dart';
 import 'book_scroll.dart';
 import 'book_turner.dart';
 import 'chapter_scroll.dart';
-import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'hyphenation.dart';
@@ -21,6 +20,7 @@ import 'page_layout.dart';
 import 'page_room.dart';
 import 'page_text.dart';
 import 'page_turn.dart';
+import 'passage_asked.dart';
 import 'passage_tools.dart';
 import 'picked_tools.dart';
 import 'player_pull.dart';
@@ -209,7 +209,7 @@ class _PageBody extends State<PageBody> {
   Widget build(BuildContext context) {
     final r = widget.reader, d = displayOf(context);
     final ink = PageTone.of(context, r).palette(context).ink;
-    final question = PhoneQuestionSlot.passageOf(context, r.href, r.text);
+    final question = PassageAsked.rangeOf(context, r.href, r.text);
     final format = PageFormat(context, r);
     final continuous = format.continuous, columns = format.columns;
     final gutter = format.gutter;

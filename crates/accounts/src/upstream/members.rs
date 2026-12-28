@@ -24,6 +24,25 @@ pub(crate) fn linked_sources(db: &Connection, principal: &str, now: i64) -> Resu
         .collect::<rusqlite::Result<_>>()?)
 }
 
+pub(crate) fn refused_links(db: &Connection, reader: &str, now: i64) -> Result<Vec<String>> {
+    let mut stmt = db.prepare_cached(
+        "SELECT r.connection_id FROM library_reader r
+         JOIN library_active_source a ON a.connection_id=r.connection_id
+         JOIN reader_credential c ON c.principal_id=r.id AND c.kind=?2 AND c.provider=?3
+         WHERE r.id=?1 AND c.state='needs_relink'
+         UNION ALL
+         SELECT m.connection_id FROM library_member m
+         JOIN library_member_account a ON a.connection_id=m.connection_id
+         JOIN reader_credential c ON c.principal_id=a.reader_id AND c.kind=?2 AND c.provider=m.connection_id
+         WHERE a.reader_id=?1 AND m.enabled=1 AND m.reader_accounts=1
+         AND (c.state='needs_relink' OR c.expires_at<=?4)",
+    )?;
+    let slot = vault::KAVITA;
+    Ok(stmt
+        .query_map(params![reader, slot.kind, slot.provider, now], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 fn reaches(
     db: &Connection,
     (reader, connection): &(String, Option<String>),

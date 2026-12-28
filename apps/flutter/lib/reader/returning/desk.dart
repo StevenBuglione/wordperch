@@ -14,6 +14,7 @@ import '../../ui/catch_up/turned.dart';
 import '../chapter_name.dart';
 import '../components.dart';
 import '../corners/capsule.dart';
+import '../devices/words.dart';
 import '../front/cover_faces.dart';
 import '../held_catch_up.dart';
 import '../i18n/language.dart';
@@ -174,7 +175,8 @@ class ReturnDesk extends ChangeNotifier {
     final r = visit.r, words = context.words;
     final section = r.edition.chapters.indexOf(there.href);
     if (section < 0) return null;
-    final place = (section, there.offset), device = there.device;
+    final place = (section, there.offset),
+        device = deviceSaid(words, there.device);
     void go() => unawaited(_go(context));
     if (r.journal.begun) return QuietCapsule(words.placeBegunCapsule, tap: go);
     if (chapterHeard(r, place) case final number?) {

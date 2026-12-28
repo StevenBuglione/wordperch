@@ -9,6 +9,7 @@ import '../corners/icons.dart';
 import '../couch/music.dart';
 import '../front/couch/lit.dart';
 import '../i18n/language.dart';
+import '../i18n/moments.dart';
 import '../library_session.dart';
 import '../listen_options.dart' show sleepLabel;
 import '../listening/heard_book.dart';
@@ -341,9 +342,7 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
       if (minutes == null || time == null) return null;
       final at = DateTime.now().add(time.left * (1 / book.rate));
       return words.listenChapterEndsAt(
-        MaterialLocalizations.of(
-          context,
-        ).formatTimeOfDay(TimeOfDay.fromDateTime(at)),
+        clockTime(context, TimeOfDay.fromDateTime(at)),
       );
     }
 
@@ -355,7 +354,7 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
           lead: chapter,
           left: minutes == null
               ? book.bookLeft(words) ?? ''
-              : words.readerMinutesLeftInChapter(minutes),
+              : words.readerMinutesLeftInChapter(minutes, minutes),
           right: ends(),
         ),
       ],

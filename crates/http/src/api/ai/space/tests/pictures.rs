@@ -36,6 +36,12 @@ async fn a_typed_answer_holds_its_picture_where_the_key_stood() {
     let told = world.script.told.lock().unwrap().clone();
     assert!(told[0].to_string().contains("[p1]"), "{told:?}");
     assert_eq!(kinds(&answer), ["text", "card", "text"], "{answer}");
+    let mut parts = answer["parts"].as_array().unwrap().iter();
+    let step = parts.find(|part| part["type"] == "tool_call").unwrap();
+    assert_eq!(
+        (&step["label"], &step["result"]),
+        (&json!("Drew a picture"), &Value::Null)
+    );
     let whole = answer.to_string();
     assert!(!whole.contains("[p1]") && !whole.contains("[p7]"), "{whole}");
     let live: String = events

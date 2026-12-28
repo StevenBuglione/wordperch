@@ -212,7 +212,7 @@ class _StudyModelsState extends State<StudyModels> {
           resolved == 'source' &&
           available.isEmpty &&
           !state.tasks.containsKey(task);
-      if (displayOf(c).readerChrome &&
+      if (displayOf(c).mobile &&
           !private &&
           available.isEmpty &&
           resolved == 'source' &&

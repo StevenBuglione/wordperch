@@ -4,7 +4,8 @@ Every check starts its browsers here, so a result names the browser it came from
 FIREFOX_BIN choose the program for each engine; without them Playwright uses its own. After each launch the browser
 runs a script that tells the engines apart by what they can do, and a check stops if another engine answers. No browser
 started here can reach this computer's speakers (tools/dev/silent.py). When a browser is closed, its check fails if the app
-asked a model for something the check hadn't named (model_requests.py).
+asked a model for something the check hadn't named (model_requests.py). Before its first Chromium or WebKit a check waits
+until the graphics card has room (tools/dev/graphics_room.py).
 
 Server checks share this code and run in the gate, where Playwright isn't installed.
 """
@@ -14,6 +15,7 @@ import sys
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / "tools/dev"))
 from silent import silenced  # noqa: E402  Before Playwright starts anything.
+from graphics_room import wait_for_room  # noqa: E402
 from model_requests import Watch, nothing_unasked  # noqa: E402
 
 try:
@@ -154,8 +156,16 @@ def _confirm(name, answered, version):
 
 
 class _Engine:
+    # Only before the first browser: a check's own browsers may fill the card.
+    has_room = False
+
     def __init__(self, engine, asked):
         self._engine, self._asked = engine, asked
+
+    def _find_room(self):
+        if self._asked != "firefox" and not _Engine.has_room:
+            wait_for_room()
+            _Engine.has_room = True
 
     def __getattr__(self, name):
         return getattr(self._engine, name)
@@ -167,6 +177,7 @@ class _Engine:
 
 class _SyncEngine(_Engine):
     def launch(self, **options):
+        self._find_room()
         browser = self._engine.launch(**_options(self._asked, options))
         try:
             page = browser.new_page()
@@ -183,6 +194,7 @@ class _SyncEngine(_Engine):
 
 class _AsyncEngine(_Engine):
     async def launch(self, **options):
+        self._find_room()
         browser = await self._engine.launch(**_options(self._asked, options))
         try:
             page = await browser.new_page()

@@ -40,21 +40,10 @@
     <string name="settings_library">Library</string>
     <string name="settings_notes">Notes</string>
     <string name="settings_navigation">Navigation</string>
-    <string name="settings_open_on">Open on</string>
-    <string name="settings_show_labels">Show labels</string>
-    <string name="settings_arrange_tabs">Arrange tabs</string>
-    <string name="settings_series_authors_tabs">Series and Authors</string>
-    <string name="settings_ask_shortcut">Chat shortcut</string>
-    <string name="settings_ambient_colors">Ambient cover colors</string>
     <string name="settings_sort_by">Sort by</string>
     <string name="settings_on_this_device">On this device</string>
     <string name="settings_intelligence_summary">Models and privacy</string>
     <string name="settings_listen">Listen</string>
-    <string name="settings_listen_note_ask">Choose a voice in Listen. You can always type a question in Chats.</string>
-    <string name="settings_listen_note">Choose a voice in Listen.</string>
-    <string name="settings_speech_unavailable">Speech unavailable</string>
-    <string name="settings_speech_unavailable_note">Check that a voice is installed on this device.</string>
-    <string name="settings_voice_sample">Voice sample</string>
     <string name="settings_stop">Stop</string>
     <string name="settings_play">Play</string>
     <string name="settings_voice_sample_text">The quiet hour before anyone else was awake was the best time to read.</string>
@@ -146,8 +135,6 @@
     <string name="settings_keep_year">A year</string>
     <string name="settings_keep_forever">Until I clear it</string>
     <string name="settings_section_reading">Reading</string>
-    <string name="settings_section_personalize">Personalize</string>
-    <string name="settings_section_intelligence">Intelligence</string>
     <string name="settings_section_devices">Devices</string>
     <string name="settings_section_notifications">Notifications</string>
     <string name="settings_section_accessibility">Accessibility</string>
@@ -200,7 +187,6 @@
     <string name="settings_not_offered">%1$s · Not offered by your server</string>
     <string name="settings_no_longer_offered">Your server no longer offers %1$s, so nothing uses this. Remove it if you don’t need it.</string>
     <!-- An account chosen elsewhere, such as from the chat, that the server stopped offering. -->
-    <string name="settings_none_available">None available</string>
     <string name="settings_disconnect_title">Disconnect %1$s?</string>
     <string name="settings_by_feature">By feature</string>
     <string name="settings_credential_summary">%1$s · %2$s</string>
@@ -208,22 +194,14 @@
     <string name="settings_not_used_yet">Not used yet</string>
     <string name="settings_who_pays">Who pays</string>
     <string name="settings_what_it_receives">What it receives</string>
-    <string name="settings_usage_plan_unknown">An unconfirmed request may have used your plan. Check usage before trying again.</string>
-    <string name="settings_usage_limited">Your server owner sets these limits. A request counts once it’s sent to a model.</string>
-    <string name="settings_usage_note">Requests sent to a model. Questions, passages and answers aren’t kept here.</string>
     <string name="settings_usage">Usage</string>
     <string name="settings_last_24_hours">Last 24 hours</string>
     <string name="settings_last_30_days">Last 30 days</string>
-    <string name="settings_reported_cost_note">Last 30 days, as your providers reported it. Plan requests use your plan’s allowance instead.</string>
-    <string name="settings_cost_unknown_note">The provider didn’t report a cost. These may still have been charged.</string>
-    <string name="settings_recent_activity">Recent activity</string>
-    <string name="settings_review_usage">Review usage</string>
-    <string name="settings_to_check">%1$d to check</string>
     <string name="settings_models_unavailable">Models unavailable</string>
     <string name="settings_default_model">Default model</string>
     <string name="settings_model_overrides">Model overrides</string>
     <string name="settings_available_tv">Available on this TV</string>
-    <string name="settings_available_tv_note">Change defaults in Intelligence on your phone or computer. Accounts and activity stay private.</string>
+    <string name="settings_available_tv_note">Change the default model on your phone or computer, in Settings, under AI &amp; voice. Accounts and activity stay private.</string>
     <string name="settings_unavailable">Unavailable</string>
     <string name="settings_ready">Ready</string>
     <string name="settings_sources_only">Sources only</string>
@@ -240,13 +218,12 @@
     <string name="settings_chatgpt_plan_unconfirmed">ChatGPT plan · Unconfirmed</string>
     <string name="settings_chatgpt_plan_note">WordPerch won’t retry automatically. The last 20 unconfirmed requests stay here for up to 30 days.</string>
     <string name="settings_study_requests">Study requests</string>
-    <string name="settings_study_requests_note">Up to 20 requests from the last 30 days. Book text and answers are omitted.</string>
+    <string name="settings_study_requests_note">Up to 20 requests and 20 readings aloud from the last 30 days. Book text and answers are omitted.</string>
     <string name="settings_no_recent_requests">No recent requests</string>
     <string name="settings_list_and">%1$s and %2$s</string>
     <string name="settings_model">Model</string>
     <string name="settings_choose_model">Choose a model</string>
     <string name="settings_waiting">Waiting</string>
-    <string name="settings_try_sample">Try sample</string>
     <string name="settings_saved_books">Saved books</string>
     <string name="settings_downloads_dropped">Some downloads were removed. Download them again to keep them here.</string>
     <string name="settings_download_paused">Paused, %1$s%</string>
@@ -430,11 +407,6 @@
     <string name="settings_event_chapters">Completed chapters</string>
     <string name="settings_event_quizzes">Finished quizzes</string>
     <string name="settings_event_added">New books in your library</string>
-    <string name="settings_move_tab_left">Move %1$s left</string>
-    <string name="settings_move_tab_right">Move %1$s right</string>
-    <string name="settings_restore_tab_order">Restore tab order</string>
-    <string name="settings_streak_summary">%1$d-day streak</string>
-    <string name="settings_this_week_summary">%1$s this week</string>
     <string name="settings_books_a_year">Books a year</string>
     <string name="settings_no_goal">No goal</string>
     <string name="settings_minutes_a_day">Minutes a day</string>
@@ -467,7 +439,6 @@
     <string name="settings_your_libraries">Your libraries</string>
     <!-- What another library calls the key a reader links, when it doesn't name it. -->
     <string name="settings_key_connected">Connected</string>
-    <string name="settings_open_named">Open %1$s</string>
     <string name="settings_free_terms_title">Free models on OpenRouter</string>
     <string name="settings_key">Key</string>
     <string name="settings_free_models_only">Free models only</string>
@@ -593,8 +564,6 @@
     <string name="connect_setup_no_books">No books found. Check the libraries available to this account.</string>
     <string name="connect_setup_pick">Pick a book from your library.</string>
     <string name="connect_setup_skipped">You can come back to any steps you skipped.</string>
-    <string name="connect_approve">Approve</string>
-    <string name="connect_approve_named">Approve %1$s?</string>
     <string name="connect_catalog_note">Add this catalog to your reading app, then sign in with the username and password made below. Other apps don’t sync your place with WordPerch.</string>
     <string name="connect_mcp_note">In your AI app, add an MCP server with this address. When the app asks for a token, paste the one you make below.</string>
     <string name="connect_ending">Ending %1$s</string>

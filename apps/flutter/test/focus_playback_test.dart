@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/focus_line.dart';
 import 'package:wordperch_playground/reader/focus/playback.dart';
+import 'package:wordperch_playground/speech/online.dart';
 import 'package:wordperch_playground/speech/speaker.dart';
 
 class Speech implements Speaker {
@@ -33,6 +34,21 @@ class Speech implements Speaker {
 
   @override
   void dispose() => stop();
+}
+
+class Online extends Speech implements OnlineSpeaker {
+  @override
+  late MayGoOnline mayGoOnline;
+  @override
+  bool online(String voice) => true;
+  @override
+  Future<bool> speak(
+    String text,
+    double rate,
+    String? voice,
+    Boundary onWord, {
+    bool deviceOnly = false,
+  }) async => await mayGoOnline() == OnlineAnswer.yes;
 }
 
 void main() {
@@ -214,24 +230,34 @@ void main() {
       expect(engine.stopped, isTrue);
     },
   );
-  test(
-    'failed speech stops without silently starting timed playback',
-    () async {
+  for (final answer in [null, OnlineAnswer.no, OnlineAnswer.private]) {
+    testWidgets('speech that fails with $answer says so once and moves on', (
+      tester,
+    ) async {
       final settings = await preferences(true);
-      final engine = Speech();
+      final engine = answer == null ? Speech() : Online();
+      final told = <OnlineAnswer?>[], ends = <int>[];
       final p = FocusPlayback(
         settings,
         engine: () => engine,
-        progress: (_, e) => fail('progress'),
+        mayGoOnline: () async => answer!,
+        fellSilent: told.add,
+        progress: (_, e) => ends.add(e),
         changed: () {},
-        done: () => fail('completion'),
+        done: () {},
       );
-      p.layout(FocusLine('One two. Next'), 0);
+      p.layout(FocusLine('One two three four. Next'), 0);
       p.play();
-      engine.result.complete(false);
-      await Future<void>.delayed(Duration.zero);
+      if (answer == null) engine.result.complete(false);
+      await tester.pump();
       expect(settings.focusVoice, isFalse);
-      expect(p.playing, isFalse);
-    },
-  );
+      expect(p.playing, isTrue);
+      expect(p.position, 0);
+      await tester.pump(const Duration(seconds: 1));
+      expect(ends, isNotEmpty);
+      expect(p.position, greaterThan(0));
+      expect(told, [answer]);
+      p.stop();
+    });
+  }
 }

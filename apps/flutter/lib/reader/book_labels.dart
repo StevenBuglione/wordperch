@@ -30,5 +30,7 @@ String continues(ReaderStrings words, CatalogBook book) => book.heard == null
     ? words.libraryContinueReading
     : words.libraryContinueListening;
 
-String bookTimeLeft(ReaderStrings words, int minutes) =>
-    words.libraryAboutLeft(spelledTime(words, minutes));
+String bookTimeLeft(ReaderStrings words, int minutes) {
+  final time = spelledTime(words, minutes);
+  return words.libraryAboutLeft(leadingCount(time), time);
+}

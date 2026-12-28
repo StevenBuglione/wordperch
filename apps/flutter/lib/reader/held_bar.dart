@@ -5,12 +5,12 @@ import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
-import '../ui/adaptive.dart';
 import '../ui/faded_picture.dart';
 import '../ui/growing_glass.dart';
 import '../ui/hand_speed.dart';
 import '../ui/haptics.dart';
 import '../ui/hold_slide.dart';
+import '../ui/spoken_overlay.dart';
 import 'held_book.dart' show HeldMove;
 import 'held_card.dart';
 import 'held_facts.dart';
@@ -73,7 +73,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   late final _pull = AnimationController.unbounded(vsync: this);
   late final _swell = AnimationController.unbounded(vsync: this);
   late final _motion = Listenable.merge([_open, _pull, _swell]);
-  final _portal = OverlayPortalController();
+  final _overlay = SpokenOverlay();
   final _scroll = ScrollController();
   final _sheet = GlobalKey(), _head = GlobalKey();
   Timer? _waits, _covering;
@@ -95,6 +95,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     _waits?.cancel();
     _covering?.cancel();
     _covered?.cover(null);
+    _overlay.dispose();
     _scroll.dispose();
     _open.dispose();
     _pull.dispose();
@@ -157,9 +158,9 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     final box = context.findRenderObject()! as RenderBox;
     _bar = widget.margin.deflateRect(box.localToGlobal(Offset.zero) & box.size);
     _waits?.cancel();
-    if (displayOf(context).mobile) Haptics.open();
+    Haptics.open();
     _covered = ReaderNavigation.of(context)?..cover(close);
-    _portal.show();
+    _overlay.show(context);
     widget.shown?.call(close);
     setState(() {
       _up = true;
@@ -213,7 +214,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     _open.removeListener(_folds);
     _covered?.cover(null);
     _covered = null;
-    _portal.hide();
+    _overlay.hide();
     widget.shown?.call(null);
     setState(() {
       _up = false;
@@ -255,7 +256,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   }
 
   void _settle(double speed) {
-    if (speed < -260 || (speed < 120 && _travel >= HeldShape.commit)) {
+    if (speed < -260 || speed < 120 && _travel >= HeldShape.commit) {
       return unawaited(_enter());
     }
     _travel = 0;
@@ -277,7 +278,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   void _dropped(DragEndDetails drag) {
     if (_closing || _leaving) return;
     final speed = (drag.primaryVelocity ?? 0) * widget.grows.sign;
-    if (_travel < 0 && (speed > 260 || (speed > -120 && _travel <= -36))) {
+    if (_travel < 0 && (speed > 260 || speed > -120 && _travel <= -36)) {
       return _close(-speed / _fold);
     }
     if (_travel < 0 || _down) {
@@ -356,7 +357,8 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
           onPointerUp: _lifted,
           onPointerCancel: _lifted,
           child: OverlayPortal(
-            controller: _portal,
+            key: _overlay.anchor,
+            controller: _overlay.portal,
             overlayChildBuilder: _above,
             child: AnimatedBuilder(
               animation: _swell,

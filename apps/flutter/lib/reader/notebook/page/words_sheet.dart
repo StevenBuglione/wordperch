@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../../data/unsent_words.dart';
 import '../../../domain/notebook/block.dart';
 import '../../../domain/notebook/picture_words.dart';
 import '../../../kit.dart';
@@ -7,15 +10,71 @@ import '../../i18n/language.dart';
 import '../../keeps_draft.dart';
 import 'sheet.dart';
 
-Future<PageBlock?> changeWords(BuildContext context, PageBlock block) =>
-    showNotesSheet<PageBlock>(context, (_) => _WordsSheet(block));
+List<String> _wordsOf(PageBlock block) {
+  final words = pictureWords(block);
+  if (words.isNotEmpty) return [for (final word in words) word.text];
+  final cells = block.kind == LineKind.table
+      ? tableCells(block)
+      : const <List<String>>[];
+  if (cells.isNotEmpty) return [for (final row in cells) ...row];
+  return [block.text];
+}
 
-Future<String?> writeAnswer(BuildContext context, PageBlock block) =>
-    showNotesSheet<String>(context, (_) => _AnswerSheet(block));
+typedef _Written = ({List<String> from, List<TextEditingController> fields});
+
+Future<T?> _write<T>(
+  BuildContext context,
+  UnsentWords? unsent,
+  String id,
+  List<String> from,
+  Widget Function(_Written written) sheet,
+) async {
+  final left = await unsent?.find(id, from: from);
+  if (!context.mounted) return null;
+  final fields = [
+    for (final words in left ?? from) TextEditingController(text: words),
+  ];
+  void keep() => unawaited(
+    unsent?.keep(id, from: from, now: [for (final it in fields) it.text]),
+  );
+  for (final field in fields) {
+    field.addListener(keep);
+  }
+  final done = await showNotesSheet<T>(
+    context,
+    (_) => sheet((from: from, fields: fields)),
+  );
+  for (final field in fields) {
+    field.removeListener(keep);
+  }
+  unawaited(unsent?.drop(id));
+  return done;
+}
+
+Future<PageBlock?> changeWords(
+  BuildContext context,
+  PageBlock block, {
+  UnsentWords? unsent,
+}) => _write(
+  context,
+  unsent,
+  'line/${block.id}',
+  _wordsOf(block),
+  (written) => _WordsSheet(block, written),
+);
+
+Future<String?> writeAnswer(
+  BuildContext context,
+  PageBlock block, {
+  UnsentWords? unsent,
+}) => _write(context, unsent, 'answer/${block.id}', [
+  block.answer,
+], (written) => _AnswerSheet(block, written));
 
 class _WordsSheet extends StatefulWidget {
-  const _WordsSheet(this.block);
+  const _WordsSheet(this.block, this.written);
   final PageBlock block;
+  final _Written written;
 
   @override
   State<_WordsSheet> createState() => _WordsSheetState();
@@ -26,13 +85,7 @@ class _WordsSheetState extends State<_WordsSheet> {
   late final cells = widget.block.kind == LineKind.table
       ? tableCells(widget.block)
       : const <List<String>>[];
-  late final fields = [
-    for (final word in words) TextEditingController(text: word.text),
-    for (final row in cells)
-      for (final cell in row) TextEditingController(text: cell),
-    if (words.isEmpty && cells.isEmpty)
-      TextEditingController(text: widget.block.text),
-  ];
+  List<TextEditingController> get fields => widget.written.fields;
 
   @override
   void dispose() {
@@ -86,6 +139,7 @@ class _WordsSheetState extends State<_WordsSheet> {
   @override
   Widget build(BuildContext context) => KeepsDraft(
     fields,
+    before: widget.written.from,
     child: NotesSheet(
       title: context.words.pagesChangeWords,
       done: _done,
@@ -106,15 +160,16 @@ class _WordsSheetState extends State<_WordsSheet> {
 }
 
 class _AnswerSheet extends StatefulWidget {
-  const _AnswerSheet(this.block);
+  const _AnswerSheet(this.block, this.written);
   final PageBlock block;
+  final _Written written;
 
   @override
   State<_AnswerSheet> createState() => _AnswerSheetState();
 }
 
 class _AnswerSheetState extends State<_AnswerSheet> {
-  late final field = TextEditingController(text: widget.block.answer);
+  TextEditingController get field => widget.written.fields.single;
 
   @override
   void dispose() {
@@ -125,6 +180,7 @@ class _AnswerSheetState extends State<_AnswerSheet> {
   @override
   Widget build(BuildContext context) => KeepsDraft(
     [field],
+    before: widget.written.from,
     child: NotesSheet(
       title: context.words.pagesAnswerTitle,
       done: () => Navigator.of(context).pop(field.text.trim()),

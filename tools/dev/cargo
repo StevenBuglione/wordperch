@@ -16,7 +16,7 @@
 #
 # Machine settings, never committed, come from ~/.config/wordperch/rust.env:
 #   RUST_BUILD_ROOT=/big/disk/wordperch-rust   # build folders, forge's home and store (default ~/.cache/wordperch/rust)
-#   RUST_BUILD_MAX_GB=150                      # all build folders together; the longest unused go first
+#   RUST_BUILD_MAX_GB=150                      # everything in that folder; the longest unused builds go first
 #   RUST_BUILD_IDLE_HOURS=48                   # a folder nothing has built in for this long goes
 #   RUST_FORGE_STORE_MAX=60G                   # forge store size cap
 set -euo pipefail
@@ -72,8 +72,9 @@ export FORGE_NO_V512=1          # keep binaries portable between the build machi
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$repo/target}
 
 prune() {
-  # Upkeep: old build folders (hourly, tools/dev/rust-prune), and once a day forge's store above its cap.
+  # Upkeep: old build folders (tools/dev/rust-prune), and once a day forge's store above its cap.
   RUST_BUILD_MAX_GB=${RUST_BUILD_MAX_GB:-} RUST_BUILD_IDLE_HOURS=${RUST_BUILD_IDLE_HOURS:-} \
+    RUST_BUNDLE_IDLE_HOURS=${RUST_BUNDLE_IDLE_HOURS:-} \
     "$repo/tools/dev/rust-prune" "$root" "$@" || true
   local stamp=$root/.pruned-store
   [[ ${1:-} == --now || ! -e $stamp || -n $(find "$stamp" -mmin +1440 2>/dev/null) ]] || return 0

@@ -573,7 +573,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         : p.text.substring(p.start, p.end);
     final display = displayOf(context);
     final split = widget.sidebar != null && display.split;
-    final showList = split && (sidebarVisible ?? !display.portraitTablet);
+    final showList = split && (sidebarVisible ?? true);
     final phone = phoneWriting(context);
     final status = MediaQuery.paddingOf(context).top;
     final sidebar = split

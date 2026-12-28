@@ -33,12 +33,33 @@ pub fn sources_of(db: &Connection, reader: &str, now: i64) -> Result<Vec<String>
     Ok(found)
 }
 
+pub fn first_source_of(db: &Connection, reader: &str, now: i64) -> Result<String> {
+    if let Some(source) = sources_of(db, reader, now)?.into_iter().next() {
+        return Ok(source);
+    }
+    at_one_moment(db, |db| match sources_of(db, reader, now)?.into_iter().next() {
+        Some(source) => Ok(source),
+        None => Err(Error::Failure(without_library(db, reader, now)?)),
+    })
+}
+
+pub(crate) fn without_library(db: &Connection, reader: &str, now: i64) -> Result<&'static str> {
+    Ok(if !crate::local::enrolled(db, reader)? {
+        "sign_in_required"
+    } else if members::refused_links(db, reader, now)?.is_empty() {
+        "no_library"
+    } else {
+        KEY_REJECTED
+    })
+}
+
 pub fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Linked> {
     if let Some(linked) = link(db, reader, connection)? {
         return Ok(linked);
     }
-    at_one_moment(db, |db| {
-        link(db, reader, connection)?.ok_or(Error::Failure(unlinked(db, reader, connection)?))
+    at_one_moment(db, |db| match link(db, reader, connection)? {
+        Some(linked) => Ok(linked),
+        None => Err(Error::Failure(unlinked(db, reader, connection)?)),
     })
 }
 
@@ -281,18 +302,8 @@ pub fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<(
 }
 
 pub(crate) fn refused(db: &Connection, reader: &str, connection: &str) -> Result<bool> {
-    if connection == NATIVE {
-        return Ok(false);
-    }
-    let slot = members::slot(connection);
-    Ok(db
-        .query_row_cached(
-            "SELECT 1 FROM reader_credential WHERE principal_id=? AND kind=? AND provider=? AND state='needs_relink'",
-            params![reader, slot.kind, slot.provider],
-            |_| Ok(()),
-        )
-        .optional()?
-        .is_some())
+    let refused = members::refused_links(db, reader, wordperch_store::now())?;
+    Ok(refused.iter().any(|link| link == connection))
 }
 
 fn audit(tx: &Transaction<'_>, principal: &str, handle: &str, slot: Slot, now: i64) -> Result<()> {

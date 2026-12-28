@@ -11672,6 +11672,7 @@ final class FolderEntry {
     required this.path,
     required this.digest,
     required this.metadata,
+    this.corrected,
     required this.addedAt,
     required this.changedAt,
   });
@@ -11681,6 +11682,7 @@ final class FolderEntry {
     path: switch (json['path']) { final v? => v as String, _ => throw const FormatException('path') },
     digest: switch (json['digest']) { final v? => v as String, _ => throw const FormatException('digest') },
     metadata: switch (json['metadata']) { final v? => FolderMetadata.fromJson(v as Json), _ => throw const FormatException('metadata') },
+    corrected: switch (json['corrected']) { null => null, final v => v as bool },
     addedAt: switch (json['addedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('addedAt') },
     changedAt: switch (json['changedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('changedAt') },
   );
@@ -11689,6 +11691,7 @@ final class FolderEntry {
   final String path;
   final String digest;
   final FolderMetadata metadata;
+  final bool? corrected;
   final int addedAt;
   final int changedAt;
 
@@ -11697,6 +11700,7 @@ final class FolderEntry {
     'path': path,
     'digest': digest,
     'metadata': metadata.toJson(),
+    if (corrected != null) 'corrected': corrected!,
     'addedAt': addedAt,
     'changedAt': changedAt,
   };
@@ -13203,6 +13207,7 @@ final class Home {
     this.arriving,
     this.arrivingFrom,
     this.silentForAWhile,
+    this.linkAgain,
     this.featured,
     required this.books,
     required this.notes,
@@ -13225,6 +13230,7 @@ final class Home {
     arriving: switch (json['arriving']) { null => null, final v => Arriving.fromJson(v) },
     arrivingFrom: switch (json['arrivingFrom']) { null => null, final v => [for (final e in v as List) e as String] },
     silentForAWhile: switch (json['silentForAWhile']) { null => null, final v => v as bool },
+    linkAgain: switch (json['linkAgain']) { null => null, final v => [for (final e in v as List) e as String] },
     featured: switch (json['featured']) { null => null, final v => HomeBook.fromJson(v as Json) },
     books: switch (json['books']) { final v? => [for (final e in v as List) HomeBook.fromJson(e as Json)], _ => throw const FormatException('books') },
     notes: switch (json['notes']) { final v? => [for (final e in v as List) HomeNote.fromJson(e as Json)], _ => throw const FormatException('notes') },
@@ -13246,6 +13252,7 @@ final class Home {
   final Arriving? arriving;
   final List<String>? arrivingFrom;
   final bool? silentForAWhile;
+  final List<String>? linkAgain;
   final HomeBook? featured;
   final List<HomeBook> books;
   final List<HomeNote> notes;
@@ -13267,6 +13274,7 @@ final class Home {
     if (arriving != null) 'arriving': arriving!.toJson(),
     if (arrivingFrom != null) 'arrivingFrom': arrivingFrom!,
     if (silentForAWhile != null) 'silentForAWhile': silentForAWhile!,
+    if (linkAgain != null) 'linkAgain': linkAgain!,
     if (featured != null) 'featured': featured!.toJson(),
     'books': [for (final e in books) e.toJson()],
     'notes': [for (final e in notes) e.toJson()],
@@ -15415,6 +15423,7 @@ final class ModelReceipt {
     this.requestedModel,
     this.resolution,
     this.compares,
+    this.aloud,
   });
 
   factory ModelReceipt.fromJson(Json json) => ModelReceipt(
@@ -15433,6 +15442,7 @@ final class ModelReceipt {
     requestedModel: switch (json['requestedModel']) { null => null, final v => v as String },
     resolution: switch (json['resolution']) { null => null, final v => ModelReceiptResolution.fromJson(v) },
     compares: switch (json['compares']) { null => null, final v => v as String },
+    aloud: switch (json['aloud']) { null => null, final v => ReadAloudReceipt.fromJson(v as Json) },
   );
 
   final String id;
@@ -15450,6 +15460,7 @@ final class ModelReceipt {
   final String? requestedModel;
   final ModelReceiptResolution? resolution;
   final String? compares;
+  final ReadAloudReceipt? aloud;
 
   Json toJson() => {
     'id': id,
@@ -15467,6 +15478,7 @@ final class ModelReceipt {
     if (requestedModel != null) 'requestedModel': requestedModel!,
     if (resolution != null) 'resolution': resolution!.toJson(),
     if (compares != null) 'compares': compares!,
+    if (aloud != null) 'aloud': aloud!.toJson(),
   };
 }
 
@@ -19889,6 +19901,34 @@ final class PushTestResult {
   };
 }
 
+final class ReadAloudReceipt {
+  const ReadAloudReceipt({
+    required this.book,
+    required this.characters,
+    required this.until,
+    required this.paidBy,
+  });
+
+  factory ReadAloudReceipt.fromJson(Json json) => ReadAloudReceipt(
+    book: switch (json['book']) { final v? => v as String, _ => throw const FormatException('book') },
+    characters: switch (json['characters']) { final v? => (v as num).toInt(), _ => throw const FormatException('characters') },
+    until: switch (json['until']) { final v? => (v as num).toInt(), _ => throw const FormatException('until') },
+    paidBy: switch (json['paidBy']) { final v? => PluginPayer.fromJson(v), _ => throw const FormatException('paidBy') },
+  );
+
+  final String book;
+  final int characters;
+  final int until;
+  final PluginPayer paidBy;
+
+  Json toJson() => {
+    'book': book,
+    'characters': characters,
+    'until': until,
+    'paidBy': paidBy.toJson(),
+  };
+}
+
 final class Reader {
   const Reader({
     required this.id,
@@ -21535,6 +21575,7 @@ final class RecapScopes {
     this.current,
     this.since,
     this.people,
+    this.numbered,
   });
 
   factory RecapScopes.fromJson(Json json) => RecapScopes(
@@ -21542,18 +21583,21 @@ final class RecapScopes {
     current: switch (json['current']) { null => null, final v => RecapBoundary.fromJson(v as Json) },
     since: switch (json['since']) { null => null, final v => RecapBoundary.fromJson(v as Json) },
     people: switch (json['people']) { null => null, final v => [for (final e in v as List) e as String] },
+    numbered: switch (json['numbered']) { null => null, final v => v as bool },
   );
 
   final int? upTo;
   final RecapBoundary? current;
   final RecapBoundary? since;
   final List<String>? people;
+  final bool? numbered;
 
   Json toJson() => {
     if (upTo != null) 'upTo': upTo!,
     if (current != null) 'current': current!.toJson(),
     if (since != null) 'since': since!.toJson(),
     if (people != null) 'people': people!,
+    if (numbered != null) 'numbered': numbered!,
   };
 }
 
@@ -25580,6 +25624,7 @@ final class StudyPage {
     this.from,
     this.person,
     this.withheld = 0,
+    this.numbered,
   });
 
   factory StudyPage.fromJson(Json json) => StudyPage(
@@ -25600,6 +25645,7 @@ final class StudyPage {
     from: switch (json['from']) { null => null, final v => (v as num).toInt() },
     person: switch (json['person']) { null => null, final v => v as String },
     withheld: switch (json['withheld']) { null => 0, final v => (v as num).toInt() },
+    numbered: switch (json['numbered']) { null => null, final v => v as bool },
   );
 
   final String mode;
@@ -25619,6 +25665,7 @@ final class StudyPage {
   final int? from;
   final String? person;
   final int withheld;
+  final bool? numbered;
 
   Json toJson() => {
     'mode': mode,
@@ -25638,6 +25685,7 @@ final class StudyPage {
     if (from != null) 'from': from!,
     if (person != null) 'person': person!,
     'withheld': withheld,
+    if (numbered != null) 'numbered': numbered!,
   };
 }
 
@@ -25861,6 +25909,7 @@ final class StudySource {
     required this.quote,
     this.names,
     this.highlighted,
+    this.chapterTitle,
   });
 
   factory StudySource.fromJson(Json json) => StudySource(
@@ -25871,6 +25920,7 @@ final class StudySource {
     quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
     names: switch (json['names']) { null => null, final v => [for (final e in v as List) e as String] },
     highlighted: switch (json['highlighted']) { null => null, final v => v as bool },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
   );
 
   final int chapter;
@@ -25880,6 +25930,7 @@ final class StudySource {
   final String quote;
   final List<String>? names;
   final bool? highlighted;
+  final String? chapterTitle;
 
   Json toJson() => {
     'chapter': chapter,
@@ -25889,6 +25940,7 @@ final class StudySource {
     'quote': quote,
     if (names != null) 'names': names!,
     if (highlighted != null) 'highlighted': highlighted!,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
   };
 }
 
@@ -29641,6 +29693,7 @@ final class XrayIndex {
     this.chapter,
     this.entries,
     this.behind,
+    this.numbered,
   });
 
   factory XrayIndex.fromJson(Json json) => XrayIndex(
@@ -29649,6 +29702,7 @@ final class XrayIndex {
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
     entries: switch (json['entries']) { null => null, final v => [for (final e in v as List) XrayEntry.fromJson(e as Json)] },
     behind: switch (json['behind']) { null => null, final v => v as bool },
+    numbered: switch (json['numbered']) { null => null, final v => v as bool },
   );
 
   final int? upTo;
@@ -29656,6 +29710,7 @@ final class XrayIndex {
   final int? chapter;
   final List<XrayEntry>? entries;
   final bool? behind;
+  final bool? numbered;
 
   Json toJson() => {
     if (upTo != null) 'upTo': upTo!,
@@ -29663,6 +29718,7 @@ final class XrayIndex {
     if (chapter != null) 'chapter': chapter!,
     if (entries != null) 'entries': [for (final e in entries!) e.toJson()],
     if (behind != null) 'behind': behind!,
+    if (numbered != null) 'numbered': numbered!,
   };
 }
 

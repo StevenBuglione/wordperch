@@ -8,14 +8,12 @@ class DraftWords extends StatelessWidget {
     this.words, {
     required this.size,
     this.lines = 1,
-    this.book = false,
     this.height = 1.28,
     super.key,
   });
   final String words;
   final double size, height;
   final int lines;
-  final bool book;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +24,7 @@ class DraftWords extends StatelessWidget {
           TextSpan(
             text: context.words.aiChatsDraft,
             style: type(
-              size - (book ? 1 : 0),
+              size,
               weight: FontWeight.w600,
               color: tone.accent,
               height: height,
@@ -35,12 +33,7 @@ class DraftWords extends StatelessWidget {
           const TextSpan(text: '  '),
           TextSpan(text: words),
         ],
-        style: type(
-          size,
-          book: book,
-          color: book ? tone.secondary : tone.coverCaption,
-          height: height,
-        ),
+        style: type(size, color: tone.coverCaption, height: height),
       ),
       maxLines: lines,
       overflow: TextOverflow.ellipsis,

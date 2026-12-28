@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../native/code_scanner.dart';
 import '../../ui/haptics.dart';
 import '../../ui/press.dart';
+import '../../ui/system_ink.dart';
 import '../../ui/typography.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -222,7 +223,7 @@ class _PerchScanPageState extends State<PerchScanPage> {
       ],
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemInk.of(Brightness.light),
       child: Semantics(
         scopesRoute: true,
         namesRoute: true,

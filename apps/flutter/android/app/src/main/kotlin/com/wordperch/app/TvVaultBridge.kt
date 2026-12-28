@@ -72,12 +72,6 @@ class TvVaultBridge(private val context: Context, messenger: BinaryMessenger) {
 
     private fun fail(reply: MethodChannel.Result) = reply.error("unavailable", null, null)
 
-    private fun files(name: String?): List<String> {
-        val data = name ?: "FlutterSecureStorage"
-        val keys = if (name == null) "FlutterSecureKeyStorage" else "FlutterSecureKeyStorage:$name"
-        return listOf(data, keys, "FlutterSecureStorageConfiguration:$data")
-    }
-
     private fun remove(name: String?) {
         files(name).forEach(context::deleteSharedPreferences)
         try {
@@ -89,11 +83,18 @@ class TvVaultBridge(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    private companion object {
-        const val CURRENT = "current"
-        const val BEGUN = "begun"
-        const val LAST = "last"
-        const val EXCEPT = "except"
-        val KEYS = listOf(".FlutterSecureStoragePluginKey", ".FlutterSecureStoragePluginKeyOAEP")
+    companion object {
+        private const val CURRENT = "current"
+        private const val BEGUN = "begun"
+        private const val LAST = "last"
+        private const val EXCEPT = "except"
+        private val KEYS = listOf(".FlutterSecureStoragePluginKey", ".FlutterSecureStoragePluginKeyOAEP")
+
+        @JvmStatic
+        fun files(name: String?): List<String> {
+            val data = name ?: "FlutterSecureStorage"
+            val keys = if (name == null) "FlutterSecureKeyStorage" else "FlutterSecureKeyStorage:$name"
+            return listOf(data, keys, "FlutterSecureStorageConfiguration:$data")
+        }
     }
 }

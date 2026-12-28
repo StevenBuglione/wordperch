@@ -1,3 +1,5 @@
+use super::used;
+
 const SAID: &[(&str, &str)] = &[
     (
         "Ask about your books with your ChatGPT plan",
@@ -5,7 +7,7 @@ const SAID: &[(&str, &str)] = &[
     ),
     (
         "Explanations, chats, recaps and quizzes from ChatGPT",
-        "Explicaciones, chats, resúmenes y preguntas de ChatGPT",
+        "Explicaciones, chats, resúmenes y cuestionarios de ChatGPT",
     ),
     (
         "Live voice conversations about what you're reading",
@@ -30,7 +32,7 @@ const SAID: &[(&str, &str)] = &[
     ),
     (
         "Explanations, chats, recaps and quizzes from Claude",
-        "Explicaciones, chats, resúmenes y preguntas de Claude",
+        "Explicaciones, chats, resúmenes y cuestionarios de Claude",
     ),
     (
         "Each reader signs in with their own Claude account. WordPerch charges nothing.",
@@ -42,7 +44,7 @@ const SAID: &[(&str, &str)] = &[
     ),
     (
         "Explanations, chats, recaps and quizzes from many models",
-        "Explicaciones, chats, resúmenes y preguntas de muchos modelos",
+        "Explicaciones, chats, resúmenes y cuestionarios de muchos modelos",
     ),
     (
         "Free models that never spend from your key",
@@ -62,11 +64,11 @@ const SAID: &[(&str, &str)] = &[
     ),
     (
         "Explanations, chats, recaps and quizzes from Gemini",
-        "Explicaciones, chats, resúmenes y preguntas de Gemini",
+        "Explicaciones, chats, resúmenes y cuestionarios de Gemini",
     ),
     (
         "Live voice conversations, for the server's owner",
-        "Conversaciones de voz en directo, para quien es dueño del servidor",
+        "Conversaciones de voz en directo, para el propietario del servidor",
     ),
     (
         "It uses your own Antigravity plan. WordPerch charges nothing.",
@@ -78,7 +80,7 @@ const SAID: &[(&str, &str)] = &[
     ),
     (
         "Google's terms let other apps run its own program. They don't mention starting live voice this way, so voice is a trial for the server's owner only.",
-        "Las condiciones de Google permiten que otras aplicaciones usen su programa. No mencionan que la voz en directo se inicie así, por lo que la voz es una prueba solo para quien es dueño del servidor.",
+        "Las condiciones de Google permiten que otras apps usen su programa. No mencionan que la voz en directo se inicie así, por lo que la voz es una prueba solo para el propietario del servidor.",
     ),
     (
         "Read the books on your Stump server",
@@ -179,11 +181,11 @@ const SAID: &[(&str, &str)] = &[
     ),
     (
         "Trailers from folders on your server, on the TV's Home",
-        "Tráileres de carpetas de tu servidor, en el Inicio de la TV",
+        "Tráileres de carpetas de tu servidor, en el Inicio del televisor",
     ),
     (
         "Films and series to watch on your phone, tablet and TV",
-        "Películas y series para ver en tu teléfono, tableta y TV",
+        "Películas y series para ver en tu teléfono, tableta y televisor",
     ),
     (
         "It finds MP4, M4V, MOV, WebM and MKV files. MP4 plays everywhere.",
@@ -264,7 +266,7 @@ const SAID: &[(&str, &str)] = &[
 ];
 
 pub(super) fn said_or_kept(text: String) -> String {
-    let said = SAID.iter().find(|(english, _)| *english == text);
+    let said = SAID.iter().chain(used::SAID).find(|(english, _)| *english == text);
     said.map_or(text, |(_, spanish)| (*spanish).to_owned())
 }
 

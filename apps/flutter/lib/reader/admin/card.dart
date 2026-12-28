@@ -54,7 +54,7 @@ class OwnerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final menu = displayOf(context).readerChrome && choices.length > 1;
+    final menu = displayOf(context).mobile && choices.length > 1;
     return panel([
       if (menu)
         Row(
@@ -91,7 +91,7 @@ class CardHeading extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      text(title, displayOf(context).readerChrome ? 17 : 18, bold: true),
+      text(title, displayOf(context).mobile ? 17 : 18, bold: true),
       for (final detail in details.nonNulls)
         if (detail.isNotEmpty) Text(detail),
     ],

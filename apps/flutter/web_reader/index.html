@@ -428,10 +428,23 @@
     })();
   </script>
   <dialog id="recovery" role="alertdialog" aria-labelledby="problem" aria-describedby="detail" oncancel="event.preventDefault()">
-    <h1 id="problem">WordPerch couldn’t open</h1>
-    <p id="detail">Check your connection and try again. If this keeps happening, close other tabs and reopen WordPerch.</p>
-    <button id="retry" onclick="try{sessionStorage.setItem('wordperch.compatible','1')}catch(e){}location.reload()" type="button">Try again</button>
+    <h1 id="problem"></h1>
+    <p id="detail"></p>
+    <button id="retry" onclick="try{sessionStorage.setItem('wordperch.compatible','1')}catch(e){}location.reload()" type="button"></button>
   </dialog>
+  <script>
+    // Here and not in a file of its own, so the words are there even when no other file arrives.
+    window.wordperchWords = (() => {
+      const texts = /* @TEXTS@ */ {"en": {"hostOpenFailed": "WordPerch couldn’t open", "hostOpenFailedHelp": "Check your connection and try again. If this keeps happening, close other tabs and reopen WordPerch.", "hostTryAgain": "Try again", "hostBrowserOld": "This browser is too old for WordPerch. Update it, or open WordPerch on another device.", "hostSlow": "Loading is taking longer than usual. You can wait or try again.", "hostWebBrowser": "Web browser", "hostBrowserOn": "%1$s on %2$s"}, "es": {"hostOpenFailed": "No se pudo abrir WordPerch", "hostOpenFailedHelp": "Comprueba tu conexión y vuelve a intentarlo. Si sigue pasando, cierra otras pestañas y abre WordPerch de nuevo.", "hostTryAgain": "Reintentar", "hostBrowserOld": "Este navegador es demasiado antiguo para WordPerch. Actualízalo o abre WordPerch en otro dispositivo.", "hostSlow": "La carga está tardando más de lo normal. Puedes esperar o reintentar.", "hostWebBrowser": "Navegador web", "hostBrowserOn": "%1$s en %2$s"}};
+      let chosen = null;
+      try { chosen = localStorage.getItem('wordperch.ui.language'); } catch (_) { /* The browser's language will do. */ }
+      const known = [chosen, ...navigator.languages].map(one => one?.slice(0, 2)).find(one => one && Object.hasOwn(texts, one));
+      return texts[known || 'en'];
+    })();
+    for (const [id, text] of [['problem', 'hostOpenFailed'], ['detail', 'hostOpenFailedHelp'], ['retry', 'hostTryAgain']]) {
+      document.getElementById(id).textContent = wordperchWords[text];
+    }
+  </script>
   <script src="offline.js"></script>
   <script src="books.js"></script>
   <script src="voice.js"></script>

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api/calls.g.dart';
 import '../../data/api/models.g.dart';
 import '../../domain/problem_text.dart';
+import '../devices/words.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
@@ -74,7 +75,7 @@ class _ProblemPageState extends State<ProblemPage> {
       PhoneRow(w.diagnosticsHowOften, value: _often(problem.count)),
       PhoneRow(
         w.diagnosticsWhere,
-        value: problem.device ?? w.diagnosticsServer,
+        value: deviceSaid(w, problem.device) ?? w.diagnosticsServer,
       ),
       if (problem.reader case final reader?)
         PhoneRow(w.diagnosticsWhose, value: reader),

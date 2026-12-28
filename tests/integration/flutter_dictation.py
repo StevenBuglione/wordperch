@@ -71,7 +71,7 @@ def stand_in_account(page, allowed, questions):
 def verify(engine, width, height, name):
     asks_a_model("POST /api/v2/me/ai/threads/{id}/messages")
     phone = width < 600
-    errors, questions = [], []
+    errors, questions, agreed = [], [], []
     allowed = {("POST", THREADS)}
     with reading_server() as (wp, book), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors, allowed_ai_writes=allowed,
@@ -97,7 +97,12 @@ def verify(engine, width, height, name):
             assert page.evaluate("prompts") == 0
             page.evaluate("window.behavior = 'denied'")
             click(page, mic)
-            assert page.evaluate("prompts") == 1
+            if not agreed:
+                expect(button(page, WORDS.onlineAgree)).to_be_visible()
+                assert page.evaluate("prompts") == 0, "the microphone waits for the answer"
+                click(page, WORDS.onlineAgree)
+                agreed.append(True)
+            page.wait_for_function("prompts === 1")
             expect(button(page, mic)).to_be_visible()
             holds("")
             if done:

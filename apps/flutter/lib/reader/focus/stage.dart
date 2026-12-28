@@ -141,15 +141,11 @@ class _FocusStageState extends State<FocusStage> {
                 3 => 80.0,
                 _ => 112.0,
               }
-            : d.mobile
-            ? (upright && serif
-                  ? 58.0
-                  : wide
-                  ? 52.0
-                  : 48.0)
-            : p.count == 1 && d.split
-            ? 90.0
-            : 64.0;
+            : upright && serif
+            ? 58.0
+            : wide
+            ? 52.0
+            : 48.0;
         final metrics = phone == null
             ? WordMetrics(size, scaler, serif, .5, centered: upright)
             : MobileWord.metrics(
@@ -282,8 +278,7 @@ class _FocusStageState extends State<FocusStage> {
                         phrase: p.count > 1,
                         tv: d.couch,
                         showAnchor:
-                            !upright &&
-                            (!d.readerChrome || d.short || !r.playing),
+                            !upright && (!d.mobile || d.short || !r.playing),
                       ),
                     );
                     return word;

@@ -128,7 +128,7 @@ class PhoneXrayPanel extends StatelessWidget {
         values: {
           'page': w.settingsPage,
           'chapter': w.notesOrderChapter,
-          'book': w.readerLayoutBook,
+          'book': w.libraryKindBook,
         },
         selected: scope,
         rail: light ? const Color(0x12000000) : null,

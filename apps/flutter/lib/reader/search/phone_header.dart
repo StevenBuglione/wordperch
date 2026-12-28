@@ -172,25 +172,19 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
     final w = context.words;
     final display = displayOf(context);
     final short = display.short;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final compact = short && keyboard;
+
     final title = Semantics(
       header: true,
       child: PhoneTitle(w.appTabSearch, landscape: short),
     );
-    final back = circle(
-      w.commonBack,
-      Icons.arrow_back_ios_new,
-      widget.back,
-      flat: true,
-    );
+
     if (display.abreast) return _wide(context);
     return ListenableBuilder(
       listenable: Listenable.merge([focus, widget.controller]),
       builder: (context, _) {
         final filled = widget.controller.text.isNotEmpty;
         final active = focus.hasFocus || filled;
-        final editing = compact || (!short && active);
+        final editing = active;
         return TweenAnimationBuilder<double>(
           duration: motion(context, 245),
           curve: Curves.easeOutCubic,
@@ -200,9 +194,6 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
             final heading = progress == 1
                 ? const SizedBox.shrink()
                 : Align(
-                    alignment: short
-                        ? Alignment.bottomCenter
-                        : Alignment.center,
                     heightFactor: 1 - progress,
                     child: BesideGlass(
                       Opacity(
@@ -212,12 +203,11 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                             widget.inset,
                             8,
                             widget.inset,
-                            short ? 2 : 12,
+                            12,
                           ),
                           child: Row(
                             spacing: 10,
                             children: [
-                              if (short && active && !editing) back,
                               Expanded(child: title),
                               ?widget.account,
                             ],
@@ -231,24 +221,14 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                 widget.inset,
                 8,
                 widget.inset,
-                short ? (keyboard ? 12 : 24) : 20 - 8 * progress,
+                20 - 8 * progress,
               ),
               child: TextFieldTapRegion(
                 child: Row(
                   key: const ValueKey('query'),
                   children: [
-                    if (short)
-                      ClipRect(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          widthFactor: progress,
-                          child: progress > 0 ? back : const SizedBox.shrink(),
-                        ),
-                      ),
-                    Expanded(
-                      child: short ? field! : GlassSurface(child: field!),
-                    ),
-                    if (!short && progress > 0)
+                    Expanded(child: GlassSurface(child: field!)),
+                    if (progress > 0)
                       ClipRect(
                         clipBehavior: progress < 1 ? Clip.hardEdge : Clip.none,
                         child: Align(
@@ -278,24 +258,19 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
               ),
             );
             return ReachTop(
-              heading: short
-                  ? null
-                  : ExcludeFocus(
-                      excluding: editing,
-                      child: IgnorePointer(ignoring: editing, child: heading),
-                    ),
-              held: short ? null : query,
+              heading: ExcludeFocus(
+                excluding: editing,
+                child: IgnorePointer(ignoring: editing, child: heading),
+              ),
+              held: query,
               (context, status) => CustomScrollView(
-                clipBehavior: short ? Clip.hardEdge : Clip.none,
+                clipBehavior: Clip.none,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
                   if (status > 0)
                     SliverToBoxAdapter(child: SizedBox(height: status)),
-                  if (short) ...[
-                    SliverToBoxAdapter(child: ClipRect(child: heading)),
-                    SliverToBoxAdapter(child: query),
-                  ],
+
                   widget.results,
                   SliverToBoxAdapter(
                     child: SizedBox(

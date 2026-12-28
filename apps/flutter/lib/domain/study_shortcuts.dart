@@ -1,4 +1,3 @@
-import 'study_entry.dart';
 import 'wire_values.dart';
 
 enum CatchUpAsk { recap, cast }
@@ -16,32 +15,4 @@ bool placedPassage(Json item) {
       (int.tryParse(anchor.substring(at + 1), radix: 10) ?? -1) >= 0;
 }
 
-typedef SavedTarget = ({String id, String book, int revision, bool recap});
-
 bool anchoredElsewhere(Json note) => note['placement'] != null;
-
-SavedTarget? savedTarget(Json item) {
-  if (item['kind'] != 'note' ||
-      anchoredElsewhere(item) ||
-      !placedPassage(item)) {
-    return null;
-  }
-  final suffix = StudyEntry.parse(item['body'] as String? ?? '').suffix;
-  if (suffix.isEmpty) return null;
-  return (
-    id: item['id'] as String,
-    book: item['bookId'] as String,
-    revision: item['revision'] as int,
-    recap: suffix.endsWith('#recap'),
-  );
-}
-
-Iterable<SavedTarget> recentStudy(String book, Iterable<Json> notes) sync* {
-  final seen = <bool>{};
-  for (final n in notes) {
-    final target = savedTarget(n);
-    if (target != null && target.book == book && seen.add(target.recap)) {
-      yield target;
-    }
-  }
-}

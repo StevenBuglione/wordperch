@@ -912,7 +912,11 @@ class NotePageViewState extends State<NotePageView>
   }
 
   Future<void> _words(PageBlock held) async {
-    final next = await changeWords(context, held);
+    final next = await changeWords(
+      context,
+      held,
+      unsent: writer.store.unsentWords,
+    );
     if (next != null && mounted) {
       final now = page?.block(held.id);
       if (now != null && !next.says(now)) {
@@ -922,7 +926,11 @@ class NotePageViewState extends State<NotePageView>
   }
 
   Future<void> _answer(PageBlock held) async {
-    final given = await writeAnswer(context, held);
+    final given = await writeAnswer(
+      context,
+      held,
+      unsent: writer.store.unsentWords,
+    );
     if (given == null || !mounted) return;
     final now = page?.block(held.id);
     if (now == null || given == now.answer) return;

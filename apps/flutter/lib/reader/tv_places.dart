@@ -7,6 +7,7 @@ import '../data/progress.dart';
 import '../data/reading_journal.dart';
 import 'components.dart';
 import 'contents/names.dart';
+import 'devices/words.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
@@ -217,7 +218,7 @@ void sayFollowed(
 }) {
   final chapter = _chapter(context, r, place), words = context.words;
   if (begun) return toast(context, words.placeBegunFollowed(chapter));
-  toast(context, switch (place.device) {
+  toast(context, switch (deviceSaid(words, place.device)) {
     final device? => words.tvPlaceFollowedNamed(chapter, device),
     null => words.tvPlaceFollowed(chapter),
   });

@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
@@ -10,10 +11,13 @@ use wordperch_intelligence_api::usage::UsageCalls as _;
 use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
+use serde::Serialize;
 use wordperch_accounts_api::vault;
+use wordperch_contract::types::ModelReceipt;
 use wordperch_intelligence_api::gate::Usage as Reported;
 use wordperch_intelligence_api::generation;
 use wordperch_intelligence_api::usage::Privacy;
+use wordperch_intelligence_api::usage::Receipt;
 use wordperch_intelligence_api::usage::Resolution;
 use wordperch_notebook_api::Notebook as _;
 
@@ -23,9 +27,26 @@ use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, act, early, id_in, no_content, ok, token, trusted, untrusted};
 use crate::api::book::with_book;
 use crate::api::catalog::reader;
+use crate::api::speech::receipts as aloud;
 use crate::{Ports, Services};
 
 const RECONCILE: Duration = Duration::from_secs(15);
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Listed {
+    Asked(Receipt),
+    Aloud(ModelReceipt),
+}
+
+impl Listed {
+    fn last(&self) -> i64 {
+        match self {
+            Self::Asked(receipt) => receipt.time,
+            Self::Aloud(receipt) => receipt.aloud.as_ref().map_or(receipt.time, |aloud| aloud.until),
+        }
+    }
+}
 
 type Answer = (Private, Result<Response, Stop>);
 
@@ -91,7 +112,11 @@ pub(super) async fn usage<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answ
         let expected = expected(parts);
         let list = act(api, token, false, false, move |db, g, now| {
             same_reader(expected.as_deref(), &g.id)?;
-            S::AiUsage::usage(db, &g.id, now)
+            let asked = S::AiUsage::usage(db, &g.id, now)?.into_iter().map(Listed::Asked);
+            let aloud = aloud::listed::<S>(db, &g.id, now)?.into_iter().map(Listed::Aloud);
+            let mut list: Vec<Listed> = asked.chain(aloud).collect();
+            list.sort_by_key(|one| Reverse(one.last()));
+            Ok(list)
         })
         .await?;
         Ok(ok(&list))

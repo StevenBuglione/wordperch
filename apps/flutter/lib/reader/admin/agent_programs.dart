@@ -140,7 +140,7 @@ class _AgentProgramsState extends State<AgentPrograms> {
           stop: () => unawaited(approve(program, false)),
         ),
     ];
-    final phone = displayOf(context).readerChrome;
+    final phone = displayOf(context).mobile;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

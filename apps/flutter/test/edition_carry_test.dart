@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/domain/note_facts.dart';
 import 'package:wordperch_playground/domain/paragraphs.dart';
-import 'package:wordperch_playground/domain/study_shortcuts.dart';
 import 'package:wordperch_playground/reader/chapter_style.dart';
 
 Map<String, dynamic> note(String? placement) => {
@@ -25,7 +24,6 @@ void main() {
       expect(facts.elsewhere, isTrue);
       expect(facts.location, isEmpty);
       expect(facts.passage, isNull);
-      expect(savedTarget(facts.note), isNull);
     }
     expect(NoteFacts(note('review')).unplaced, isTrue);
     expect(NoteFacts(note('left')).unplaced, isFalse);
@@ -33,7 +31,6 @@ void main() {
     expect(placed.elsewhere, isFalse);
     expect(placed.location, 'Chapter 2');
     expect(placed.passage, isNotNull);
-    expect(savedTarget(placed.note), isNotNull);
   });
 
   test('only a note placed in this edition is highlighted', () {

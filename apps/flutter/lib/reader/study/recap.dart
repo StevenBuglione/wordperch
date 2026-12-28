@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
+import '../../domain/book_outline.dart';
+import '../../domain/study_page.dart';
 import '../../kit.dart';
+import '../chapter_name.dart';
 import '../components.dart';
 import '../i18n/language.dart';
-import 'book_intro.dart';
 import 'layout.dart';
 import 'phone_page.dart';
 
@@ -14,11 +16,10 @@ class RecapSetup extends StatefulWidget {
     this.scopes,
     this.start, {
     required this.title,
-    this.intro,
     super.key,
   });
   final String title;
-  final Widget? intro;
+
   final Json initial, scopes;
   final ValueChanged<Json> start;
   @override
@@ -38,21 +39,35 @@ class _RecapSetupState extends State<RecapSetup> {
       : 'all';
   late String depth = switch (widget.initial['depth']) {
     'deep' => 'deep',
-    'standard' when displayOf(context).readerChrome => 'standard',
+    'standard' => 'standard',
     _ => 'quick',
   };
   String name = '';
-  String boundary(ReaderStrings w) {
-    final title = current?['title'];
-    final label = title == null
-        ? w.studyChapter(end)
-        : w.studyChapterTitled(end, title);
-    if (scope == 'chapter') {
-      return chapter == null || chapter == end
-          ? label
-          : w.studyChapter(chapter);
+  int? printed(int? number) =>
+      printedChapter(number, numbered: data['numbered'] as bool? ?? true);
+
+  String here(ReaderStrings w) {
+    final title = (current?['title'] as String?)?.trim() ?? '';
+    final number = printed(end);
+    if (number == null || title.isEmpty || chapterHeading(title) != null) {
+      return namedChapter(w, number, title) ?? w.studyRecapScopeChapter;
     }
-    final from = scope == 'since' ? (since?['from']) : 1;
+    return w.studyChapterTitled(number, title);
+  }
+
+  String other(ReaderStrings w) => switch (printed(chapter)) {
+    final number? => w.studyChapter(number),
+    null => w.studyRecapScopeChapter,
+  };
+
+  String boundary(ReaderStrings w) {
+    if (scope == 'chapter') {
+      return chapter == null || chapter == end ? here(w) : other(w);
+    }
+    final from = scope == 'since' ? printed(since?['from'] as int?) : 1;
+    if (from == null || printed(end) == null) {
+      return scope == 'since' ? w.studyRecapScopeSince : w.readerXraySoFar;
+    }
     return from == end
         ? w.tvReaderUpToChapter(end)
         : w.studyChaptersRange(from, end);
@@ -68,27 +83,25 @@ class _RecapSetupState extends State<RecapSetup> {
   });
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context), tv = d.couch, phone = d.readerChrome;
+    final d = displayOf(context);
     final w = context.words;
     Widget choose(
       Map<String, String> values,
       String selected,
       ValueChanged<String> select,
-    ) => phone
-        ? StudyChoice(values, selected, select)
-        : Options(values, selected, select);
+    ) => StudyChoice(values, selected, select);
     final names = (data['people'] as List? ?? const []).cast<String>();
-    final compact = d.short || d.compactTablet;
+    final compact = d.short;
     Widget heading(String s) => Padding(
       padding: EdgeInsets.only(top: compact ? 8 : 22, bottom: 8),
-      child: text(s, tv ? 29 : 17, bold: true),
+      child: text(s, 17, bold: true),
     );
     final coverage = <Widget>[
       heading(context.words.studyRecapCover),
       choose(
         {
           'chapter': chapter != null && chapter != end
-              ? w.studyChapter(chapter)
+              ? other(w)
               : w.studyRecapScopeChapter,
           if (since != null) 'since': w.studyRecapScopeSince,
           'all': w.studyRecapScopeAll,
@@ -97,15 +110,12 @@ class _RecapSetupState extends State<RecapSetup> {
         (s) => setState(() => scope = s),
       ),
       gap(8),
-      Semantics(
-        liveRegion: true,
-        child: text(boundary(w), tv ? 24 : 15, color: muted),
-      ),
+      Semantics(liveRegion: true, child: text(boundary(w), 15, color: muted)),
       heading(context.words.studyRecapLength),
       choose(
         {
           'quick': w.studyRecapBrief,
-          if (phone) 'standard': w.studyDepthStandard,
+          'standard': w.studyDepthStandard,
           'deep': w.studyRecapDetailed,
         },
         depth,
@@ -122,47 +132,40 @@ class _RecapSetupState extends State<RecapSetup> {
         ),
       ],
       gap(compact ? 12 : 24),
-      text(context.words.studyRecapPrivacy, tv ? 22 : 15, color: muted),
+      text(context.words.studyRecapPrivacy, 15, color: muted),
       gap(16),
       SizedBox(
-        width: phone ? double.infinity : null,
+        width: double.infinity,
         child: action(
           context.words.studyRecap,
           Icons.auto_stories_outlined,
           start,
-          tv: tv,
           primary: true,
-          first: tv,
-          size: phone ? 52 : null,
+          size: 52,
         ),
       ),
     ];
     Widget section(List<Widget> items) =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: items);
     if (d.short) return StudyColumns(section(coverage), section(perspective));
-    final intro = d.sidePanels || tv ? widget.intro : null;
-    final form = section([
-      if (tv) text(w.studyCatchMeUp, 44, bold: true, phone: PhoneText.page),
-      if (phone) ...[
-        if (studyShowsBook(context))
-          StudyHeading(w.studyRecap)
-        else
-          text(
-            w.studyRecap,
-            27,
-            tracking: -.8,
-            bold: true,
-            phone: PhoneText.title,
-          ),
-        if (intro == null && !studyShowsBook(context)) ...[
-          gap(5),
-          text(widget.title, 18, color: muted, lines: 2, phone: PhoneText.body),
-        ],
-        if (!d.compactTablet) gap(8),
+    return section([
+      if (studyShowsBook(context))
+        StudyHeading(w.studyRecap)
+      else
+        text(
+          w.studyRecap,
+          27,
+          tracking: -.8,
+          bold: true,
+          phone: PhoneText.title,
+        ),
+      if (!studyShowsBook(context)) ...[
+        gap(5),
+        text(widget.title, 18, color: muted, lines: 2, phone: PhoneText.body),
       ],
+      gap(8),
       ...coverage,
       ...perspective,
     ]);
-    return intro == null ? form : StudySpread(intro, form);
   }
 }

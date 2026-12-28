@@ -2,7 +2,7 @@
   "apart": {
     "crates/accounts-api/src/identity.rs": "A wrong setting of the server program, written to its log as it starts.",
     "crates/accounts-api/src/vault.rs": "The name of a stored key, for older apps. The app words it by its kind and service.",
-    "crates/accounts/src/devices/agent.rs": "Part of a request or a file, not a sentence.",
+    "crates/accounts/src/devices/agent.rs": "A browser's name as it is stored. The app and the Spanish news say it in the reader's language.",
     "crates/accounts/src/oidc.rs": "Part of a request or a file, not a sentence.",
     "crates/accounts/src/standing.rs": "Part of a request or a file, not a sentence.",
     "crates/accounts/src/vault.rs": "The name of a stored key, for older apps. The app words it by its kind and service.",

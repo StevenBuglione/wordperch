@@ -40,7 +40,6 @@ class _NoteTabsState extends State<NoteTabs> {
   _NoteTab tab = _NoteTab.note;
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
     final n = widget.item;
     final book = n['bookId'] as String?;
     final allowed =
@@ -61,12 +60,12 @@ class _NoteTabsState extends State<NoteTabs> {
       if (allowed) _NoteTab.explain: w.notesTabExplain,
       _NoteTab.practice: w.notesTabPractice,
     };
-    final segments = widget.reading && displayOf(context).mobile;
+    final segments = widget.reading;
     final strip = Padding(
       padding: EdgeInsets.fromLTRB(
-        widget.inset ?? (tv ? 38 : 16),
+        widget.inset ?? 16,
         8,
-        widget.inset ?? (tv ? 38 : 16),
+        widget.inset ?? 16,
         6,
       ),
       child: segments
@@ -119,7 +118,7 @@ class _NoteTabsState extends State<NoteTabs> {
         children: [?widget.heading, strip],
       ),
       pages,
-      floats: widget.heading != null && displayOf(context).mobile,
+      floats: widget.heading != null,
     );
   }
 }
@@ -163,47 +162,31 @@ class _PracticeState extends State<_Practice> {
   bool reveal = false;
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
     final (prompt, answer) = recallPrompt(context.words, widget.item);
-    final phone = displayOf(context).mobile;
+
     final recall =
-        phone &&
-        StudyEntry.parse(widget.item['body'] as String? ?? '').format ==
-            EntryFormat.note &&
+        (StudyEntry.parse(widget.item['body'] as String? ?? '').format ==
+            EntryFormat.note) &&
         answer == (widget.item['quote'] as String? ?? '').trim() &&
         prompt != answer;
-    final response = Container(
-      margin: const EdgeInsets.only(top: 20),
-      padding: EdgeInsets.all(phone ? 0 : 18),
-      decoration: phone
-          ? null
-          : BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              color: Tones.of(context).surface(context),
-            ),
+    final response = Padding(
+      padding: const EdgeInsets.only(top: 20),
       child: Semantics(
         liveRegion: true,
-        child: text(
-          answer,
-          tv ? 32 : 21,
-          book: !displayOf(context).mobile,
-          height: 1.42,
-          phone: PhoneText.lead,
-        ),
+        child: text(answer, 21, height: 1.42, phone: PhoneText.lead),
       ),
     );
     return Align(
-      alignment: phone ? AlignmentDirectional.topStart : Alignment.center,
+      alignment: AlignmentDirectional.topStart,
       child: SingleChildScrollView(
-        padding: phone
-            ? EdgeInsets.fromLTRB(
-                    20,
-                    displayOf(context).short ? 12 : 48,
-                    20,
-                    32 + PhoneChrome.clearanceOf(context),
-                  ) +
-                  HeadingRoom.inset(context)
-            : EdgeInsets.all(tv ? 42 : 22),
+        padding:
+            EdgeInsets.fromLTRB(
+              20,
+              displayOf(context).short ? 12 : 48,
+              20,
+              32 + PhoneChrome.clearanceOf(context),
+            ) +
+            HeadingRoom.inset(context),
         child: StudyMotion(
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,7 +197,7 @@ class _PracticeState extends State<_Practice> {
                     : recall
                     ? context.words.notesRecallPassage
                     : context.words.notesFromMemory,
-                tv ? 24 : 16,
+                16,
                 color: muted,
                 phone: PhoneText.second,
               ),
@@ -223,23 +206,18 @@ class _PracticeState extends State<_Practice> {
                 header: true,
                 child: text(
                   prompt,
-                  tv ? 38 : 25,
+                  25,
                   label: true,
                   height: 1.32,
                   phone: PhoneText.heading,
                 ),
               ),
-              if (phone)
-                AnimatedSize(
-                  duration: motion(context, 280),
-                  curve: curve,
-                  alignment: AlignmentDirectional.topStart,
-                  child: reveal
-                      ? StudyMotion(response)
-                      : const SizedBox.shrink(),
-                )
-              else if (reveal)
-                response,
+              AnimatedSize(
+                duration: motion(context, 280),
+                curve: curve,
+                alignment: AlignmentDirectional.topStart,
+                child: reveal ? StudyMotion(response) : const SizedBox.shrink(),
+              ),
               gap(22),
               action(
                 reveal
@@ -248,8 +226,6 @@ class _PracticeState extends State<_Practice> {
                 reveal ? Icons.refresh : Icons.visibility_outlined,
                 () => setState(() => reveal = !reveal),
                 primary: true,
-                first: tv,
-                tv: tv,
               ),
             ],
           ),

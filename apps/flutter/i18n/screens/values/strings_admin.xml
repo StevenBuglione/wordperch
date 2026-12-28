@@ -6,7 +6,6 @@
     <string name="admin_place_plugins">Plugins</string>
 
     <!-- The frame around every page -->
-    <string name="admin_back_to_reading">Back to reading</string>
     <string name="admin_refresh">Refresh</string>
 
     <!-- How long the server has run -->
@@ -68,8 +67,8 @@
     <string name="admin_permissions_allowed">Allowed</string>
     <string name="admin_permissions_download">Download books</string>
     <string name="admin_permissions_upload">Upload files</string>
-    <string name="admin_permissions_metadata">Edit metadata</string>
-    <string name="admin_permissions_intelligence">Intelligence</string>
+    <string name="admin_permissions_metadata">Edit book details</string>
+    <string name="admin_permissions_intelligence">Use AI</string>
     <string name="admin_permissions_limits">AI request limits</string>
     <string name="admin_permissions_each_day">Each day</string>
     <string name="admin_permissions_each_month">Each month</string>
@@ -306,6 +305,28 @@
     <string name="admin_sandbox_rootless">Rootless</string>
     <string name="admin_sandbox_machine">Virtual machine</string>
     <string name="admin_proxy_counts">%1$s allowed · %2$s refused · %3$s restarts</string>
+    <!-- What an AI program did, how it ended, and the state of the filter its web requests go through. -->
+    <string name="admin_run_status">Account check</string>
+    <string name="admin_run_sign_in">Sign-in</string>
+    <string name="admin_run_sign_out">Sign-out</string>
+    <string name="admin_run_answer">Answer</string>
+    <string name="admin_run_settings">Settings</string>
+    <string name="admin_run_credentials">Saving the sign-in</string>
+    <string name="admin_run_other">Other</string>
+    <string name="admin_run_running">Running</string>
+    <string name="admin_run_completed">Finished</string>
+    <string name="admin_run_failed">Failed</string>
+    <string name="admin_run_stopped">Stopped</string>
+    <string name="admin_run_refused">Refused</string>
+    <string name="admin_run_discarded">Not kept</string>
+    <string name="admin_proxy_stopped">Not running</string>
+    <string name="admin_proxy_running">Running</string>
+    <string name="admin_proxy_restarting">Restarting</string>
+    <string name="admin_proxy_failed">Could not start</string>
+    <string name="admin_filter_not_listed">Not one of its addresses</string>
+    <string name="admin_filter_home">An address in your own network</string>
+    <string name="admin_filter_unreached">The address didn’t answer</string>
+    <string name="admin_filter_not_web">Not a secure web address</string>
     <string name="admin_operator_named">Operator · %1$s</string>
     <string name="admin_operator_you">You</string>
     <string name="admin_free_model_exact">Use the exact name ending in :free.</string>

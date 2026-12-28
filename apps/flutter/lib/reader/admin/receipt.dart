@@ -25,7 +25,7 @@ Future<bool?> ownerReceipt(
       }
     }
 
-    if (displayOf(c).readerChrome) {
+    if (displayOf(c).mobile) {
       return CupertinoAlertDialog(
         title: Text(title),
         content: Material(
@@ -63,7 +63,7 @@ Future<bool?> ownerReceipt(
     );
   }
 
-  if (displayOf(context).readerChrome) {
+  if (displayOf(context).mobile) {
     return showCupertinoDialog<bool>(
       context: context,
       barrierDismissible: dismissible,

@@ -35,6 +35,4 @@ Widget savedChatPage(
   BuildContext context,
   LibrarySession session,
   String thread,
-) => newChatOn(context)
-    ? ChatRoute(session, thread: thread)
-    : Subpage((w) => w.appTabAsk, AskPage(session, thread: thread));
+) => ChatRoute(session, thread: thread);

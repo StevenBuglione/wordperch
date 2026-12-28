@@ -177,12 +177,24 @@ class CouchTellingState extends State<CouchTelling> {
     children: [
       if (_hears)
         CouchButton(
+          key: const ValueKey('say'),
           words.testMeSay,
           Icons.mic_none_rounded,
           () => unawaited(_hear()),
         ),
-      CouchButton(words.testMeSee, null, () => _send(''), first: true),
-      CouchButton(words.couchTypeOnPhone, Icons.smartphone, _write),
+      CouchButton(
+        key: const ValueKey('see'),
+        words.testMeSee,
+        null,
+        () => _send(''),
+        first: true,
+      ),
+      CouchButton(
+        key: const ValueKey('write'),
+        words.couchTypeOnPhone,
+        Icons.smartphone,
+        _write,
+      ),
     ],
   );
 

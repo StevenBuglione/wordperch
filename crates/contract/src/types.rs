@@ -184,13 +184,13 @@ pub use me::{
     FeedbackItemState, FinishChange, FinishDates, FontRename, GoalsChange, ImportReport, Inbox, InboxItem,
     InboxItemKind, IntelligenceChange, IntelligencePreferences, IntelligenceState, LibraryAccount, LibraryAccountState,
     LibraryAccounts, ModelReceipt, ModelReceiptCharge, ModelReview, NewAiProject, NewAiThread, Owner, PushConfig,
-    PushDeviceInput, PushDeviceInputForm, PushDeviceInputTransport, PushTestResult, Reader, ReaderData, ReaderFont,
-    ReaderFontFormat, ReaderFonts, ReaderPlugin, ReaderPluginChange, ReaderPlugins, ReaderPreferences,
-    ReaderPreferencesChange, ReaderShelf, ReaderShelfKind, ReaderShelfSort, ReaderShelves, ReaderSignIn,
-    ReaderSignInLinked, ReadingAppCreated, ReadingAppDownload, ReadingAppInput, ReadingAppList, ReadingAppPassword,
-    ReadingDay, ReadingGoals, ReadingListAdd, ReadingListDetail, ReadingListSummary, ReadingLists, ReadingStats,
-    ReadingStreak, ReceiptResolution, SharedBook, ShelfBooksChange, ShelfInput, ShelfInputKind, ShelfInputSort,
-    ShelfLibrary, ShelfOrder, ShelfPreview, ShelfRules, ShelfRulesFormatsItem, ShelfRulesRatingsItem,
+    PushDeviceInput, PushDeviceInputForm, PushDeviceInputTransport, PushTestResult, ReadAloudReceipt, Reader,
+    ReaderData, ReaderFont, ReaderFontFormat, ReaderFonts, ReaderPlugin, ReaderPluginChange, ReaderPlugins,
+    ReaderPreferences, ReaderPreferencesChange, ReaderShelf, ReaderShelfKind, ReaderShelfSort, ReaderShelves,
+    ReaderSignIn, ReaderSignInLinked, ReadingAppCreated, ReadingAppDownload, ReadingAppInput, ReadingAppList,
+    ReadingAppPassword, ReadingDay, ReadingGoals, ReadingListAdd, ReadingListDetail, ReadingListSummary, ReadingLists,
+    ReadingStats, ReadingStreak, ReceiptResolution, SharedBook, ShelfBooksChange, ShelfInput, ShelfInputKind,
+    ShelfInputSort, ShelfLibrary, ShelfOrder, ShelfPreview, ShelfRules, ShelfRulesFormatsItem, ShelfRulesRatingsItem,
     ShelfRulesStatesItem, SpendBounds, SpendConsent, StatsPeriod, UpNextOrder, VoiceAvailability,
 };
 pub use metadata::{
@@ -424,6 +424,7 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<MatchBook>();
     registry.include::<ModelOption>();
     registry.include::<ModelReceipt>();
+    registry.include::<ReadAloudReceipt>();
     registry.include::<ModelReview>();
     registry.include::<NewAiProject>();
     registry.include::<NewAiThread>();

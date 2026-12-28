@@ -495,7 +495,7 @@ pub(in crate::api) async fn original_for<S: Services>(
         .await
         .map_err(super::internal)?;
     let Some((size, kind)) = checked else {
-        lock(&api.prepare.verified).retain(|_, v| v.digest != digest);
+        api.prepare.known.forget_file(&digest);
         return Err(refused("edition_requires_prepare"));
     };
     Ok(Original {

@@ -6,7 +6,6 @@ use std::sync::Arc;
 use wordperch_core::language::Language;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
-use wordperch_intelligence_api::rules::ask::study_sources;
 use wordperch_intelligence_api::rules::study::{StudyRequest, StudySource};
 use wordperch_intelligence_api::study::operations::{STALE, Ticket as _};
 use wordperch_intelligence_api::study::store::StoreCalls as _;
@@ -41,7 +40,8 @@ impl<S: Services> Check<S> {
             S::AiLedger::check(db, id, Some(&self.book), choice)?;
         }
         let reading = S::AiScope::read_scope::<Ports<S>>(db, id, &self.edition, &self.book)?;
-        if reading.up_to != self.up_to || study_sources(&reading, &self.input.sources()) != self.sources {
+        let sources = S::AiScope::sources::<Ports<S>>(db, &self.edition, &reading, &self.input.sources())?;
+        if reading.up_to != self.up_to || sources != self.sources {
             return Err(Error::Failure("invalid_question"));
         }
         if self.ticket.is_some()

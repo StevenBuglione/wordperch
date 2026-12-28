@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'motion.dart';
 import 'navigation_mark.dart';
@@ -23,14 +22,12 @@ class GlassTabs extends StatefulWidget {
     required this.phone,
     required this.tv,
     required this.labels,
-    this.leading,
     this.autofocus = true,
   });
   final List<GlassTabItem> tabs;
   final int index;
   final bool phone, tv, labels, autofocus;
 
-  final Widget? leading;
   @override
   State<GlassTabs> createState() => _Tabs();
 }
@@ -73,23 +70,14 @@ class _Tabs extends State<GlassTabs> {
         tabs = widget.tabs,
         index = widget.index;
     final tone = Tones.of(context);
-    final screen = displayOf(context);
-    final tablet = screen.tabletTools;
-    final desktop = screen.browserTools;
-    final tapSize = tablet ? 48.0 : 44.0;
-    final margin = widget.leading == null ? 0.0 : tapSize;
+    const tapSize = 44.0;
+    final margin = 0.0;
     final size = MediaQuery.textScalerOf(context).scale(1);
     final height = tv ? 68.0 : tapSize;
     final width = tv
         ? 144.0
-        : labels && !phone && tablet
-        ? 96.0
         : labels && !phone
-        ? (screen.narrow
-              ? 80.0
-              : desktop
-              ? 77.0
-              : 86.0)
+        ? 86.0
         : 52.0;
     return LayoutBuilder(
       builder: (context, box) {
@@ -130,14 +118,8 @@ class _Tabs extends State<GlassTabs> {
                 ? 11.0
                 : tv
                 ? 27
-                : tablet
-                ? 19
-                : desktop
-                ? 17
                 : 16,
-            weight: phone || tablet || desktop || tv
-                ? FontWeight.w500
-                : FontWeight.w600,
+            weight: phone || tv ? FontWeight.w500 : FontWeight.w600,
             tracking: phone ? 0 : -.3,
             color: color,
             lines: 1,
@@ -177,9 +159,7 @@ class _Tabs extends State<GlassTabs> {
                       if (!icon)
                         Flexible(
                           child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: screen.narrow ? 6 : 2,
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
                             child: MediaQuery.withClampedTextScaling(
                               maxScaleFactor: (unit / 52).clamp(1.0, 1.35),
                               child: title,
@@ -212,11 +192,7 @@ class _Tabs extends State<GlassTabs> {
 
         final row = Row(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            if (widget.leading != null)
-              SizedBox.square(dimension: margin, child: widget.leading),
-            for (int i = 0; i < tabs.length; i++) item(i),
-          ],
+          children: [for (int i = 0; i < tabs.length; i++) item(i)],
         );
         return SizedBox(
           width: barWidth,

@@ -124,6 +124,7 @@ class _CouchStartState extends State<CouchStart> with Rereads<CouchStart> {
           return CouchGrid(
             memory: memory,
             count: books.length,
+            id: (i) => books[i].id,
             columns: _columns,
             space: CouchSize.space,
             edge: _edge,

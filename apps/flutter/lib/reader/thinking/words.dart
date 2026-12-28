@@ -121,6 +121,42 @@ final _phrases = <(RegExp, _Phrase)>[
     RegExp(r'^Worked out a change to your helper$'),
     (w, _) => w.aiLookHelperChangeDone,
   ),
+  (RegExp(r'^Drawing a picture$'), (w, _) => w.aiDoPictureDoing),
+  (RegExp(r'^Drew a picture$'), (w, _) => w.aiDoPictureDone),
+  (RegExp(r'^Changing the picture$'), (w, _) => w.aiDoRedrawDoing),
+  (RegExp(r'^Changed the picture$'), (w, _) => w.aiDoRedrawDone),
+  (RegExp(r'^Pointing at something$'), (w, _) => w.aiDoPointDoing),
+  (RegExp(r'^Pointed at something$'), (w, _) => w.aiDoPointDone),
+  (RegExp(r'^Asking you something$'), (w, _) => w.aiDoAskDoing),
+  (RegExp(r'^Asked you something$'), (w, _) => w.aiDoAskDone),
+  (RegExp(r'^Going on with the book$'), (w, _) => w.aiDoGoOnDoing),
+  (RegExp(r'^Went on with the book$'), (w, _) => w.aiDoGoOnDone),
+  (RegExp(r'^Ending the conversation$'), (w, _) => w.aiDoFinishDoing),
+  (RegExp(r'^Ended the conversation$'), (w, _) => w.aiDoFinishDone),
+  (RegExp(r'^Going back$'), (w, _) => w.aiDoBackDoing),
+  (RegExp(r'^Went back$'), (w, _) => w.aiDoBackDone),
+  (RegExp(r'^Going forward$'), (w, _) => w.aiDoForwardDoing),
+  (RegExp(r'^Went forward$'), (w, _) => w.aiDoForwardDone),
+  (RegExp(r'^Going to a chapter$'), (w, _) => w.aiDoChapterDoing),
+  (RegExp(r'^Went to a chapter$'), (w, _) => w.aiDoChapterDone),
+  (RegExp(r'^Going back to your place$'), (w, _) => w.aiDoPlaceDoing),
+  (RegExp(r'^Went back to your place$'), (w, _) => w.aiDoPlaceDone),
+  (RegExp(r'^Pausing the reading$'), (w, _) => w.aiDoPauseDoing),
+  (RegExp(r'^Paused the reading$'), (w, _) => w.aiDoPauseDone),
+  (RegExp(r'^Starting to read aloud$'), (w, _) => w.aiDoAloudDoing),
+  (RegExp(r'^Started reading aloud$'), (w, _) => w.aiDoAloudDone),
+  (RegExp(r'^Bookmarking the passage$'), (w, _) => w.aiDoBookmarkDoing),
+  (RegExp(r'^Bookmarked the passage$'), (w, _) => w.aiDoBookmarkDone),
+  (RegExp(r'^Writing a note$'), (w, _) => w.aiDoNoteDoing),
+  (RegExp(r'^Wrote a note$'), (w, _) => w.aiDoNoteDone),
+  (RegExp(r'^Asked you first$'), (w, _) => w.aiDoAskedFirst),
+  (RegExp(r'^Not confirmed yet$'), (w, _) => w.aiDoUnconfirmed),
+  (RegExp(r'^Saved$'), (w, _) => w.aiDoSaved),
+  (RegExp(r'^Already there$'), (w, _) => w.aiDoAlready),
+  (RegExp(r'^Nowhere further to go$'), (w, _) => w.aiDoEdge),
+  (RegExp(r'^Done$'), (w, _) => w.aiDoDid),
+  (RegExp(r'^Done, in chapter (.+)$'), (w, m) => w.aiDoDidChapter(m[1])),
+  (RegExp(r'^Done, in (.+)$'), (w, m) => w.aiDoDidIn(m[1])),
   (RegExp(r'^Looking up a name$'), (w, _) => w.aiLookNameDoing),
   (RegExp(r'^Looked up a name$'), (w, _) => w.aiLookNameDone),
   (RegExp(r'^The passage on screen$'), (w, _) => w.aiLookOnScreen),
@@ -275,9 +311,9 @@ final _phrases = <(RegExp, _Phrase)>[
   (RegExp(r'^([\d,]+) notes$'), (w, m) => w.thinkingNotes(m[1])),
 ];
 
-final _inBook = RegExp(r'^(.+) in (“[^“”]+”)$');
+final _inBook = RegExp(r'^(.+) in “([^“”]+)”$');
 final _overBook = RegExp(
-  r'^(Searching|Searched|Going over|Went over) (“[^“”]+”)(.*)$',
+  r'^(Searching|Searched|Going over|Went over) “([^“”]+)”(.*)$',
 );
 
 final _chapter = RegExp(r'chapter (\S+)$');
@@ -288,14 +324,20 @@ extension ThinkingWords on ReaderStrings {
   String? _known(String line) {
     if (_inBook.firstMatch(line) case final found?) {
       final looked = _known(found[1]!);
-      if (looked != null) return notesHighlightsLine(looked, found[2]);
+      if (looked != null) {
+        return notesHighlightsLine(looked, thinkingNamedBook(found[2]));
+      }
     }
     if (_overBook.firstMatch(line) case final found?) {
       if (asWritten) return line;
       final looked = _known('${found[1]} the book${found[3]}');
       final at = looked?.lastIndexOf(aiLookTheBook) ?? -1;
       if (looked != null && at >= 0) {
-        return looked.replaceRange(at, at + aiLookTheBook.length, found[2]!);
+        return looked.replaceRange(
+          at,
+          at + aiLookTheBook.length,
+          thinkingNamedBook(found[2]),
+        );
       }
     }
     for (final (pattern, phrase) in _phrases) {

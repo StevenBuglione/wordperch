@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/glass_notice.dart';
 import '../../ui/motion.dart';
-import '../components.dart';
 import 'desk.dart';
 
 void tellAt(
@@ -13,7 +12,6 @@ void tellAt(
   String label, {
   NoticeAction? action,
 }) {
-  if (!displayOf(context).mobile) return toast(context, label, action: action);
   showGlassNotice(context, label, action: action, foot: desk.notice);
 }
 

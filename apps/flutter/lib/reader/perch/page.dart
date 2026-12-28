@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/ground.dart';
+import '../../ui/system_ink.dart';
 import '../i18n/language.dart';
 import 'art.dart';
 import 'director.dart';
@@ -205,9 +206,7 @@ class PerchPageState extends State<PerchPage>
       ],
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: palette.dark
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
+      value: SystemInk.of(palette.dark ? Brightness.light : Brightness.dark),
       child: Stack(
         clipBehavior: Clip.none,
         fit: StackFit.expand,

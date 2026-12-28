@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Gives one lane of tools/dev/flutter-gate processors of its own, and takes them back.
+
+    tools/dev/gate-processors own GATE LANE    # the lane's processes get three cores, and the gate's others keep off them
+    tools/dev/gate-processors shared GATE LANE # every process of the gate may use every processor again
+
+GATE and LANE are process numbers. The speed count (tools/dev/perf-compare) throws a count away when its server waited for
+a processor. Beside 32 busy tests that was most of them, and the count took 12 to 15 minutes. What the lanes start later
+keeps to the same processors. A machine with fewer than twelve cores has none to give, and everything stays shared.
+"""
+import os
+from pathlib import Path
+import sys
+
+CORES = 3
+LEAST = 12
+
+
+def cores():
+    """The threads of each core this process may use."""
+    here, found = os.sched_getaffinity(0) | set(range(os.cpu_count() or 1)), {}
+    for thread in sorted(here):
+        about = Path(f"/sys/devices/system/cpu/cpu{thread}/topology")
+        try:
+            core = (about / "physical_package_id").read_text(), (about / "core_id").read_text()
+        except OSError:
+            core = thread
+        found.setdefault(core, set()).add(thread)
+    return list(found.values())
+
+
+def below(root):
+    """The process and all that it started, directly or not."""
+    parents = {}
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            parents.setdefault(int(stat.read_text().rpartition(")")[2].split()[1]), []).append(int(stat.parent.name))
+        except (OSError, IndexError):
+            continue
+    found, look = set(), [root]
+    while look:
+        found.add(one := look.pop())
+        look += [child for child in parents.get(one, []) if child not in found]
+    return found
+
+
+def keep(processes, threads):
+    for process in processes:
+        try:
+            tasks = [int(task.name) for task in Path(f"/proc/{process}/task").iterdir()]
+        except OSError:
+            continue
+        for task in tasks:
+            try:
+                os.sched_setaffinity(task, threads)
+            except (ProcessLookupError, PermissionError):
+                continue
+
+
+def main():
+    if len(sys.argv) != 4 or sys.argv[1] not in ("own", "shared") or not all(word.isdigit() for word in sys.argv[2:]):
+        sys.exit(__doc__)
+    what, gate, lane = sys.argv[1], *map(int, sys.argv[2:])
+    each = cores()
+    every = set().union(*each)
+    own = set().union(*each[-CORES:]) if what == "own" and len(each) >= LEAST else None
+    # A process that starts meanwhile has its parent's processors, so the second look finds what the first one missed.
+    for _ in range(2):
+        mine = below(lane)
+        keep(below(gate) - mine, every - (own or set()))
+        keep(mine, own or every)
+    print(f"gate-processors: the speed count has {len(own)} of {len(every)} threads to itself" if own
+          else f"gate-processors: all {len(every)} threads are shared")
+
+
+if __name__ == "__main__":
+    main()

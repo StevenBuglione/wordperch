@@ -82,7 +82,9 @@ class _WideFilmsState extends State<WideFilms> {
             childAspectRatio: 2 / 3,
           ),
           itemCount: _feed.count,
+          findChildIndexCallback: _feed.placeOf,
           itemBuilder: (context, i) => LayoutBuilder(
+            key: ValueKey(_feed.at(i).work),
             builder: (context, room) => _poster(context, i, room.maxWidth),
           ),
         ),

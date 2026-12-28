@@ -327,7 +327,7 @@ fn an_export_is_written_in_the_readers_language() {
 }
 
 #[test]
-fn a_book_without_contents_counts_its_long_files() {
+fn a_book_whose_contents_were_not_read_says_no_chapter() {
     let (_dir, store) = store();
     store
         .write(|db| {
@@ -353,11 +353,12 @@ fn a_book_without_contents_counts_its_long_files() {
             .unwrap()
     };
     let notes = &entries(&file(Options::default()).bytes)[1].1;
-    assert_eq!(notes.matches("\nChapter 2. 2026-03-04").count(), 2, "{notes}");
+    assert_eq!(notes.matches("\n2026-03-04").count(), 2, "{notes}");
+    assert!(!notes.contains("Chapter"), "{notes}");
     let vault = entries(&file(options(json!({"format": "markdown"}))).bytes);
     assert_eq!(
         vault[0].0, "WordPerch/A book no longer on the server/Lovely.md",
         "the file keeps the name it had, so exporting again adds no copy"
     );
-    assert!(vault[0].1.contains("\nchapter_name: \"Chapter 2\"\n"));
+    assert!(!vault[0].1.contains("chapter"), "{}", vault[0].1);
 }

@@ -7,6 +7,7 @@ import '../book_year.dart';
 import '../front/fact_strip.dart';
 import '../front/reading_length.dart';
 import '../i18n/language.dart';
+import '../reading_time.dart';
 
 List<FactCell> bookFacts(BuildContext context, Details detail) {
   final words = context.words;
@@ -20,7 +21,7 @@ List<FactCell> bookFacts(BuildContext context, Details detail) {
         value: length,
         note: left == null
             ? null
-            : words.libraryTimeLeft(spellMinutes(context, left)!),
+            : timeLeft(words, spellMinutes(context, left)!),
       ),
     if (detail.count case final count?)
       (label: words.libraryBookChapters, value: '$count', note: null),

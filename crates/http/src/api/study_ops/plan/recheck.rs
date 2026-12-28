@@ -7,7 +7,6 @@ use wordperch_intelligence_api::study::store::StoreCalls as _;
 use wordperch_library_api::notes::Notes as _;
 
 use rusqlite::Connection;
-use wordperch_intelligence_api::rules::ask::study_sources;
 use wordperch_intelligence_api::rules::study::StudyPage;
 
 use wordperch_store::{Error, Result, now};
@@ -52,7 +51,8 @@ pub(super) fn rechecked<S: Services>(
         return Err(stale());
     }
     if page.session.is_none() {
-        return if page.sources == study_sources(&reading, &ticket.request().sources()) {
+        let sources = S::AiScope::sources::<Ports<S>>(db, ticket.edition(), &reading, &ticket.request().sources())?;
+        return if page.sources == sources {
             Ok(page)
         } else {
             Err(stale())

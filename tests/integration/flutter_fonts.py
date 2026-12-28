@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 
+from answers import answered
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server
@@ -27,7 +28,7 @@ def verify(engine, width, height):
             settings()
             with page.expect_file_chooser() as chosen:
                 click(page, WORDS.clientAddFont)
-            with page.expect_response(lambda r: r.request.method == "POST" and "/fonts" in r.url) as upload:
+            with answered(page, lambda r: r.request.method == "POST" and "/fonts" in r.url) as upload:
                 chosen.value.set_files(str(FONT))
             assert upload.value.ok, upload.value.status
             face = upload.value.json()

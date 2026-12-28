@@ -19,18 +19,14 @@ import '../domain/ai_account.dart';
 import '../domain/chat_attachment.dart';
 import '../domain/personalization.dart';
 import '../domain/reader_citation.dart';
-import '../domain/study_shortcuts.dart';
-import '../kit.dart';
 import '../speech/format_check.dart';
+import '../speech/online.dart';
 import '../ui/couch/resume_key.dart';
 import '../ui/said_afresh.dart';
 import 'activity_page.dart';
 import 'again.dart';
-import 'ask.dart';
 import 'awake.dart';
 import 'book_route.dart';
-import 'chat/ask_workspace.dart';
-import 'chat/chat_words.dart';
 import 'chats/projects.dart';
 import 'chats/rooms.dart';
 import 'chats/stage.dart';
@@ -49,7 +45,6 @@ import 'couch/news.dart';
 import 'couch/notes.dart';
 import 'couch/settings.dart';
 import 'couch/talk_page.dart';
-import 'desktop_escape.dart';
 import 'destinations.dart';
 import 'details.dart';
 import 'device_style.dart';
@@ -85,6 +80,7 @@ import 'notebook/stage.dart';
 import 'notebook_views.dart';
 import 'notes/queue_words.dart';
 import 'notes/writing.dart';
+import 'online_speech.dart';
 import 'over_reader.dart';
 import 'pages_ahead.dart';
 import 'player_pull.dart';
@@ -112,7 +108,6 @@ import 'sound_host.dart';
 import 'step_aside.dart';
 import 'still_heard.dart';
 import 'tab_places.dart';
-import 'tablet_sidebar.dart';
 import 'tv/dock.dart';
 import 'tv/heard_dock.dart';
 import 'tv/playing.dart';
@@ -163,6 +158,9 @@ class Workspace extends StatefulWidget {
 class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   ListeningItem? get reading => listening.item;
+  Future<bool> _asksOnline(OnlineUse use) async =>
+      mounted && await askOnlineSpeech(context, session.reader.id, use);
+
   @override
   void listen(CatalogBook book) => unawaited(hear(book));
   @override
@@ -238,7 +236,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   final dockKey = GlobalKey();
   Destination? searchOrigin;
-  bool sidebar = false;
   ChatHub? _hub;
   ChatHub get hub => _hub ??=
       ChatHub(
@@ -353,8 +350,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     final again = selected == next && !session.api.isDisplay;
     if (next == Destination.ask &&
         displayOf(context).mobile &&
-        !session.api.isDisplay &&
-        (!again || showingHistory || newChatOn(context))) {
+        !session.api.isDisplay) {
       return composeChat();
     }
     if (next == Destination.ask && again && !showingHistory) {
@@ -391,31 +387,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     findBooks();
   }
 
-  void showNavigation(BuildContext source, {bool above = false}) {
-    final d = displayOf(source);
-    if (!d.panelLayout || d.sidePanels && !above) {
-      if (above) leavePages(keeps: false);
-      setState(() => sidebar = above || !sidebar);
-      return;
-    }
-    unawaited(
-      showTabletSidebar(
-        source,
-        prefs:
-            StyleScope.of(source)?.settings.chrome ?? Personalization.defaults,
-        chats: widget.reader.canAsk,
-        selected: selected,
-        searching: selected == Destination.library && search.searching,
-        select: above ? selectAbove : selectTab,
-        search: above ? searchAbove : findBooks,
-        account: () {
-          if (above) leavePages(keeps: false);
-          unawaited(profile());
-        },
-      ),
-    );
-  }
-
   void findBooks() {
     if (search.searching) {
       if (selected != Destination.library) {
@@ -429,36 +400,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool highlights = false;
   final homeScroll = ScrollController();
   final homeShelves = SidewaysPlaces();
-  final resume = FocusNode(debugLabel: 'Home primary');
-  late final homeTab = FocusNode(
-    debugLabel: 'Home tab',
-    onKeyEvent: (node, event) {
-      if (event is! KeyDownEvent ||
-          event.logicalKey != LogicalKeyboardKey.arrowDown ||
-          selected != Destination.home ||
-          resume.context == null ||
-          !resume.canRequestFocus) {
-        return KeyEventResult.ignored;
-      }
-      resume.requestFocus();
-      return KeyEventResult.handled;
-    },
-  );
-  final highlightsFocus = FocusNode(debugLabel: 'Notebook highlights');
-  late final notebookTab = FocusNode(
-    debugLabel: 'Notebook tab',
-    onKeyEvent: (node, event) {
-      if (event is KeyDownEvent &&
-          event.logicalKey == LogicalKeyboardKey.arrowDown &&
-          selected == Destination.notebook &&
-          highlightsFocus.context != null &&
-          highlightsFocus.canRequestFocus) {
-        highlightsFocus.requestFocus();
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.ignored;
-    },
-  );
 
   final pageStack = GlobalKey();
   ReaderLocation? removedBook;
@@ -516,23 +457,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     });
   }
 
-  void openStudyNote({bool due = false, SavedTarget? saved}) {
-    if (displayOf(context).couch) {
-      tab(Destination.notebook);
-      if (saved == null) return;
-      return WidgetsBinding.instance.addPostFrameCallback(
-        (_) => unawaited(couchNotes.currentState?.show(saved.id)),
-      );
+  void openStudyNote() {
+    if (!displayOf(context).couch) {
+      setHighlights(false);
+      setState(() => olderNotes = false);
     }
-    setHighlights(false);
-    setState(() => olderNotes = due || saved != null);
     tab(Destination.notebook);
-    if (!due && saved == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && selected == Destination.notebook && !highlights) {
-        unawaited(notebookKey.currentState?.shortcut(due: due, saved: saved));
-      }
-    });
   }
 
   final highlightView = GlobalKey<HighlightViewState>();
@@ -681,37 +611,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       );
       return;
     }
-    if (displayOf(context).couch) {
-      return openCouchTalk(
-        context,
-        session,
-        thread: id,
-        book: book,
-        question: question,
-      );
-    }
-    await showPage<void>(
+    return openCouchTalk(
       context,
-      Scaffold(
-        backgroundColor: displayOf(context).mobile
-            ? Tones.of(context).navigationCanvas
-            : null,
-        body: SafeArea(
-          child: AskPage(
-            session,
-            thread: id,
-            book: book,
-            question: question,
-            askNow: askNow,
-            header: true,
-            onThread: (saved) =>
-                routes?.current(ReaderLocation(['chats', saved])),
-          ),
-        ),
-      ),
-      location: id == null
-          ? ReaderLocation(['ask', ?book?.id])
-          : ReaderLocation(['chats', id]),
+      session,
+      thread: id,
+      book: book,
+      question: question,
     );
   }
 
@@ -735,6 +640,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   void initState() {
     super.initState();
+    OnlineSpeech.asks = _asksOnline;
     if (!session.api.isDisplay) recallMenu();
     session.readingSpot
       ..addListener(changedSpot)
@@ -897,6 +803,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Destination selected = Destination.home;
   @override
   void dispose() {
+    if (OnlineSpeech.asks == _asksOnline) OnlineSpeech.asks = null;
     if (!session.api.isDisplay) const SystemShelf().stop();
     _back.dispose();
     _watch?.dispose();
@@ -904,10 +811,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     homeScroll.dispose();
     homeShelves.dispose();
     search.dispose();
-    resume.dispose();
-    homeTab.dispose();
-    notebookTab.dispose();
-    highlightsFocus.dispose();
     watcher?.cancel();
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
@@ -945,24 +848,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   PrimaryBar nestedNavigation(BuildContext c) {
-    final size = displayOf(c);
     return PrimaryBar(
       nested: true,
-      leading: !size.mobile && !size.couch
-          ? circle(
-              c.words.settingsNavigation,
-              Icons.view_sidebar_outlined,
-              () => showNavigation(c, above: true),
-              flat: true,
-            )
-          : null,
       prefs: StyleScope.of(c)?.settings.chrome ?? Personalization.defaults,
       selected: selected,
       select: selectAbove,
       searching: selected == Destination.library && search.searching,
       search: searchAbove,
-      homeTab: homeTab,
-      notebookTab: notebookTab,
       chats: widget.reader.canAsk,
       account: profile,
     );
@@ -1237,7 +1129,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ),
       );
     } else {
-      final show = size.couch ? showLinkedPage : showPage<void>;
+      final show = showLinkedPage;
       unawaited(show(context, page, location: location));
     }
   }
@@ -1736,23 +1628,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         open,
         read,
         () => tab(Destination.library),
-        openStudyNote,
-        (book, action) => openChat(
-          null,
-          book: book,
-          question: action.prompt(context.words),
-          askNow: true,
-        ),
-        scroll: displayOf(context).mobile || displayOf(context).narrow
-            ? homeScroll
-            : null,
-        resume: displayOf(context).couch ? resume : null,
+        scroll: displayOf(context).mobile ? homeScroll : null,
         listen: hear,
         goOn: goOn,
         passage: (mark) => unawaited(openMark(mark)),
         visit: visitPassage,
         talk: session.reader.canAsk && newChatOn(context) ? hub : null,
-        listeningBook: listening.visibleItem?.book.id,
       ),
     ),
     Destination.library when displayOf(context).couch => CouchLibrary(
@@ -1811,22 +1692,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ),
       ),
     ),
-    Destination.ask when displayOf(context).couch => CouchChats(
+    Destination.ask => CouchChats(
       session,
       active: selected == Destination.ask,
       onThread: rememberChat,
       key: couchChats,
-    ),
-    Destination.ask => AskWorkspace(
-      session,
-      active: selected == Destination.ask,
-      history: showingHistory,
-      toggleHistory: showHistory,
-      onThread: rememberChat,
-      open: openChat,
-      activityButton: displayOf(context).narrow
-          ? ActivityButton(session, openChat)
-          : null,
     ),
     Destination.notebook when displayOf(context).couch => CouchNotes(
       session,
@@ -1874,7 +1744,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   );
 
   Widget notebookViews(BuildContext context) => NotebookViews(
-    highlightsFocus: session.api.isDisplay ? highlightsFocus : null,
     highlights: highlights,
     create: session.api.isDisplay || notebookBusy
         ? null
@@ -1923,41 +1792,15 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     final chats = widget.reader.canAsk;
     final expandedNote = expandedEditor;
     final player = shelfPlayer(context, key: dockKey);
-    final pinned =
-        sidebar && d.split && !d.narrow && !d.portraitTablet && !d.couch;
-    final nav = pinned && d.sidePanels
-        ? TabletSidebar(
-            prefs: prefs,
-            chats: chats,
-            selected: selected,
-            searching: selected == Destination.library && search.searching,
-            pinned: true,
-            select: selectTab,
-            search: findBooks,
-            account: profile,
-            close: () => setState(() => sidebar = false),
-          )
-        : PrimaryBar(
-            prefs: prefs,
-            selected: selected,
-            select: selectTab,
-            homeTab: homeTab,
-            notebookTab: notebookTab,
-            chats: chats,
-            leading: !d.mobile && !d.couch
-                ? circle(
-                    context.words.settingsNavigation,
-                    Icons.view_sidebar_outlined,
-                    () => showNavigation(context),
-                    size: d.tabletTools ? 48 : 44,
-                    flat: true,
-                  )
-                : null,
-            sidebar: pinned,
-            searching: selected == Destination.library && search.searching,
-            search: findBooks,
-            account: profile,
-          );
+    final nav = PrimaryBar(
+      prefs: prefs,
+      selected: selected,
+      select: selectTab,
+      chats: chats,
+      searching: selected == Destination.library && search.searching,
+      search: findBooks,
+      account: profile,
+    );
     final account = AccountBadge(
       widget.reader.name,
       profile,
@@ -2041,7 +1884,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         child: ComposerTurn(
           chats ? hub.desk.writing : null,
           (writing) => WideFrame(
-            nav: nav as PrimaryBar,
+            nav: nav,
             session: session,
             account: account,
             escape: stepBack,
@@ -2080,7 +1923,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         : PlayerAside(
             session,
             player,
-            home: selected == Destination.home && d.mobile && !d.short,
+            home: selected == Destination.home && !d.short,
           );
     final frame = WorkspaceFrame(
       homeScroll: homeScroll,
@@ -2095,16 +1938,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         child: body,
       ),
       account: account,
-      activity: activity,
       search: findBooks,
       searching: selected == Destination.library && search.searching,
       leaveSearch: leaveSearch,
-      sidebar: pinned,
-      toggleSidebar: () => setState(() => sidebar = !sidebar),
       player: player == null ? null : (fold) => StepAside(aside!, fold),
       aside: aside,
       back: back,
-      chatBar: chats && newChatOn(context)
+      chatBar: chats
           ? (dock) => ListenableBuilder(
               listenable: Listenable.merge([rooms, hub.desk, calling]),
               builder: (context, _) => ChatDock(
@@ -2120,15 +1960,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             )
           : null,
     );
-    if (!d.browserTools) return frame;
-    return DesktopEscape(
-      dismiss: selected == Destination.library && search.searching
-          ? leaveSearch
-          : pinned
-          ? () => setState(() => sidebar = false)
-          : null,
-      child: frame,
-    );
+    return frame;
   }
 
   bool couchStep() => switch (selected) {

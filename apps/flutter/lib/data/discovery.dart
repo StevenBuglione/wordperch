@@ -27,6 +27,7 @@ class Discovery {
       readerName = result.readerName,
       deviceName = result.deviceName,
       noLibrary = result.noLibrary ?? false,
+      linkAgain = result.linkAgain ?? const [],
       lastReadAt = [result.featured, ...?result.reading]
           .map((book) => book?.lastReadAt)
           .nonNulls
@@ -52,8 +53,7 @@ class Discovery {
     final hero = result.featured;
     featured = hero == null ? null : CatalogBook.home(hero);
     returning = homeReturn(hero?.returning);
-    final percent = featured?.percent ?? 0;
-    askBook = percent > 0 && percent < 100 ? featured : reading.firstOrNull;
+    askBook = (featured?.begun ?? false) ? featured : reading.firstOrNull;
     final shelves = result.shelves ?? const <wire.HomeShelf>[];
     void add(
       String id,
@@ -110,6 +110,7 @@ class Discovery {
   final String? deviceName;
   final bool canRead, offline, noLibrary;
   final Arrival? arriving;
+  final List<String> linkAgain;
   final List<Json> notes, catchUp;
   final wire.HomeHighlight? highlight;
   final wire.HomeHelpers? helpers;
