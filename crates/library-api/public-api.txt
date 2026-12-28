@@ -108,6 +108,7 @@ catalog::sync::trait Sync< D : Db >::fn browsable (db : & D :: Conn , principal 
 catalog::sync::trait Sync< D : Db >::fn done (db : & D :: Conn , principal : & str , connection : & str , done : usize) -> Result < () , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn fill_isbn13 (db : & D :: Conn , connection : & str) -> Result < usize , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn finish (db : & D :: Conn , sync : Finish < '_ > , now : i64) -> Result < () , D :: Error >
+catalog::sync::trait Sync< D : Db >::fn last_libraries (db : & D :: Conn , principal : & str , connection : & str) -> Result < Option < Vec < String > > , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn libraries (db : & D :: Conn , principal : & str , connection : & str) -> Result < Option < Vec < String > > , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn listed (db : & D :: Conn , principal : & str , connection : & str , series : & [SeriesListing] , limit : Option < AgeLimit > ,) -> Result < () , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn outdated (db : & D :: Conn , connection : & str) -> Result < bool , D :: Error >

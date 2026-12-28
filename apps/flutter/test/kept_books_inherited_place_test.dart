@@ -34,7 +34,7 @@ class _Server {
   _Server(this.place);
   _At? place;
   final saved = <(String, int)>[];
-  bool away = false;
+  bool away = false, refusesKey = false;
 
   http.Response progress(http.BaseRequest request) {
     if (request.method == 'GET') {
@@ -73,6 +73,7 @@ class _Server {
           'permissions': <String, bool>{},
         });
       }
+      if (refusesKey) return _json({'code': 'upstream_key_rejected'}, 401);
       if (path.endsWith('/progress')) return progress(request);
       return _json({'id': 'harbor'});
     }),
@@ -172,6 +173,32 @@ void main() {
     await Downloads(books, server.api, 'bob', allowed: true).reached();
     expect(server.saved, [('b', 90)]);
   });
+
+  testWidgets(
+    'a kept book opens from the device while its library refuses the key',
+    (tester) => DeviceStorage({}).isolate(() async {
+      final server = _Server(null)..refusesKey = true;
+      final books = await _inherited(MemoryStore(), ('b', 90, 3), named: true);
+      final downloads = Downloads(books, server.api, 'bob', allowed: true);
+      ReadingSession? opened;
+      unawaited(
+        ReadingSession.open(
+          server.api,
+          'bob',
+          'harbor',
+          null,
+          downloads: downloads,
+        ).then((r) => opened = r),
+      );
+      for (var i = 0; i < 50 && opened == null; i++) {
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      expect((opened!.href, opened!.offset), ('b', 90));
+      expect(await _waits(books), isTrue);
+      opened!.dispose();
+      await tester.pump(const Duration(seconds: 1));
+    }),
+  );
 
   testWidgets(
     'reading on from it without a network keeps it waiting',
