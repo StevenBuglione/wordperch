@@ -53,12 +53,12 @@ String? placeStanding(BuildContext context, CatalogBook book) =>
         context,
         minutesLeft(context, book),
       )) {
-        final time? => context.words.libraryTimeLeft(time),
+        final time? => timeLeft(context.words, time),
         null => null,
       },
       'reading' when book.startedIn != null => context.words.readSoFar(book),
       'reading' => switch (spellMinutes(context, minutesLeft(context, book))) {
-        final time? => context.words.libraryTimeLeft(time),
+        final time? => timeLeft(context.words, time),
         null => context.words.readSoFar(book),
       },
       _ => readingLength(context, book),

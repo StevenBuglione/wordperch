@@ -80,7 +80,10 @@
     <string name="library_hours_minutes_short">%1$d h %2$d min</string>
 
     <!-- Where the reader is in a book -->
-    <string name="library_about_left">quedan aprox. %1$s</string>
+    <plurals name="library_about_left">
+        <item quantity="one">queda aprox. %1$s</item>
+        <item quantity="other">quedan aprox. %1$s</item>
+    </plurals>
     <string name="library_chapter">Capítulo %1$d</string>
     <string name="library_chapter_and_time">Capítulo %1$d, %2$s</string>
     <string name="library_percent_read">%1$d % leído</string>
@@ -390,7 +393,10 @@
     <string name="library_the_other_books">Los otros %1$d</string>
     <string name="library_unread_first">Sin leer primero</string>
     <string name="library_shortest_first">Más cortos primero</string>
-    <string name="library_time_left">Quedan %1$s</string>
+    <plurals name="library_time_left">
+        <item quantity="one">Queda %1$s</item>
+        <item quantity="other">Quedan %1$s</item>
+    </plurals>
     <string name="library_all_read">Todo leído</string>
     <string name="library_reading_time">Tiempo de lectura</string>
     <string name="library_lived">Vida</string>
@@ -426,7 +432,10 @@
     <string name="library_also_matching">También coinciden</string>
     <string name="library_in_your_highlights">En tus resaltados</string>
     <string name="library_read_now">Leer</string>
-    <string name="library_time_to_go">quedan %1$s</string>
+    <plurals name="library_time_to_go">
+        <item quantity="one">queda %1$s</item>
+        <item quantity="other">quedan %1$s</item>
+    </plurals>
     <string name="library_next_in_your_series">Lo siguiente en tu serie</string>
     <string name="library_you_finished">Terminaste %1$s.</string>
     <string name="library_you_finished_on">Terminaste %1$s el %2$s.</string>

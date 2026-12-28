@@ -68,7 +68,7 @@ class _ProgressPopoverState extends State<ProgressPopover> {
           ? chapterClock(w, r)
           : left == null
           ? w.readerChapterLine(chapter)
-          : w.readerChapterLineMinutesLeft(chapter, left),
+          : w.readerChapterLineMinutesLeft(left, chapter, left),
       if (share != null)
         time.book == null
             ? w.readerChapterBookShare(readPercent(share))

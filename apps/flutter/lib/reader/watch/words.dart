@@ -30,7 +30,7 @@ extension FilmPlaces on VideoCard {
   String? left(ReaderStrings words) {
     final whole = lengthMs;
     if (!started || whole == null || whole <= place!.positionMs) return null;
-    return words.libraryTimeLeft(filmTime(words, whole - place!.positionMs));
+    return timeLeft(words, filmTime(words, whole - place!.positionMs));
   }
 
   String? note(ReaderStrings words) =>

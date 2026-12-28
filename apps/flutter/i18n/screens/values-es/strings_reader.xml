@@ -239,7 +239,10 @@
     <string name="reader_comic_skipped_run">Los números %1$d a %2$d no están en tu biblioteca</string>
     <string name="reader_comic_skipped_list">Los números %1$s y %2$d no están en tu biblioteca</string>
     <string name="reader_chapter_line">Capítulo %1$d %</string>
-    <string name="reader_chapter_line_minutes_left">Capítulo %1$d % · Quedan %2$d min</string>
+    <plurals name="reader_chapter_line_minutes_left">
+        <item quantity="one">Capítulo %1$d % · Queda %2$d min</item>
+        <item quantity="other">Capítulo %1$d % · Quedan %2$d min</item>
+    </plurals>
     <string name="reader_chapter_brief_minutes_left">%1$d % · %2$d min</string>
     <!-- The selection menu's action that looks up the selected word. -->
     <string name="reader_place_same_chapter">Estás al principio del mismo capítulo.</string>
@@ -258,7 +261,10 @@
     <string name="reader_place_no_match">No hay nada parecido en esta edición.</string>
     <string name="reader_place_other_edition">Tu posición estaba en otra edición.</string>
     <!-- The card the bar above the tabs opens into when it is held -->
-    <string name="reader_hold_minutes_left">%1$s min restantes</string>
+    <plurals name="reader_hold_minutes_left">
+        <item quantity="one">%1$s min restante</item>
+        <item quantity="other">%1$s min restantes</item>
+    </plurals>
     <string name="reader_hold_almost">Menos de un minuto</string>
     <string name="reader_hold_bookmark">Marcar este lugar</string>
     <string name="reader_hold_choices">Opciones de %1$s</string>
@@ -295,4 +301,20 @@
     <string name="reader_word_not_synced">Esta palabra aún no está en el pasaje sincronizado. Ábrela otra vez cuando se sincronice tu posición de lectura.</string>
     <string name="reader_word_undefined">El modelo no definió esta palabra. Inténtalo de nuevo o elige otro modelo.</string>
     <string name="reader_word_untranslated">El modelo no tradujo esta palabra. Inténtalo de nuevo o elige otro modelo.</string>
+    <plurals name="reader_pill_book">
+        <item quantity="one">Queda %1$s del libro</item>
+        <item quantity="other">Quedan %1$s del libro</item>
+    </plurals>
+    <plurals name="reader_pill_book_listening">
+        <item quantity="one">Queda %1$s de escucha del libro</item>
+        <item quantity="other">Quedan %1$s de escucha del libro</item>
+    </plurals>
+    <plurals name="reader_minutes_left_in_chapter">
+        <item quantity="one">Queda %1$d min del capítulo</item>
+        <item quantity="other">Quedan %1$d min del capítulo</item>
+    </plurals>
+    <plurals name="reader_listening_left">
+        <item quantity="one">Queda %1$d min de escucha</item>
+        <item quantity="other">Quedan %1$d min de escucha</item>
+    </plurals>
 </resources>

@@ -50,7 +50,10 @@ void main() {
   };
 
   test('Every page here is on the list of pages', () {
-    expect(_pages.difference({for (final page in phonePages) page.name}), {});
+    expect(
+      _pages.difference({for (final page in phonePages) page.name}),
+      <String>{},
+    );
   });
 
   for (final page in phonePages) {

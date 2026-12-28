@@ -16,7 +16,9 @@ extension HeardWords on HeardBook {
   ].join(' · ').nullIfEmpty;
 
   String? bookLeft(ReaderStrings words) => switch (leftInBook) {
-    final left? => words.readerPillBook(spelledTime(words, _minutes(left))),
+    final left? => switch (spelledTime(words, _minutes(left))) {
+      final time => words.readerPillBook(leadingCount(time), time),
+    },
     null => null,
   };
 
@@ -45,7 +47,7 @@ extension HeardWords on HeardBook {
       if (timeAt() case final time?)
         switch ((time.left.inSeconds / rate / 60).floor()) {
           < 1 => words.readerHoldAlmost,
-          final minutes => words.readerHoldMinutesLeft(minutes),
+          final minutes => words.readerHoldMinutesLeft(minutes, minutes),
         },
   ];
 

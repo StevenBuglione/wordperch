@@ -227,7 +227,10 @@
     <string name="reader_comic_skipped_run">⟦Îššûéš %1$d ţö %2$d åŕéñ'ţ îñ ýöûŕ ļîƀŕåŕý ŏñé ţŵŏ ţĥ⟧</string>
     <string name="reader_comic_skipped_list">⟦Îššûéš %1$s åñđ %2$d åŕéñ'ţ îñ ýöûŕ ļîƀŕåŕý ŏñé ţŵŏ ţĥ⟧</string>
     <string name="reader_chapter_line">⟦Çĥåþţéŕ %1$d% ŏñé⟧</string>
-    <string name="reader_chapter_line_minutes_left">⟦Çĥåþţéŕ %1$d% · %2$d ɱîñ ļéƒţ ŏñé ţŵ⟧</string>
+    <plurals name="reader_chapter_line_minutes_left">
+        <item quantity="one">⟦Çĥåþţéŕ %1$d% · %2$d ɱîñ ļéƒţ ŏñé ţŵ⟧</item>
+        <item quantity="other">⟦Çĥåþţéŕ %1$d% · %2$d ɱîñ ļéƒţ ŏñé ţŵ⟧</item>
+    </plurals>
     <string name="reader_chapter_brief_minutes_left">⟦%1$d% · %2$d ɱîñ ŏñ⟧</string>
     <string name="reader_place_same_chapter">⟦Ýöû’ŕé åţ ţĥé šţåŕţ öƒ ţĥé šåɱé çĥåþţéŕ. ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="reader_place_no_chapter">⟦Ţĥîš éđîţîöñ đöéšñ’ţ ĥåʋé ţĥåţ çĥåþţéŕ, šö ýöû’ŕé åţ ţĥé ƀéĝîññîñĝ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
@@ -244,7 +247,10 @@
     <string name="reader_place_closest_chapter">⟦Çļöšéšţ îñ ţĥîš éđîţîöñ, Çĥåþţéŕ %1$s ŏñé ţŵŏ ţĥ⟧</string>
     <string name="reader_place_no_match">⟦Ñöţĥîñĝ çļöšé ţö îţ îš îñ ţĥîš éđîţîöñ. ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="reader_place_other_edition">⟦Ýöûŕ þļåçé ŵåš îñ åñöţĥéŕ éđîţîöñ. ŏñé ţŵŏ ţĥ⟧</string>
-    <string name="reader_hold_minutes_left">⟦%1$s ɱîñ ļéƒţ ŏñé⟧</string>
+    <plurals name="reader_hold_minutes_left">
+        <item quantity="one">⟦%1$s ɱîñ ļéƒţ ŏñé⟧</item>
+        <item quantity="other">⟦%1$s ɱîñ ļéƒţ ŏñé⟧</item>
+    </plurals>
     <string name="reader_hold_almost">⟦Ûñđéŕ å ɱîñûţé ļéƒţ ŏñé ţŵ⟧</string>
     <string name="reader_hold_bookmark">⟦Ɓööķɱåŕķ ţĥîš þļåçé ŏñé ţŵ⟧</string>
     <string name="reader_hold_choices">⟦Çĥöîçéš ƒöŕ %1$s ŏñé⟧</string>
@@ -281,4 +287,20 @@
     <string name="reader_word_not_synced">⟦Ţĥîš ŵöŕđ îšñ’ţ îñ ţĥé šýñçéđ þåššåĝé ýéţ. Ŕéöþéñ îţ åƒţéŕ ýöûŕ ŕéåđîñĝ þöšîţîöñ šýñçš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
     <string name="reader_word_undefined">⟦Ţĥé ɱöđéļ đîđñ’ţ đéƒîñé ţĥîš ŵöŕđ. Ţŕý åĝåîñ öŕ þîçķ åñöţĥéŕ ɱöđéļ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
     <string name="reader_word_untranslated">⟦Ţĥé ɱöđéļ đîđñ’ţ ţŕåñšļåţé ţĥîš ŵöŕđ. Ţŕý åĝåîñ öŕ þîçķ åñöţĥéŕ ɱöđéļ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
+    <plurals name="reader_pill_book">
+        <item quantity="one">⟦%1$s ļéƒţ îñ ţĥé ƀööķ ŏñé ţ⟧</item>
+        <item quantity="other">⟦%1$s ļéƒţ îñ ţĥé ƀööķ ŏñé ţ⟧</item>
+    </plurals>
+    <plurals name="reader_pill_book_listening">
+        <item quantity="one">⟦%1$s öƒ ļîšţéñîñĝ ļéƒţ îñ ţĥé ƀööķ ŏñé ţŵŏ ţ⟧</item>
+        <item quantity="other">⟦%1$s öƒ ļîšţéñîñĝ ļéƒţ îñ ţĥé ƀööķ ŏñé ţŵŏ ţ⟧</item>
+    </plurals>
+    <plurals name="reader_minutes_left_in_chapter">
+        <item quantity="one">⟦%1$d ɱîñ ļéƒţ îñ çĥåþţéŕ ŏñé ţŵ⟧</item>
+        <item quantity="other">⟦%1$d ɱîñ ļéƒţ îñ çĥåþţéŕ ŏñé ţŵ⟧</item>
+    </plurals>
+    <plurals name="reader_listening_left">
+        <item quantity="one">⟦%1$d ɱîñ öƒ ļîšţéñîñĝ ļéƒţ ŏñé ţŵŏ⟧</item>
+        <item quantity="other">⟦%1$d ɱîñ öƒ ļîšţéñîñĝ ļéƒţ ŏñé ţŵŏ⟧</item>
+    </plurals>
 </resources>
