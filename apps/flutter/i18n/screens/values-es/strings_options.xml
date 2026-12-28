@@ -74,11 +74,11 @@
     <string name="options_ai_waiting_phone">Esperando a que termines en tu teléfono…</string>
     <string name="options_ai_waiting_other">Esperando a que termines en el otro dispositivo…</string>
     <string name="options_ai_done">%1$s está conectado. Tu inicio de sesión se queda en tu servidor.</string>
-    <string name="options_ai_problem_busy">Demasiados inicios de sesión a la vez. Espera un minuto y vuelve a intentarlo.</string>
+    <string name="options_ai_problem_busy">Demasiados inicios de sesión a la vez. Espera un minuto e inténtalo de nuevo.</string>
     <string name="options_ai_problem_format">Eso no parece el código. Cópialo de nuevo y pégalo aquí.</string>
     <string name="options_ai_problem_invalid">Ese inicio de sesión terminó. Empieza de nuevo para obtener otro.</string>
     <string name="options_ai_problem_handoff">Ese código QR ya se usó o caducó. Muestra uno nuevo y vuelve a escanearlo.</string>
-    <string name="options_ai_problem_provider_off">El propietario de tu servidor desactivó este proveedor.</string>
+    <string name="options_ai_problem_provider_off">El administrador de tu servidor desactivó este proveedor.</string>
 
     <!-- Spending consent for a reader's own key. %1$s is the provider, such as OpenAI. -->
     <string name="options_consent_title">¿Usar tu clave de %1$s?</string>
@@ -114,7 +114,7 @@
     <string name="options_task_read_aloud">Lectura en voz alta</string>
     <!-- %1$s is a number of characters, already written for the language. -->
     <string name="options_read_aloud_characters">%1$s caracteres</string>
-    <string name="options_read_aloud_paid_owner">Lo paga el propietario del servidor</string>
+    <string name="options_read_aloud_paid_owner">Lo paga el administrador del servidor</string>
     <string name="options_read_aloud_paid_you">Lo pagas tú</string>
     <string name="options_task_reading">Lectura</string>
     <string name="options_sources_only">Solo fuentes</string>
@@ -163,7 +163,7 @@
     <string name="options_ai_check_save">Comprobar y guardar</string>
     <string name="options_ai_problem_openrouter_rejected">OpenRouter no aceptó esta clave. Comprueba que la copiaste entera o crea una nueva en openrouter.ai.</string>
     <string name="options_ai_problem_openrouter_format">Eso no parece una clave de OpenRouter. Las claves empiezan por sk-or-.</string>
-    <string name="options_ai_problem_openrouter_credit">Esta clave no tiene límite de crédito o lo ha agotado. Ponle un límite en openrouter.ai y vuelve a intentarlo.</string>
+    <string name="options_ai_problem_openrouter_credit">Esta clave no tiene límite de crédito o lo ha agotado. Ponle un límite en openrouter.ai e inténtalo de nuevo.</string>
     <string name="options_ai_problem_openrouter_account">Esa es una clave de administración o de organización. Crea una clave propia en openrouter.ai y pégala.</string>
     <string name="options_ai_problem_openrouter_unreachable">No se pudo contactar con OpenRouter para comprobar la clave. Inténtalo de nuevo en un momento.</string>
     <string name="options_ai_problem_other_reader">Ese código QR es para otra persona. Inicia sesión en WordPerch como esa persona en este teléfono o muestra un código nuevo desde tu propia pantalla.</string>

@@ -1,13 +1,14 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/browse.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
-import '../../ui/whole_label.dart';
-import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../settings/form_sheet.dart';
+import '../settings/heading.dart';
+import '../settings/phone_choice.dart';
+import '../settings/phone_rows.dart';
+import 'rule_pages.dart';
 import 'shelf_words.dart';
 
 class SmartRules extends StatelessWidget {
@@ -16,248 +17,182 @@ class SmartRules extends StatelessWidget {
     this.changed,
     this.browse,
     this.libraries,
-    this.wpm, {
+    this.count, {
     super.key,
   });
   final ShelfDraft draft;
   final VoidCallback changed;
   final Browse browse;
   final Map<String, String> libraries;
-  final int wpm;
-  Widget options(String title, String field, Map<String, String> choices) {
-    final picked = draft.selected[field]!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        gap(20),
-        Text(title),
-        gap(6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            for (final entry in choices.entries)
-              FilterChip(
-                label: FitLine(Text(entry.value)),
-                selected: picked.contains(entry.key),
-                onSelected: (v) {
-                  if (v) {
-                    picked.add(entry.key);
-                  } else {
-                    picked.remove(entry.key);
-                  }
-                  changed();
-                },
-              ),
-          ],
-        ),
-      ],
+  final int? count;
+
+  Widget _rule(BuildContext context, String title, String field, Widget page) {
+    final value = shelfRule(context.words, draft, field, libraries);
+    return PhoneRow(
+      title,
+      value: value.isEmpty ? context.words.libraryFilterAll : value,
+      onTap: () => openPreference<void>(context, page),
     );
   }
 
-  Widget bound(
+  Widget _choices(
     BuildContext context,
-    String label,
-    String value,
-    ValueChanged<String> set,
-  ) => Expanded(
-    child: TextFormField(
-      initialValue: value,
-      decoration: labelled(context, label),
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      onChanged: (v) {
-        set(v);
-        changed();
-      },
+    String title,
+    String field, [
+    Map<String, String>? choices,
+  ]) => _rule(
+    context,
+    title,
+    field,
+    RuleChoices(
+      title,
+      choices ?? shelfChoices(context.words, field),
+      draft.selected[field]!,
+      changed,
     ),
   );
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      options(
-        context.words.libraryShelfRuleState,
-        'states',
-        shelfChoices(context.words, 'states'),
-      ),
-      options(
-        context.words.libraryShelfRuleRating,
-        'ratings',
-        shelfChoices(context.words, 'ratings'),
-      ),
-      options(
-        context.words.libraryShelfRuleFormat,
-        'formats',
-        shelfChoices(context.words, 'formats'),
-      ),
-      if (libraries.isNotEmpty)
-        options(context.words.libraryLibrary, 'libraries', libraries),
-      gap(20),
-      Text(context.words.clientAddedToTheLibrary),
-      gap(6),
-      Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        children: [
-          for (final e in shelfAges(context.words).entries)
-            ChoiceChip(
-              label: FitLine(Text(e.value)),
-              selected: (draft.days ?? 0) == e.key,
-              onSelected: (_) {
-                draft.days = e.key == 0 ? null : e.key;
-                changed();
-              },
-            ),
-        ],
-      ),
-      gap(20),
-      Text(context.words.libraryRuleLengthAt(wpm)),
-      gap(8),
-      Row(
-        children: [
-          bound(
-            context,
-            context.words.libraryRuleShortest,
-            draft.min,
-            (v) => draft.min = v,
-          ),
-          gap(10),
-          bound(
-            context,
-            context.words.libraryRuleLongest,
-            draft.max,
-            (v) => draft.max = v,
-          ),
-        ],
-      ),
-      for (final field in ['genres', 'authors', 'series'])
-        Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: _RulePicker(
-            field,
-            draft.selected[field]!,
-            browse,
-            changed,
-            key: ValueKey(field),
-          ),
-        ),
-    ],
+
+  Widget _names(
+    BuildContext context,
+    String title,
+    String find,
+    String field,
+    GroupType group,
+  ) => _rule(
+    context,
+    title,
+    field,
+    RuleNames(
+      title,
+      find,
+      () async => {for (final e in await browse.index(group)) e.id: e.name},
+      draft.selected[field]!,
+      changed,
+    ),
   );
-}
-
-class _RulePicker extends StatefulWidget {
-  const _RulePicker(
-    this.field,
-    this.selected,
-    this.browse,
-    this.changed, {
-    super.key,
-  });
-  final String field;
-  final Set<String> selected;
-  final Browse browse;
-  final VoidCallback changed;
-  @override
-  State<_RulePicker> createState() => _RulePickerState();
-}
-
-class _RulePickerState extends State<_RulePicker> {
-  final input = TextEditingController();
-  Map<String, String> names = {};
-  bool get free => widget.field == 'genres';
-  @override
-  void initState() {
-    super.initState();
-    if (!free) unawaited(load());
-  }
-
-  Future<void> load() async {
-    try {
-      final result = await widget.browse.index(
-        widget.field == 'authors' ? GroupType.author : GroupType.series,
-      );
-      if (mounted) {
-        setState(() => names = {for (final row in result) row.id: row.name});
-      }
-    } on Object catch (_) {}
-  }
-
-  void choose(String value) {
-    final id = free
-        ? value.trim().replaceFirst(RegExp('^#+'), '').trim()
-        : value;
-    if (id.isEmpty || id.length > 200) return;
-    if (!free ||
-        !widget.selected.any((e) => e.toLowerCase() == id.toLowerCase())) {
-      widget.selected.add(id);
-    }
-    input.clear();
-    widget.changed();
-  }
-
-  @override
-  void dispose() {
-    input.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    final q = input.text.trim().toLowerCase();
-    final matches = names.entries
-        .where(
-          (e) =>
-              !widget.selected.contains(e.key) &&
-              e.value.toLowerCase().contains(q),
-        )
-        .take(8);
+    final w = context.words;
+    final days = draft.days;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: input,
-          onChanged: (_) => setState(() {}),
-          onSubmitted: free ? choose : null,
-          decoration: labelled(
+        PhoneGroup([
+          _choices(context, w.libraryShelfRuleState, 'states'),
+          _choices(context, w.libraryShelfRuleRating, 'ratings'),
+          _choices(context, w.libraryShelfRuleFormat, 'formats'),
+          if (libraries.isNotEmpty)
+            _choices(context, w.libraryLibrary, 'libraries', libraries),
+          _rule(
             context,
-            free
-                ? context.words.clientAddAGenre
-                : widget.field == 'authors'
-                ? context.words.libraryShelfFindAuthor
-                : context.words.libraryShelfFindSeries,
-            end: free
-                ? IconButton(
-                    tooltip: context.words.clientAddGenre,
-                    icon: const WpGlyph(Icons.add),
-                    onPressed: q.isEmpty ? null : () => choose(input.text),
-                  )
-                : null,
+            w.libraryBookFactGenres,
+            'genres',
+            RuleGenres(draft.selected['genres']!, changed),
           ),
-        ),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final id in widget.selected)
-              InputChip(
-                label: FitLine(
-                  Text(
-                    free ? id : names[id] ?? context.words.libraryShelfUnknown,
-                  ),
-                ),
-                onDeleted: () {
-                  widget.selected.remove(id);
-                  widget.changed();
-                },
-              ),
-            if (q.isNotEmpty)
-              for (final e in matches)
-                ActionChip(
-                  label: FitLine(Text(e.value)),
-                  onPressed: () => choose(e.key),
-                ),
+          _names(
+            context,
+            w.libraryAuthors,
+            w.libraryShelfFindAuthor,
+            'authors',
+            GroupType.author,
+          ),
+          _names(
+            context,
+            w.librarySeries,
+            w.libraryShelfFindSeries,
+            'series',
+            GroupType.series,
+          ),
+          PhoneChoice<int>(w.clientAddedToTheLibrary, shelfAges(w), days ?? 0, (
+            chosen,
+          ) {
+            draft.days = chosen == 0 ? null : chosen;
+            changed();
+          }, fallback: w.libraryShelfRuleAddedDays(days ?? 0, days)),
+        ]),
+        PhoneGroup(
+          [
+            _Hours(w.libraryRuleShortest, draft.min, (v) {
+              draft.min = v;
+              changed();
+            }),
+            _Hours(w.libraryRuleLongest, draft.max, (v) {
+              draft.max = v;
+              changed();
+            }),
           ],
+          title: w.libraryRuleLength,
+          footer: w.libraryRuleLengthNote,
+          after: 0,
         ),
+        _Found(draft.ruleError, count),
       ],
     );
   }
+}
+
+class _Hours extends StatelessWidget {
+  const _Hours(this.label, this.value, this.set);
+  final String label, value;
+  final ValueChanged<String> set;
+
+  @override
+  Widget build(BuildContext context) {
+    final large = MediaQuery.textScalerOf(context).scale(20) > 25;
+    final tone = Tones.of(context);
+    final title = ExcludeSemantics(
+      child: text(label, PhoneType.row, tracking: -.12),
+    );
+    final field = Semantics(
+      label: label,
+      child: TextFormField(
+        initialValue: value,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textAlign: large ? TextAlign.start : TextAlign.end,
+        style: type(17, color: tone.accent, tracking: -.25),
+        decoration: preferenceInput(context, context.words.adminNoLimit),
+        onChanged: set,
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: large ? 12 : 3),
+      child: large
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [title, field],
+            )
+          : Row(
+              spacing: 10,
+              children: [
+                Expanded(child: title),
+                Expanded(child: field),
+              ],
+            ),
+    );
+  }
+}
+
+class _Found extends StatelessWidget {
+  const _Found(this.problem, this.count);
+  final ShelfProblem? problem;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(20, 9, 18, 30),
+    child: Semantics(
+      liveRegion: true,
+      child: text(
+        switch ((problem, count)) {
+          (final problem?, _) => shelfProblem(context.words, problem),
+          (_, final count?) => context.words.settingsBooks(count, count),
+          _ => '',
+        },
+        PhoneType.note,
+        tracking: -.1,
+        color: problem == null ? muted : Tones.of(context).danger,
+      ),
+    ),
+  );
 }

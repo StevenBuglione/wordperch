@@ -17,6 +17,7 @@ import '../../ui/row_ring.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/phone_sheet.dart';
 import '../chat/pick_book.dart';
+import '../collection_chrome.dart';
 import '../components.dart';
 import '../helpers/list_page.dart';
 import '../i18n/language.dart';
@@ -280,6 +281,7 @@ class _AddMenu extends StatelessWidget {
     final model = desk.chat.selected;
     final files = ChatExtras.of(context)?.pick;
     final navigator = Navigator.of(context).context;
+    final bar = CollectionChrome.of(context);
     Widget icon(IconData mark) => WpGlyph(mark, size: 21, color: tone.ink);
     void then(Future<void> Function() open) {
       Haptics.press();
@@ -317,7 +319,8 @@ class _AddMenu extends StatelessWidget {
             PanelLine(
               title: context.words.helpersTitle,
               leading: icon(Icons.lightbulb_outline),
-              run: () => then(() => openHelpers(navigator, desk.session)),
+              run: () =>
+                  then(() => openHelpers(navigator, desk.session, bar: bar)),
             ),
           if (files != null) ...[
             Padding(
@@ -470,7 +473,10 @@ Future<_Page> _pageOf(ChatDesk desk, String book) async {
   } else {
     final editions = Editions(desk.session.api);
     final edition = await editions.prepare(book, opening: false);
-    final at = ((desk.chapter ?? 1) - 1).clamp(0, edition.chapters.length - 1);
+    final at = ((desk.chat.book?.chapter ?? desk.chapter ?? 1) - 1).clamp(
+      0,
+      edition.chapters.length - 1,
+    );
     source = await editions.chapter(edition, edition.chapters[at]);
   }
   final lines = <String>[];
@@ -481,7 +487,7 @@ Future<_Page> _pageOf(ChatDesk desk, String book) async {
     if (found.start <= offset) here = lines.length;
     lines.add(line);
   }
-  return (lines: lines, here: here, chapter: spot?.chapter ?? desk.chapter);
+  return (lines: lines, here: here, chapter: spot?.chapterSaid ?? desk.chapter);
 }
 
 Future<void> pickPassage(

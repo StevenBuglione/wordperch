@@ -45,7 +45,7 @@ class _NoteAnswerState extends State<NoteAnswer> {
     final title = entry.front.trim().split('\n').first;
     if (title.endsWith('?') && title.length <= 300) return title;
     final quote = (widget.item['quote'] as String).replaceAll(
-      RegExp(r'^[“”]+|[“”]+$'),
+      RegExp(r'^[“”«]+|[“”»]+$'),
       '',
     );
     return context.words.notesCardFront(

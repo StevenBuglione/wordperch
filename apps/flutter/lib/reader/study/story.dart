@@ -324,11 +324,14 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (explain)
-                Options(
-                  _lenses(w),
-                  lens,
-                  (s) => change({...request, 'lens': s}),
-                  semantics: {'context': w.studyLensContextLabel},
+                OptionsRow(
+                  edge: 16,
+                  Options(
+                    _lenses(w),
+                    lens,
+                    (s) => change({...request, 'lens': s}),
+                    semantics: {'context': w.studyLensContextLabel},
+                  ),
                 )
               else ...[
                 if (inBook)

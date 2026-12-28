@@ -64,7 +64,7 @@ fn cost(vendor: &str, name: &str, reader_pays: bool, language: Language) -> Stri
         match language {
             Language::English => format!("Your server's owner provides {name}. It costs you nothing."),
             Language::Spanish => {
-                format!("{name} corre a cargo de quien administra tu servidor. A ti no te cuesta nada.")
+                format!("{name} corre a cargo del administrador de tu servidor. A ti no te cuesta nada.")
             }
         }
     }

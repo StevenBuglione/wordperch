@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/quotation.dart';
 import '../../domain/ties.dart';
 import 'look.dart';
 import 'passage.dart';
@@ -27,6 +28,7 @@ class TiesLayout {
     required this.look,
     required this.scaler,
     required bool phone,
+    String language = 'en',
   }) {
     final head = scene.head;
     if (head == null) return;
@@ -51,6 +53,7 @@ class TiesLayout {
     final many = scene.beside.length;
     final leader = named[head]!;
     final quote = open == head ? leader.line : '';
+    final quoted = quotedIn(language, quote);
     final inner = left + indent;
     final least = 17 / math.max(1, scaler.scale(17) / 17);
     var ease = 1.0;
@@ -72,7 +75,7 @@ class TiesLayout {
         tieLabel(links, ring && i > 0 ? beside[i - 1].id : head, beside[i].id);
     final led = ring ? wide - indent : wide;
     double wordsAt(double size) =>
-        quote.isEmpty ? 0 : _tall('“$quote”', look.spoken(size), wide) + 26;
+        quote.isEmpty ? 0 : _tall(quoted, look.spoken(size), wide) + 26;
     for (; ease > .42; ease -= .06) {
       first =
           (many == 0
@@ -130,10 +133,10 @@ class TiesLayout {
     starts = y + 14;
     if (quote.isNotEmpty) {
       final style = look.spoken(quoteSize(quote.length) * ease);
-      final set = balanced(wide, (wide) => _tall('“$quote”', style, wide));
+      final set = balanced(wide, (wide) => _tall(quoted, style, wide));
       phrases.add((
         of: head,
-        words: '“$quote”',
+        words: quoted,
         box: Rect.fromLTWH(left, y + 26, set + 1, said - 26),
         style: style,
         title: false,

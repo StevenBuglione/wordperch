@@ -31,6 +31,8 @@ pub trait Offline<D: Db> {
     ) -> Result<Option<(String, String, String)>, D::Error>;
     fn kept(db: &D::Conn, sha: &str, bytes: i64, now: i64) -> Result<(), D::Error>;
     fn read(db: &D::Conn, sha: &str, now: i64) -> Result<(), D::Error>;
+    fn opened_again(db: &D::Conn, sha: &str, now: i64) -> Result<(), D::Error>;
+    fn held(db: &D::Conn, sha: &str) -> Result<bool, D::Error>;
     fn reconcile(db: &D::Conn, originals: &Path, now: i64) -> Result<(), D::Error>;
     fn used(db: &D::Conn) -> Result<i64, D::Error>;
     fn candidates<S: std::hash::BuildHasher>(

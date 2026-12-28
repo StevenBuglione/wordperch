@@ -188,7 +188,9 @@ prepared::trait Prepared< D : Db >::fn carry_over (db : & D :: Conn , principal 
 prepared::trait Prepared< D : Db >::fn carry_places (db : & D :: Conn , principal : & str , book : & str , edition : & str) -> Result < Carried , D :: Failure >
 prepared::trait Prepared< D : Db >::fn has_pages (db : & D :: Conn , edition : & str) -> Result < bool , D :: Failure >
 prepared::trait Prepared< D : Db >::fn keep_pages (db : & D :: Conn , edition : & str , starts : & [(String , usize)]) -> Result < () , D :: Failure >
+prepared::trait Prepared< D : Db >::fn opened_again (db : & D :: Conn , principal : & str , book : & str , edition : & str , now : i64) -> Result < () , D :: Failure >
 prepared::trait Prepared< D : Db >::fn prepared_from (db : & D :: Conn , book : & str , digest : & str) -> Result < Option < (String , String) > , D :: Failure >
+prepared::trait Prepared< D : Db >::fn settled (db : & D :: Conn , principal : & str , book : & str , edition : & str) -> Result < bool , D :: Failure >
 prepared::trait Prepared< D : Db >::fn store (db : & D :: Conn , id : & str , book : & str , digest : & str , version : & str , contents : & Contents < '_ > ,) -> Result < String , D :: Failure >
 printed::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Begins { pub href : String , pub offset : i32 , pub number : Option < i32 > , }
 printed::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stretch { pub href : String , pub offset : i32 , pub ends : i32 , pub number : Option < i32 > , pub title : Option < String > , pub starts : bool , pub listed : bool , pub words : i64 , }

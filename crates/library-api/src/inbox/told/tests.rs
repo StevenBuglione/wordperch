@@ -185,7 +185,7 @@ fn sentences_join_who_did_it_and_what_changed() {
     };
     assert_eq!(
         told.words(Language::Spanish).body,
-        "Has cerrado tu sesión en uno de tus dispositivos. Tus libros, tus notas y tu progreso siguen en tu cuenta. Si no lo esperabas, pregunta a quien administra tu servidor."
+        "Has cerrado tu sesión en uno de tus dispositivos. Tus libros, tus notas y tu progreso siguen en tu cuenta. Si no lo esperabas, pregunta al administrador de tu servidor."
     );
     let lent = Told::Lent {
         by: None,

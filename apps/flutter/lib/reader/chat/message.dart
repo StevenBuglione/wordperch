@@ -248,7 +248,11 @@ class SelectionQuote extends StatelessWidget {
   Widget build(BuildContext context) {
     final display = displayOf(context);
     if (display.mobile && !display.short) {
-      return WritingQuote('“$quote”', limit: 4, prominent: true);
+      return WritingQuote(
+        context.words.quoted(quote),
+        limit: 4,
+        prominent: true,
+      );
     }
     final tv = display.couch;
     return ConstrainedBox(
@@ -263,7 +267,7 @@ class SelectionQuote extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              '“$quote”',
+              context.words.quoted(quote),
               style: type(
                 tv ? 28 : 17,
                 book: true,

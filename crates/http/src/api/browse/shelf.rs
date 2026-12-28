@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
-use wordperch_core::utf16;
+use wordperch_core::names::filed_title;
 use wordperch_library_api::catalog::query::{BY_LETTER, Book, Key, Query, View};
 use wordperch_library_api::catalog::states::BookState;
 use wordperch_library_api::catalog::sync::Arriving;
@@ -60,7 +60,7 @@ pub(super) struct Shelf {
 
 pub(super) fn names(libraries: &[(String, String)]) -> Vec<String> {
     let mut names: Vec<String> = libraries.iter().map(|(_, n)| n.clone()).collect();
-    names.sort_by(|a, b| utf16::compare(a, b));
+    names.sort_by_cached_key(|name| (filed_title(name).sortable(), name.clone()));
     names
 }
 

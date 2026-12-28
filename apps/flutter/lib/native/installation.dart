@@ -335,19 +335,22 @@ class Installations {
     tvForward: householdTv && tv,
   );
   static const _last = lastServer;
+  static const patience = Duration(seconds: 20);
   bool lost(String key) => switch (vault) {
     final FragileVault fragile => fragile.lost(key),
     _ => false,
   };
   Future<void> remember(Uri? server) =>
-      vault.write(_last, server?.toString() ?? '');
+      vault.write(_last, server?.toString() ?? '').timeout(patience);
   Future<Uri?> savedServer() async {
     final saved = await vault.read(_last);
     if (saved == null || saved.isEmpty) return null;
     return normalizeServer(saved, allowLoopback: allowLoopback);
   }
 
-  Future<Installation> restore() async {
+  Future<Installation> restore() => _restore().timeout(patience);
+
+  Future<Installation> _restore() async {
     final state = await channel.invokeMapMethod<String, Object?>(
       'installation',
     );

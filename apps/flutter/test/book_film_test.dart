@@ -182,6 +182,16 @@ void main() {
       expect(server.sent.single.$2['about'], 'book');
       expect(tour.labels, containsAll(['Tide', 'Trailer ready']));
       await _picture(tour, '4-linked');
+      await tour.tap('Choose another');
+      expect(
+        tour.labels,
+        isNot(contains('Your video folder has nothing with that title.')),
+      );
+      await tour.tapStarting('Vale, Film');
+      expect(server.sent.last.$1, 'change');
+      expect(tour.labels, contains('Vale'));
+      await tour.tap('Choose another');
+      await tour.tapStarting('Tide, Film');
       await tour.tap('Back');
       expect(
         tour.labels.where((label) => label.startsWith('Film or series')),

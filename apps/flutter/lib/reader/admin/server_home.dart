@@ -213,7 +213,8 @@ class _ServerHomeState extends State<ServerHome>
   String? _since(ServerMatter matter) {
     if (matter is! AlertMatter || matter.alert.calm) return null;
     final date = dateAt(context, matter.alert.since);
-    return date == null ? null : context.words.careSince(date);
+    final w = context.words;
+    return date == null ? null : w.careSince(w.midway(date));
   }
 
   ServerSaid _said() {

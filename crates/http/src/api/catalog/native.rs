@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::upstream::{Library, Upstream as _};
@@ -6,9 +5,8 @@ use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_folders_api::{Files, Folders as _, NATIVE, NativeProvider as _, adding::Adding as _};
 use wordperch_kavita_api::client::Adapt as _;
 use wordperch_library_api::catalog::query::{QueryCalls as _, Scope, View};
-use wordperch_library_api::catalog::sync::{Finish, Sync as _};
 use wordperch_library_provider_api::LibrarySection;
-use wordperch_store::{Result, Store, now, now_millis};
+use wordperch_store::{Result, now};
 use zeroize::Zeroizing;
 
 use super::{Api, Reader, Services, Stop, Upstream};
@@ -17,33 +15,42 @@ use crate::api::audiobooks::scanning;
 use crate::api::prepare::require_current;
 
 mod held;
+mod storing;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
 
 pub(in crate::api) use held::Cache;
+use held::State;
 
 const EVERY: Duration = Duration::from_secs(60);
 const SOON: Duration = Duration::from_secs(2);
+const ROUNDS_BETWEEN: u32 = 8;
 
 pub(super) async fn open<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
+    book: Option<(&str, &str)>,
 ) -> std::result::Result<Upstream<S::KavitaClient>, Stop> {
-    let state = Arc::clone(api);
     let asked = reader.clone();
-    let (snapshot, sections, can_download, projected) = api
+    let (sections, can_download) = api
         .db(move |store| {
-            let p = &asked.grant.id;
-            let (sections, can_download) = store.read(|db| -> Result<_> {
+            store.read(|db| {
                 require_current::<S>(db, &asked)?;
-                allowed::<S>(db, p, asked.asking.as_deref())
-            })?;
-            let (snapshot, projected) = listed(&state, store, p, &sections)?;
-            Ok((snapshot, sections, can_download, projected))
+                allowed::<S>(db, &asked.grant.id, asked.asking.as_deref())
+            })
         })
         .await?;
-    if projected {
+    let known = book.and_then(|(series, volume)| {
+        let snapshot = api.folders.for_a_book(&reader.grant.id, &sections)?;
+        let listed = snapshot.volumes(series).iter().any(|one| one.id == volume);
+        listed.then_some(snapshot)
+    });
+    let (snapshot, listed) = match known.or_else(|| api.folders.any(&reader.grant.id, &sections)) {
+        Some(snapshot) => (snapshot, Listed::Before),
+        None => listed(api, &reader.grant.id, &sections).await?,
+    };
+    if matches!(listed, Listed::Now) {
         look_at_covers(api, &reader.grant.id, &sections).await;
     }
     Ok(Upstream {
@@ -123,66 +130,110 @@ pub(in crate::api) fn held<S: Services>(
     Ok(S::LibraryCatalogQuery::view_visible_books(&view, db, books)?)
 }
 
-fn listed<S: Services>(
-    api: &Api<S>,
-    store: &Store,
-    principal: &str,
-    sections: &[LibrarySection],
-) -> Result<(S::FolderProvider, bool)> {
-    match api.folders.any(principal, sections) {
-        Some(snapshot) => Ok((snapshot, false)),
-        None => listed_now(api, store, principal, sections),
-    }
+enum Listed {
+    Before,
+    Now,
+    InPart(wordperch_store::Error),
 }
 
-fn listed_now<S: Services>(
-    api: &Api<S>,
-    store: &Store,
+async fn listed<S: Services>(
+    api: &Arc<Api<S>>,
     principal: &str,
     sections: &[LibrarySection],
-) -> Result<(S::FolderProvider, bool)> {
-    let _turn = api.folders.one_at_a_time();
+) -> Result<(S::FolderProvider, Listed)> {
+    let _turn = api.folders.one_at_a_time().await;
     if let Some(snapshot) = api.folders.current(principal, sections) {
-        return Ok((snapshot, false));
+        return Ok((snapshot, Listed::Before));
     }
     let round = api.folders.round();
-    let snapshot = store.write(|tx| -> Result<_> {
-        let snapshot = provider::<S>(tx, api, principal, sections)?;
-        project::<S>(tx, &snapshot, principal, sections)?;
-        Ok(snapshot)
-    })?;
-    api.folders.keep(round, principal, sections, snapshot.clone());
-    Ok((snapshot, true))
+    let (state, person, open) = (Arc::clone(api), principal.to_owned(), sections.to_vec());
+    let snapshot = api
+        .db(move |store| store.read(|db| provider::<S>(db, &state, &person, &open)))
+        .await?;
+    let (state, listed) = match storing::store(api, &snapshot, principal, sections).await {
+        Ok(()) => (State::Current, Listed::Now),
+        Err(error) => {
+            unfinished(api, &error);
+            (State::Unstored, Listed::InPart(error))
+        }
+    };
+    api.folders.keep(round, principal, sections, snapshot.clone(), state);
+    Ok((snapshot, listed))
+}
+
+fn unfinished<S: Services>(api: &Api<S>, error: &wordperch_store::Error) {
+    if !api.folders.set_unfinished(true) {
+        tracing::warn!(%error, "new books could not be stored, so the lists show what is stored until it works");
+    }
 }
 
 pub(in crate::api) async fn list<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<()> {
-    let (state, person) = (Arc::clone(api), principal.to_owned());
-    let (sections, projected) = api
-        .db(move |store| {
-            let sections = store.read(|db| sections::<S>(db, &person))?;
-            let (_, projected) = listed_now(&state, store, &person, &sections)?;
-            Ok((sections, projected))
-        })
-        .await?;
-    if projected {
-        look_at_covers(api, principal, &sections).await;
+    let person = principal.to_owned();
+    let sections = api.db(move |store| store.read(|db| sections::<S>(db, &person))).await?;
+    match listed(api, principal, &sections).await?.1 {
+        Listed::Before => {}
+        Listed::Now => look_at_covers(api, principal, &sections).await,
+        Listed::InPart(error) => return Err(error),
     }
     Ok(())
 }
 
+pub(in crate::api) async fn scanned<S: Services>(api: &Arc<Api<S>>, changed: bool, last: bool) {
+    let waiting = if changed {
+        api.folders.outdate();
+        api.folders.round_waits()
+    } else {
+        api.folders.rounds_waiting()
+    };
+    if waiting > 0 && last {
+        arrives_behind(api);
+    } else if waiting >= ROUNDS_BETWEEN {
+        arrived(api).await;
+    } else if waiting > 0 {
+        tokio::spawn(arrives_unless_scanned_on(Arc::clone(api), api.folders.rounds_begun()));
+    }
+}
+
+async fn arrives_unless_scanned_on<S: Services>(api: Arc<Api<S>>, begun: u64) {
+    tokio::time::sleep(SOON).await;
+    if api.folders.rounds_begun() == begun && api.folders.rounds_waiting() > 0 {
+        arrived(&api).await;
+    }
+}
+
+fn arrives_behind<S: Services>(api: &Arc<Api<S>>) {
+    api.folders.keep_for_books_only();
+    api.home.libraries_changed();
+    let api = Arc::clone(api);
+    tokio::spawn(async move { arrived(&api).await });
+}
+
 pub(in crate::api) async fn arrived<S: Services>(api: &Arc<Api<S>>) {
+    api.folders.none_waits();
     api.folders.outdate();
-    let readers = api.db(|store| store.read(readers::<S>)).await.unwrap_or_else(|error| {
-        tracing::warn!(%error, "the readers of the folder libraries could not be found");
-        Vec::new()
-    });
-    for reader in readers {
-        if let Err(error) = list(api, &reader).await {
-            tracing::warn!(%error, "new books could not be listed ahead of time");
+    let done = match api.db(|store| store.read(readers::<S>)).await {
+        Ok(readers) => list_all(api, &readers).await,
+        Err(error) => {
+            unfinished(api, &error);
+            false
         }
+    };
+    if done {
+        api.folders.set_unfinished(false);
     }
     api.folders.forget_outdated();
     api.home.libraries_changed();
+}
+
+async fn list_all<S: Services>(api: &Arc<Api<S>>, readers: &[String]) -> bool {
+    let mut done = true;
+    for reader in readers {
+        if let Err(error) = list(api, reader).await {
+            unfinished(api, &error);
+            done = false;
+        }
+    }
+    done
 }
 
 fn readers<S: Services>(db: &rusqlite::Connection) -> Result<Vec<String>> {
@@ -208,43 +259,6 @@ impl<S: Services> Api<S> {
             originals: self.prepare.dirs.originals(),
         }
     }
-}
-
-fn project<S: Services>(
-    tx: &rusqlite::Transaction<'_>,
-    snapshot: &S::FolderProvider,
-    principal: &str,
-    sections: &[LibrarySection],
-) -> Result<()> {
-    let listed = snapshot.listings();
-    let generation = now_millis();
-    let ids = sections.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
-    S::LibraryCatalogSync::begin(tx, principal, NATIVE, now())?;
-    let changed = S::LibraryCatalogSync::store_listed(tx, principal, NATIVE, &listed, generation)?
-        .into_iter()
-        .collect::<HashSet<_>>();
-    for row in &listed {
-        if changed.contains(&row.id) {
-            let books = snapshot.volumes(&row.id);
-            S::LibraryCatalogSync::store_books(tx, principal, NATIVE, row, &books, now())?;
-        }
-    }
-    S::LibraryCatalogSync::totals(tx, principal, NATIVE, listed.len(), listed.len())?;
-    S::LibraryCatalogSync::finish(
-        tx,
-        Finish {
-            principal,
-            connection: NATIVE,
-            generation,
-            restricted: false,
-            libraries: &ids,
-        },
-        now(),
-    )?;
-    if !changed.is_empty() {
-        crate::api::tidy::join_namesakes::<S>(tx, now())?;
-    }
-    Ok(())
 }
 
 pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
@@ -284,7 +298,14 @@ async fn scan<S: Services>(api: &Arc<Api<S>>) -> Duration {
             }
         }
     }
+    go_on(api).await;
     delay
+}
+
+async fn go_on<S: Services>(api: &Arc<Api<S>>) {
+    if api.folders.unfinished() {
+        arrived(api).await;
+    }
 }
 
 pub(in crate::api) fn link(grant: &super::Grant) -> super::Linked {

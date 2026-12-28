@@ -79,7 +79,7 @@ void main() {
           allOf(
             containsPair('kind', 'selection'),
             containsPair('book', 'test'),
-            containsPair('upToChapter', 1),
+            isNot(contains('upToChapter')),
             containsPair('quote', quote),
           ),
         ]);

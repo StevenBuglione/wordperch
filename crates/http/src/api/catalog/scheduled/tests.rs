@@ -20,6 +20,7 @@ mod household;
 mod left;
 mod lending;
 mod opening;
+mod reopening;
 mod taken;
 
 const PHONE: From<'static> = From::App("phone", "Phone");

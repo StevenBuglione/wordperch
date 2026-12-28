@@ -155,6 +155,24 @@ void main() {
     ]);
   });
 
+  test('an accent never moves an author behind the letter', () {
+    final all = [
+      _author('Rosa Ezra'),
+      _author('Élodie Émile'),
+      _author('Ewan Eck'),
+    ];
+    expect(_letters(all, GroupSort.filed), [
+      'E Ewan Eck',
+      'E Élodie Émile',
+      'E Rosa Ezra',
+    ]);
+    expect(_letters(all, GroupSort.second), [
+      'E Élodie Émile',
+      'E Ewan Eck',
+      'R Rosa Ezra',
+    ]);
+  });
+
   test('the order of a server that files names is kept', () {
     final all = [
       _author('Ursula K. Le Guin', letter: 'L'),

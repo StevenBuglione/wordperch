@@ -120,10 +120,12 @@ class NoteQueue extends Replay with NoteChanges {
     await _recoverFrom(legacy);
   }
 
-  void local() {
-    if (active) {
-      notice?.call((trouble: QueueTrouble.noteWaiting, count: 1));
-    }
+  void local([ApiFailure? refused]) {
+    if (!active) return;
+    final trouble = refused != null && needsLibrary(refused)
+        ? QueueTrouble.libraryNeeded
+        : QueueTrouble.noteWaiting;
+    notice?.call((trouble: trouble, count: 1));
   }
 
   void remember(Json result) {

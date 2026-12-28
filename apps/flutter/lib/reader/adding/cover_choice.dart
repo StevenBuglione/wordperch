@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +12,8 @@ import '../../data/picker.dart'
 import '../../domain/own_cover.dart';
 import '../../kit.dart';
 import '../../ui/leave_page.dart';
+import '../../ui/opened_picture.dart'
+    if (dart.library.js_interop) '../../ui/opened_picture_web.dart';
 import '../../ui/sendable_picture.dart';
 import '../../ui/wp_glyph.dart';
 import '../front/cover_faces.dart';
@@ -30,16 +31,11 @@ class CoverPicture {
   final MemoryImage image;
 
   static Future<CoverPicture?> read(Uint8List bytes) async {
-    ui.ImageDescriptor? seen;
     try {
-      seen = await ui.ImageDescriptor.encoded(
-        await ui.ImmutableBuffer.fromUint8List(bytes),
-      );
-      return CoverPicture(bytes, (seen.width / seen.height).clamp(.2, 5));
+      final (:width, :height) = await pictureSize(bytes);
+      return CoverPicture(bytes, (width / height).clamp(.2, 5));
     } on Object catch (_) {
       return null;
-    } finally {
-      seen?.dispose();
     }
   }
 }

@@ -57,4 +57,6 @@ pub trait Prepared<D: Db> {
         opening: bool,
     ) -> Result<i32, D::Failure>;
     fn carry_places(db: &D::Conn, principal: &str, book: &str, edition: &str) -> Result<Carried, D::Failure>;
+    fn settled(db: &D::Conn, principal: &str, book: &str, edition: &str) -> Result<bool, D::Failure>;
+    fn opened_again(db: &D::Conn, principal: &str, book: &str, edition: &str, now: i64) -> Result<(), D::Failure>;
 }

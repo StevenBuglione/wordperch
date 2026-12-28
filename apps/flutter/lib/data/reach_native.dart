@@ -31,7 +31,9 @@ class DeviceReach implements Reach {
   Future<Barrier?> barrier(Uri server) async {
     if (ownDevice(server.host)) return null;
     try {
-      final state = await channel.invokeMapMethod<String, Object?>('state');
+      final state = await channel
+          .invokeMapMethod<String, Object?>('state')
+          .timeout(patience);
       if (state == null) return null;
       final Standing now = (
         connected: state['connected'] == true,

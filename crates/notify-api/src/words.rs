@@ -83,14 +83,14 @@ pub fn token_unreadable(language: Language) -> &'static str {
 pub fn no_folder(language: Language) -> &'static str {
     language.pick(
         "The owner hasn't set a folder for exports on this server.",
-        "Quien administra el servidor no ha elegido una carpeta para exportar.",
+        "El administrador del servidor no ha elegido una carpeta para exportar.",
     )
 }
 
 pub fn folder_gone(language: Language) -> &'static str {
     language.pick(
         "The owner no longer exports to a folder on this server.",
-        "Quien administra el servidor ya no permite exportar a una carpeta.",
+        "El administrador del servidor ya no permite exportar a una carpeta.",
     )
 }
 

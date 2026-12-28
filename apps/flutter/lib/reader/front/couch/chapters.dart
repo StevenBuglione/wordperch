@@ -220,7 +220,7 @@ class ChapterCard extends StatelessWidget {
     final chapter = details.chapters[at];
     final here = place?.at;
     final current = here == at;
-    final number = chapter['chapter'] as int?;
+    final number = (chapter['chapter'] ?? chapter['part']) as int?;
     final title =
         namedChapter(words, null, chapter['title'] as String?) ??
         sectionBeginning(words, chapter);
@@ -252,6 +252,7 @@ class ChapterCard extends StatelessWidget {
             session,
             CoverRef.of(details.book),
             number,
+            number ?? at + 1,
             minutes == null ? null : shortTime(words, minutes),
             gone: current ? place?.gone : null,
           ),
@@ -296,10 +297,18 @@ class ChapterCard extends StatelessWidget {
 }
 
 class _Face extends StatelessWidget {
-  const _Face(this.session, this.book, this.number, this.time, {this.gone});
+  const _Face(
+    this.session,
+    this.book,
+    this.number,
+    this.turned,
+    this.time, {
+    this.gone,
+  });
   final LibrarySession session;
   final CoverRef book;
   final int? number;
+  final int turned;
   final String? time;
   final double? gone;
 
@@ -308,7 +317,7 @@ class _Face extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = ChapterCard.size;
-    final turn = ((number ?? 0) * 9 % 200) / 100;
+    final turn = (turned * 9 % 200) / 100;
     final down = turn > 1 ? 2 - turn : turn;
     return Stack(
       children: [

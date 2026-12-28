@@ -112,14 +112,16 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, actio
             Ok(ok(&Done { ok: true }))
         }
         Action::Scan(id) => {
+            api.folders.round_begins();
             let report = api
                 .db({
                     let id = id.clone();
                     move |store| S::Folders::scan(store, files.job(&id), 256, wordperch_store::now())
                 })
                 .await?;
-            crate::api::audiobooks::scanning::look(api, id).await;
-            crate::api::catalog::native::arrived(api).await;
+            let heard = crate::api::audiobooks::scanning::looked(api, id).await;
+            let changed = heard.changed || report.indexed > 0 || report.removed > 0 || report.refused > 0;
+            crate::api::catalog::native::scanned(api, changed, report.remaining == 0).await;
             Ok(ok(&report))
         }
         Action::Correct(id, entry) => {

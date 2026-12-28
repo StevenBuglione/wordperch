@@ -114,7 +114,7 @@ class UpdatePage extends StatelessWidget {
         leading: const LiveTile(ServerPlace.restore),
         open: _free(() => choose.goBack(back)),
       ),
-    ], footer: since == null ? null : w.updatesBackSince(since));
+    ], footer: since == null ? null : w.updatesBackSince(w.midway(since)));
   }
 }
 
@@ -199,7 +199,7 @@ class _UpdateCardState extends State<UpdateCard>
       null => (said: said(version, w.updatesUnchecked), since: null, act: null),
       final checked => (
         said: said(w.updatesFine, version),
-        since: w.updatesCheckedAt(checked),
+        since: w.updatesCheckedAt(w.midway(checked)),
         act: null,
       ),
     };

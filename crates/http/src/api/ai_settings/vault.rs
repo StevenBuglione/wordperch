@@ -16,6 +16,7 @@ use wordperch_store::{Error, now};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, early, id_in, no_content, ok, token, trusted, untrusted};
+use crate::api::changes;
 use crate::api::support::library_failure;
 use crate::api::tv::lent;
 
@@ -124,7 +125,9 @@ pub(super) async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call, kind: 
         let (secret, label) = (zeroize::Zeroizing::new(input.secret), input.label);
         if slot == vault::KAVITA {
             let sent = library_sign_in(input.username, &secret)?;
-            return Ok(ok(&relink_kavita(api, &call.parts, sent).await?));
+            let linked = relink_kavita(api, &call.parts, sent).await?;
+            changes::by(&principal);
+            return Ok(ok(&linked));
         }
         if input.username.is_some() || utf16::utf16_len(utf16::trim(&secret)) < MIN_SECRET {
             return Err(Stop::Fail(Error::Failure("invalid_credential")));
@@ -234,8 +237,12 @@ pub(super) async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts, handle
             .await?;
         let is_kavita =
             slot.is_some_and(|(kind, provider)| kind == vault::KAVITA.kind && provider == vault::KAVITA.provider);
+        let who = principal.clone();
         api.db(move |store| store.write(|tx| forget::<S>(tx, is_kavita, &principal, &handle)))
             .await?;
+        if is_kavita {
+            changes::by(&who);
+        }
         Ok(no_content())
     };
     (Private::After, answer.await)

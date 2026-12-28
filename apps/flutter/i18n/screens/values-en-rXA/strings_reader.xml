@@ -297,6 +297,10 @@
         <item quantity="one">⟦%1$d ɱîñ ļéƒţ îñ çĥåþţéŕ ŏñé ţŵ⟧</item>
         <item quantity="other">⟦%1$d ɱîñ ļéƒţ îñ çĥåþţéŕ ŏñé ţŵ⟧</item>
     </plurals>
+    <plurals name="reader_minutes_left_in_part">
+        <item quantity="one">⟦%1$d ɱîñ ļéƒţ îñ ţĥîš þåŕţ ŏñé ţŵŏ⟧</item>
+        <item quantity="other">⟦%1$d ɱîñ ļéƒţ îñ ţĥîš þåŕţ ŏñé ţŵŏ⟧</item>
+    </plurals>
     <plurals name="reader_listening_left">
         <item quantity="one">⟦%1$d ɱîñ öƒ ļîšţéñîñĝ ļéƒţ ŏñé ţŵŏ⟧</item>
         <item quantity="other">⟦%1$d ɱîñ öƒ ļîšţéñîñĝ ļéƒţ ŏñé ţŵŏ⟧</item>

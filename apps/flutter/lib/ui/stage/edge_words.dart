@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/edge_layout.dart';
+import '../../domain/quotation.dart';
 import 'keys.dart';
 import 'look.dart';
 import 'passage.dart';
@@ -202,8 +203,9 @@ EdgeSet setSaying(
   Size room,
   StageLook look,
   TextScaler scaler,
+  String language,
 ) {
-  final words = saying.quoted ? '“${saying.words}”' : saying.words;
+  final words = saying.quoted ? quotedIn(language, saying.words) : saying.words;
   double tall(double size, double wide) {
     final painter = TextPainter(
       text: TextSpan(text: words, style: look.spoken(size)),

@@ -54,7 +54,7 @@
     <string name="adding_problem_no_space">A tu servidor no le queda espacio.</string>
     <string name="adding_problem_server">Algo falló en tu servidor.</string>
     <string name="adding_problem_too_large">El archivo es demasiado grande. El máximo son %1$s MB.</string>
-    <string name="adding_problem_not_allowed">Ya no puedes añadir libros. Pregunta al propietario de tu servidor.</string>
+    <string name="adding_problem_not_allowed">Ya no puedes añadir libros. Pregunta al administrador de tu servidor.</string>
     <string name="adding_ok">Aceptar</string>
     <string name="adding_stop">Dejar de añadir</string>
     <string name="adding_stop_rest">Dejar de añadir el resto</string>

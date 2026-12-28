@@ -80,28 +80,34 @@ class _HelperChangesPageState extends State<HelperChangesPage> {
   Widget build(BuildContext context) => PushedPage(
     most: helperColumn,
     ReachTop(
-      heading: HelperTop(GroupTop(context.words.helpersChanges, edge: 16)),
-      (context, status) => ListView(
-        clipBehavior: Clip.none,
-        padding: EdgeInsets.only(
-          top: status + 6,
-          bottom: PhoneChrome.clearanceOf(context) + 24,
+      heading: HelperTop(
+        GroupTop(context.words.helpersChanges, edge: HelperTop.edge(context)),
+      ),
+      (context, status) => HelperRoom(
+        (context, side) => ListView(
+          clipBehavior: Clip.none,
+          padding: EdgeInsets.fromLTRB(
+            side,
+            status + 6,
+            side,
+            PhoneChrome.clearanceOf(context) + 24,
+          ),
+          children: [
+            ListTitle(context.words.helpersChanges, widget.name),
+            ...switch (_history) {
+              final history? => _shown(context, history),
+              null => [
+                switch (_problem) {
+                  final error? => Notice(
+                    helperProblem(context, error),
+                    retry: _load,
+                  ),
+                  null => const FrontWaiting([90, 90, 90]),
+                },
+              ],
+            },
+          ],
         ),
-        children: [
-          ListTitle(context.words.helpersChanges, widget.name),
-          ...switch (_history) {
-            final history? => _shown(context, history),
-            null => [
-              switch (_problem) {
-                final error? => Notice(
-                  helperProblem(context, error),
-                  retry: _load,
-                ),
-                null => const FrontWaiting([90, 90, 90]),
-              },
-            ],
-          },
-        ],
       ),
     ),
   );

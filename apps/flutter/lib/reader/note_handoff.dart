@@ -77,7 +77,7 @@ class _Drafts extends State<Drafts> {
                   ),
                   gap(12),
                   text(
-                    '“${draft.quote}”',
+                    context.words.quoted(draft.quote),
                     23,
                     book: true,
                     lines: 5,

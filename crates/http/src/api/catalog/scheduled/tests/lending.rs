@@ -198,7 +198,7 @@ impl Shelves {
         row.map_or_else(Vec::new, |row| row["books"].as_array().unwrap().clone())
     }
 
-    pub(super) async fn called(&self, cookie: &str, title: &str) -> String {
+    pub(in crate::api) async fn called(&self, cookie: &str, title: &str) -> String {
         let books = self.books(cookie).await;
         books.into_iter().find(|(name, _)| name == title).unwrap().1
     }

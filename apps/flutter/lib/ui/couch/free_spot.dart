@@ -1,6 +1,15 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+class StandsAbove extends SingleChildRenderObjectWidget {
+  const StandsAbove({required Widget super.child, super.key});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderStandsAbove();
+}
+
+class _RenderStandsAbove extends RenderProxyBox {}
+
 abstract final class FreeSpot {
   static const _air = 12.0, _backdrop = .5;
 
@@ -14,7 +23,7 @@ abstract final class FreeSpot {
     final screen = Overlay.of(context).context.findRenderObject();
     if (page == null || screen is! RenderBox) return null;
     final room = safe.deflateRect(Offset.zero & screen.size);
-    final taken = [lit, ..._taken(page, screen)];
+    final taken = [lit, ..._taken(page, screen), ..._above(screen)];
     final right = room.right - hint.width;
     for (final at in [
       Offset((screen.size.width - hint.width) / 2, lit.bottom + _air * 2),
@@ -32,6 +41,26 @@ abstract final class FreeSpot {
       if (inside && !taken.any(spot.inflate(_air).overlaps)) return at;
     }
     return null;
+  }
+
+  static Iterable<Rect> _above(RenderBox screen) {
+    final found = <Rect>[];
+    void visit(RenderObject part) {
+      if (part is RenderOffstage && part.offstage) return;
+      if (part is _RenderStandsAbove && part.hasSize) {
+        found.add(
+          MatrixUtils.transformRect(
+            part.getTransformTo(screen),
+            Offset.zero & part.size,
+          ),
+        );
+        return;
+      }
+      part.visitChildren(visit);
+    }
+
+    visit(screen);
+    return found;
   }
 
   static Iterable<Rect> _taken(RenderObject page, RenderBox screen) {

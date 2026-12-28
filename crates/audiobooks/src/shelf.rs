@@ -43,7 +43,7 @@ pub(crate) fn list(db: &Connection, asked: Asked<'_>, page: Page) -> Result<(Vec
         .query_row([&libraries], |r| r.get(0))?;
     let mut query = db.prepare_cached(&format!(
         "SELECT {SHOWN},{PLACE} {FROM} LEFT JOIN audiobook_place p ON p.recording_id=r.id AND p.principal_id=?2
-         WHERE {OPEN} ORDER BY b.title COLLATE NOCASE,b.id LIMIT ?3 OFFSET ?4"
+         WHERE {OPEN} ORDER BY filed_title(b.title),b.id LIMIT ?3 OFFSET ?4"
     ))?;
     let found = query.query_map(params![libraries, asked.reader, page.limit, page.offset], listed)?;
     Ok((found.collect::<rusqlite::Result<_>>()?, all))

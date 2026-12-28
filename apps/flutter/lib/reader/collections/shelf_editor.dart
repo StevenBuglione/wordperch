@@ -7,11 +7,16 @@ import '../../data/discovery.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
 import '../../ui/leave_page.dart';
-import '../../ui/whole_label.dart';
+import '../account_controls.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../settings/form_sheet.dart';
+import '../settings/heading.dart';
+import '../settings/phone_choice.dart';
+import '../settings/phone_rows.dart';
+import 'rule_pages.dart';
 import 'shelf_words.dart';
 import 'smart_rules.dart';
 
@@ -27,6 +32,7 @@ class ShelfEditor extends StatefulWidget {
 class _ShelfEditor extends State<ShelfEditor> {
   late final draft = ShelfDraft(widget.smart, original: widget.original);
   late Future<Json> shelves = widget.session.shelves.shelves();
+  final scroll = ScrollController();
   bool saving = false;
   Retold? errorSaid;
   String? get error => errorSaid?.call(shownWords);
@@ -61,7 +67,16 @@ class _ShelfEditor extends State<ShelfEditor> {
   @override
   void dispose() {
     debounce?.cancel();
+    scroll.dispose();
     super.dispose();
+  }
+
+  void complain(Retold said) {
+    setState(() {
+      saving = false;
+      errorSaid = said;
+    });
+    if (scroll.hasClients) scroll.jumpTo(0);
   }
 
   Future<void> save() async {
@@ -71,8 +86,7 @@ class _ShelfEditor extends State<ShelfEditor> {
       return;
     }
     if (draft.problem case final problem?) {
-      setState(() => errorSaid = (w) => shelfProblem(w, problem));
-      return;
+      return complain((w) => shelfProblem(w, problem));
     }
     setState(() {
       errorSaid = null;
@@ -90,12 +104,11 @@ class _ShelfEditor extends State<ShelfEditor> {
       if (mounted) leavePage(context, result);
     } on Object catch (e) {
       if (mounted) {
-        setState(() {
-          saving = false;
-          errorSaid = (w) => e is ApiFailure && e.code == 'shelf_limit'
+        complain(
+          (w) => e is ApiFailure && e.code == 'shelf_limit'
               ? w.libraryShelfLimitReached
-              : humanError(e);
-        });
+              : humanError(e),
+        );
       }
     }
   }
@@ -113,111 +126,87 @@ class _ShelfEditor extends State<ShelfEditor> {
       'title': context.words.librarySortTitle,
       'author': context.words.librarySortAuthor,
     };
-    return Subpage.flowing(
-      (_) => title,
+    final nameless = draft.name.trim().isEmpty;
+    return PreferencePage.flowing(
+      title,
       (context) => Pending(
         shelves,
-        (data) => SingleChildScrollView(
-          padding: flowInsets(context, const EdgeInsets.all(20)),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: AbsorbPointer(
-                absorbing: saving,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextFormField(
-                      initialValue: draft.name,
-                      onChanged: (v) => draft.name = v,
-                      decoration: labelled(context, context.words.settingsName),
-                    ),
-                    gap(16),
-                    TextFormField(
-                      initialValue: draft.description,
-                      onChanged: (v) => draft.description = v,
-                      maxLines: 3,
-                      decoration: labelled(
-                        context,
-                        context.words.libraryShelfDescription,
-                      ),
-                    ),
-                    if (widget.smart) ...[
-                      SmartRules(
-                        draft,
-                        () => setState(preview),
-                        widget.session.browse,
-                        {
-                          for (final l in items(data, 'libraries'))
-                            l['id'] as String: l['name'] as String,
-                        },
-                        wpm,
-                      ),
-                      gap(12),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(switch ((draft.ruleError, count)) {
-                          (final problem?, _) => shelfProblem(
-                            context.words,
-                            problem,
-                          ),
-                          (_, final count?) => context.words.settingsBooks(
-                            count,
-                            count,
-                          ),
-                          _ => '',
-                        }),
-                      ),
-                    ],
-                    gap(20),
-                    Text(context.words.settingsSortBy),
-                    gap(6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        for (final e in sorts.entries)
-                          ChoiceChip(
-                            label: FitLine(Text(e.value)),
-                            selected: draft.sort == e.key,
-                            onSelected: (_) =>
-                                setState(() => draft.sort = e.key),
-                          ),
-                      ],
-                    ),
-                    gap(12),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: draft.home,
-                      title: Text(context.words.libraryMenuShowHome),
-                      onChanged: (v) => setState(() => draft.home = v),
-                    ),
-                    if (!widget.smart)
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: draft.shared,
-                        title: Text(context.words.libraryShelfShare),
-                        subtitle: Text(
-                          context.words.clientOtherReadersCanSeeBooksTheyHave,
-                        ),
-                        onChanged: (v) => setState(() => draft.shared = v),
-                      ),
-                    if (error != null)
-                      Semantics(liveRegion: true, child: Text(error!)),
-                    gap(16),
-                    if (saving)
-                      const LinearProgressIndicator()
-                    else
-                      action(context.words.commonSave, Icons.check, save),
-                    gap(28),
-                  ],
-                ),
-              ),
-            ),
+        (data) => AbsorbPointer(
+          absorbing: saving,
+          child: ListView(
+            controller: scroll,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: formInsets(context),
+            children: _fields(context, data, sorts),
           ),
         ),
         retry: () => setState(() => shelves = widget.session.shelves.shelves()),
       ),
+      actions: [
+        if (saving)
+          const SizedBox.square(
+            dimension: 44,
+            child: Center(child: CircularProgressIndicator.adaptive()),
+          )
+        else
+          FormAction(context.words.commonSave, nameless ? null : save),
+      ],
     );
+  }
+
+  List<Widget> _fields(
+    BuildContext context,
+    Json data,
+    Map<String, String> sorts,
+  ) {
+    final w = context.words;
+    return [
+      if (error case final message?)
+        Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: text(message, 15, color: Tones.of(context).danger),
+          ),
+        ),
+      PhoneGroup([
+        RuleField(
+          w.settingsName,
+          initial: draft.name,
+          changed: (v) => setState(() => draft.name = v),
+        ),
+        RuleField(
+          w.libraryShelfDescription,
+          initial: draft.description,
+          changed: (v) => draft.description = v,
+          lines: 3,
+        ),
+      ]),
+      if (widget.smart)
+        SmartRules(draft, () => setState(preview), widget.session.browse, {
+          for (final l in items(data, 'libraries'))
+            l['id'] as String: l['name'] as String,
+        }, count),
+      PhoneGroup([
+        PhoneChoice<String>(
+          w.settingsSortBy,
+          sorts,
+          draft.sort,
+          (v) => setState(() => draft.sort = v),
+        ),
+        PhoneToggle(
+          w.libraryMenuShowHome,
+          draft.home,
+          (v) => setState(() => draft.home = v),
+        ),
+        if (!widget.smart)
+          PhoneToggle(
+            w.libraryShelfShare,
+            draft.shared,
+            (v) => setState(() => draft.shared = v),
+            subtitle: w.clientOtherReadersCanSeeBooksTheyHave,
+          ),
+      ]),
+    ];
   }
 }

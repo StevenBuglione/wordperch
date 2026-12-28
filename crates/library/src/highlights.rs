@@ -6,6 +6,7 @@ use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 use wordperch_core::language::Language;
+use wordperch_core::names::filed_title;
 use wordperch_core::{gone, java, utf16};
 pub use wordperch_library_api::highlights::{BookCount, ExportRequest, Filter, Highlight, Page};
 use wordperch_library_api::notebook::Within;
@@ -230,9 +231,7 @@ pub fn page(
             }
         }
     }
-    books.sort_by(|a, b| {
-        utf16::compare(&a.title.to_lowercase(), &b.title.to_lowercase()).then_with(|| utf16::compare(&a.id, &b.id))
-    });
+    books.sort_by_cached_key(|book| (filed_title(&book.title).sortable(), book.id.clone()));
     counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| utf16::compare(&a.0, &b.0)));
     Ok(Page {
         highlights: shown,

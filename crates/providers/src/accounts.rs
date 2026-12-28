@@ -249,7 +249,7 @@ pub fn codex_not_for_you() -> Told {
         language.pick(
             "Not available for your account yet. Only the person who runs this server can use their ChatGPT plan here \
              until OpenAI says how other people's accounts may run on a shared server.",
-            "Todavía no está disponible para tu cuenta. Solo quien administra este servidor puede usar aquí su plan de \
+            "Todavía no está disponible para tu cuenta. Solo el administrador de este servidor puede usar aquí su plan de \
              ChatGPT, hasta que OpenAI diga cómo pueden funcionar las cuentas de otras personas en un servidor \
              compartido.",
         )

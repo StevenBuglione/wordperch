@@ -164,7 +164,7 @@ const SAID: &[said::Pair] = &[
     ),
     (
         "The owner went back from this version.",
-        "El propietario volvió atrás desde esta versión.",
+        "El administrador volvió atrás desde esta versión.",
     ),
     (
         "Could not read the pending plugin installation.",

@@ -210,6 +210,46 @@ void main() {
     });
   });
 
+  testWidgets('storage that never answers can be tried again', (tester) async {
+    await FirstStart.run(tester, silent: true, (start) async {
+      expect(find.text('Try again'), findsNothing);
+      await tester.pump(Installations.patience);
+      await start.frames(6);
+      expect(find.text('Try again'), findsOneWidget);
+      start.vault.silent = false;
+      await tester.tap(find.text('Try again'));
+      await start.frames(6);
+      expect(start.onServerStep, isTrue);
+    });
+  });
+
+  testWidgets('connecting ends when nothing answers', (tester) async {
+    await FirstStart.run(tester, (start) async {
+      start.wait = const Duration(hours: 1);
+      await start.connect('books.example.com');
+      expect(find.text('Connecting…'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 30));
+      await start.frames(6);
+      expect(find.textContaining("Can't reach"), findsOneWidget);
+      expect(start.onServerStep, isTrue);
+
+      start
+        ..wait = Duration.zero
+        ..vault.silent = true;
+      await start.connect('books.example.com');
+      expect(find.text('Connecting…'), findsOneWidget);
+      await tester.pump(Installations.patience);
+      await start.frames(6);
+      expect(find.textContaining('local storage'), findsOneWidget);
+      expect(start.onServerStep, isTrue);
+
+      start.vault.silent = false;
+      await start.connect('books.example.com');
+      expect(start.onAccountStep, isTrue);
+      await tester.pump(const Duration(hours: 1));
+    });
+  });
+
   testWidgets('a remembered server goes straight to the account', (
     tester,
   ) async {

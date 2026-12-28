@@ -102,7 +102,9 @@ pub(super) mod tests {
         });
         let file = state.join(wordperch_store::DATABASE_FILE);
         std::fs::write(&file, TEMPLATE.as_slice()).unwrap();
-        rusqlite::Connection::open(file).unwrap()
+        let db = rusqlite::Connection::open(file).unwrap();
+        wordperch_store::filing::register(&db).unwrap();
+        db
     }
 
     fn freshly_migrated(state: &Path) -> rusqlite::Connection {

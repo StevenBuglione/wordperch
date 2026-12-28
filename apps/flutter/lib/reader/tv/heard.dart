@@ -337,13 +337,15 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
     final words = context.words;
     final chapter = book.chapterIn(words), time = book.timeAt();
     final minutes = chapter == null ? null : book.chapterMinutes;
+    final part = book.inPart(words);
     String? ends() {
       if (book.preparing) return words.tvListenGettingReady;
       if (minutes == null || time == null) return null;
       final at = DateTime.now().add(time.left * (1 / book.rate));
-      return words.listenChapterEndsAt(
-        clockTime(context, TimeOfDay.fromDateTime(at)),
-      );
+      final clock = clockTime(context, TimeOfDay.fromDateTime(at));
+      return part
+          ? words.listenPartEndsAt(clock)
+          : words.listenChapterEndsAt(clock);
     }
 
     return Stack(
@@ -354,6 +356,8 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
           lead: chapter,
           left: minutes == null
               ? book.bookLeft(words) ?? ''
+              : part
+              ? words.readerMinutesLeftInPart(minutes, minutes)
               : words.readerMinutesLeftInChapter(minutes, minutes),
           right: ends(),
         ),

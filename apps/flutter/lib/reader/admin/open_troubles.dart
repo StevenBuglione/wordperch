@@ -50,7 +50,7 @@ class _OpenTroublesState extends State<OpenTroubles>
         SettingsLine(
           matterSaid(w, AlertMatter(alert), const []).title,
           detail: switch (dateAt(context, alert.since)) {
-            final since? => w.careSince(since),
+            final since? => w.careSince(w.midway(since)),
             null => null,
           },
           leading: LiveTile(matterPlace(AlertMatter(alert))),

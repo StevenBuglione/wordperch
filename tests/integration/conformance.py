@@ -31,6 +31,7 @@ KINDS = ("rust",)
 WINDOW = 4
 WAITING = 0.02
 PATIENCE = 1800
+TELLING = 300
 REPLAYED = ("me", "home", "library", "book", "search", "bookmarks", "highlights", "release", "manifest", "block",
             "progress", "bookmark")
 
@@ -133,10 +134,14 @@ def replay(command, descriptor, passes):
     """Counts the server's instructions while one client replays a reader's requests, and prints them: the middle of many
     short counts. On a machine with a free processor they agree within about 0.2%, on one server and between servers.
     While the server's threads wait for a processor the same requests take about 5% fewer instructions, so such a count
-    says nothing and is made again."""
+    says nothing and is made again. The same happens on a few processors of a larger machine, without any waiting."""
+    may, has = len(os.sched_getaffinity(0)), os.cpu_count()
+    if may < has:
+        sys.exit(f"conformance: only {may} of {has} processors may be used here. The same requests take about 5% fewer "
+                 "instructions on a few of them, so this count would hide a server that does more. Nothing was counted.")
     warm(command, descriptor)
     pid = json.loads(descriptor.read_text())["servers"][0]["pid"]
-    counts, waited, end = [], 0, time.monotonic() + PATIENCE
+    counts, shares, begun, told = [], [], time.monotonic(), 0
     while len(counts) < max(1, passes // WINDOW):
         ran, delayed = scheduled(pid)
         counted = count(command, descriptor, WINDOW)
@@ -146,13 +151,23 @@ def replay(command, descriptor, passes):
         if now_delayed - delayed <= WAITING * (now_ran - ran):
             counts.append(round(counted[1] / counted[0]))
             continue
-        waited += 1
-        if time.monotonic() > end:
-            sys.exit(f"conformance: the machine stayed too busy to count on: {waited} counts waited for a processor, "
-                     f"{len(counts)} didn't")
+        shares.append((now_delayed - delayed) / max(1, now_ran - ran))
+        taken = time.monotonic() - begun
+        if taken > PATIENCE:
+            sys.exit(f"conformance: the machine stayed too busy to count on. {thrown_away(taken, shares, counts)}")
+        if taken > told + TELLING:
+            told = taken
+            print(f"conformance: still counting. {thrown_away(taken, shares, counts)}", file=sys.stderr, flush=True)
         time.sleep(.5)
-    print(json.dumps({"counts": sorted(counts), "made_again": waited, "per_request": round(statistics.median(counts))}))
+    print(json.dumps({"counts": sorted(counts), "made_again": len(shares), "per_request": round(statistics.median(counts))}))
     return 0
+
+
+def thrown_away(taken, shares, counts):
+    """How many counts said nothing so far, and why."""
+    return (f"After {taken / 60:.0f} minutes {len(shares)} of {len(shares) + len(counts)} counts were thrown away, because "
+            f"the server's threads waited for a processor {min(shares):.0%} to {max(shares):.0%} as long as they ran, and "
+            f"{WAITING:.0%} is the most. The machine's load is {os.getloadavg()[0]:.0f} on {os.cpu_count()} processors")
 
 
 def scheduled(pid):

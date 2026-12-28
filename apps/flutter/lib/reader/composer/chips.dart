@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
@@ -98,12 +100,22 @@ class ContextChip extends StatelessWidget {
   static double heightOf(BuildContext context) =>
       14 + MediaQuery.textScalerOf(context).scale(15) * 1.5;
 
+  static const _usual = 262.0, _around = 109.0;
+
+  double _widest(BuildContext context) =>
+      scope == context.words.composerUpToHere
+      ? (330 * MediaQuery.textScalerOf(context).scale(10) / 10).clamp(
+          _usual,
+          math.max(_usual, MediaQuery.sizeOf(context).width - 60),
+        )
+      : _usual;
+
   @override
   Widget build(BuildContext context) {
-    final tone = Tones.of(context);
+    final tone = Tones.of(context), widest = _widest(context);
     return Container(
       height: heightOf(context),
-      constraints: const BoxConstraints(maxWidth: 262),
+      constraints: BoxConstraints(maxWidth: widest),
       decoration: BoxDecoration(
         color: tone.ink.withValues(alpha: tone == Tones.paper ? .07 : .11),
         borderRadius: BorderRadius.circular(13),
@@ -128,13 +140,16 @@ class ContextChip extends StatelessWidget {
           ),
           if (scope case final note?) ...[
             gap(7),
-            text(
-              note,
-              14,
-              color: muted,
-              lines: 1,
-              tracking: -.1,
-              phone: PhoneText.note,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: widest - _around),
+              child: text(
+                note,
+                14,
+                color: muted,
+                lines: 1,
+                tracking: -.1,
+                phone: PhoneText.note,
+              ),
             ),
           ],
           if (remove case final run?)

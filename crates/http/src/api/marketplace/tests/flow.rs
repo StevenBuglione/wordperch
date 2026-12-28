@@ -132,7 +132,7 @@ async fn a_changed_download_says_what_happened_in_plain_words() {
     let spanish = world.item_in_spanish(CLAUDE).await;
     assert_eq!(
         spanish["progress"]["problem"],
-        "El archivo de Anthropic no era el que WordPerch esperaba, así que se descartó. Vuelve a intentarlo más tarde."
+        "El archivo de Anthropic no era el que WordPerch esperaba, así que se descartó. Inténtalo de nuevo más tarde."
     );
     assert_eq!(
         spanish["stops"],
@@ -153,7 +153,7 @@ async fn a_download_that_never_arrives_points_at_the_connection() {
     let spanish = world.item_in_spanish(CLAUDE).await;
     assert_eq!(
         spanish["progress"]["problem"],
-        "La descarga de Anthropic no terminó. Revisa la conexión a internet de este servidor y vuelve a intentarlo."
+        "La descarga de Anthropic no terminó. Revisa la conexión a internet de este servidor e inténtalo de nuevo."
     );
 }
 

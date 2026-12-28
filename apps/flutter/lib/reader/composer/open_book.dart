@@ -24,7 +24,7 @@ class OpenBook {
   final void Function(VoiceDeeds? deeds) talked;
   final void Function() contents;
 
-  int? get chapter => chapterNumber(reader);
+  int? get chapter => chapterHeard(reader, (reader.section, reader.offset));
 
   ReadRange? _chosen(PagePassage? passage) {
     if (passage == null || passage.href != reader.href) return null;

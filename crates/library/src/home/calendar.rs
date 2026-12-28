@@ -292,7 +292,7 @@ pub fn active(day: Date, owner: &[OwnerDate], off: &[String], language: Language
 pub fn pinned(id: &str, day: Date, owner: &[OwnerDate], language: Language) -> Option<Active> {
     let by_the_owner = language.pick(
         "Pinned by your server's owner",
-        "Fijado por el propietario de tu servidor",
+        "Fijado por el administrador de tu servidor",
     );
     if let Some(d) = owner.iter().find(|d| d.id == id) {
         return Some(Active {

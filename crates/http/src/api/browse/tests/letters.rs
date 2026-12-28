@@ -162,13 +162,13 @@ async fn a_book_that_moves_away_does_not_disturb_the_next_page() {
 }
 
 #[tokio::test]
-async fn older_apps_see_the_same_list_as_before() {
+async fn older_apps_get_the_same_order_without_the_letters() {
     let stocked = odd_titles().await;
     let list = stocked.get("books?sort=title").await;
     assert_eq!(
         ids(&list),
         [
-            "gates", "apple", "eagle", "ember", "quarry", "zoo", "angstrom", "eclair", "apples", "quiet"
+            "angstrom", "apple", "eagle", "eclair", "ember", "quarry", "quiet", "zoo", "gates", "apples"
         ]
     );
     assert!(list.get("letters").is_none());
@@ -177,7 +177,7 @@ async fn older_apps_see_the_same_list_as_before() {
     stocked.read_elsewhere("eclair", 40, "2026-04-01T00:00:00");
     assert_eq!(
         ids(&stocked.get("books?sort=title&status=reading").await),
-        ["zoo", "eclair"]
+        ["eclair", "zoo"]
     );
 }
 

@@ -416,14 +416,19 @@ async fn from_source<S: Services>(
         .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::book_by_copy(db, &work, &id)?)))
         .await?;
     let series = copy.series.clone();
-    let reached = with_upstream_and(api, reader, |kavita, key| async move {
-        if order {
-            let (detail, files) = tokio::join!(kavita.series(&key, &series), kavita.reading_order(&key, &series));
-            (detail, Some(files))
-        } else {
-            (kavita.series(&key, &series).await, None)
-        }
-    })
+    let reached = with_upstream_and(
+        api,
+        reader,
+        Some((&copy.series, &copy.chapter)),
+        |kavita, key| async move {
+            if order {
+                let (detail, files) = tokio::join!(kavita.series(&key, &series), kavita.reading_order(&key, &series));
+                (detail, Some(files))
+            } else {
+                (kavita.series(&key, &series).await, None)
+            }
+        },
+    )
     .await;
     let (upstream, (detail, files)) = match reached {
         Err(Stop::Library("upstream_not_found")) => return Err(hidden()),

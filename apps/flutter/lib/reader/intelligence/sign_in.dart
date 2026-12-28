@@ -131,7 +131,9 @@ class _AccountSignInState extends State<AccountSignIn> {
   void dispose() {
     closing?.cancel();
     field.dispose();
-    flow.removeListener(update);
+    flow
+      ..removeListener(update)
+      ..dispose();
     super.dispose();
   }
 

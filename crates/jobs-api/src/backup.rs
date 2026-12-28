@@ -91,25 +91,25 @@ pub const RESTORE_NO_SPACE: &str = "restore_no_space";
 pub fn restore_advice(reason: &str, language: Language) -> &'static str {
     match reason {
         "backup_newer" => {
-            language.pick("This backup was made by a newer WordPerch than this server runs. Update the server, then try again.", "Esta copia de seguridad se hizo con un WordPerch más nuevo que el de este servidor. Actualiza el servidor y vuelve a intentarlo.")
+            language.pick("This backup was made by a newer WordPerch than this server runs. Update the server, then try again.", "Esta copia de seguridad se hizo con un WordPerch más nuevo que el de este servidor. Actualiza el servidor e inténtalo de nuevo.")
         }
         "backup_damaged" => language.pick("This backup is damaged, so it wasn't used. Choose another one.", "Esta copia de seguridad está dañada, así que no se usó. Elige otra."),
         "backup_not_upgraded" => {
             language.pick("This backup couldn't be brought up to date for this version of WordPerch. Choose another one.", "No se pudo adaptar esta copia de seguridad a esta versión de WordPerch. Elige otra.")
         }
         RESTORE_NO_SPACE => {
-            language.pick("There isn't enough free space on the server. Free some space, or delete a backup you no longer need, then try again.", "No hay suficiente espacio libre en el servidor. Libera espacio o elimina una copia de seguridad que ya no necesites y vuelve a intentarlo.")
+            language.pick("There isn't enough free space on the server. Free some space, or delete a backup you no longer need, then try again.", "No hay suficiente espacio libre en el servidor. Libera espacio o elimina una copia de seguridad que ya no necesites e inténtalo de nuevo.")
         }
         RESTORE_BACKUP_FAILED => {
-            language.pick("The server couldn't back up what you have now, so it stopped there. Check the server's disk, then try again.", "El servidor no pudo guardar una copia de lo que tienes ahora, así que se detuvo ahí. Revisa el disco del servidor y vuelve a intentarlo.")
+            language.pick("The server couldn't back up what you have now, so it stopped there. Check the server's disk, then try again.", "El servidor no pudo guardar una copia de lo que tienes ahora, así que se detuvo ahí. Revisa el disco del servidor e inténtalo de nuevo.")
         }
         "restore_write_failed" => {
-            language.pick("The server couldn't write to its data folder. Check the server's disk, then try again.", "El servidor no pudo escribir en su carpeta de datos. Revisa el disco del servidor y vuelve a intentarlo.")
+            language.pick("The server couldn't write to its data folder. Check the server's disk, then try again.", "El servidor no pudo escribir en su carpeta de datos. Revisa el disco del servidor e inténtalo de nuevo.")
         }
         "restore_not_started" => {
-            language.pick("The server couldn't start with this backup, so it went back to what you had. Try again, and choose another one if that doesn't help.", "El servidor no pudo arrancar con esta copia de seguridad, así que volvió a lo que tenías. Vuelve a intentarlo y, si no funciona, elige otra.")
+            language.pick("The server couldn't start with this backup, so it went back to what you had. Try again, and choose another one if that doesn't help.", "El servidor no pudo arrancar con esta copia de seguridad, así que volvió a lo que tenías. Inténtalo de nuevo y, si no funciona, elige otra.")
         }
-        "restore_interrupted" => language.pick("The server stopped while it was getting the backup ready. Try again.", "El servidor se detuvo mientras preparaba la copia de seguridad. Vuelve a intentarlo."),
-        _ => language.pick("Something went wrong. Try again, and check the server's log if it happens again.", "Algo salió mal. Vuelve a intentarlo y, si se repite, mira el registro del servidor."),
+        "restore_interrupted" => language.pick("The server stopped while it was getting the backup ready. Try again.", "El servidor se detuvo mientras preparaba la copia de seguridad. Inténtalo de nuevo."),
+        _ => language.pick("Something went wrong. Try again, and check the server's log if it happens again.", "Algo salió mal. Inténtalo de nuevo y, si se repite, mira el registro del servidor."),
     }
 }

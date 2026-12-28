@@ -1,4 +1,3 @@
-use wordperch_library_api::offline::Offline as _;
 mod arriving;
 mod components;
 pub(super) mod native;
@@ -45,6 +44,7 @@ use zeroize::Zeroizing;
 
 use super::access::{Asking, Token, granted};
 use super::account::{Call, Private, Stop, early, finish, ok, token};
+use super::catalog_sync::reject_link;
 use super::{Api, browse, changes, lists};
 use crate::Services;
 
@@ -239,7 +239,7 @@ pub(super) async fn with_upstream<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
 ) -> Result<Upstream<S::KavitaClient>, Stop> {
-    with_upstream_and(api, reader, |_, _| std::future::ready(()))
+    with_upstream_and(api, reader, None, |_, _| std::future::ready(()))
         .await
         .map(|(upstream, ())| upstream)
 }
@@ -247,13 +247,14 @@ pub(super) async fn with_upstream<S: Services>(
 pub(super) async fn with_upstream_and<S: Services, T, F>(
     api: &Arc<Api<S>>,
     reader: &Reader,
+    book: Option<(&str, &str)>,
     also: impl FnOnce(S::KavitaClient, Zeroizing<String>) -> F,
 ) -> Result<(Upstream<S::KavitaClient>, T), Stop>
 where
     F: Future<Output = T>,
 {
     if reader.connection == wordperch_folders_api::NATIVE {
-        let upstream = native::open(api, reader).await?;
+        let upstream = native::open(api, reader, book).await?;
         let extra = also(upstream.kavita.clone(), upstream.key.clone()).await;
         return Ok((upstream, extra));
     }
@@ -306,19 +307,8 @@ pub(super) fn format_checked<S: Services>(api: &Api<S>, connection: &str, princi
 
 pub(super) async fn library_failed<S: Services>(api: &Arc<Api<S>>, reader: &Reader, code: &'static str) -> Stop {
     if code == KEY_REJECTED && reader.connection.starts_with("member-") {
-        let (link, source) = (reader.linked.clone(), reader.connection.clone());
-        if let Err(e) = api
-            .db(move |store| {
-                store.write(|tx| {
-                    S::LibraryOffline::forget_reader(tx, &link.id)?;
-                    S::AccountsUpstream::reject_member(tx, &source, &link, now())
-                })
-            })
-            .await
-        {
-            return e.into();
-        }
-        return Stop::Library(code);
+        let refused = reject_link(api, reader.connection.clone(), reader.linked.clone()).await;
+        return refused.map_or_else(Stop::from, |()| Stop::Library(code));
     }
     if code == KEY_REJECTED {
         let l = reader.linked.clone();
@@ -471,7 +461,7 @@ async fn my_keys<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respon
                     .into_iter()
                     .map(|(id, name)| keys::Library { id, name })
                     .collect();
-                libraries.sort_by_cached_key(|l| l.name.to_lowercase());
+                libraries.sort_by_cached_key(|l| wordperch_core::names::filed_title(&l.name).sortable());
                 libraries
             }
             Err(_) => Vec::new(),

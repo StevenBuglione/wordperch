@@ -85,6 +85,7 @@ daily = [
   "tests/integration/flutter_layout.py",
   "tests/integration/flutter_letters.py",
   "tests/integration/flutter_library_recovery.py",
+  "tests/integration/flutter_link_again.py",
   "tests/integration/flutter_listen.py",
   "tests/integration/flutter_loans.py",
   "tests/integration/flutter_lookup.py",
@@ -93,6 +94,7 @@ daily = [
   "tests/integration/flutter_music_browser.py",
   "tests/integration/flutter_note_way.py",
   "tests/integration/flutter_notebook_whole.py",
+  "tests/integration/flutter_own_cover.py",
   "tests/integration/flutter_owner.py",
   "tests/integration/flutter_pages.py",
   "tests/integration/flutter_pair.py",
@@ -215,7 +217,7 @@ files = [
 # Checks a person starts, and why the gate doesn't.
 [[by_hand]]
 why = "needs someone to read its numbers, on a computer with nothing else to do: it times frames and fails on none"
-files = ["tests/integration/flutter_motion.py"]
+files = ["tests/integration/flutter_answer.py", "tests/integration/flutter_motion.py"]
 
 [[by_hand]]
 why = "needs a new Flutter or a changed typing.js to tell anything new, and ten minutes; typing_handover.py runs daily"
@@ -292,6 +294,10 @@ files = ["tests/integration/agent_recipes.py", "tests/integration/plugin_registr
 [[by_hand]]
 why = "reads the archived Playground, which no build ships"
 files = ["apps/flutter/tool/playground_semantics_test.dart"]
+
+[[by_hand]]
+why = "before each release: opens a page anew for each of its buttons, about 700 times, which takes minutes and rarely tells anything new"
+files = ["apps/flutter/tool/admin_buttons_test.dart"]
 
 [[by_hand]]
 why = "checks the WordPerch Preview install, which holds a real library, from tools/release/preview"

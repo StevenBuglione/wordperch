@@ -370,10 +370,13 @@ extension ThinkingWords on ReaderStrings {
         (step.state == LookState.failed ? thinkingDidNotWork : result);
     return step.state == LookState.refused &&
             step.chapter &&
-            chapter != null &&
-            chapter < (int.tryParse(_closed(step) ?? '') ?? 0) &&
             line == thinkingNotRead
-        ? thinkingClosedWhy(chapter)
+        ? switch (chapter) {
+            null => thinkingClosedStill,
+            final here when here < (int.tryParse(_closed(step) ?? '') ?? 0) =>
+              thinkingClosedWhy(here),
+            _ => line,
+          }
         : line;
   }
 

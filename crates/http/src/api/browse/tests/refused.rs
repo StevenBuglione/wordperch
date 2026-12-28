@@ -21,6 +21,7 @@ use crate::{Services, Tested};
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::{Binding, Linked as Link, Upstream as _};
 use wordperch_crypto::tink::Aead;
+use wordperch_library_api::members::Members as _;
 use wordperch_testkit::between::change_before;
 
 const REFUSED: Account = Account {
@@ -344,6 +345,24 @@ async fn home_names_the_library_to_link_again_beside_the_books_of_the_others() {
         .execute("UPDATE library_member SET enabled=0 WHERE connection_id=?", [SECOND])
         .unwrap();
     assert_eq!(home(&ada.cookie).await, (books, Value::Null));
+    again
+        .execute("UPDATE library_member SET enabled=1 WHERE connection_id=?", [SECOND])
+        .unwrap();
+    assert_eq!(home(&ada.cookie).await.1, json!(["South"]));
+
+    let unlinked = ada
+        .house
+        .call("DELETE", "me/libraries/south", &ada.cookie, Value::Null)
+        .await;
+    assert!((200..300).contains(&unlinked.status), "{}", unlinked.body);
+    assert_eq!(home(&ada.cookie).await, (books, Value::Null));
+
+    link_the_second(&mut again, &aead, &id, &REFUSED);
+    assert_eq!(home(&ada.cookie).await.1, json!(["South"]));
+    let tx = again.transaction().unwrap();
+    <Tested as Services>::LibraryMembers::remove(&tx, SECOND, wordperch_store::now()).unwrap();
+    tx.commit().unwrap();
+    assert_eq!(home(&ada.cookie).await, (books, Value::Null));
 }
 
 async fn sent_from_the_queue(ada: &Linked, book: &str, key: Option<&Account>) -> [(u16, Option<String>); 3] {
@@ -504,6 +523,23 @@ async fn a_book_the_refused_link_never_showed_stays_not_found() {
         .execute("DELETE FROM reader_credential WHERE provider<>?", [SECOND])
         .unwrap();
     assert_eq!(ask(&ada.cookie, &books[0]).await, gone);
+}
+
+#[tokio::test]
+async fn a_refused_key_is_told_once_to_the_readers_other_open_pages() {
+    let (ada, bea, books, _) = with_two_libraries_and_one_refused().await;
+    let mark = async |cookie: &str| {
+        let now = ada.house.call("GET", "devices/now", cookie, Value::Null).await;
+        now.body["changed"].as_str().unwrap().to_owned()
+    };
+    let (before, theirs) = (mark(&ada.cookie).await, mark(&bea).await);
+    let path = format!("books/{}", books[0]);
+    answer(&ada, &path).await;
+    let told = mark(&ada.cookie).await;
+    assert_ne!(told, before);
+    answer(&ada, &path).await;
+    assert_eq!(mark(&ada.cookie).await, told);
+    assert_eq!(mark(&bea).await, theirs);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

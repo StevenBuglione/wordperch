@@ -53,16 +53,26 @@ Map<String, Object> _backups(Json more) => {
 };
 
 PhonePage _page(String name, Json more, [List<String> steps = const []]) =>
-    PhonePage(name, (tour) async {
-      await tour.visit(['admin', 'backups']);
-      await tour.steps(steps);
-    }, replies: _backups(more));
+    PhonePage(
+      name,
+      (tour) async {
+        await tour.visit(['admin', 'backups']);
+        await tour.steps(steps);
+      },
+      replies: _backups(more),
+      admin: true,
+    );
 
 PhonePage _sheet(String name, Future<void> Function(PhoneTour tour) open) =>
-    PhonePage(name, (tour) async {
-      await tour.visit(['admin', 'backups']);
-      await open(tour);
-    }, replies: _backups({'storage': _storage({})}));
+    PhonePage(
+      name,
+      (tour) async {
+        await tour.visit(['admin', 'backups']);
+        await open(tour);
+      },
+      replies: _backups({'storage': _storage({})}),
+      admin: true,
+    );
 
 final backupPages = [
   _page('Backup copies', {'storage': _storage({})}),

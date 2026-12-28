@@ -274,6 +274,7 @@ class SignInController extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_closed) return;
     _closed = true;
     _generation++;
     _timer?.cancel();

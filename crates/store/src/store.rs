@@ -273,6 +273,7 @@ pub(crate) fn connect(path: &Path, options: &StoreOptions, role: Role) -> Result
             Some(format!("the database stayed in journal mode {journal}, not WAL")),
         )));
     }
+    crate::filing::register(&connection).map_err(open)?;
     connection.set_prepared_statement_cache_capacity(STATEMENTS);
     if role == Role::Reader {
         connection.pragma_update(None, "query_only", true).map_err(open)?;

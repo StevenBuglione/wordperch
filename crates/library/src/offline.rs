@@ -114,6 +114,22 @@ pub fn read(db: &Connection, sha: &str, now: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
+pub fn opened_again(db: &Connection, sha: &str, now: i64) -> rusqlite::Result<()> {
+    db.execute(
+        "UPDATE offline_original SET last_read_at=?1 WHERE sha256=?2 AND evicted_at IS NULL AND last_read_at<?1",
+        params![now, sha],
+    )?;
+    Ok(())
+}
+
+pub fn held(db: &Connection, sha: &str) -> rusqlite::Result<bool> {
+    db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM offline_original WHERE sha256=? AND evicted_at IS NULL)",
+        [sha],
+        |r| r.get(0),
+    )
+}
+
 pub fn reconcile(db: &Connection, originals: &Path, now: i64) -> rusqlite::Result<()> {
     let known: std::collections::HashSet<String> = db
         .prepare_cached("SELECT sha256 FROM offline_original WHERE evicted_at IS NULL")?

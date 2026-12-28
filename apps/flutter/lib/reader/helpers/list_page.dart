@@ -21,11 +21,15 @@ import 'pictures.dart';
 import 'preview_page.dart';
 import 'sent_elsewhere.dart';
 
-Future<void> openHelpers(BuildContext context, LibrarySession session) =>
-    pushHelper<void>(
-      context,
-      HelpersPage(session, (book) => session.showBook?.call(book)),
-    );
+Future<void> openHelpers(
+  BuildContext context,
+  LibrarySession session, {
+  WidgetBuilder? bar,
+}) => pushHelper<void>(
+  context,
+  HelpersPage(session, (book) => session.showBook?.call(book)),
+  bar: bar,
+);
 
 class HelpersPage extends StatefulWidget {
   const HelpersPage(this.session, this.open, {super.key});
@@ -72,32 +76,38 @@ class _HelpersPageState extends State<HelpersPage> {
   Widget build(BuildContext context) => PushedPage(
     most: helperColumn,
     ReachTop(
-      heading: HelperTop(GroupTop(context.words.helpersTitle, edge: 16)),
+      heading: HelperTop(
+        GroupTop(context.words.helpersTitle, edge: HelperTop.edge(context)),
+      ),
       (context, status) => RefreshIndicator(
         edgeOffset: status,
         onRefresh: _load,
-        child: ListView(
-          clipBehavior: Clip.none,
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.only(
-            top: status + 6,
-            bottom: PhoneChrome.clearanceOf(context) + 24,
+        child: HelperRoom(
+          (context, side) => ListView(
+            clipBehavior: Clip.none,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              side,
+              status + 6,
+              side,
+              PhoneChrome.clearanceOf(context) + 24,
+            ),
+            children: [
+              ListTitle(context.words.helpersTitle, null),
+              ...switch (_found) {
+                final found? => _shown(context, found),
+                null => [
+                  switch (_problem) {
+                    final error? => Notice(
+                      helperProblem(context, error),
+                      retry: _load,
+                    ),
+                    null => const FrontWaiting([148, 148]),
+                  },
+                ],
+              },
+            ],
           ),
-          children: [
-            ListTitle(context.words.helpersTitle, null),
-            ...switch (_found) {
-              final found? => _shown(context, found),
-              null => [
-                switch (_problem) {
-                  final error? => Notice(
-                    helperProblem(context, error),
-                    retry: _load,
-                  ),
-                  null => const FrontWaiting([148, 148]),
-                },
-              ],
-            },
-          ],
         ),
       ),
     ),

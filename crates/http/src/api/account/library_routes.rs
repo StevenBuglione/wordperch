@@ -13,7 +13,7 @@ use axum::response::Response;
 use wordperch_core::utf16;
 use wordperch_store::Error;
 
-use super::super::Api;
+use super::super::{Api, changes};
 use super::{Call, Private, Stop, ok, reader_session, token, trusted, untrusted};
 use crate::Services;
 
@@ -95,6 +95,7 @@ async fn link_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call, key: Stri
     let aead = api
         .aead()
         .ok_or(Stop::Fail(Error::Failure("installation_key_required")))?;
+    let reader = principal.clone();
     api.db(move |store| {
         store.write(|tx| {
             let now = wordperch_store::now();
@@ -121,6 +122,7 @@ async fn link_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call, key: Stri
     })
     .await?;
     api.home.libraries_changed();
+    changes::by(&reader);
     library_accounts(api, &call.parts).await
 }
 
@@ -129,14 +131,17 @@ async fn unlink_library<S: Services>(api: &Arc<Api<S>>, parts: &Parts, key: Stri
         return Err(untrusted());
     }
     let token = token(api, parts, false).await?;
-    api.db(move |store| {
-        let now = wordperch_store::now();
-        store.write(|tx| {
-            let grant = S::AccountsLocal::profile(tx, token.as_deref(), now)?;
-            S::LibraryMembers::unlink_account(tx, &grant.id, &key, now)
+    let reader = api
+        .db(move |store| {
+            let now = wordperch_store::now();
+            store.write(|tx| {
+                let grant = S::AccountsLocal::profile(tx, token.as_deref(), now)?;
+                S::LibraryMembers::unlink_account(tx, &grant.id, &key, now)?;
+                Ok(grant.id)
+            })
         })
-    })
-    .await?;
+        .await?;
     api.home.libraries_changed();
+    changes::by(&reader);
     library_accounts(api, parts).await
 }

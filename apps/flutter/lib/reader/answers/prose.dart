@@ -334,7 +334,8 @@ class ProseSetter {
         ),
       );
     }
-    final bare = RegExp(r'^["“]').hasMatch(said);
+    final bare = RegExp(r'^["“«]').hasMatch(said);
+    final marks = context.words.quoted('').characters;
     final mark = _mark++;
     final style = look.quote;
     if (mark == open) _opened = [from];
@@ -356,9 +357,11 @@ class ProseSetter {
                   PositionedDirectional(
                     start: -_em * .52,
                     top: 0,
-                    child: ExcludeSemantics(child: Text('“', style: style)),
+                    child: ExcludeSemantics(
+                      child: Text(marks.first, style: style),
+                    ),
                   ),
-                Text('${typeset(said)}${bare ? '' : '”'}', style: style),
+                Text('${typeset(said)}${bare ? '' : marks.last}', style: style),
               ],
             ),
             SelectionContainer.disabled(

@@ -123,12 +123,57 @@ const states = {
   'approval': 'Another phone asks',
 };
 const privateJourneys = {'From passage to note'};
-const phonePassageNote = <int, (String, String)>{
-  1: ('@explain', '@bookChat'),
-  2: ('Back', '@page'),
-  3: ('@note', '@annotation'),
-  5: ('text:Save', '@page'),
-  6: ('@stay', '@page'),
+const widerSteps = <String, Map<int, (String, String)>>{
+  'Ask about a book': {
+    0: ('Chats', '@bridgeChat'),
+    1: ('@stay', '@bridgeChat'),
+    3: ('@stay', '@bridgeChat'),
+  },
+};
+const tvSteps = <String, Map<int, (String, String)>>{
+  'Read and listen': {
+    0: ('@start', 'More'),
+    4: ('The River Gate', 'Chapter 1'),
+    6: ('@center', 'Listen'),
+    7: ('@stay', 'Listen'),
+    8: ('Listen', '@silent'),
+    10: ('@back', '@nowPlaying'),
+    11: ('Home', '@nowPlaying'),
+    12: ('@scroll', '@nowPlaying'),
+    13: ('@stay', 'Pause'),
+    14: ('@stay', 'Pause'),
+    15: ('Pause', 'Listen'),
+    16: ('@stay', 'About this book'),
+    17: ('Search', '@input'),
+  },
+  'Read a chapter': {
+    0: ('@start', 'About this book'),
+    1: ('About this book', 'Chapter 1'),
+    3: ('@back', 'Chapter 1'),
+    4: ('@back', 'Recently Added, See all'),
+  },
+  'Browse the library': {
+    0: ('@start', 'More'),
+    2: ('The River Gate', 'Chapter 1'),
+  },
+  'Focus reading': {
+    0: ('Focus', '@focus'),
+    1: ('@stay', '@paused'),
+    2: ('@stay', '@paused'),
+    3: ('@stay', '@paused'),
+    4: ('@stay', '@paused'),
+    6: ('Pause', '@paused'),
+  },
+  'Ask about a book': {
+    0: ('Chats', '@bridgeChat'),
+    1: ('@stay', '@bridgeChat'),
+    2: ('@bridgeChat', 'text:Where this comes from'),
+  },
+  'Revisit a note': {
+    0: ('Notebook', 'Why Mara trusts the map'),
+    1: ('Why Mara trusts the map', '@notePage'),
+    2: ('@back', 'Why Mara trusts the map'),
+  },
 };
 const journeys = <String, List<(String, String, String)>>{
   'Read and listen': [
@@ -181,12 +226,12 @@ const journeys = <String, List<(String, String, String)>>{
   ],
   'From passage to note': [
     ('Resume reading', 'Continue reading', '@page'),
-    ('Explain the selected passage', '@explain', 'Selected passage'),
-    ('Check the original words', 'Selected passage', 'Add note'),
-    ('Start a linked note', 'Add note', '@annotation'),
+    ('Explain the selected passage', '@explain', '@bookChat'),
+    ('Return to the page', 'Back|Close', '@page'),
+    ('Start a linked note', '@note', '@annotation'),
     ('Write a thought', '@compose', 'text:Save'),
-    ('Save and revisit the answer', 'text:Save', 'Selected passage'),
-    ('Return to the same page', '@back', '@page'),
+    ('Save the note', 'text:Save', '@page'),
+    ('Rest on the same page', '@stay', '@page'),
   ],
   'Revisit a note': [
     ('Open Notebook', 'Notebook', '@notebook'),
