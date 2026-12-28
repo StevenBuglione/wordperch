@@ -9,6 +9,8 @@ pub(super) use arriving::{FirstSync, Reach, Silent, arriving, out_of_reach, unan
 pub(super) use components::{connection, endpoint, plugin_of, present};
 pub(super) use reached::Reached;
 use refresh::refresh;
+#[cfg(test)]
+pub(super) use sources::linked_sources;
 use sources::no_longer_linked;
 pub(super) use sources::{Opening, available, borrowed_books, combined, combined_with};
 use std::collections::HashSet;
@@ -170,10 +172,8 @@ pub(super) struct Reader {
 pub(super) fn linked<S: Services>(db: &Connection, grant: &Grant, connection: &str) -> wordperch_store::Result<Linked> {
     if connection == wordperch_folders_api::NATIVE {
         Ok(native::link(grant))
-    } else if connection.starts_with("member-") {
-        S::AccountsUpstream::scheduled(db, &grant.id, connection)
     } else {
-        S::AccountsUpstream::of_grant(db, grant)
+        S::AccountsUpstream::link_for(db, grant, connection, now())
     }
 }
 

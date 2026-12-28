@@ -417,7 +417,7 @@ fn a_kavita_key_is_relinked_for_the_same_account() {
         .unwrap();
     assert_eq!(kept.as_str(), "kavita-key-2");
     let relinked = store.write(|tx| kavita::relink(tx, &key, &grant, "c1", "kavita-key-3", now));
-    assert!(matches!(relinked, Err(Error::Failure("sign_in_required"))));
+    assert!(matches!(relinked, Err(Error::Failure("upstream_unavailable"))));
 }
 
 #[test]

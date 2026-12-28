@@ -78,7 +78,10 @@ fn may_hold(connection: &str, library: &str) -> bool {
     query::resolve(connection, library).is_some_and(|(owner, _)| owner == connection)
 }
 
-fn linked_sources<S: Services>(db: &rusqlite::Connection, original: &Reader) -> wordperch_store::Result<Vec<Reader>> {
+pub(in crate::api) fn linked_sources<S: Services>(
+    db: &rusqlite::Connection,
+    original: &Reader,
+) -> wordperch_store::Result<Vec<Reader>> {
     let grant = &original.grant;
     let connections = if original.scheduled {
         S::AccountsUpstream::sources_of(db, &grant.id, now())?
@@ -90,16 +93,19 @@ fn linked_sources<S: Services>(db: &rusqlite::Connection, original: &Reader) -> 
     }
     connections
         .into_iter()
-        .map(|connection| {
+        .filter_map(|connection| {
             if connection == original.connection {
-                return Ok(original.clone());
+                return Some(Ok(original.clone()));
             }
-            let linked = S::AccountsUpstream::scheduled(db, &grant.id, &connection)?;
-            Ok(Reader {
-                linked,
-                connection,
-                ..original.clone()
-            })
+            match S::AccountsUpstream::scheduled(db, &grant.id, &connection) {
+                Ok(linked) => Some(Ok(Reader {
+                    linked,
+                    connection,
+                    ..original.clone()
+                })),
+                Err(Error::Failure(_)) => None,
+                Err(why) => Some(Err(why)),
+            }
         })
         .collect()
 }
