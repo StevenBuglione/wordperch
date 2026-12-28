@@ -14,7 +14,7 @@
   <a href="docs/contributing/README.md">Contribute</a>
 </p>
 
-WordPerch is a self-hosted EPUB reader with personal accounts and a private notebook for each reader. Start a chapter on your tablet, listen on your phone, then pick up at the same word on your TV. Your notes and bookmarks come with you.
+WordPerch is a self-hosted reader for ebooks, comics and audiobooks with personal accounts and a private notebook for each reader. Start a chapter on your tablet, listen on your phone, then pick up at the same word on your TV. Your notes and bookmarks come with you.
 
 **Our mission is to make more room for reading in everyday life.** Whether you have five minutes on the train or an evening on the couch, choose the pace and format that fit. Your library stays on your own server.
 
@@ -39,14 +39,14 @@ Opening a book leaves playback paused. You decide when to start.
 
 ## Devices
 
-WordPerch is in **beta**. [Release notes](https://github.com/StevenBuglione/wordperch/releases) track public prereleases. The table describes what you can build and try today. See the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) for the tests behind each platform.
+The first public beta, **0.1.0**, is [feature frozen](docs/v2.0/release-readiness.md#scope-of-010). No public binary or store app is available yet. You can [build the Linux bundle](deploy/server-manager.md) from source. The table describes what you can build and try today. See the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) for the tests behind each platform.
 
 | Device | How to read | Current status |
 | --- | --- | --- |
-| Desktop or mobile browser | Open `/reader/` on your server. Setup and administration are built in. | The Flutter reader uses CanvasKit. See [browser checks](docs/contributing/flutter-client.md#mobile-browser-startup). |
+| Desktop or mobile browser | Open `/reader/` on your server. Setup and administration are built in. | The Flutter reader includes a CanvasKit compatibility mode. See [browser checks](docs/contributing/flutter-client.md#mobile-browser-startup). |
 | Android phone or tablet | Use the [Android app](apps/flutter/android) with touch controls and your device’s reading voices. | Android 8.0 or later. Debug and unsigned release APKs build. |
 | Android TV | Pair the TV with your reader account and navigate with a directional remote. | Same Android APK with a TV layout. Tested in the emulator. |
-| iPhone or iPad | Build the [native app](apps/flutter/ios) or use the web reader in a compatible browser. | Native target is iOS and iPadOS 17 or later. Current native builds and Safari still need device verification. |
+| iPhone or iPad | Build the [native app](apps/flutter/ios) or use the web reader in a compatible browser. | Native target is iOS and iPadOS 17 or later. A native archive has been built. Safari, Home Screen and native reading still need a full physical-device check. |
 
 The interface is in English and Spanish. The Spanish is a machine-made draft that no native speaker has [reviewed yet](docs/contributing/translations.md). Right-to-left languages aren't supported.
 

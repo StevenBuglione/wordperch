@@ -2,11 +2,9 @@
 
 One file installs WordPerch on a Linux computer, for one person, without administrator rights. The same command updates it, goes back and removes it. You don't need Docker or Nix.
 
-It works on Debian, Ubuntu, Fedora and other distributions from about 2019 on that use systemd. No release has been published yet, so for now you [build the file yourself](#build-the-file). Once there is one, `wordperch install` and `wordperch update` find it without a file, and one command does it all on a new computer:
+It works on Debian, Ubuntu, Fedora and other distributions from about 2019 on that use systemd. No release has been published yet, so for now you [build the file yourself](#build-the-file).
 
-```sh
-curl -fsSL https://github.com/StevenBuglione/wordperch/releases/download/downloads/install.sh | sh
-```
+Check [published releases](https://github.com/StevenBuglione/wordperch/releases) for availability. The one-line installer needs signed release files before it can be used.
 
 ## Install
 

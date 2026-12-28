@@ -4,6 +4,16 @@
 
 The server is close: it installs, updates, goes back and restores without losing what readers wrote, on throwaway Linux machines. What's missing is a release key, the owner's answers, and people with devices. Nobody has recorded reading a whole chapter on a real iPhone, an Android phone or a TV with its remote, and no screen reader has been used by a person.
 
+## Scope of 0.1.0
+
+On December 28 the owner froze product features at build 301. New capabilities and unfinished expansions move past 0.1.0. Leave their issues open. Fix defects, protect reading positions and personal data, and verify installation, recovery, accessibility and existing workflows. Documentation, the isolated demo, the trailer and store packaging can proceed alongside stabilization.
+
+The initial download targets a Linux server with the browser reader. TestFlight and Google Play testing each need their own signed candidate, device results and approval. Store preparation does not expand the support promise for the first download. Keep personal providers disabled by default.
+
+The assessment below describes build 296 unless it names another build. On December 28, build 300 (`25fcfea81`) passed after a repeat of the page and browser checks. For 301, the iPhone archive at `dd2cec5b9` passed the archive check. That revision failed the Rust coverage check. Track the corrected revision separately. An archive alone provides no evidence of a successful store or device install.
+
+See [the final candidate checklist](https://github.com/StevenBuglione/wordperch/issues/86) before tagging. Review any unresolved defects individually, especially recovery, permissions and loss of progress. Keep the release PR open until its closing references, evidence and owner approval are in order.
+
 ## In short
 
 **Proven on Linux**, in virtual machines and browsers, with made-up books and readers:
@@ -142,7 +152,7 @@ What a reader can use instead: Listen in place of Page, Focus for one word at a 
 | Topic | Result |
 | --- | --- |
 | Cold start | Measured before the new opening was added: about 1.6 s to a usable Home in Chromium and 0.8 s to the first picture on an Android emulator, [measured on Linux](../contributing/flutter-client.md#browser-startup-and-updates) by December 16. No real device. The [new opening](platform/web-opening.md) was measured in Chromium and WebKit, and three of its goals for speed and smoothness aren't shown in both yet. In Chromium on Linux it costs a second visit next to nothing: the first page had its content after 0.72 s with a graphics card and 1.14 s without one, against 0.76 and 1.11 s without the opening ([#386](https://github.com/StevenBuglione/wordperch/issues/386)) |
-| Reading again and again | Places survive reloads, restarts and updates in tests. No long session with memory measured |
+| Reading again and again | Places survive reloads, restarts and updates in tests. Build 299 on an Android emulator completed 14 rounds of page turns in 34 minutes with the right saved place every time. Average process memory rose from 259 to 264 MiB. A separate 28-minute idle run went from 262 to 264 MiB. The measurements do not establish a leak or explain intermittent freezes when closing a book. Repeat on a physical phone before Android distribution |
 | Two devices, one reader | `tests/integration/flutter_two_devices.py` passed on 2026-12-27: the Android app on an emulator and Chromium at once, with the app of `fix/letters-after-save` and the server of build 295. The phone read and changed a note without a connection while the browser went further, changed the same note and the server restarted. Nothing newer was replaced, the note asked which version to keep, going back on purpose reached the phone, and a second reader saw none of it. Not on real devices, an iPhone or a TV |
 | Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) with apps up to 290 to 291 and back, also without a network and with a full disk. From 289 to 291 the server alone. From 291 to 292 and from 294 to 295, back and forward again with a script in place of the app. The apps were web readers. On an Android emulator the app of 290 and of 291 also [went back and forth](DEVICE_SUPPORT.md#go-back-on-a-phone-or-tv) with the server of 291 |
 | Updating the server and the iPhone together | [Stand-in](WP-10-OPERATIONS.md#rehearsal-of-the-household-updater) for the Mac and the phone. The server was real |
