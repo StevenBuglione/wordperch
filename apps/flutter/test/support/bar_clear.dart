@@ -69,6 +69,20 @@ class BarClear {
     return null;
   }
 
+  void toTheStart() {
+    for (final list in tester.stateList<ScrollableState>(
+      find.byType(Scrollable),
+    )) {
+      if (list.position.axis != Axis.vertical) continue;
+      if (!_current(list.context as Element)) continue;
+      final position = list.position;
+      final start = position.axisDirection == AxisDirection.up
+          ? position.maxScrollExtent
+          : position.minScrollExtent;
+      if (start.isFinite) position.jumpTo(start);
+    }
+  }
+
   Future<void> toTheEnd() async {
     for (var round = 0; round < 2; round++) {
       for (final list

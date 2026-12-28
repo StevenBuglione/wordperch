@@ -13,12 +13,12 @@ const _surelyBarred = {
   'Watch history',
 };
 
-void checkBar(Size screen) {
+void checkBar(Size screen, [List<Size> then = const []]) {
   setUpAll(PhoneTour.loadFonts);
 
   for (final page in phonePages) {
     testWidgets('${page.name} ends above the mini player', (tester) async {
-      var barred = false;
+      final barred = <Size>{};
       await PhoneTour.run(
         tester,
         screen: screen,
@@ -31,32 +31,32 @@ void checkBar(Size screen) {
         music: page.sampleMusic,
         (tour) async {
           await page.open(tour);
-          final clear = BarClear(tour);
-          final resting = clear.bar;
-          if (resting == null) return;
-          barred = true;
-          expect(
-            [
-              for (final found in clear.beneath(resting))
-                if (found.main) '${found.name} ${found.place}',
-            ],
-            isEmpty,
-            reason: 'the main button of ${page.name} at rest',
-          );
-          await clear.toTheEnd();
-          final bar = clear.bar;
-          if (bar == null) return;
-          expect(
-            [
-              for (final found in clear.beneath(bar))
-                '${found.name} ${found.place}',
-            ],
-            isEmpty,
-            reason: '${page.name}, bar $bar',
-          );
+          final found = <String>[];
+          for (final size in [screen, ...then]) {
+            if (size != screen) {
+              BarClear(tour).toTheStart();
+              await tour.becomes(size);
+            }
+            final clear = BarClear(tour);
+            final resting = clear.bar;
+            if (resting == null) continue;
+            barred.add(size);
+            found.addAll([
+              for (final one in clear.beneath(resting))
+                if (one.main) '$size at rest ${one.name} ${one.place}',
+            ]);
+            await clear.toTheEnd();
+            final bar = clear.bar;
+            if (bar == null) continue;
+            found.addAll([
+              for (final one in clear.beneath(bar))
+                '$size ${one.name} ${one.place}, bar $bar',
+            ]);
+          }
+          expect(found, isEmpty, reason: page.name);
         },
       );
-      if (_surelyBarred.contains(page.name)) expect(barred, isTrue);
+      if (_surelyBarred.contains(page.name)) expect(barred, {screen, ...then});
     });
   }
 }
