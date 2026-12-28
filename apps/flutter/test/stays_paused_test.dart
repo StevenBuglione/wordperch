@@ -2,10 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/composer/hub.dart';
+import 'package:wordperch_playground/reader/couch/talk.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/tv/contents.dart';
 import 'package:wordperch_playground/reader/tv/panel.dart';
 import 'package:wordperch_playground/reader/tv/pause/view.dart';
+import 'package:wordperch_playground/studio/chat_preview/server.dart';
+import 'package:wordperch_playground/studio/chat_preview/television.dart';
 
 import 'support/evening.dart';
 import 'support/phone_tour.dart';
@@ -98,10 +101,11 @@ void main() {
 
   Future<void> listening(
     WidgetTester tester,
-    Future<void> Function(TvSofa sofa) body,
-  ) async {
+    Future<void> Function(TvSofa sofa) body, {
+    ChatPreviewState? chats,
+  }) async {
     Voice(tester);
-    await TvSofa.run(tester, (sofa) async {
+    await TvSofa.run(tester, chats: chats, (sofa) async {
       await sofa.open();
       sofa.controls.startListening();
       await sofa.tour.settle();
@@ -166,6 +170,43 @@ void main() {
       expect(sofa.controls.r.section, 1);
       expect(sofa.controls.r.offset, 0);
       expect(sofa.controls.playing, isTrue);
+    });
+  });
+
+  testWidgets('an answer on a TV ends at the passage it was asked from, '
+      'with nothing playing', (tester) async {
+    final server = ChatPreviewState();
+    await listening(tester, chats: server, (sofa) async {
+      final reader = sofa.controls.r;
+      final place = (reader.href, reader.offset);
+      await open(sofa, 'Ask');
+      await sofa.tour.settle(20);
+      expect(sofa.controls.playing, isFalse);
+      expect(find.bySemanticsLabel('Talk'), findsNothing);
+      sofa.tour.start(
+        thinkOnTelevision(
+          () => tester.state<CouchTalkState>(find.byType(CouchTalk).last),
+          server,
+          'think-thinking',
+        ),
+      );
+      for (var i = 0; i < 200; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(sofa.controls.playing, isFalse);
+      }
+      expect(
+        find.textContaining(
+          'Keep an eye on that empty corner.',
+          findRichText: true,
+        ),
+        findsWidgets,
+      );
+      await tester.binding.handlePopRoute();
+      await sofa.tour.settle(20);
+      expect(find.byType(CouchTalk), findsNothing);
+      expect(find.byType(PauseView).hitTestable(), findsOneWidget);
+      expect(sofa.controls.playing, isFalse);
+      expect((reader.href, reader.offset), place);
     });
   });
 
