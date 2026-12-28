@@ -84,6 +84,7 @@ daily = [
   "tests/integration/flutter_large_library.py",
   "tests/integration/flutter_layout.py",
   "tests/integration/flutter_letters.py",
+  "tests/integration/flutter_library_arrives.py",
   "tests/integration/flutter_library_recovery.py",
   "tests/integration/flutter_link_again.py",
   "tests/integration/flutter_listen.py",
