@@ -9,7 +9,6 @@ import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
-import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import java.io.File;
@@ -24,12 +23,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 final class SpeechBridge extends UtteranceProgressListener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final HandlerThread thread = new HandlerThread("voice");
     private final Handler work;
-    private final MethodChannel events;
+    private final BiConsumer<String, Map<String, Object>> events;
+    private volatile boolean gone;
     private final Context context;
     private final List<MethodChannel.Result> requests = new ArrayList<>();
     private TextToSpeech engine;
@@ -44,7 +45,6 @@ final class SpeechBridge extends UtteranceProgressListener {
     private boolean streams, away;
     private static final long LETS_GO = 3_000;
     private final Runnable letGo = this::letGo;
-    private static final long ANSWERS = 6_000;
     private final Runnable unanswered = this::unanswered;
     private int sounding;
     private int made;
@@ -53,24 +53,17 @@ final class SpeechBridge extends UtteranceProgressListener {
     private final Set<Integer> turns = new HashSet<>();
     private static final long STAYS_WARM = 5 * 60_000;
 
-    SpeechBridge(Context context, BinaryMessenger messenger) {
+    SpeechBridge(Context context, BiConsumer<String, Map<String, Object>> events) {
         this.context = context.getApplicationContext();
-        events = new MethodChannel(messenger, "wordperch/speech");
+        this.events = events;
         thread.start();
         work = new Handler(thread.getLooper());
-        events.setMethodCallHandler((call, result) -> work.post(() -> handle(call, reply(result))));
         work.post(this::forget);
     }
 
-    private MethodChannel.Result reply(MethodChannel.Result result) {
-        return new MethodChannel.Result() {
-            @Override public void success(Object value) { main.post(() -> result.success(value)); }
-            @Override public void error(String code, String message, Object details) {
-                main.post(() -> result.error(code, message, details));
-            }
-            @Override public void notImplemented() { main.post(result::notImplemented); }
-        };
-    }
+    void take(MethodCall call, MethodChannel.Result result) { work.post(() -> handle(call, result)); }
+
+    void ping(Runnable answer) { work.post(answer); }
 
     private void handle(MethodCall call, MethodChannel.Result result) {
         if (closed) return;
@@ -138,7 +131,7 @@ final class SpeechBridge extends UtteranceProgressListener {
 
     private void expect() {
         work.removeCallbacks(unanswered);
-        if (active != null && sounding != (Integer) active.argument("turn")) work.postDelayed(unanswered, ANSWERS);
+        if (active != null && sounding != (Integer) active.argument("turn")) work.postDelayed(unanswered, VoicePulse.ANSWERS);
     }
 
     private void unanswered() {
@@ -246,7 +239,7 @@ final class SpeechBridge extends UtteranceProgressListener {
         Object asked = Arrays.asList(name, local, words, Locale.getDefault());
         if (words && asked.equals(chosen)) return true;
         chosen = null;
-        if (!settle(name, local)) return false;
+        if (!settle(name, local) || gone) return false;
         chosen = asked;
         return true;
     }
@@ -440,7 +433,7 @@ final class SpeechBridge extends UtteranceProgressListener {
                 }
             }
             info.put("turn", turn);
-            main.post(() -> events.invokeMethod(event, info));
+            main.post(() -> { if (!gone) events.accept(event, info); });
             if (active == null) leave();
         });
     }
@@ -513,7 +506,7 @@ final class SpeechBridge extends UtteranceProgressListener {
         if (ready) engine.stop();
     }
     void dispose() {
-        events.setMethodCallHandler(null);
+        gone = true;
         work.post(() -> {
             closed = true;
             stop();

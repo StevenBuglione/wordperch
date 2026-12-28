@@ -15,7 +15,7 @@ import java.util.Objects;
 
 public class MainActivity extends FlutterActivity {
     private DictationBridge dictation;
-    private SpeechBridge speech;
+    private SpeechWatch speech;
     private AudioBridge audio;
     private MusicBridge music;
     private ParagraphBridge paragraphs;
@@ -168,7 +168,7 @@ public class MainActivity extends FlutterActivity {
         vault = new TvVaultBridge(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
         paragraphs = new ParagraphBridge(getAssets(), engine.getDartExecutor().getBinaryMessenger());
-        speech = new SpeechBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        speech = new SpeechWatch(this, engine.getDartExecutor().getBinaryMessenger());
         audio = new AudioBridge(engine.getDartExecutor().getBinaryMessenger());
         music = new MusicBridge(this, engine.getDartExecutor().getBinaryMessenger());
         film = new FilmBridge(this, engine.getDartExecutor().getBinaryMessenger());
