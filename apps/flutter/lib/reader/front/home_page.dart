@@ -38,6 +38,7 @@ import 'home_opening.dart';
 import 'home_sections.dart';
 import 'home_words.dart';
 import 'late_row.dart';
+import 'link_again.dart';
 import 'parts.dart';
 import 'reading_length.dart';
 
@@ -323,8 +324,12 @@ class _FrontHomeState extends State<FrontHome> {
     );
   }
 
+  Widget? _linkAgain() => session.offline || home.linkAgain.isEmpty
+      ? null
+      : LinkAgainLine(session, home.linkAgain);
+
   Widget _offline(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(UiEdge.page, 8, UiEdge.page, 0),
+    padding: EdgeInsets.fromLTRB(homeEdge(context), 8, UiEdge.page, 0),
     child: Row(
       spacing: 10,
       children: [
@@ -366,9 +371,13 @@ class _FrontHomeState extends State<FrontHome> {
                     _offline(context)
                   else if (session.arriving case final late?)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: EdgeInsets.only(
+                        left: homeEdge(context) - UiEdge.page,
+                        top: 8,
+                      ),
                       child: LateLine(late),
                     ),
+                  ?_linkAgain(),
                   if (home.featured case final book?
                       when displayOf(context).abreast)
                     WideOpening(
@@ -415,7 +424,10 @@ class _FrontHomeState extends State<FrontHome> {
                     for (final section in _sections(context))
                       _spacesItself(section) ? section : _spaced(section),
                 ]
-              : [EmptyShelf(session, arriving: session.arriving)],
+              : [
+                  ?_linkAgain(),
+                  EmptyShelf(session, arriving: session.arriving),
+                ],
         ),
       ),
     ),

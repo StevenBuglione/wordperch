@@ -299,7 +299,7 @@ class LibraryNotice extends StatelessWidget {
             action(
               w.libraryYourLibraries,
               Icons.link,
-              () => showPage<void>(context, LibraryAccounts(session)),
+              () => unawaited(linkLibrariesAgain(context, session)),
               primary: true,
             ),
             gap(12),

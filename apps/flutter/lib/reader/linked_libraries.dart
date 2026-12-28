@@ -12,6 +12,17 @@ import 'connections/credentials.dart' show connectReaderLibrary;
 import 'i18n/language.dart';
 import 'library_session.dart';
 
+Future<void> linkLibrariesAgain(
+  BuildContext context,
+  LibrarySession session,
+) async {
+  final linked = await showPage<bool>(
+    context,
+    LibraryAccounts(session, returnOnLink: true),
+  );
+  if (linked ?? false) session.refresh();
+}
+
 class LibraryAccounts extends StatelessWidget {
   const LibraryAccounts(this.session, {this.returnOnLink = false, super.key});
   final bool returnOnLink;

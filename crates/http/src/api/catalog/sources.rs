@@ -83,13 +83,13 @@ pub(in crate::api) fn linked_sources<S: Services>(
     original: &Reader,
 ) -> wordperch_store::Result<Vec<Reader>> {
     let grant = &original.grant;
-    let connections = if original.scheduled {
+    let mut connections = if original.scheduled {
         S::AccountsUpstream::sources_of(db, &grant.id, now())?
     } else {
         S::AccountsReader::sources(db, grant, now())?
     };
     if original.scheduled && connections.is_empty() {
-        return Err(Error::Failure("sign_in_required"));
+        connections.push(S::AccountsUpstream::first_source_of(db, &grant.id, now())?);
     }
     connections
         .into_iter()

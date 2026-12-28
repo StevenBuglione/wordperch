@@ -16,7 +16,7 @@ use super::super::super::chapter_names;
 use crate::Services;
 use std::path::Path;
 
-use super::{device_name, leave_off, started, with_facts, without};
+use super::{device_name, leave_off, link_again, started, with_facts, without};
 
 pub(super) async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader, code: &str) -> Result<Response, Stop> {
     let first = out_of_reach(api, &reader, code).await?;
@@ -78,6 +78,7 @@ fn offline_page<S: Services>(db: &Connection, reader: &Reader, originals: &Path)
         arriving: None,
         arriving_from: Vec::new(),
         silent_for_a_while: false,
+        link_again: link_again::libraries::<S>(db, &reader.grant, now)?,
     };
     with_facts::<S>(db, &reader.grant.id, None, home)
 }
