@@ -76,15 +76,13 @@ const pairing = (() => {
     if(step==='cancel' && index===0)return 'pull25';
     return null;
   }
+  const couchTitles = {
+    'Choose a mode':'See the ways to read', 'Minimize the player':'Go back while it plays',
+    'Expand the player':'See Pause beside the book', 'Cancel a short pull':'Keep listening on Home',
+    'Return to your shelf':'Stay on Home', 'Increase speed':'See the speed', 'Review a saved note':'Read a page of notes'
+  };
   function stepTitle(display,title) {
-    if(['phone','small','landscape'].includes(display)){
-      if(title==='Check the original words')return 'Return to the same line';
-      if(title==='Save and revisit the answer')return 'Save the note';
-    }
-    if(display!=='tv')return title;
-    if(title==='Cancel a short pull')return 'Focus Minimize with the remote';
-    if(title==='Review a saved note')return 'Open the passage from a saved note';
-    return title;
+    return display==='tv' && couchTitles[title] || title;
   }
   return {match, kitFrame, names, roleGuard, phase, playerStep, stepTitle};
 })();
