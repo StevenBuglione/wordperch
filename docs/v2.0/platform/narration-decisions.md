@@ -65,9 +65,8 @@ WordPerch knows how many characters it sends. It doesn't know a service's prices
 - A plugin may give its price for a million characters. Then the app adds an estimate, named as one.
 - WordPerch sets no spending limit of its own. The limit belongs to the account at the service, where it can't be passed
   by another app. When the credit is used up, Listen says so and carries on with the device's voice.
-- Each reading leaves a receipt with the speaker, the address, the book and the number of characters, never the text.
-  **This isn't built.** Until it is, reading aloud is missing from what a reader can look up about what left their
-  server.
+- Each stretch of listening leaves one receipt with the speaker, the address, the book and the number of characters,
+  never the text. It is [listed with the AI requests](reading-aloud.md#what-was-sent).
 
 ## Permission
 
@@ -92,10 +91,11 @@ never sent.
 - [ ] Before the first paid reading of a book, the app shows the characters left in the chapter and the book, and who
       pays. A voice nobody pays for shows nothing.
 - [ ] A plugin's price turns into an estimate. Without a price, no amount is shown.
-- [ ] Every reading that leaves the server has one receipt for each stretch of listening, with the speaker, the address,
+- [x] Every reading that leaves the server has one receipt for each stretch of listening, with the speaker, the address,
       the book and the number of characters. It holds no text.
-- [ ] Forgetting a book and deleting a reader delete those receipts.
-- [ ] A passage that was refused, or stopped before it was sent, isn't counted.
+- [x] Forgetting a book and deleting a reader delete those receipts.
+- [x] A passage WordPerch refuses isn't counted. One that was sent counts, also if the service then refused it or the
+      reader stopped listening: the text has left the server.
 
 To verify it:
 
