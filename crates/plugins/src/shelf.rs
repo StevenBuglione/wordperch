@@ -13,6 +13,7 @@ use crate::manifest::Manifest;
 use crate::{package, reviewed};
 
 mod spanish;
+mod used;
 
 pub const FOLDER_ENV: &str = "WORDPERCH_SHELF_DIR";
 pub const TURNED_ON_ENV: &str = "WORDPERCH_SHELF_ENABLED";
