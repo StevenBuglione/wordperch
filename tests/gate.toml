@@ -216,7 +216,7 @@ files = [
 # Checks a person starts, and why the gate doesn't.
 [[by_hand]]
 why = "needs someone to read its numbers, on a computer with nothing else to do: it times frames and fails on none"
-files = ["tests/integration/flutter_motion.py"]
+files = ["tests/integration/flutter_answer.py", "tests/integration/flutter_motion.py"]
 
 [[by_hand]]
 why = "needs a new Flutter or a changed typing.js to tell anything new, and ten minutes; typing_handover.py runs daily"
