@@ -83,6 +83,7 @@ class CoverGrid extends StatefulWidget {
 
 class _CoverGridState extends State<CoverGrid> {
   ({int columns, double pitch})? _laid;
+  final _paired = <String, GlobalKey>{};
 
   LibrarySession get session => widget.session;
   List<CatalogBook> get books => widget.books;
@@ -201,7 +202,7 @@ class _CoverGridState extends State<CoverGrid> {
                   wide / .68,
                   track,
                   pairs: true,
-                  key: ValueKey(book.id),
+                  key: _paired[book.id] ??= GlobalKey(),
                 ),
               ),
           ],

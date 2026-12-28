@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/reader/front/couch/library.dart';
 
+import 'support/arriving_films.dart';
 import 'support/couch.dart';
 import 'support/front_library.dart';
 
@@ -52,4 +53,30 @@ void main() {
       );
     });
   }
+
+  testWidgets('a film arriving leaves the light on its poster', (tester) async {
+    final films = ArrivingFilms();
+    await Couch.app(tester, replies: {'*': films.answer}, (couch) async {
+      await couch.back();
+      await couch.along(LogicalKeyboardKey.arrowDown, 'Library');
+      await couch.press(LogicalKeyboardKey.select);
+      await couch.settle();
+      await couch.along(LogicalKeyboardKey.arrowDown, 'Films');
+      await couch.settle();
+      await couch.press(LogicalKeyboardKey.arrowRight, 2);
+      await couch.press(LogicalKeyboardKey.arrowDown);
+      final film = couch.focused;
+      expect(film, startsWith('Reel '));
+
+      films.works.insert(0, 'reel99');
+      await tester
+          .widget<CouchLibrary>(find.byType(CouchLibrary))
+          .session
+          .films
+          .lookAfresh();
+      await couch.settle(20);
+      expect(find.bySemanticsLabel(RegExp('^Reel 99')), findsOneWidget);
+      expect(couch.focused, film);
+    });
+  });
 }

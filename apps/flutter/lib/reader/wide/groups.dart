@@ -119,6 +119,17 @@ class _WideGroupsState extends State<WideGroups> {
     return entries;
   }
 
+  static List<Key> _keysOf(List<Object> entries) {
+    final seen = <String>{};
+    return [
+      for (final entry in entries.reversed)
+        switch (entry) {
+          CollectionRef(:final id) => ValueKey((id, seen.add(id))),
+          final label => ValueKey(label),
+        },
+    ].reversed.toList();
+  }
+
   bool get _lettered => widget.rows.length >= LetteredList.enough;
 
   String _detail(BuildContext context, CollectionRef one) {
@@ -140,7 +151,7 @@ class _WideGroupsState extends State<WideGroups> {
 
   Widget _list(BuildContext context, String chosen) {
     final words = context.words;
-    final entries = _entries(context);
+    final entries = _entries(context), keys = _keysOf(entries);
     return ReachTop(
       heading: ListName(
         authors ? words.libraryAuthors : words.librarySeries,
@@ -171,10 +182,17 @@ class _WideGroupsState extends State<WideGroups> {
             SliverToBoxAdapter(child: SizedBox(height: status + 4)),
             SliverList.builder(
               itemCount: entries.length,
-              itemBuilder: (context, i) => switch (entries[i]) {
-                final CollectionRef one => _line(context, one, chosen),
-                final Object label => ListTop('$label'),
+              findChildIndexCallback: (key) {
+                final place = keys.indexOf(key);
+                return place < 0 ? null : place;
               },
+              itemBuilder: (context, i) => KeyedSubtree(
+                key: keys[i],
+                child: switch (entries[i]) {
+                  final CollectionRef one => _line(context, one, chosen),
+                  final Object label => ListTop('$label'),
+                },
+              ),
             ),
             if (entries.isEmpty)
               SliverToBoxAdapter(

@@ -1,9 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/browse.dart';
+import 'package:wordperch_playground/reader/collection_page.dart';
 import 'package:wordperch_playground/reader/cover_press.dart';
+import 'package:wordperch_playground/reader/front/library_page.dart';
 import 'package:wordperch_playground/reader/library_grid.dart';
+import 'package:wordperch_playground/reader/watch/phone_cards.dart';
+import 'package:wordperch_playground/reader/watch/wide_films.dart';
+import 'package:wordperch_playground/reader/wide/beside.dart';
 
+import 'support/arriving_films.dart';
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
 
@@ -11,6 +18,14 @@ String? _focused() => primaryFocus?.context
     ?.findAncestorWidgetOfExactType<CoverPress>()
     ?.book
     .title;
+
+Future<void> _reach(WidgetTester tester, PhoneTour tour, String title) async {
+  for (var i = 0; i < 80 && _focused() != title; i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tour.settle(2);
+  }
+  expect(_focused(), title);
+}
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
@@ -98,6 +113,145 @@ void main() {
         await tour.settle(30);
         expect(find.bySemanticsLabel(RegExp('^Tide 9')), findsOneWidget);
         expect(_focused(), 'Tide 5');
+      },
+    );
+  });
+
+  for (final (window, status, name) in const [
+    (Size(1194, 834), 'unread', 'wide'),
+    (Size(1440, 900), 'unread', 'wide'),
+    (Size(402, 874), 'unread', 'a phone'),
+  ]) {
+    testWidgets("a book arriving at its author's page on $name $window", (
+      tester,
+    ) async {
+      final server = FrontServer([
+        for (var id = 1; id < 10; id++) FrontServer.book(id, status: status),
+      ]);
+      await PhoneTour.run(tester, screen: window, replies: {'*': server.call}, (
+        tour,
+      ) async {
+        await tour.visit(['library']);
+        await tour.settle(20);
+        final shelf = tester.widget<FrontLibrary>(find.byType(FrontLibrary));
+        showGroup(
+          tester.element(find.byType(FrontLibrary)),
+          shelf.session,
+          shelf.open,
+          GroupType.author,
+          'Mae Linden',
+        ).ignore();
+        await tour.settle(40);
+        await _reach(tester, tour, 'Tide 6');
+
+        server.books = [
+          FrontServer.book(900, title: 'Anchor'),
+          ...server.books,
+        ];
+        shelf.session.refresh();
+        await tour.settle(40);
+        expect(find.bySemanticsLabel(RegExp('^Anchor')), findsWidgets);
+        expect(_focused(), 'Tide 6');
+      });
+    });
+  }
+
+  for (final (scale, look) in const [(1.0, 'three'), (1.5, 'two')]) {
+    testWidgets('a book arriving in the phone\'s Library, $look across', (
+      tester,
+    ) async {
+      final server = FrontServer(FrontServer.shelf(50));
+      await PhoneTour.run(
+        tester,
+        screen: const Size(402, 874),
+        textScale: scale,
+        replies: {'*': server.call},
+        (tour) async {
+          await tour.allBooks();
+          await tour.settle(20);
+          await _reach(tester, tour, 'Tide 4');
+
+          server.books = [
+            FrontServer.book(900, title: 'Arrived 0'),
+            ...server.books,
+          ];
+          tester
+              .state<LibraryGridState>(find.byType(LibraryGrid))
+              .source
+              .refresh();
+          await tour.settle(30);
+          expect(_focused(), 'Tide 4');
+        },
+      );
+    });
+  }
+
+  testWidgets('a film arriving leaves the keyboard on its poster', (
+    tester,
+  ) async {
+    String? focused() => primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<PhonePoster>()
+        ?.card
+        .work;
+    final films = ArrivingFilms();
+    await PhoneTour.run(
+      tester,
+      screen: const Size(1194, 834),
+      replies: {'*': films.answer},
+      (tour) async {
+        await tour.visit(['library']);
+        await tour.settle(20);
+        await tour.tap('Films');
+        await tour.settle(20);
+        for (var i = 0; i < 60 && focused() != 'reel7'; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tour.settle(2);
+        }
+        expect(focused(), 'reel7');
+
+        films.works.insert(0, 'reel99');
+        await tester
+            .widget<WideFilms>(find.byType(WideFilms))
+            .session
+            .films
+            .lookAfresh();
+        await tour.settle(20);
+        expect(find.byType(PhonePoster), findsWidgets);
+        expect(focused(), 'reel7');
+      },
+    );
+  });
+
+  testWidgets('an author arriving leaves the keyboard on its line', (
+    tester,
+  ) async {
+    String? focused() =>
+        primaryFocus?.context?.findAncestorWidgetOfExactType<ListLine>()?.name;
+    final names = [for (var i = 11; i < 40; i++) 'Lee Writer $i'];
+    final server = FrontServer(FrontServer.shelf(12), authors: names);
+    await PhoneTour.run(
+      tester,
+      screen: const Size(1194, 834),
+      replies: {'*': server.call},
+      (tour) async {
+        await tour.visit(['library']);
+        await tour.settle(20);
+        final session = tester
+            .widget<FrontLibrary>(find.byType(FrontLibrary))
+            .session;
+        await tour.tap('Authors');
+        await tour.settle(20);
+        for (var i = 0; i < 60 && focused() != 'Lee Writer 14'; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tour.settle(2);
+        }
+        expect(focused(), 'Lee Writer 14');
+
+        names.insert(0, 'Ann Arrival');
+        session.refresh();
+        await tour.settle(30);
+        expect(find.text('Ann Arrival'), findsWidgets);
+        expect(focused(), 'Lee Writer 14');
       },
     );
   });
