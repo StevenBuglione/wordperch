@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/reader/front/couch/search.dart';
 import 'package:wordperch_playground/reader/front/couch/search_field.dart';
 import 'package:wordperch_playground/reader/tv_typing.dart';
@@ -10,6 +12,7 @@ import 'package:wordperch_playground/ui/couch/keypad.dart';
 
 import 'support/couch.dart';
 import 'support/front_library.dart';
+import 'support/phone_tour.dart';
 
 http.Response _json(Object value) => http.Response(
   jsonEncode(value),
@@ -35,11 +38,13 @@ Future<void> _search(
   WidgetTester tester,
   Future<void> Function(Couch couch, List<String> asked) body, {
   FutureOr<http.Response> Function(String term)? answer,
+  double textScale = 1,
 }) {
   final asked = <String>[];
   final server = FrontServer(FrontServer.shelf(12));
   return Couch.app(
     tester,
+    textScale: textScale,
     replies: {
       '*': (http.BaseRequest request) async {
         if (request.url.path.endsWith('/search')) {
@@ -70,6 +75,7 @@ String _typed(WidgetTester tester) =>
     tester.widget<SearchField>(find.byType(SearchField)).input.text;
 
 void main() {
+  setUpAll(PhoneTour.loadFonts);
   testWidgets('Search fits at the largest text', (tester) async {
     await Couch.app(tester, textScale: 1.5, (couch) async {
       await couch.back();
@@ -240,6 +246,44 @@ void main() {
       expect(couch.lit, ['a']);
     });
   });
+
+  for (final (language, space, clear) in [
+    ('en', 'SPACE', 'CLEAR'),
+    ('es', 'ESPACIO', 'BORRAR'),
+  ]) {
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('$space and $clear are one readable size at $scale', (
+        tester,
+      ) async {
+        await _search(tester, textScale: scale, (couch, _) async {
+          StyleScope.of(
+            tester.element(find.byType(CouchKeypad)),
+          )!.change((settings) => settings.setLanguage(language));
+          await couch.settle();
+          double drawn(String words) {
+            final face = find.descendant(
+              of: find.byType(CouchKeypad),
+              matching: find.text(words),
+            );
+            final line = tester.renderObject<RenderParagraph>(face);
+            final shrunk = tester.getRect(face).height / line.size.height;
+            return line.textScaler.scale(line.text.style!.fontSize!) *
+                shrunk *
+                tester.view.devicePixelRatio;
+          }
+
+          for (final key in ['a', space, clear]) {
+            if (key != 'a') await couch.press(Remote.arrowDown, 5);
+            if (key == clear) await couch.press(Remote.arrowRight, 2);
+            final sizes = [drawn(space), drawn(clear), drawn('abc')];
+            expect(sizes[0], closeTo(sizes[1], .01));
+            expect(sizes, everyElement(greaterThanOrEqualTo(24)));
+          }
+          expect(couch.focused.toUpperCase(), clear);
+        });
+      });
+    }
+  }
 
   testWidgets('Play does nothing in Search', (tester) async {
     await _search(tester, (couch, _) async {
