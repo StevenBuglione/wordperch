@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../../ui/readable_text.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
+import '../../ui/top_middle.dart';
 import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../answers/prose.dart';
@@ -209,7 +210,9 @@ class NoteDetail extends StatelessWidget {
                         if (d.roomy)
                           Expanded(
                             child: Center(
-                              child: SettledTitle(SmallTitle(note.book)),
+                              child: TopMiddle.of(context) == 0
+                                  ? SettledTitle(SmallTitle(note.book))
+                                  : null,
                             ),
                           )
                         else
