@@ -19,6 +19,7 @@ import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../settings/route.dart';
+import '../wide/column.dart';
 import 'choose.dart';
 import 'diary.dart';
 import 'page.dart';
@@ -110,7 +111,10 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
     ReachTop(
       heading: HelperTop(
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 3),
+          padding: switch (HelperTop.edge(context)) {
+            final edge? => EdgeInsets.fromLTRB(edge, 6, edge, 3),
+            null => WideColumn.bar(context),
+          },
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             heightFactor: 1,
@@ -153,48 +157,50 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
     return GroupLight(
       widget.session,
       first == null ? null : coverOf(first),
-      child: LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            UiEdge.page,
-            status + 8,
-            UiEdge.page,
-            PhoneChrome.clearanceOf(context) + 20,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight:
-                  box.maxHeight -
-                  status -
-                  28 -
-                  PhoneChrome.clearanceOf(context),
+      child: HelperRoom(
+        (context, side) => LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              UiEdge.page + side,
+              status + 8,
+              UiEdge.page + side,
+              PhoneChrome.clearanceOf(context) + 20,
             ),
-            child: Column(
-              mainAxisAlignment: asks == null
-                  ? MainAxisAlignment.spaceBetween
-                  : MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Promise(widget.session, preview),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 28),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 16,
-                    children: [
-                      ...allTold(preview.sentences, preview.also, 24, _turn),
-                    ],
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight:
+                    box.maxHeight -
+                    status -
+                    28 -
+                    PhoneChrome.clearanceOf(context),
+              ),
+              child: Column(
+                mainAxisAlignment: asks == null
+                    ? MainAxisAlignment.spaceBetween
+                    : MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Promise(widget.session, preview),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 28),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 16,
+                      children: [
+                        ...allTold(preview.sentences, preview.also, 24, _turn),
+                      ],
+                    ),
                   ),
-                ),
-                if (asks != null)
-                  CollectionRows(
-                    widget.session,
-                    asks,
-                    (value) => unawaited(_turned(asks, value)),
-                  )
-                else
-                  _foot(context, preview),
-              ],
+                  if (asks != null)
+                    CollectionRows(
+                      widget.session,
+                      asks,
+                      (value) => unawaited(_turned(asks, value)),
+                    )
+                  else
+                    _foot(context, preview),
+                ],
+              ),
             ),
           ),
         ),

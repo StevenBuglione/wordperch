@@ -165,7 +165,9 @@ class _HelperPageState extends State<HelperPage> {
   Widget build(BuildContext context) => PushedPage(
     most: helperColumn,
     ReachTop(
-      heading: HelperTop(GroupTop(_helper?.name_ ?? '', edge: 16)),
+      heading: HelperTop(
+        GroupTop(_helper?.name_ ?? '', edge: HelperTop.edge(context)),
+      ),
       (context, status) => switch (_helper) {
         final helper? => _shown(context, helper, status),
         null => Padding(
@@ -193,16 +195,20 @@ class _HelperPageState extends State<HelperPage> {
     return GroupLight(
       session,
       book == null ? null : coverOf(book),
-      child: ListView(
-        key: PageStorageKey(('helper', helper.id)),
-        clipBehavior: Clip.none,
-        padding: EdgeInsets.only(
-          top: status + 14,
-          bottom: PhoneChrome.clearanceOf(context) + 24,
+      child: HelperRoom(
+        (context, side) => ListView(
+          key: PageStorageKey(('helper', helper.id)),
+          clipBehavior: Clip.none,
+          padding: EdgeInsets.fromLTRB(
+            side,
+            status + 14,
+            side,
+            PhoneChrome.clearanceOf(context) + 24,
+          ),
+          children: lost == null
+              ? _whole(context, helper)
+              : _waiting(context, helper, lost),
         ),
-        children: lost == null
-            ? _whole(context, helper)
-            : _waiting(context, helper, lost),
       ),
     );
   }
