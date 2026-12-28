@@ -1,6 +1,11 @@
+# /// script
+# dependencies = ["markdown-it-py==4.4.0", "mdit-py-plugins==0.8.0"]
+# ///
 """Build portable public pages. Copy only explicitly approved assets."""
 from argparse import ArgumentParser
+from reference import catalog, intelligence, reference, sources, output, LINKS
 from html import escape
+import time
 from pathlib import Path
 from shutil import copyfile
 from urllib.parse import urlsplit
@@ -8,7 +13,22 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 REPO = "https://github.com/StevenBuglione/wordperch"
-GUIDE = REPO + "/blob/main/deploy/server-manager.md"
+
+CAPTURES = {
+    "start": ("library", "A library with books ready to open"),
+    "books": ("adminLibraries", "Your server lists connected libraries and the choices for adding another"),
+    "devices": ("tv", "The TV home screen with Continue Reading and the playback controls"),
+    "plugins": ("adminPlugins", "The Plugins page separates installed connections from available ones"),
+    "ai": ("selection", "A question about a highlighted passage and the answer with a link to its source"),
+    "care": ("adminBackups", "The Backups page lists local backups and options for remote copies"),
+}
+FURTHER = {
+    "start": ("Server manual", "Developer guide"),
+    "read": ("Book formats", "Offline reading"),
+    "care": ("Backups", "Diagnostics"),
+    "books": ("Marketplace", "Book formats"),
+    "privacy": ("Diagnostics", "Account support"),
+}
 
 PAGES = [
     ("start", "Set up your library", """
@@ -62,7 +82,7 @@ wordperch status</code></pre>
 <h2>The site and demo</h2><p>The guide loads its fonts, images and optional video from the site itself. Web servers may log requests. The local demo creates a temporary guest cookie and an isolated reader for 30 minutes. Close the private window afterwards. Keep personal data out of this preview.</p>"""),
     ("download", "Downloads", f"""
 <p>The first public beta is in preparation. You can get the source today. Signed installers and app store downloads will appear here after verification.</p>
-<h2>Linux server and web reader</h2><p>The Linux bundle includes the browser reader. Build it locally to try WordPerch on a systemd machine. You don’t need a separate download for the web reader.</p>
+<h2>Linux server and web reader</h2><p>The Linux bundle includes the browser reader. Build it locally to try WordPerch on a Linux computer that uses systemd. You don’t need a separate download for the web reader.</p>
 <div class="actions"><a class="button" href="start.html">Build from source</a><a href="{REPO}/releases">Check releases ↗</a></div>
 <h2>iPhone and iPad</h2><p>The native app targets iOS and iPadOS 17 or later. App Store and TestFlight distribution are pending. In the meantime, use your server’s web reader.</p>
 <h2>Android and TV</h2><p>The app targets phones, tablets and Android TV running Android 8 or later. Google Play testing is pending. No signing key or store credentials are needed to use the browser reader.</p>""")
@@ -78,38 +98,68 @@ def build(out, demo, film):
     copyfile(ROOT / "design/brand/web/brand/app-192.png", out / "icon.png")
     for name in ("page", "focus", "listen", "desktop"):
         copyfile(ROOT / f"docs/images/reader/{name}.png", out / f"{name}.png")
-    for name in ("site.css", "site.js"):
+    for name in ("site.css", "site.js", "river.png"):
         copyfile(HERE / name, out / name)
-    nav = [("index", "Overview"), ("start", "Guide"), ("download", "Downloads")]
-    for slug, title, body in [("index", "WordPerch", ""), *PAGES]:
-        active = slug if slug in ("index", "download") else "start"
-        def link(key, label, chosen):
-            current = ' aria-current="page"' if key == chosen else ''
-            return f'<a href="{key}.html"{current}>{label}</a>'
-        header = '<header><a class="brand" href="index.html"><img src="icon.png" width="38" height="38" alt="">WordPerch</a><nav>' + ''.join(link(k, v, active) for k,v in nav) + f'</nav><a class="repo" href="{REPO}" aria-label="View source on GitHub">↗</a></header>'
+    nav = [("index", "Overview"), ("start", "Docs"), ("plugins", "Plugins"), ("ai", "AI"), ("download", "Downloads")]
+
+    def link(key, label, chosen):
+        current = ' aria-current="page"' if key == chosen else ''
+        return f'<a href="{key}.html"{current}>{label}</a>'
+
+    def shell(title, content, slug="start"):
+        active = slug if slug in dict(nav) else "start"
+        header = '<header><a class="brand" href="index.html"><img src="icon.png" width="38" height="38" alt="">WordPerch</a><nav>' + ''.join(link(k, v, active) for k,v in nav) + '<a href="reference.html#lookup" aria-label="Search documentation" class="find"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></a></nav><a class="repo" href="reference.html">Reference ↗</a></header>'
+        return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}{'' if slug=='index' else ' · WordPerch'}</title><link rel="icon" href="icon.png"><link rel="stylesheet" href="site.css"><script defer src="site.js"></script></head>
+<body>{header}{content}<footer><span>WordPerch · 0.1.0 preview</span><a href="privacy.html">Privacy</a><a href="{REPO}">GitHub ↗</a></footer></body></html>'''
+
+    articles = [*PAGES[:4], ("plugins", "Using plugins", catalog()), ("ai", "AI and your books", intelligence()),
+                *PAGES[4:], ("reference", "All documentation", reference(out, shell))]
+    for slug, title, body in [("index", "WordPerch", ""), *articles]:
         if slug == "index":
             primary = f'<a class="button" href="{escape(demo)}">Try the demo</a>' if demo else '<a class="button" href="start.html">Get started</a>'
-            watch = '<button id="watch">▶ Watch the trailer</button>' if film else '<a href="read.html">Explore the reader →</a>'
+            watch = '<button id="watch"><span aria-hidden="true">▶</span> Watch the trailer</button>' if film else '<a href="read.html">Explore the reader →</a>'
             movie = ''
             if film:
                 copyfile(film, out / "wordperch.mp4")
-                movie = '<dialog><button id="close">Close ×</button><video controls playsinline src="wordperch.mp4" preload="none" aria-label="WordPerch reading demonstration with on-screen instructions"></video><p>Recorded in WordPerch Studio using sample books and simulated displays. The soundtrack is instrumental.</p><details><summary>Read the trailer transcript</summary><p>On desktop, Resume opens The River Gate. On a tablet the reader turns the page, then taps for controls. On a phone, Focus advances one word at a time. In Listen, the reader presses play and skips ahead. On TV, the reader selects Focus with the remote. WordPerch. Your books. Three ways to read.</p></details></dialog>'
+                movie = '<dialog><button id="close">Close ×</button><video controls playsinline src="wordperch.mp4" preload="none" aria-label="WordPerch reading demonstration with on-screen instructions"></video><p>Recorded in WordPerch Studio using sample books and simulated displays. The soundtrack is instrumental. The moonlit illustration was generated with AI.</p><details><summary>Read the trailer transcript</summary><p>The words “Just one more page” appear over a moonlit river. On desktop, Resume opens The River Gate. On a tablet the reader turns the page, then taps for controls. On a phone, Focus advances one word at a time. In Listen, the reader presses play. A sample AI chat about a passage appears beside the notebook. On TV, the reader selects Focus with the remote. WordPerch. Your books. Three ways to read.</p></details></dialog>'
             content = (HERE / "home.html").read_text().replace("@actions", primary + watch).replace("@movie", movie)
         else:
-            side = ''.join(link(k,v,slug) for k,v,_ in PAGES)
-            content = f'<main class="guide"><aside><label for="filter">Find a guide</label><input id="filter" type="search" placeholder="Search guides…"><nav>{side}</nav><p hidden id="empty">No matching guide</p></aside><article><h1>{title}</h1>{body}<p class="further"><a href="{GUIDE}">Full server manual ↗</a></p></article></main>'
-        (out / f"{slug}.html").write_text(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}{'' if slug=='index' else ' · WordPerch'}</title><link rel="icon" href="icon.png"><link rel="stylesheet" href="site.css"><script defer src="site.js"></script></head>
-<body>{header}{content}<footer><span>WordPerch · 0.1.0 preview</span><a href="privacy.html">Privacy</a><a href="{REPO}">GitHub ↗</a></footer></body></html>''')
+            if slug in CAPTURES:
+                scene, description = CAPTURES[slug]
+                src = f"docs--images--guide--{scene}.png"
+                figure = f'<figure><a href="{src}"><img src="{src}" alt="{description}"></a><figcaption>{description}. Studio example.</figcaption></figure>'
+                body = body.replace("</p>", "</p>" + figure, 1)
+            related = "".join(f'<a href="{output(LINKS[k])}">{k} →</a>' for k in FURTHER.get(slug, ()))
+            side = ''.join(link(k,v,slug) for k,v,_ in articles)
+            content = f'<main class="guide"><aside><label for="filter">Find a guide</label><input id="filter" type="search" placeholder="Search guides…"><nav>{side}</nav><p hidden id="empty">No matching guide</p></aside><article><h1>{title}</h1>{body}<div class="further">{related}<a href="reference.html">All documentation →</a></div></article></main>'
+        (out / f"{slug}.html").write_text(shell(title, content, slug))
 
 
 if __name__ == "__main__":
     parser = ArgumentParser()
     parser.add_argument("--out", type=Path, default=ROOT / "target/site")
     parser.add_argument("--demo")
+    parser.add_argument("--watch", action="store_true", help="Rebuild when documentation or the shelf changes")
     parser.add_argument("--film", type=Path)
     args = parser.parse_args()
     if args.demo:
         url = urlsplit(args.demo)
         if not url.hostname or not (url.scheme == "https" or url.scheme == "http" and url.hostname == "127.0.0.1"):
             parser.error("Use an HTTPS demo or a loopback preview")
-    build(args.out, args.demo, args.film)
+    def snapshot():
+        paths = [ROOT / name for name in sources()]
+        paths.extend([ROOT / "plugins/shelf/shelf.json", HERE / "home.html", HERE / "site.css", HERE / "site.js"])
+        if args.film:
+            paths.append(args.film)
+        return {path: path.stat().st_mtime_ns for path in paths if path.is_file()}
+
+    previous = {}
+    while True:
+        current = snapshot()
+        if current != previous:
+            build(args.out, args.demo, args.film)
+            print(f"Built {len(sources())} reference pages in {args.out}", flush=True)
+            previous = current
+        if not args.watch:
+            break
+        time.sleep(2)

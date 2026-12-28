@@ -1,26 +1,36 @@
 <main>
   <section class="hero">
     <div class="intro">
-      <h1>Your books.<br>Three ways<br>to read.</h1>
-      <p>Stay on the page, focus on one word at a time, or listen as you go. Pick up at the same word on another screen.</p>
+      <h1>Your books.<br>Three ways to read.</h1>
+      <p>Turn the page, follow one word at a time, or listen to the story unfold. Keep your place across screens with a library you host yourself.</p>
       <div class="actions">@actions</div>
-    </div>
-    <div class="stage">
-      <div class="screens"><img class="desktop" src="desktop.png" width="1440" height="900" alt="WordPerch browser library showing The River Gate"><div class="phone"><img width="402" height="874" src="listen.png" alt="Listen mode showing The River Gate" id="preview"></div></div>
-      <div class="modes" role="group" aria-label="Preview reading modes">
-        <button aria-pressed="false">Page</button><button aria-pressed="false">Focus</button><button aria-pressed="true">Listen</button>
-      </div>
     </div>
   </section>
   @movie
+  <section class="showcase" id="reader">
+    <div>
+      <h2>Pick up where<br>you left off.</h2>
+      <div class="modes" role="group" aria-label="Preview reading modes">
+        <button aria-pressed="false">Page</button><button aria-pressed="false">Focus</button><button aria-pressed="true">Listen</button>
+      </div>
+      <p aria-live="polite" id="mode-copy">Hear a chapter in your device’s voice. Pause, skip ahead, or return to the page at the same word.</p>
+      <a class="textlink" href="read.html">Explore the reader →</a>
+    </div>
+    <div class="screens">
+      <img class="desktop" src="desktop.png" width="1440" height="900" alt="WordPerch browser library showing The River Gate">
+      <div class="phone"><img width="402" height="874" src="listen.png" alt="Listen mode showing The River Gate" id="preview"></div>
+    </div>
+  </section>
   <section class="library">
-    <h2>A library of your own.</h2>
-    <p>Keep books on your server. Give each reader their own place, notes and bookmarks.</p>
+    <h2>Make the library yours.</h2>
+    <p>Start with a folder of books. Add a connection when you need one.</p>
     <div class="links">
       <a href="start.html">Set up a server <span>→</span></a>
-      <a href="books.html">Add your books <span>→</span></a>
-      <a href="devices.html">Connect a screen <span>→</span></a>
-      <a href="care.html">Protect your library <span>→</span></a>
+      <a href="books.html">Add books and readers <span>→</span></a>
+      <a href="devices.html">Connect another screen <span>→</span></a>
+      <a href="plugins.html">Browse the plugin catalog <span>→</span></a>
+      <a href="ai.html">Ask about a passage <span>→</span></a>
+      <a href="reference.html">Search all documentation <span>→</span></a>
     </div>
   </section>
 </main>

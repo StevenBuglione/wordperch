@@ -16,6 +16,8 @@ SHOTS = [
     ("phone", "focus", 402, 874),
     ("phone", "listen", 402, 874),
     ("tv", "home", 1920, 1080),
+    ("phone", "selection", 402, 874),
+    ("phone", "notes", 402, 874),
 ]
 
 
@@ -50,6 +52,11 @@ def record(browser, origin, display, scene, width, height):
     page.wait_for_selector("flt-glass-pane", state="attached")
     page.wait_for_timeout(4000)
     page.screenshot(path=OUT / f"{display}-{scene}.png")
+    if scene in ("selection", "notes"):
+        video = page.video
+        context.close()
+        video.delete()
+        return
     start = page.evaluate("performance.now()")
     page.wait_for_timeout(1400)
     interact(page, scene, display)
