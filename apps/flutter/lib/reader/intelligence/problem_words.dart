@@ -114,6 +114,7 @@ String? _told(ReaderStrings w, String code) => switch (code) {
   'ai_provider_not_found' => w.aiToldNoProvider,
   'no_library' => w.aiToldNoLibrary,
   'upstream_key_rejected' => w.aiToldLibraryKey,
+  'loan_paused' => w.problemLoanPaused,
   'sign_in_required' => w.aiToldSignIn,
   'codex_voice_off' => w.aiToldVoiceOff,
   'codex_voice_unavailable' => w.aiToldVoiceUnavailable,

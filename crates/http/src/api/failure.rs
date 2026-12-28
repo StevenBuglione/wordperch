@@ -478,6 +478,7 @@ fn unavailable(code: &str) -> Option<u16> {
         | "catalog_not_ready"
         | "provider_unavailable"
         | "upstream_unavailable"
+        | "loan_paused"
         | "ai_answer_unusable"
         | "local_provider_unavailable"
         | "transcription_unavailable"
