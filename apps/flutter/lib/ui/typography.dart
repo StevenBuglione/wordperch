@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive.dart';
-import 'standing_title.dart';
 import 'tokens.dart';
 import 'tones.dart';
 import 'unbroken.dart';
@@ -160,7 +159,7 @@ class BarTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
     maxScaleFactor: most,
-    child: Semantics(header: true, child: Standing(child)),
+    child: Semantics(header: true, child: child),
   );
 }
 

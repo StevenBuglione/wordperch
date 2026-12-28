@@ -5,7 +5,6 @@ import '../ui/glass_surface.dart';
 import '../ui/riding_title.dart';
 import '../ui/said_afresh.dart';
 import '../ui/spoken_turn.dart';
-import '../ui/standing_title.dart';
 import 'phone_chrome.dart';
 import 'settings/pane.dart';
 
@@ -98,7 +97,6 @@ class _Headed extends StatelessWidget {
                 leaving: row,
                 held: FloatingControls(child: controls),
               ),
-              _ when still => Standing(row, reaches: false),
               _ => row,
             },
           ),
@@ -122,7 +120,7 @@ class _Headed extends StatelessWidget {
         },
       ),
     );
-    return still ? TitleStand(child: page) : RidingTitles(child: page);
+    return still ? page : RidingTitles(child: page);
   }
 }
 

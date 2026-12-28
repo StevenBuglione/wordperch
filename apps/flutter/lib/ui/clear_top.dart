@@ -11,7 +11,6 @@ import 'full_sheet.dart';
 import 'glass_layer.dart';
 import 'ground.dart';
 import 'ground_sheet.dart';
-import 'standing_title.dart';
 import 'tones.dart';
 
 class TopBarShown extends InheritedWidget {
@@ -140,9 +139,7 @@ class _ClearTopState extends State<ClearTop> {
             status: ClearTop.status(context) - SystemBlur.room(context),
             sides: ClearTop.sides(context),
             starts: FullSheet.holds(context),
-            titles: TitleStand.of(context),
-            clocked: ClearTop.status(context) > 0,
-            enabled: widget.enabled,
+            enabled: widget.enabled && ClearTop.status(context) > 0,
             blurred: !SystemBlur.of(context),
             alone: !ClearTop.canBlur && !SystemBlur.of(context),
             dissolves: OnSharedLight.of(context),
@@ -167,8 +164,6 @@ class _Fade extends SingleChildRenderObjectWidget {
     required this.page,
     required this.ground,
     required this.starts,
-    required this.titles,
-    required this.clocked,
     required this.enabled,
     required this.blurred,
     required this.alone,
@@ -181,8 +176,7 @@ class _Fade extends SingleChildRenderObjectWidget {
   final Animation<double> shown;
   final double until, status;
   final EdgeInsets sides;
-  final bool solid, starts, clocked, enabled, blurred, alone, dissolves;
-  final StandingTitles? titles;
+  final bool solid, starts, enabled, blurred, alone, dissolves;
   final Tones tones;
   final Color page;
   final GroundView? ground;
@@ -196,12 +190,7 @@ class _Fade extends SingleChildRenderObjectWidget {
       renderObject.style = this;
 }
 
-abstract interface class TopFade {
-  double get scrolled;
-  double coverAt(double down);
-}
-
-class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
+class _RenderFade extends RenderProxyBox implements GroundWatcher {
   _RenderFade(this._above, this._style);
   final ValueNotifier<double> _above;
 
@@ -220,7 +209,6 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
         old.tones != value.tones) {
       markNeedsPaint();
     }
-    value.titles?.ask();
     _changed();
   }
 
@@ -231,29 +219,9 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
 
   Color get _page => _style.page;
 
-  double _held = TopVeil.holds, _titled = 0;
-
-  void _measure() {
-    final clock = _style.until;
-    final (:foot, :shown) = attached && hasSize
-        ? _style.titles!.over(this, within: clock + TopVeil.below)
-        : (foot: null, shown: 0.0);
-    _titled = shown;
-    final held = foot == null
-        ? TopVeil.holds
-        : TopVeil.held(foot - clock, shown: shown);
-    if ((held - _held).abs() >= .5) {
-      _held = held;
-      markNeedsPaint();
-    }
-    _changed();
-  }
-
   void _changed() {
     final next = _style.enabled
-        ? TopVeil.arrived(_above.value) *
-              _style.shown.value *
-              (_style.clocked ? 1 : _titled)
+        ? TopVeil.arrived(_above.value) * _style.shown.value
         : 0.0;
     if (next == _strength) return;
     if ((next > 0) != (_strength > 0)) markNeedsCompositingBitsUpdate();
@@ -266,20 +234,10 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
     act(_changed);
     final shown = _style.shown;
     on ? shown.addListener(_changed) : shown.removeListener(_changed);
-    final titles = _style.titles;
-    on ? titles?.addListener(_measure) : titles?.removeListener(_measure);
     final soft = _SoftLayer.source;
     on ? soft.addListener(markNeedsPaint) : soft.removeListener(markNeedsPaint);
     on ? _style.ground?.add(this) : _style.ground?.remove(this);
   }
-
-  @override
-  double get scrolled => _above.value;
-
-  @override
-  double coverAt(double down) => _style.solid
-      ? (down <= _style.until + TopVeil.bar ? _strength : 0)
-      : _strength * TopVeil.share(down - _style.until, held: _held);
 
   Rect _bar(double below) => _around.inflateRect(
     Rect.fromLTRB(0, 0, size.width, _style.until + below),
@@ -320,12 +278,6 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
   }
 
   @override
-  void performLayout() {
-    super.performLayout();
-    _style.titles?.ask();
-  }
-
-  @override
   void detach() {
     _listen(false);
     super.detach();
@@ -356,7 +308,6 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
     layer = veiled
       ..veil = Veil(
         until: until,
-        held: _held,
         tone: tone,
         strength: _strength,
         page: greyOf(_page.r, _page.g, _page.b),
@@ -373,7 +324,6 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
       soft
         ..area = _bar(TopVeil.window).shift(offset)
         ..until = until
-        ..held = _held
         ..within = _style.starts ? TopVeil.nearBlur * 2 : 0
         ..tone = tone
         ..page = _page
@@ -403,16 +353,11 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
 
   ui.Shader _fall(double until, Color Function(double share) shown) =>
       ui.Gradient.linear(
-        Offset(0, until + _held),
+        Offset(0, until + TopVeil.holds),
         Offset(0, until + TopVeil.below),
         [
           for (var i = 0; i <= _steps; i++)
-            shown(
-              TopVeil.share(
-                _held + (TopVeil.below - _held) * i / _steps,
-                held: _held,
-              ),
-            ),
+            shown(TopVeil.share(TopVeil.holds + TopVeil.fall * i / _steps)),
         ],
         [for (var i = 0; i <= _steps; i++) i / _steps],
       );
@@ -473,7 +418,7 @@ class _SoftLayer extends BackdropShaderLayer {
   late Rect area;
   late TopVeil tone;
   late Color page;
-  double until = 0, held = TopVeil.holds, strength = 0, within = 0;
+  double until = 0, strength = 0, within = 0;
 
   @override
   Rect? get window => area;
@@ -482,15 +427,7 @@ class _SoftLayer extends BackdropShaderLayer {
   double get softens => TopVeil.nearBlur;
 
   @override
-  List<Object?> get described => [
-    area,
-    until,
-    held,
-    within,
-    tone,
-    page,
-    strength,
-  ];
+  List<Object?> get described => [area, until, within, tone, page, strength];
 
   @override
   void write(ui.FragmentShader shader, ScreenPlace screen) {
@@ -499,8 +436,8 @@ class _SoftLayer extends BackdropShaderLayer {
     final values = [
       screen.scale,
       screen.at(Offset(area.left, until)).dy,
-      held,
-      TopVeil.below - held,
+      TopVeil.holds,
+      TopVeil.fall,
       page.r,
       page.g,
       page.b,

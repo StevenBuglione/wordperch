@@ -64,13 +64,12 @@ class FootGround extends Ground {
 class Veil extends Ground {
   const Veil({
     required this.until,
-    required this.held,
     required this.tone,
     required this.strength,
     required this.page,
     required this.paleness,
   });
-  final double until, held, strength, page, paleness;
+  final double until, strength, page, paleness;
   final TopVeil tone;
 
   @override
@@ -83,7 +82,7 @@ class Veil extends Ground {
   double over(double grey, Offset spot) => tone.over(
     grey,
     page: page,
-    share: strength * TopVeil.share(spot.dy - until, held: held),
+    share: strength * TopVeil.share(spot.dy - until),
   );
 }
 
