@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/couch/free_spot.dart';
 import '../../ui/couch/glass.dart';
 import '../../ui/couch/menu.dart';
 import '../../ui/wp_glyph.dart';
@@ -26,19 +27,21 @@ class TvPlaying extends StatelessWidget {
     return PositionedDirectional(
       end: 48,
       top: CouchLabel.top,
-      child: IgnorePointer(
-        child: ListenableBuilder(
-          listenable: Listenable.merge([player, covered]),
-          builder: (context, _) => AnimatedOpacity(
-            opacity: covered?.value ?? false ? 0 : 1,
-            duration: motion(context, 260),
-            child: ToneScope(
-              Tones.of(context) == Tones.contrast
-                  ? Tones.contrast
-                  : Tones.couch,
-              child: Material(
-                type: MaterialType.transparency,
-                child: _sign(context, player.canPause),
+      child: StandsAbove(
+        child: IgnorePointer(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([player, covered]),
+            builder: (context, _) => AnimatedOpacity(
+              opacity: covered?.value ?? false ? 0 : 1,
+              duration: motion(context, 260),
+              child: ToneScope(
+                Tones.of(context) == Tones.contrast
+                    ? Tones.contrast
+                    : Tones.couch,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: _sign(context, player.canPause),
+                ),
               ),
             ),
           ),
