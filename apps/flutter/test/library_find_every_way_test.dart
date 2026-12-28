@@ -93,7 +93,7 @@ const _spanish = (
   nothingFinished: 'Nada en Terminados para «f».',
   whole: '1 en toda tu biblioteca',
   entry: 'Buscar',
-  shelfEntry: 'Busca en estos libros',
+  shelfEntry: 'Buscar en estos libros',
   back: 'Atrás',
   clear: 'Borrar la búsqueda',
 );
