@@ -74,10 +74,10 @@
     <string name="settings_this_tv">Este televisor</string>
     <string name="settings_remote">Mando</string>
     <string name="settings_quiet_hours">Horas de silencio</string>
-    <string name="settings_test_alert">Enviar una alerta de prueba</string>
+    <string name="settings_test_alert">Enviar una notificación de prueba</string>
     <string name="settings_test_alert_sent">Enviada. Debería llegar en un momento, aunque cierres WordPerch.</string>
-    <string name="settings_test_alert_failed">Tu servidor no pudo enviarla. Las alertas siguen funcionando mientras WordPerch está abierto.</string>
-    <string name="settings_no_alerts_note">Este dispositivo no puede mostrar alertas. Las novedades esperan en tu bandeja de entrada.</string>
+    <string name="settings_test_alert_failed">Tu servidor no pudo enviarla. Las notificaciones siguen funcionando mientras WordPerch está abierto.</string>
+    <string name="settings_no_alerts_note">Este dispositivo no puede mostrar notificaciones. Las novedades esperan en tu bandeja de entrada.</string>
     <string name="settings_high_contrast">Alto contraste</string>
     <string name="settings_bold_text">Texto en negrita</string>
     <string name="settings_text">Texto</string>
@@ -165,8 +165,8 @@
     <string name="settings_device_tablet">tableta</string>
     <string name="settings_this_phone">este teléfono</string>
     <string name="settings_this_tablet">esta tableta</string>
-    <string name="settings_alerts_toggle">Alertas en %1$s</string>
-    <string name="settings_alerts_blocked">Las alertas de WordPerch están desactivadas en los ajustes de %1$s. Actívalas allí primero.</string>
+    <string name="settings_alerts_toggle">Notificaciones en %1$s</string>
+    <string name="settings_alerts_blocked">Las notificaciones de WordPerch están desactivadas en los ajustes de %1$s. Actívalas allí primero.</string>
     <string name="settings_test_alert_note">Comprueba que las novedades lleguen a %1$s mientras WordPerch está cerrado.</string>
     <string name="settings_credential_relink">Hay que volver a vincularlo</string>
     <string name="settings_credential_expired">Caducado</string>
@@ -566,7 +566,7 @@
     </plurals>
     <string name="settings_alerts_through_push">tu app UnifiedPush, desde tu servidor</string>
     <string name="settings_alerts_through_relay">el relé de tu servidor, que despierta a WordPerch para comprobarlo</string>
-    <string name="settings_alerts_through_browser">el servicio de avisos de este navegador</string>
+    <string name="settings_alerts_through_browser">el servicio de notificaciones de este navegador</string>
     <string name="settings_activity_speed">%1$d ppm en los últimos 30 días</string>
     <string name="settings_activity_book">%1$d min  ·  Terminado el %2$s</string>
     <string name="settings_goal_range">Elige entre 1 y %1$d</string>

@@ -969,7 +969,7 @@
   },
   "clientThisTVDoesnTAlertNewsWaits": {
     "en": "This TV doesn't alert. News waits in your Inbox.",
-    "es": "Este televisor no envía avisos. Consulta las novedades en tu bandeja de entrada."
+    "es": "Este televisor no muestra notificaciones. Consulta las novedades en tu bandeja de entrada."
   },
   "clientThisTVWillBeAbleToShow": {
     "en": "This TV will be able to show your library and reading position.",
@@ -4089,7 +4089,7 @@
   },
   "phoneReminderElsewhere": {
     "en": "Comes from the app on your phone or tablet, if alerts are on there.",
-    "es": "Llega desde la app de tu teléfono o tableta, si allí están activadas las alertas."
+    "es": "Llega desde la app de tu teléfono o tableta, si allí están activadas las notificaciones."
   },
   "phoneNewsNote": {
     "en": "New books, guides and replies count for all your devices. Everything is still listed in your Inbox. Your phone’s own settings decide when it stays quiet.",
@@ -9629,7 +9629,7 @@
   },
   "wideFindNotifications": {
     "en": "alerts, reminder, new books, sounds, quiet, push",
-    "es": "avisos, recordatorio, libros nuevos, sonidos, silencio"
+    "es": "notificaciones, alertas, avisos, recordatorio, libros nuevos, sonidos, silencio"
   },
   "wideFindHelpers": {
     "en": "Sunday pick, suggestions, automatic, regular, assistant",

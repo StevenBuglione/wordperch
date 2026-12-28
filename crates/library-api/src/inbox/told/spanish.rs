@@ -168,7 +168,7 @@ fn alert(kind: &str, name: &str) -> Option<Words> {
             "Antes estaba ahí. WordPerch envía otra.",
         ),
         "disk_full" => (
-            format!("Tu servidor está lleno al {name}"),
+            format!("Tu servidor está lleno al {}", name.replace('%', " %")),
             "Cuando se llene, los lectores no podrán guardar su posición y no habrá más copias. Eliminar copias antiguas puede ayudar.",
         ),
         "library_silent" => (
@@ -310,7 +310,7 @@ pub(super) fn words(told: &Told) -> Words {
             "Nuevo inicio de sesión en tu cuenta",
             format!(
                 "Se acaba de iniciar sesión en {}. Si no has sido tú, cierra esa sesión.",
-                name.as_deref().unwrap_or_else(|| machine(*kind))
+                name.as_deref().map_or_else(|| machine(*kind).to_owned(), device)
             ),
         ),
         Told::AsksToOpen {
@@ -344,7 +344,7 @@ pub(super) fn words(told: &Told) -> Words {
         } => draft(from.as_deref(), chapter.as_deref(), title, written.as_deref()),
         Told::News { count, last } => Words::new(format!("{count} novedades en tu bandeja de entrada"), last),
         Told::AlertsWork { device: name } => Words::new(
-            format!("Los avisos funcionan en {}", device(name)),
+            format!("Las notificaciones funcionan en {}", device(name)),
             "Las novedades de tu servidor llegarán aquí, también con WordPerch cerrado.",
         ),
         Told::IsItYou { tv } => Words::new(format!("¿Eres tú en {tv}?"), "Abre WordPerch para decir que sí."),

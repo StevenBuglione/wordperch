@@ -168,6 +168,10 @@ fn every_server_alert_is_known_in_spanish_and_a_new_one_keeps_its_own_words() {
         assert_eq!(alert(kind, "2").words(Language::English), Words::new("Title", "Cause"));
     }
     assert_eq!(
+        alert("disk_full", "93%").words(Language::Spanish).title,
+        "Tu servidor está lleno al 93 %"
+    );
+    assert_eq!(
         alert("later", "").words(Language::Spanish),
         Words::new("Title", "Cause")
     );
@@ -205,11 +209,11 @@ fn a_browser_is_named_in_the_readers_language() {
     );
     assert_eq!(
         title("Chrome on Linux", Language::Spanish),
-        "Los avisos funcionan en Chrome en Linux"
+        "Las notificaciones funcionan en Chrome en Linux"
     );
     assert_eq!(
         title("Notes on paper", Language::Spanish),
-        "Los avisos funcionan en Notes on paper"
+        "Las notificaciones funcionan en Notes on paper"
     );
 }
 

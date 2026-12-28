@@ -367,6 +367,9 @@ where
         ("test", "Alerts work on Phone")
     );
     assert_eq!((test.id, test.at, test.book), (format!("test-{NOW}"), NOW, None));
-    assert_eq!(N::test_message(&spanish, NOW).title, "Los avisos funcionan en Phone");
+    assert_eq!(
+        N::test_message(&spanish, NOW).title,
+        "Las notificaciones funcionan en Phone"
+    );
     Ok(())
 }
