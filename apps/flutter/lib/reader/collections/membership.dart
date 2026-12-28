@@ -4,10 +4,14 @@ import '../../data/api.dart';
 import '../../data/discovery.dart';
 import '../../kit.dart';
 import '../../ui/whole_label.dart';
+import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../settings/heading.dart';
+import '../settings/phone_rows.dart';
+import 'rule_pages.dart';
 
 class Membership extends StatefulWidget {
   const Membership(this.session, this.book, {super.key, required this.lists});
@@ -74,6 +78,44 @@ class _Membership extends State<Membership> {
           }
           return fetch();
         });
+        if (displayOf(context).mobile) {
+          return ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: accountInsets(context) + HeadingRoom.inset(context),
+            children: [
+              PhoneGroup([
+                ListenableBuilder(
+                  listenable: name,
+                  builder: (context, _) => RuleField(
+                    title,
+                    input: name,
+                    done: (_) => apply(),
+                    end: name.text.trim().isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: context.words.settingsAdd,
+                            icon: const WpGlyph(Icons.add),
+                            onPressed: apply,
+                          ),
+                  ),
+                ),
+              ]),
+              if (rows.isNotEmpty)
+                PhoneGroup([
+                  for (final row in rows)
+                    PhoneRow(
+                      row[lists ? 'title' : 'name'] as String,
+                      disclosure: false,
+                      selected: row[lists ? 'has' : 'holds'] == true,
+                      trailing: PhoneCheck(
+                        row[lists ? 'has' : 'holds'] == true,
+                      ),
+                      onTap: () => apply(row),
+                    ),
+                ]),
+            ],
+          );
+        }
         return ListView(
           padding: flowInsets(context, const EdgeInsets.all(18)),
           children: [

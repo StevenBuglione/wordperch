@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/catalog.dart';
 import '../../data/discovery.dart';
 import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
@@ -9,8 +8,7 @@ import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
-
-typedef _Entry = ({String id, String name, CatalogBook? book});
+import 'order_rows.dart';
 
 class Arrange extends StatelessWidget {
   const Arrange(
@@ -23,7 +21,7 @@ class Arrange extends StatelessWidget {
   final bool upNext;
   final String? collection;
 
-  Future<List<_Entry>> _fetch(int wpm) async {
+  Future<List<OrderEntry>> _fetch(int wpm) async {
     final id = collection;
     if (!upNext && id == null) {
       final data = await session.shelves.shelves();
@@ -38,10 +36,23 @@ class Arrange extends StatelessWidget {
     return [for (final b in books) (id: b.id, name: b.title, book: b)];
   }
 
+  Future<List<OrderEntry>> _without(
+    OrderEntry entry,
+    List<OrderEntry> rows,
+  ) async {
+    if (upNext) {
+      await session.browse.change(entry.id, 'next', false);
+    } else {
+      await session.shelves.change(collection!, entry.id, remove: true);
+    }
+    session.refresh();
+    return rows.where((r) => r.id != entry.id).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final pace = StyleScope.pace(context).wpm;
-    return AccountPanel<List<_Entry>>(
+    return AccountPanel<List<OrderEntry>>(
       upNext
           ? context.words.libraryUpNext
           : collection == null
@@ -54,6 +65,22 @@ class Arrange extends StatelessWidget {
             upNext
                 ? context.words.clientNothingUpNextChooseReadNextFrom
                 : context.words.clientNothingToArrange,
+          );
+        }
+        if (displayOf(context).mobile) {
+          return OrderRows(
+            session,
+            rows,
+            (next) => update(() async {
+              await session.shelves.order(
+                [for (final row in next) row.id],
+                shelf: collection,
+                upNext: upNext,
+              );
+              session.refresh();
+              return next;
+            }),
+            remove: (entry) => update(() => _without(entry, rows)),
           );
         }
         return ListView.builder(
@@ -72,19 +99,7 @@ class Arrange extends StatelessWidget {
               session.refresh();
               return next;
             });
-            void remove() => update(() async {
-              if (upNext) {
-                await session.browse.change(entry.id, 'next', false);
-              } else {
-                await session.shelves.change(
-                  collection!,
-                  entry.id,
-                  remove: true,
-                );
-              }
-              session.refresh();
-              return rows.where((r) => r.id != entry.id).toList();
-            });
+            void remove() => update(() => _without(entry, rows));
             return Padding(
               key: ValueKey(entry.id),
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
