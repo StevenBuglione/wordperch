@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Serve disposable browser copies of the reader on loopback."""
+import argparse
+import asyncio
+from contextlib import ExitStack
+import json
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+from tempfile import TemporaryDirectory
+import time
+
+from aiohttp import ClientSession, ClientTimeout, DummyCookieJar, web
+
+from demo_library import SHELF, allowed, make
+from one_sitting import place, shelf, site
+
+COOKIE = "wp_demo"
+MAX_GUESTS = 4
+LIFETIME = 1800
+FORWARD = {"accept", "content-type", "if-match", "if-none-match", "idempotency-key", "range", "wordperch-reader"}
+RETURN = {"content-type", "content-range", "accept-ranges", "etag", "cross-origin-opener-policy",
+          "cross-origin-embedder-policy", "cross-origin-resource-policy", "content-security-policy"}
+
+
+def stop(process):
+    process.terminate()
+    try:
+        process.wait(5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+class Guest:
+    def __init__(self, root, build):
+        self.resources = ExitStack()
+        self.expires = time.monotonic() + LIFETIME
+        self.root, self.build = root, build
+
+    def start(self):
+        folder = Path(self.resources.enter_context(TemporaryDirectory(dir=self.root)))
+        (folder / "app").symlink_to(self.root / "app")
+        for name in ("data/state", "data/assets", "data/plugins", "data/home", "shared"):
+            (folder / name).mkdir(parents=True)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        self.origin = f"http://127.0.0.1:{port}"
+        box = site.Box(folder)
+        site.private(box.kept, json.dumps(dict(address=self.origin, accounts={})))
+        facts = dict(port=port, build=self.build)
+        place.admin(folder, facts, "init-key")
+        code = place.admin(folder, facts, "claim").split()[-1]
+        command = place.boxed(folder, facts)
+        command[command.index("WORDPERCH_SHELF_ENABLED") + 1] = ""
+        process = subprocess.Popen(command, stdout=subprocess.DEVNULL)
+        self.resources.callback(stop, process)
+        box.until("started", box.answers, seconds=15)
+        owner = shelf.claim(box, code)
+        added = box.ask("admin/libraries", owner, dict(name="Classics", provider="managed", location="Classics"))
+        library = added["libraries"][0]["id"]
+        box.put_library(self.root / "books", "Classics")
+        box.ask(f"admin/libraries/{library}/scan", owner, {})
+        reader, _ = shelf.invite(box, owner, "Robin", "guest")
+        desk = shelf.Desk(box, reader)
+        desk.find({row[1] for row in SHELF})
+        desk.read(SHELF[0][1], 0, into=.12, days=1, minutes=5)
+        self.cookies = "; ".join(f"{key}={value}" for key, value in reader.items())
+
+
+class Demo:
+    def __init__(self, root, build, port):
+        self.root, self.build = root, build
+        self.host = f"127.0.0.1:{port}"
+        self.guests = {}
+        self.starting = 0
+
+    async def cleanup(self, app):
+        async with ClientSession(cookie_jar=DummyCookieJar(), auto_decompress=True, timeout=ClientTimeout(total=45)) as client:
+            self.client = client
+            task = asyncio.create_task(self.expire())
+            try:
+                yield
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                for guest in self.guests.values():
+                    guest.resources.close()
+
+    async def expire(self):
+        while True:
+            await asyncio.sleep(5)
+            for key, guest in list(self.guests.items()):
+                if guest.expires <= time.monotonic():
+                    del self.guests[key]
+                    await asyncio.to_thread(guest.resources.close)
+
+    async def enter(self):
+        if len(self.guests) + self.starting >= MAX_GUESTS:
+            raise web.HTTPServiceUnavailable(text="All demo readers are busy. Try again later.")
+        self.starting += 1
+        guest = Guest(self.root, self.build)
+        try:
+            await asyncio.to_thread(guest.start)
+        except BaseException:
+            guest.resources.close()
+            raise
+        finally:
+            self.starting -= 1
+        key = secrets.token_urlsafe(32)
+        self.guests[key] = guest
+        response = web.HTTPSeeOther("/reader/")
+        response.set_cookie(COOKIE, key, max_age=LIFETIME, httponly=True, samesite="Strict")
+        response.headers["Cache-Control"] = "no-store"
+        raise response
+
+    async def handle(self, request):
+        if request.host != self.host or request.headers.get("Origin", "http://" + self.host) != "http://" + self.host:
+            raise web.HTTPForbidden()
+        if request.headers.get("Sec-Fetch-Site") == "cross-site":
+            raise web.HTTPForbidden()
+        guest = self.guests.get(request.cookies.get(COOKIE))
+        if request.path == "/" and request.method == "GET":
+            if guest and guest.expires > time.monotonic():
+                raise web.HTTPSeeOther("/reader/")
+            return web.Response(content_type="text/html", text="""<!doctype html><html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Try WordPerch</title><style>body{margin:12vh auto;max-width:35em;padding:24px;background:#151518;
+color:#f5f5f7;font:18px/1.6 system-ui}h1{font:46px Georgia}button{font:inherit;border:0;border-radius:32px;
+padding:12px 25px;background:#f4c26b;color:#151518;cursor:pointer}</style>
+<h1>Borrow a library for 30 minutes.</h1>
+<p>Read as Robin. Try Alice’s Adventures in Wonderland, Frankenstein or Sherlock Holmes.</p>
+<p>This local preview uses a temporary cookie and a separate server to keep your place and reading activity.
+The server copy expires after 30 minutes. Your browser may keep local data. Use a private window and
+close it when finished. Leave personal information out of the demo.</p>
+<form action="/start" method="post"><button>Open the reader →</button></form></html>""")
+        if request.path == "/start" and request.method == "POST":
+            if request.headers.get("Origin") != "http://" + self.host:
+                raise web.HTTPForbidden()
+            if guest and guest.expires > time.monotonic():
+                raise web.HTTPSeeOther("/reader/")
+            return await self.enter()
+        if not guest or guest.expires <= time.monotonic():
+            if request.path == "/reader/":
+                raise web.HTTPSeeOther("/")
+            raise web.HTTPUnauthorized()
+        if not request.raw_path.startswith("/") or not allowed(request.method, request.rel_url.raw_path):
+            raise web.HTTPForbidden()
+        headers = {k: v for k, v in request.headers.items() if k.lower() in FORWARD}
+        headers.update(Origin=guest.origin, Cookie=guest.cookies)
+        async with self.client.request(request.method, guest.origin + request.raw_path, headers=headers,
+                                       data=await request.read(), allow_redirects=False) as upstream:
+            given = {k: v for k, v in upstream.headers.items() if k.lower() in RETURN}
+            given["Cache-Control"] = "no-store"
+            return web.Response(status=upstream.status, headers=given, body=await upstream.read())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bundle", type=Path, required=True)
+    parser.add_argument("--cache", type=Path, default=Path.home() / ".cache/wordperch/demo-text")
+    parser.add_argument("--port", type=int, default=18852)
+    args = parser.parse_args()
+    place.free(args.port)
+    with TemporaryDirectory(prefix="wordperch-demo-") as temp:
+        root = Path(temp)
+        manifest = place.unpack(args.bundle, root / "app")
+        make(args.cache, root / "books")
+        demo = Demo(root, manifest["build"], args.port)
+        app = web.Application()
+        app.cleanup_ctx.append(demo.cleanup)
+        app.router.add_route("*", "/{path:.*}", demo.handle)
+        web.run_app(app, host="127.0.0.1", port=args.port, access_log=None)
+
+
+if __name__ == "__main__":
+    main()

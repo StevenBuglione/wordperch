@@ -49,7 +49,7 @@ def drawn(path, title, author, colours, size=(800, 1200)):
     return path
 
 
-def epub(target, title, author, chapters, cover, series=None, number=None):
+def epub(target, title, author, chapters, cover, series=None, number=None, description="A made-up book for trying WordPerch."):
     """[chapters] are pairs of a name and its XHTML."""
     key = "one-sitting-" + "".join(c for c in title.lower() if c.isalnum())
     files = [(f"c{n}.xhtml", name, f"{XHTML}<head><title>{escape(name)}</title></head><body><h2>{escape(name)}</h2>{body}</body></html>")
@@ -60,7 +60,7 @@ def epub(target, title, author, chapters, cover, series=None, number=None):
     items = "".join(f'<item id="i{n}" href="{file}" media-type="application/xhtml+xml"/>' for n, (file, _, _) in enumerate(files))
     package = f"""<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">{key}</dc:identifier><dc:title>{escape(title)}</dc:title>
-<dc:creator>{escape(author)}</dc:creator><dc:language>en</dc:language><dc:description>A made-up book for trying WordPerch.</dc:description>
+<dc:creator>{escape(author)}</dc:creator><dc:language>en</dc:language><dc:description>{escape(description)}</dc:description>
 <meta property="dcterms:modified">2026-01-01T00:00:00Z</meta>{belongs}</metadata><manifest>
 <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
 <item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>{items}</manifest>

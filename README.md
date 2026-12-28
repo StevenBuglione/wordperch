@@ -52,6 +52,8 @@ The interface is in English and Spanish. The Spanish is a machine-made draft tha
 
 ## Try WordPerch
 
+[Run the disposable demo locally](docs/contributing/demo.md) to try three classic books without connecting your own library.
+
 To install on a Linux computer from one file, without Docker or administrator rights, see [install and update WordPerch](deploy/server-manager.md).
 
 For a fresh development install, use Git, Nix, Docker Engine and Docker Compose v2. Nix builds the server's image; tag it `wordperch-server:local` and Compose adds the reader to it. Start with [a folder of books](docs/v2.0/platform/folder-library.md), connect existing library servers or [run Kavita alongside WordPerch](deploy/README.md#managed-kavita).
