@@ -2808,6 +2808,7 @@ class ReaderStrings {
   String listenPart(Object? v1, Object? v2) => _language == 'es' ? "Parte ${_counted(v1)} de ${_counted(v2)}" : kDebugMode && _language == 'en-XA' ? "⟦Þåŕţ ${_counted(v1)} öƒ ${_counted(v2)} ŏñé⟧" : "Part ${_counted(v1)} of ${_counted(v2)}";
   String listenPartEndsAt(Object? v1) => _language == 'es' ? "La parte termina a las $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þåŕţ éñđš åţ $v1 ŏñé⟧" : "Part ends at $v1";
   String get listenPartFromStart => _language == 'es' ? "Desde el principio de esta parte" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ ţĥé šţåŕţ öƒ ţĥîš þåŕţ ŏñé ţŵŏ⟧" : "From the start of this part";
+  String get listenPartPosition => _language == 'es' ? "Posición en esta parte" : kDebugMode && _language == 'en-XA' ? "⟦Þöšîţîöñ îñ ţĥîš þåŕţ ŏñé ţŵ⟧" : "Position in this part";
   String get listenPausedForCall => _language == 'es' ? "La lectura en voz alta está en pausa" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñîñĝ îš þåûšéđ ŏñé ţŵ⟧" : "Listening is paused";
   String get listenPlayingNow => _language == 'es' ? "Sonando ahora" : kDebugMode && _language == 'en-XA' ? "⟦Þļåýîñĝ ñöŵ ŏñé⟧" : "Playing now";
   String get listenPreviousChapter => _language == 'es' ? "Capítulo anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš çĥåþţéŕ ŏñé ţ⟧" : "Previous chapter";

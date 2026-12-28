@@ -5,6 +5,7 @@ import '../ui/adaptive.dart';
 import '../ui/reader_slider.dart';
 import 'i18n/language.dart';
 import 'listening/heard_book.dart';
+import 'listening/heard_words.dart';
 
 class ListeningTimeline extends StatefulWidget {
   const ListeningTimeline(
@@ -43,7 +44,7 @@ class _Timeline extends State<ListeningTimeline> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.player;
+    final p = widget.player, words = context.words;
     final ink = Tones.of(context).ink;
     final time = p.timeAt(preview);
     if (time == null) return const SizedBox.shrink();
@@ -77,7 +78,9 @@ class _Timeline extends State<ListeningTimeline> {
             child: SizedBox(
               height: widget.height,
               child: ReaderSlider(
-                label: context.words.readerChapterPosition,
+                label: p.inPart(words)
+                    ? words.listenPartPosition
+                    : words.readerChapterPosition,
                 value: time.share,
                 semanticFormatterCallback: p.timeLabel,
                 onChangeStart: widget.portrait

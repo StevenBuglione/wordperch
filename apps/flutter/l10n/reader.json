@@ -8775,6 +8775,10 @@
     "en": "Part ends at %1$s",
     "es": "La parte termina a las %1$s"
   },
+  "listenPartPosition": {
+    "en": "Position in this part",
+    "es": "Posición en esta parte"
+  },
   "listenPartFromStart": {
     "en": "From the start of this part",
     "es": "Desde el principio de esta parte"
