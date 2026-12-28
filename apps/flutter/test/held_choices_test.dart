@@ -51,7 +51,7 @@ void main() {
         .hitTestable()
         .first;
     final node = tester.getSemantics(press);
-    final offered = direct(node);
+    final offered = direct(node), name = node.label;
     expect(
       node.getSemanticsData().hasAction(SemanticsAction.longPress),
       isTrue,
@@ -69,6 +69,19 @@ void main() {
     expect(choices, isNotEmpty);
     expect(offered.isNotEmpty, lists, reason: '$offered');
     if (lists) expect(offered, choices.difference(tapDoes));
+    final heard = [
+      for (final node in tester.semantics.simulatedAccessibilityTraversal())
+        node.label.split('. ').first,
+    ];
+    expect(heard, containsAll(choices), reason: 'a screen reader finds them');
+    await tester.binding.handlePopRoute();
+    await tour.settle(30);
+    expect(find.byType(MenuChoice), findsNothing);
+    expect(
+      tester.semantics.simulatedAccessibilityTraversal().map((it) => it.label),
+      contains(name),
+      reason: 'the page can be heard again',
+    );
   }
 
   for (final days in [0, 5]) {
@@ -159,8 +172,6 @@ void main() {
         tester.widget<ChatStage>(find.byType(ChatStage)).toggleHistory(true);
         await tour.settle(20);
         await compare(tour, find.byType(ChatActions), lists: true);
-        await tester.binding.handlePopRoute();
-        await tour.settle(20);
         await tester.tap(
           find.bySemanticsLabel(RegExp('^Books about water')).first,
         );
