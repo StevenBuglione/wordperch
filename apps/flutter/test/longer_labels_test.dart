@@ -84,6 +84,7 @@ void main() {
         12,
         41,
         here: true,
+        chapterTitle: 'Chapter 12',
         wpm: way == ReadingWay.focus ? 320 : null,
       );
       await tour.settle();
