@@ -1,7 +1,7 @@
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
-use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_accounts_api::upstream::{Library, Upstream as _};
 use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_folders_api::{Files, Folders as _, NATIVE, NativeProvider as _, adding::Adding as _};
 use wordperch_kavita_api::client::Adapt as _;
@@ -16,31 +16,15 @@ use crate::api::access::{Asking, granted};
 use crate::api::audiobooks::scanning;
 use crate::api::prepare::require_current;
 
+mod held;
+#[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
+mod tests;
+
+pub(in crate::api) use held::Cache;
+
 const EVERY: Duration = Duration::from_secs(60);
 const SOON: Duration = Duration::from_secs(2);
-const PEOPLE_HELD: usize = 16;
-
-#[derive(Debug)]
-struct Cached<P> {
-    principal: String,
-    sections: Vec<LibrarySection>,
-    snapshot: P,
-}
-
-#[derive(Debug)]
-pub(in crate::api) struct Cache<P>(Mutex<Vec<Cached<P>>>);
-
-impl<P> Default for Cache<P> {
-    fn default() -> Self {
-        Self(Mutex::default())
-    }
-}
-
-impl<P> Cache<P> {
-    pub(in crate::api) fn clear(&self) {
-        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
-    }
-}
 
 pub(super) async fn open<S: Services>(
     api: &Arc<Api<S>>,
@@ -50,17 +34,12 @@ pub(super) async fn open<S: Services>(
     let asked = reader.clone();
     let (snapshot, sections, can_download, projected) = api
         .db(move |store| {
-            let mut held = state
-                .folders
-                .0
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let p = &asked.grant.id;
             let (sections, can_download) = store.read(|db| -> Result<_> {
                 require_current::<S>(db, &asked)?;
                 allowed::<S>(db, p, asked.asking.as_deref())
             })?;
-            let (snapshot, projected) = listed(&state, store, &mut held, p, &sections)?;
+            let (snapshot, projected) = listed(&state, store, p, &sections)?;
             Ok((snapshot, sections, can_download, projected))
         })
         .await?;
@@ -147,30 +126,32 @@ pub(in crate::api) fn held<S: Services>(
 fn listed<S: Services>(
     api: &Api<S>,
     store: &Store,
-    held: &mut Vec<Cached<S::FolderProvider>>,
     principal: &str,
     sections: &[LibrarySection],
 ) -> Result<(S::FolderProvider, bool)> {
-    if let Some(hit) = held
-        .iter()
-        .find(|hit| hit.principal == *principal && hit.sections == sections)
-    {
-        return Ok((hit.snapshot.clone(), false));
+    match api.folders.any(principal, sections) {
+        Some(snapshot) => Ok((snapshot, false)),
+        None => listed_now(api, store, principal, sections),
     }
+}
+
+fn listed_now<S: Services>(
+    api: &Api<S>,
+    store: &Store,
+    principal: &str,
+    sections: &[LibrarySection],
+) -> Result<(S::FolderProvider, bool)> {
+    let _turn = api.folders.one_at_a_time();
+    if let Some(snapshot) = api.folders.current(principal, sections) {
+        return Ok((snapshot, false));
+    }
+    let round = api.folders.round();
     let snapshot = store.write(|tx| -> Result<_> {
         let snapshot = provider::<S>(tx, api, principal, sections)?;
         project::<S>(tx, &snapshot, principal, sections)?;
         Ok(snapshot)
     })?;
-    held.retain(|hit| hit.principal != *principal);
-    if held.len() >= PEOPLE_HELD {
-        held.remove(0);
-    }
-    held.push(Cached {
-        principal: principal.to_owned(),
-        sections: sections.to_vec(),
-        snapshot: snapshot.clone(),
-    });
+    api.folders.keep(round, principal, sections, snapshot.clone());
     Ok((snapshot, true))
 }
 
@@ -178,13 +159,8 @@ pub(in crate::api) async fn list<S: Services>(api: &Arc<Api<S>>, principal: &str
     let (state, person) = (Arc::clone(api), principal.to_owned());
     let (sections, projected) = api
         .db(move |store| {
-            let mut held = state
-                .folders
-                .0
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let sections = store.read(|db| sections::<S>(db, &person))?;
-            let (_, projected) = listed(&state, store, &mut held, &person, &sections)?;
+            let (_, projected) = listed_now(&state, store, &person, &sections)?;
             Ok((sections, projected))
         })
         .await?;
@@ -192,6 +168,37 @@ pub(in crate::api) async fn list<S: Services>(api: &Arc<Api<S>>, principal: &str
         look_at_covers(api, principal, &sections).await;
     }
     Ok(())
+}
+
+pub(in crate::api) async fn arrived<S: Services>(api: &Arc<Api<S>>) {
+    api.folders.outdate();
+    let readers = api.db(|store| store.read(readers::<S>)).await.unwrap_or_else(|error| {
+        tracing::warn!(%error, "the readers of the folder libraries could not be found");
+        Vec::new()
+    });
+    for reader in readers {
+        if let Err(error) = list(api, &reader).await {
+            tracing::warn!(%error, "new books could not be listed ahead of time");
+        }
+    }
+    api.folders.forget_outdated();
+    api.home.libraries_changed();
+}
+
+fn readers<S: Services>(db: &rusqlite::Connection) -> Result<Vec<String>> {
+    let mut found = Vec::new();
+    for section in S::Folders::sections(db)? {
+        let library = Library {
+            connection: NATIVE,
+            section: &section.id,
+        };
+        for reader in S::AccountsUpstream::readers_of(db, library, now())? {
+            if !found.contains(&reader) {
+                found.push(reader);
+            }
+        }
+    }
+    Ok(found)
 }
 
 impl<S: Services> Api<S> {
@@ -273,8 +280,7 @@ async fn scan<S: Services>(api: &Arc<Api<S>>) -> Duration {
                 delay = SOON;
             }
             if report.indexed > 0 || report.removed > 0 || report.refused > 0 {
-                api.folders.clear();
-                api.home.libraries_changed();
+                arrived(api).await;
             }
         }
     }

@@ -119,8 +119,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, actio
                 })
                 .await?;
             crate::api::audiobooks::scanning::look(api, id).await;
-            api.folders.clear();
-            api.home.libraries_changed();
+            crate::api::catalog::native::arrived(api).await;
             Ok(ok(&report))
         }
         Action::Correct(id, entry) => {

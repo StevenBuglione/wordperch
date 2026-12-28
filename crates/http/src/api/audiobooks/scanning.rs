@@ -11,6 +11,7 @@ use wordperch_store::{Error, now};
 
 use crate::Services;
 use crate::api::Api;
+use crate::api::catalog::native;
 
 const AT_ONCE: usize = 128;
 const RESTS: u32 = 4;
@@ -96,8 +97,7 @@ pub(in crate::api) async fn look<S: Services>(api: &Arc<Api<S>>, library: String
     match looked {
         Ok(Some(report)) => {
             if report.changed {
-                api.folders.clear();
-                api.home.libraries_changed();
+                native::arrived(api).await;
                 tracing::info!(
                     library = named,
                     files = report.found,
