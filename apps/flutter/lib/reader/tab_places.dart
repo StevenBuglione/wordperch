@@ -1,6 +1,6 @@
-import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/said_afresh.dart';
 import 'navigation.dart';
 import 'sound_room.dart';
 import 'swiped_page.dart';
@@ -26,23 +26,7 @@ class StayingPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => _SaidAfresh(child: SoundRoom(child));
-}
-
-class _SaidAfresh extends SingleChildRenderObjectWidget {
-  const _SaidAfresh({super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderSaidAfresh();
-}
-
-class _RenderSaidAfresh extends RenderProxyBox {
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    clearSemantics();
-    markNeedsSemanticsUpdate();
-  }
+  Widget build(BuildContext context) => SaidAfresh(child: SoundRoom(child));
 }
 
 typedef KeptPage = ({

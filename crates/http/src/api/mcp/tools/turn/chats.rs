@@ -14,7 +14,7 @@ use super::super::super::super::Api;
 use super::super::super::super::ai::space::fences;
 use super::super::super::super::book::with_book_titled;
 use super::super::super::super::catalog::for_agent;
-use super::super::super::super::prepare::still;
+use super::super::super::super::prepare::require_current;
 use super::super::{Fail, failure};
 use super::{Answer, admitted, allowed};
 use crate::{Ports, Services};
@@ -125,9 +125,7 @@ async fn in_space<S: Services>(
         .db(move |store| {
             let fences = fences::<S>(store, &id, Some(&space))?;
             let within = |db: &Connection| {
-                if !still::<S>(db, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                require_current::<S>(db, &reader)?;
                 let mut ledger = open(&ledger);
                 let shut = ledger
                     .team

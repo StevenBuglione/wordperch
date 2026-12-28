@@ -5,6 +5,7 @@ import '../domain/text_anchor.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' show XrayEntry, XrayEntryKind;
+import 'note_drafts.dart';
 import 'offline/note_overlay.dart';
 import 'offline/notes.dart';
 
@@ -26,12 +27,25 @@ class Annotation {
   bool get anchoredHere => placement == null;
   final int start, end, revision;
   final int? chapter;
+  Annotation at(int revision) => Annotation._(this, revision);
+  Annotation._(Annotation note, this.revision)
+    : id = note.id,
+      bookId = note.bookId,
+      href = note.href,
+      quote = note.quote,
+      body = note.body,
+      start = note.start,
+      end = note.end,
+      chapter = note.chapter,
+      chapterTitle = note.chapterTitle,
+      placement = note.placement;
   bool matches(String resource) => anchorQuote(resource, start, end) == quote;
 }
 
 class Annotations {
   Annotations(this.api, this.reader);
   NoteQueue? queue;
+  NoteDrafts? drafts;
   void Function(String id, Annotation? note)? onChange;
   final _recent = <String, List<Json>>{};
   final Api api;
@@ -129,7 +143,8 @@ class Annotations {
       local?.remember(result);
       return Annotation.fromJson(result);
     } on ApiFailure catch (e) {
-      if (local == null || !retryNote(e)) rethrow;
+      final closed = e.code == 'book_not_found';
+      if (local == null || !closed && !retryNote(e)) rethrow;
       await local.add(bookId, input, attempted: true);
       local.local();
       return Annotation.fromJson({...input, 'bookId': bookId});

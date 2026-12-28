@@ -33,7 +33,7 @@ class CoverSlot extends StatelessWidget {
       );
     }
     final d = displayOf(context);
-    if (!d.mobile || d.short) return builder(context, room);
+    if (d.short) return builder(context, room);
     return _shaped(CoverFaces.of(session).watch(book), room);
   }
 

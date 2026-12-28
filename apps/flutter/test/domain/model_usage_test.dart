@@ -53,4 +53,39 @@ void main() {
     expect(receiptCost(_en, 10, 'USD'), r'less than $0.0001');
     expect(receiptCost(_en, 250, 'USD'), r'$0.0003');
   });
+
+  test('a reading aloud tells the book, the amount, the service and who pays', () {
+    ModelReceipt read({String payer = 'OWNER', String name = 'Voices'}) =>
+        ModelReceipt(
+          wire.ModelReceipt.fromJson({
+            'id': 'r1',
+            'task': 'read_aloud',
+            'model': name,
+            'destination': 'voices.example.org',
+            'state': 'completed',
+            'time': 1765000000,
+            'charge': payer == 'NOBODY' ? 'none' : 'unknown',
+            'aloud': {
+              'book': 'The River Gate',
+              'characters': 38200,
+              'until': 1765002520,
+              'paidBy': payer,
+            },
+          }),
+        );
+    expect(
+      read().line(_en, true),
+      'The River Gate · 38,200 characters · 42 min · Voices · voices.example.org · Paid by your server’s owner · Cost unknown',
+    );
+    expect(
+      read(payer: 'NOBODY', name: 'voices.example.org').line(_en, false),
+      'The River Gate · 38,200 characters · 42 min · voices.example.org',
+    );
+    expect(
+      read(payer: 'READER').line(const ReaderStrings('es'), true),
+      'The River Gate · 38.200 caracteres · 42 min · Voices · voices.example.org · Lo pagas tú · Coste desconocido',
+    );
+    expect(read().last, 1765002520);
+    expect(read().uncertain, isFalse);
+  });
 }

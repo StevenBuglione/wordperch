@@ -8,10 +8,12 @@ import '../../kit.dart';
 import '../../ui/clear_top.dart';
 import '../../ui/full_sheet.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/said_afresh.dart';
 import '../../ui/small_title.dart';
 import '../../ui/spoken_turn.dart';
 import '../../ui/top_middle.dart';
 import '../../ui/top_row.dart';
+import '../collection_chrome.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
@@ -31,10 +33,14 @@ Future<T?> openPreference<T>(
     return showPage<T>(context, page, location: location);
   }
   final route = ModalRoute.of(context);
+  final sheet = route is SettingsDetail && route.sheet;
+  final shown = sheet || SettingsPane.of(context) != null
+      ? page
+      : CollectionDock.beside(context, page);
   return Navigator.of(context).push<T>(
     SettingsDetail<T>(
-      builder: (_) => page,
-      sheet: route is SettingsDetail && route.sheet,
+      builder: (_) => shown,
+      sheet: sheet,
       reduced: MediaQuery.disableAnimationsOf(context),
       settings: RouteSettings(arguments: location),
     ),
@@ -148,7 +154,7 @@ class _UnderFloatingState extends State<UnderFloating> {
 
   @override
   Widget build(BuildContext context) {
-    final child = KeyedSubtree(key: _kept, child: widget.child);
+    final child = SaidAfresh(key: _kept, child: widget.child);
     if (!widget.floats) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -169,7 +175,9 @@ class _UnderFloatingState extends State<UnderFloating> {
         extendBodyBehindAppBar: true,
         resizeToAvoidBottomInset: false,
         appBar: PreferredSize(
-          preferredSize: Size.fromHeight(MediaQuery.sizeOf(context).height / 2),
+          preferredSize: Size.fromHeight(
+            MediaQuery.sizeOf(context).height * 2 / 3,
+          ),
           child: SpokenTurn(0, child: widget.header),
         ),
         body: Builder(

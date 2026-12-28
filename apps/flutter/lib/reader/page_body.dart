@@ -11,7 +11,6 @@ import '../ui/clear_top.dart';
 import 'book_scroll.dart';
 import 'book_turner.dart';
 import 'chapter_scroll.dart';
-import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'hyphenation.dart';
@@ -21,6 +20,7 @@ import 'page_layout.dart';
 import 'page_room.dart';
 import 'page_text.dart';
 import 'page_turn.dart';
+import 'passage_asked.dart';
 import 'passage_tools.dart';
 import 'picked_tools.dart';
 import 'player_pull.dart';
@@ -88,20 +88,26 @@ class _PageBody extends State<PageBody> {
 
   ({(String, int, int) page, ReadRange words})? _left;
 
-  ReadRange? _again((String, int, int) page) {
+  void _pickAgain((String, int, int) page) {
     final left = _left;
-    if (left == null) return null;
+    if (left == null || _selection != null) return;
     final (href, start, end) = left.page;
     final at = widget.reader.offset;
     if (href != page.$1 || at < start || at >= end) {
       _left = null;
-      return null;
+      return;
     }
-    if (left.page != page) return null;
+    if (left.page != page) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_left == left) _left = null;
+      if (!mounted || _left != left || selectedPage != page) return;
+      _left = null;
+      setState(
+        () => selection = TextSelection(
+          baseOffset: left.words.start - start,
+          extentOffset: left.words.end - start,
+        ),
+      );
     });
-    return left.words;
   }
 
   void _outgrow() {
@@ -203,7 +209,7 @@ class _PageBody extends State<PageBody> {
   Widget build(BuildContext context) {
     final r = widget.reader, d = displayOf(context);
     final ink = PageTone.of(context, r).palette(context).ink;
-    final question = PhoneQuestionSlot.passageOf(context, r.href, r.text);
+    final question = PassageAsked.rangeOf(context, r.href, r.text);
     final format = PageFormat(context, r);
     final continuous = format.continuous, columns = format.columns;
     final gutter = format.gutter;
@@ -269,7 +275,7 @@ class _PageBody extends State<PageBody> {
                 _outgrow();
                 selectedPage = visible;
               }
-              final again = selection == null ? _again(visible) : null;
+              _pickAgain(visible);
               if (!continuous) expose(r, (start: page.start, end: page.end));
               void turn(bool next) {
                 if (_turner.currentState case final turner? when turns) {
@@ -445,7 +451,7 @@ class _PageBody extends State<PageBody> {
                 actions: actions,
                 copy: (from, to) =>
                     copyPassage(context, r.text, picks(), from, to),
-                again: again,
+                picked: picks(),
               );
               Widget passage(
                 int section,
@@ -454,6 +460,7 @@ class _PageBody extends State<PageBody> {
                 int end,
               ) => ReaderPullRegion(
                 enabled: selection?.isCollapsed != false,
+                startsBook: () => _flow.currentState?.startsBook ?? false,
                 child: PageText(
                   r,
                   layout,

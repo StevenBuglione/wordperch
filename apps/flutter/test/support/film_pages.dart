@@ -77,7 +77,11 @@ PhonePage _watch(
   await tour.visit(['library']);
   await tour.tap('Films & Series');
   for (final step in then) {
-    await tour.tapStarting(step);
+    if (step.startsWith('?')) {
+      await tour.steps([step]);
+    } else {
+      await tour.tapStarting(step);
+    }
   }
   await tour.settle(20);
 }, replies: (server ?? FilmServer()).replies);
@@ -92,8 +96,12 @@ final filmPages = [
   _watch('Films and series'),
   _watch('A film', then: ['The Lamp Room']),
   _watch('A series', then: ['The Brass Hour']),
-  _watch('Watch history', then: ['Watch History'], server: _watched()),
-  _watch('Watch history with no film yet', then: ['Watch History']),
+  _watch(
+    'Watch history',
+    then: ['?Browse', 'Watch History'],
+    server: _watched(),
+  ),
+  _watch('Watch history with no film yet', then: ['?Browse', 'Watch History']),
   _page('The film of a book'),
   _page('Find the film of a book', ['Choose another']),
   _page('Type in the film of a book', ['Choose another', 'Type it in']),

@@ -96,6 +96,10 @@ Checks run at any hour on computers people use. Playwright starts Chromium with 
 
 `python3 tests/integration/browser_silence.py webkit chromium firefox` tries it for real, without using the computer's sound. It plays a clip in each browser with a stand-in for the sound server that must hear from none of them, then starts WebKit without the silence to show that the stand-in would notice.
 
+### A full graphics card
+
+With the card's memory full, WebKit's page crashes while it sets up WebGL. One phone emulator can hold 5.6 of 8 GB. Before its first Chromium or WebKit, a check therefore asks `nvidia-smi` for the free memory and waits up to 5 minutes for 2 GB ([`tools/dev/graphics_room.py`](../../tools/dev/graphics_room.py)). If the card stays full, the check says so, names the program that holds the most, and ends with code 77: it tested nothing, so it is named as not run, and the main gate fails. Without `nvidia-smi` nothing changes.
+
 ### WebKit on Linux without a graphics card
 
 With a screen reader's tree on, which every browser check turns on, Flutter covers the window with an invisible layer and hides it with `filter: opacity(0%)`. WebKit works that filter out again for each change on the page. With a graphics card that can't be noticed. Without one, one blink of the text cursor held the page for 1.9 to 2.6 seconds at 1280 by 800 and double density, against 0.06 to 0.16 seconds with the same layer made transparent instead. **Continue** on "Create your account" shows a turning ring while it waits, so each frame asked for the next slow one, and the button could stay grey for 45 seconds after the server had answered. No frame was lost: the page had asked for 33 frames in 215 seconds and all 33 were drawn.
@@ -191,19 +195,19 @@ The browser speech test checks the temporary Listen shortcut separately from cha
 
 ## Finishing a chapter or book
 
-On a tablet, desktop web and TV, the last page of a chapter has the completion and Look back controls. On a phone the chapter simply ends, turning past it asks the server to count it, and only the end of the book has a page with Finish the book. Only the server can credit a chapter. A seek never establishes coverage. Focus and Listen submit observed reading separately from the last saved position. Opening a chapter review requests the current reader’s moments from the server. Saving a moment retains its source and retries use the same note ID. Recap, Quiz and passage questions open a draft only when Intelligence is available.
+On TV, the last page of a chapter has the completion and Look back controls. Everywhere else the chapter simply ends, turning past it asks the server to count it, and only the end of the book has a page with Finish the book. Only the server can credit a chapter. A seek never establishes coverage. Focus and Listen submit observed reading separately from the last saved position. Opening a chapter review requests the current reader’s moments from the server. Saving a moment retains its source and retries use the same note ID. Recap, Quiz and passage questions open a draft only when Intelligence is available.
 
 `#/finished/<book>` reads an existing mark. Only explicit finish actions write it. Run `python3 tests/integration/flutter_finish.py` for the release browser checks, including a rating, read-only reload and a landscape review with the action footer still visible. The widget suite also exercises a rejected completion, a paired display and an account without Intelligence.
 
 ## Chats
 
-On a phone, the Chats tab opens the composer with the current chat. **All chats** opens the list. On wider screens it opens with an empty draft. A book in progress can appear as a suggestion. Selecting it adds the book and checkpoint to the draft. Catch me up and Who’s who prepare editable questions with that scope. Sending is a separate action. Removing the book keeps the draft. Chats groups saved conversations by pin and date. The phone model selector sits above the single-row composer. On a wide display it sits inside the composer. The paired display uses its remote and on-screen keyboard. Opening a reader link never submits a question.
+The Chats tab opens the composer with the current chat. **All chats** opens the list, which stays beside the chat where the window has room for both. A book in progress can appear as a suggestion. Selecting it adds the book and checkpoint to the draft. Catch me up and Who’s who prepare editable questions with that scope. Sending is a separate action. Removing the book keeps the draft. Chats groups saved conversations by pin and date. The paired display uses its remote and on-screen keyboard. Opening a reader link never submits a question.
 
-On tablets and wide browser windows, Ask in the reader opens a sheet below 840 logical pixels and docks above that. Phones open the chat instead ([inside a book](#inside-a-book)). The native tablet docks on the leading edge. The browser docks on the trailing edge. An existing `ask.pane` preference can reopen the floating layout. The book, chat and draft stay mounted as the reader resizes, minimizes and expands the conversation. TV offers Ask about this page in the reading controls and opens a full chat without selection.
+Ask in the reader opens the book's chat ([inside a book](#inside-a-book)). A window at least 1000 logical pixels wide keeps the chat beside the page, and one of 1500 or more keeps both pages of a spread as well. A narrower window opens it over the page. The draft stays with the chat when the window changes size. TV has a Talk page of its own.
 
 The web selection footer exposes the same actions as the native text toolbar. Highlight uses the current UTF-16 range, capped at 4,000 complete code units. An overlapping saved annotation reopens in the editor. Ask waits for input, while Explain submits the existing fixed question after the normal account and terms checks. Only the first message carries the selection. Reader links, plain Ask and reopening a chat do not submit.
 
-Run `tests/integration/flutter_pane.py` against the release reader for the draft and highlight round trip. It rejects any AI write. It opens the phone chat from a selection, and the panel on a wide screen. `test/book_chat_test.dart` uses synthetic models to follow each way into the phone chat and voice and back to the same line. The disposable Android upgrade check exercises the panel and system Back before the reading mode checks.
+Run `tests/integration/flutter_pane.py` against the release reader for the draft and highlight round trip. It rejects any AI write. It opens the chat from a selection on a phone, and beside the page on a wide screen. `test/book_chat_test.dart` uses synthetic models to follow each way into the phone chat and voice and back to the same line. The disposable Android upgrade check exercises the panel and system Back before the reading mode checks.
 
 The per-session activity feed follows the existing newline-delimited task endpoint. A reconnect refreshes the list before reopening the stream, backing off from one second to 30 seconds. A signed-out or unsupported account stops the loop. The stream, partial answers and latest 50 completed tasks are discarded with the session. A thread opened during an answer merges saved turns with concurrent events by ID. Retries of interrupted sends use the same operation ID when the question, model and context are unchanged.
 
@@ -211,7 +215,7 @@ Run `tests/integration/flutter_chats.py` to pin, reopen, reload, observe a title
 
 ### The phone chat
 
-Phones and phone-width windows use the redesigned chat. Wider windows, tablets and TV keep the chat described above. Turning a phone sideways keeps the new one. `newChatOn` in `lib/reader/composer/switch.dart` decides.
+Phones, tablets and browser windows of every width share this chat. TV has its own. `newChatOn` in `lib/reader/composer/switch.dart` decides.
 
 | Part | Where | What it does |
 | --- | --- | --- |
@@ -228,12 +232,12 @@ Ask, Explain, a word's meaning, X-Ray's questions, Talk, Focus and Listen all op
 
 - **Way in.** `askHere` in `reading_page.dart` is the only one. `askInBook` in `lib/reader/composer/book_chat.dart` finds it from a sheet such as X-Ray. `OpenBook` in `open_book.dart` hands the chat and the call the page's book, position and voice actions.
 - **What goes along.** The book and the furthest point read. From a selection, also the passage, shown above the message box. The server still decides what may be read, and refuses private books.
-- **The place.** The page stays underneath and nothing moves it. Reading aloud and Focus pause for the chat or the call. Only the reader starts sound again: after the chat, Listen and Focus wait at the same word with Play in view, and one press goes on. After a call, a notice also offers **Keep listening**. On TV, Contents, More and Themes open beside Listen without pausing it, and pause Focus. Closing them never starts a paused book. Find, a note, the printed pages and a look back pause it first. `test/stays_paused_test.dart` checks this on a phone, a tablet, the web and TV, with a call started from Explain.
+- **The place.** The page stays underneath and nothing moves it. Reading aloud and Focus pause for the chat or the call. Only the reader starts sound again: after the chat, Listen and Focus wait at the same word with Play in view, and one press goes on. After a call, a notice also offers **Keep listening**. On TV, Contents, More and Themes open beside Listen without pausing it, and pause Focus. Closing them never starts a paused book. Find, a note, the printed pages and a look back pause it first. `test/stays_paused_test.dart` checks this on a phone, a tablet, the web and TV. The call started from Explain is checked on all but TV, which has neither: there it checks an answer from Ask.
 - **One voice at a time.** Listen and a call never sound together. `SoundFloor` in `lib/reader/voice/sound_floor.dart` holds whichever started last and pauses the other. Playing Listen, from the page, the mini player or the lock screen, turns off the microphone and voice of a call resting in the corner. The call stays connected, and tapping it pauses Listen and goes on. `test/listen_and_call_test.dart` checks both directions.
 - **Unsent words.** They wait with the chat, so the next Ask in the same book shows them again.
 - **One call.** A call started here goes on after its screen is minimized. The page keeps a small orb that returns to it.
 
-Tablets, wide browser windows and TV keep `ReaderAskHost`, `AskPage`, `AskWorkspace` and `TalkPanel`. `tool/layers.dart` lists the only files that may open them, and an assertion in debug builds fails if a phone does.
+Only TV still opens `AskPage`, from the questions of a chapter's Look back. `tool/layers.dart` lists the only files that may open it, and an assertion in debug builds fails if another screen does.
 
 #### The Chats page
 
@@ -267,7 +271,7 @@ Run `lib/chat_preview.dart` to review it. The `heavy` states hold 65 chats, 47 o
 flutter run -d web-server --target=lib/chat_preview.dart
 ```
 
-The states that start with Thinking replay a scripted model from `lib/studio/chat_preview/thinking` through the same events a server sends, so they show the real chat and call screens. A capture can name a moment: `wpPreview('think-thinking:7600:open')` stops at 7.6 seconds with the thinking open. The states are `think-thinking`, `think-refused`, `think-summary`, `think-steps`, `think-stopped`, `think-failed`, `think-voice` and `think-picture`. Add `:wait` to send the question yourself and `:lead` for a chat that already has an answer. The preview opens as a phone. Add `view=tablet`, `view=web` or `view=tv` for the other layouts. A TV names each step in one line and shows no thinking.
+The states that start with Thinking replay a scripted model from `lib/studio/chat_preview/thinking` through the same events a server sends, so they show the real chat and call screens. A capture can name a moment: `wpPreview('think-thinking:7600:open')` stops at 7.6 seconds with the thinking open. The states are `think-thinking`, `think-refused`, `think-summary`, `think-steps`, `think-stopped`, `think-failed`, `think-card`, `think-voice` and `think-picture`. `think-card` is a typed answer with its steps, words and a picture. Add `:wait` to send the question yourself and `:lead` for a chat that already has an answer. The preview opens as a phone. Add `view=tablet`, `view=web` or `view=tv` for the other layouts. A TV names each step in one line and shows no thinking.
 
 Three things need work outside the app before they are real. Photos and files need an upload in the chat API, so the app doesn't offer them. The thinking level needs a field in the AI model choice, so it stays hidden. The server keeps no voice conversation, so ending a call only adds it to the chat in the preview.
 
@@ -279,15 +283,15 @@ The route opens a new chat with the book attached. Recaps, quizzes, charts and t
 
 ### System speech prompt and TV notes
 
-The existing browser and Android one-shot speech prompt is independent of provider voice. The message box shows the mic on supported devices: Android, and browsers that can recognize speech. The iPhone app has no mic of its own, so its readers use the one on the keyboard. What was heard goes into the box, and only Send asks it. On a phone, Done ends the listening and keeps what was said. Cancel or leaving the page drops it. A denial or a late event changes nothing. TV search accepts the same one-shot system input. A paired display can dictate a note, review it and choose Save note or Finish on my phone. Without recognition the handoff is still available. A retry reuses the original note ID.
+The existing browser and Android one-shot speech prompt is independent of provider voice. The message box shows the mic on supported devices: Android, and browsers that can recognize speech. The iPhone app has no mic of its own, so its readers use the one on the keyboard. A browser asks once before the first use, because its maker turns the words into text. What was heard goes into the box, and only Send asks it. On a phone, Done ends the listening and keeps what was said. Cancel or leaving the page drops it. A denial or a late event changes nothing. TV search accepts the same one-shot system input. A paired display can dictate a note, review it and choose Save note or Finish on my phone. Without recognition the handoff is still available. A retry reuses the original note ID.
 
 `tests/integration/flutter_dictation.py` supplies synthetic browser recognition events and does not open a microphone. It covers Chats, a book's chat and the reading page on a phone, and a book's chat on a wide screen. `test/tv_dictation_test.dart` exercises saving, retry, Back during delivery, cancelling, handoff and the unavailable state. Physical system recognizers and acoustic quality need device testing.
 
 ## Talk about this passage
 
-This section describes the panel on tablets and in wide browser windows. A phone opens the [live call](#inside-a-book).
+Talk opens the [live call](#inside-a-book) on every screen but TV, which has its own.
 
-The reader checks the existing server’s voice availability when an eligible reader opens Page mode. A paired TV, an offline book and a reader without Ask have no Talk action. Opening Talk connects to the same WordPerch origin. The opening frame contains the book ID, chapter link, visible UTF-16 offset and reply mode. The server resolves the passage. No provider credential crosses this socket.
+The reader checks the server’s voice availability when an eligible reader opens a book. A paired TV, an offline book and a reader without Ask have no Talk action. Opening Talk connects to the same WordPerch origin. The opening frame contains the book ID, chapter link, visible UTF-16 offset and reply mode. The server resolves the passage. No provider credential crosses this socket.
 
 Only Speak requests microphone access. The microphone then stays open until Mute, End, leaving, the background or a lost connection, and the reader can talk over an answer. The reader can type if microphone access is denied. A lost connection needs an explicit reconnect, and the microphone stays closed until the next Speak. Leaving the sheet stops the audio. What was said is already [saved in the reader's chat](../v2.0/platform/voice-agents.md#the-words-are-saved-in-the-chat) when the server saves talks, and is discarded otherwise. Audio is in-memory mono PCM16 at 24 kHz. With a server that has no live conversations, Speak opens one window of eight seconds and waiting for an answer expires after twenty.
 
@@ -386,6 +390,8 @@ Android restores the existing alarm identities, UnifiedPush keys and registratio
 **Never wait for a system service on the iPhone's main thread.** iOS answers some calls only when another process has replied. Until then the thread stands still, and on the main thread the whole app stands still with it. On a new iOS 27.2 simulator the notification service never replied to a request to remove reminders, and Home stayed empty for as long as the app ran. The first request for the list of voices took about 100 seconds there. Reminders, the next background check, Face ID's availability and the list of voices are therefore asked for on queues of their own. Each queue is serial, so quick changes keep their order. `tools/dev/verify-ios-alerts`, on the Mac under its lock, checks both with a service that never answers and with iOS's own. `tools/dev/verify-ios-voice` checks the voices.
 
 One such call stays on the main thread on purpose: turning the audio session on and off. Reading aloud, music and calls share that session, and each expects it in the state the one before left it. Moving it means giving all of them one shared order, which only a real iPhone can prove. Until then a stalled audio service can hold up the app.
+
+**Declare a file type that iOS doesn't know.** The file window greys out what the app didn't ask for, and `file_picker` asks by Apple's type names. It leaves out an extension without one and says so only in its log. iOS 27.2 has no type for WOFF and WOFF2, so `UTImportedTypeDeclarations` in `Info.plist` names both. Books and plugins are asked for as any file, because an unknown kind gets a clear message afterwards.
 
 The Android upgrade rehearsal inserts a new book into the disposable Inbox after sending the app to the background. It forces job 4701, checks the news notification and opens the Inbox. The iOS test injects a local silent notification into each simulator and waits for a new authenticated request. These rehearsals cannot establish delivery through a real distributor or APNs.
 
@@ -491,6 +497,8 @@ Phones and installed apps use the four-step setup in `lib/reader/setup`. A wider
 
 A TV requests its own code and keeps the exchange proof on the device. Scanning opens the browser on the same server and preserves the pending code for up to ten minutes across sign-in. The reader has to review and approve the TV by name. Replacing a code cancels the previous offer.
 
+**A TV never deletes a saved pairing before the next one is safe.** Android can lose the key that locks the saved sign-in. The TV then asks to be paired again and needs a new storage with a new key. `TvVault` and `TvVaultBridge` make it beside the old one, write and read back the new pairing there, copy whatever the old one still gives, and only then switch and delete the old one. If Android stops the app on the way, the next start finishes the switch when the new pairing is there, and otherwise goes on with the old storage. A sign-out that was cut short stays a sign-out. Typing the server's address again renews nothing: the address is kept outside the locked storage and joins it with the next pairing. If the old storage still can't be read at the switch, other people paired on that TV have to pair again. `test/tv_vault_test.dart` stops the renewal at every step. `python3 tests/integration/flutter_tv_renewal.py` damages the key on an emulator and kills the app while it renews.
+
 Use `python3 tests/integration/flutter_setup.py` and `python3 tests/integration/flutter_pair.py` after building the release web bundle and server. Both run on loopback in Chromium and WebKit with disposable data. The setup test covers the phone setup and the browser wizard. Add `--phone-only --screens DIR` to save a screenshot of each phone step at normal and double text size. The second test exercises a QR link directly. It does not measure camera readability.
 
 ### TV remote
@@ -511,7 +519,7 @@ Run `python3 tests/integration/flutter_settings_wide.py` the same way for Settin
 
 ## Listen
 
-The reader starts paused. Speech follows the current chapter in short ranges, using the existing voice and rate preferences. Android and Apple clients use platform channels to their system synthesizers. The browser uses Web Speech. Word events only advance the checkpoint for the active utterance. Canceled speech cannot advance the position.
+The reader starts paused. Speech follows the current chapter in short ranges, using the existing voice and rate preferences. Android and Apple clients use platform channels to their system synthesizers. The browser uses Web Speech, and [asks before a voice that is made online](../v2.0/platform/reading-aloud.md#voices-on-the-device). Word events only advance the checkpoint for the active utterance. Canceled speech cannot advance the position.
 
 On TV, Listen shares the Page and Focus controls. It centers the current sentence and keeps the current word highlighted when follow is enabled. While playing, the bar hides after 4.5 seconds of inactivity on the transport. Accessibility detail, a menu or the timeline keeps it visible. Up or Down restores the controls. Left and Right step one sentence during uninterrupted playback. The timeline previews ten seconds at the chosen rate. Select confirms the word and Back discards it. More opens voice, speed and sleep options. The TV emulator check uses the D-pad without starting device speech. The widget checks use synthetic speech events.
 
@@ -531,7 +539,7 @@ On a paired TV the Page view keeps the title, chapter and a short hint above the
 
 On Android TV, Focus opens paused on Play. Down during playback restores controls. Down again selects the chapter rail and briefly shows the chapter and book progress. Left or Right previews a 2.5% step. Select commits and Back cancels without moving the saved position. Down from the rail reaches Focus, Listen and Page. The remote can open More and Display, change speed and return to the previous control. During playback, the fixed word and bottom progress line remain. A changed speed appears for 1.5 seconds.
 
-Run `python3 tests/integration/flutter_native.py tv` under the TV emulator lock with the emulator APK. The test follows the remote from Page into Focus and back. It checks paired server state, the slider’s reported percentage before, during and after cancellation, the options menu and return to Page. Synthetic captures stay under the ignored native build directory.
+Run `python3 tests/integration/flutter_native.py tv` under the TV emulator lock with the emulator APK. The test pairs the TV and drives it with the remote only. In Focus it plays, pauses, looks one sentence ahead and goes back, then opens the printed page, and does the same in Listen. After each step it checks what the TV reports to the server. It also opens books from the Library and from Search, opens a highlight from the Notebook and ends by revoking the TV. Synthetic captures stay under the ignored native build directory.
 
 When Focus reaches the end of a numbered chapter with another section ahead, Continue or ten seconds on the countdown opens the next section. Pause, Back, Look back and app interruption cancel the countdown. Only the server decides whether a chapter is complete. `tests/integration/flutter_focus.py` uses a temporary copy of the fixture book with numbered chapters to exercise this in Chromium and WebKit. The widget tests cover the countdown and interruptions on all twelve presets.
 
@@ -705,7 +713,7 @@ Run `python3 tests/integration/queue_visibility.py` after assembling this revisi
 - with site data blocked, the reader opens and says that a review wasn't kept. Without a database it is kept in page storage, and with no room there it is kept in the database
 - the next person in the same browser sees nothing of the one before, online or offline
 
-`flutter_closed_app.py` kills the browser with the reader open, as a crash does and as iOS does with an app that waits in the background, and starts it again with the same profile. It serves the same made-up library over HTTPS under `/private`, at iPhone size, in Chromium and WebKit. It checks that the reader is still signed in and at the same place, that a page turned without a connection in a kept book is sent afterwards, and that a note whose saving was cut off is sent once with all its words. It then saves a note as an older build did and checks that the reader takes it over and sends it. After that note is deleted, its unsent copy is put back, as a crash and an older build would, and the note must stay deleted. The kills come one second after the change. Only the first ending is a proper one in Chromium, which needs up to half a minute to write a new sign-in to the disk. WebKit on Linux isn't Safari, so an iPhone still has to be tried ([#6](https://github.com/StevenBuglione/wordperch/issues/6)).
+`flutter_closed_app.py` kills the browser with the reader open, as a crash does and as iOS does with an app that waits in the background, and starts it again with the same profile. It serves the same made-up library over HTTPS under `/private`, at iPhone size, in Chromium and WebKit. It checks that the reader is still signed in and at the same place, that a book kept just before is still listed and opens without the server, that a page turned without a connection in it is sent afterwards, that a question typed in a chat and not sent is still in its box, and that a note whose saving was cut off is sent once with all its words. It then saves a note as an older build did and checks that the reader takes it over and sends it. After that note is deleted, its unsent copy is put back, as a crash and an older build would, and the note must stay deleted. The kills come one second after the change. Only the first ending is a proper one in Chromium, which needs up to half a minute to write a new sign-in to the disk. WebKit on Linux isn't Safari, so an iPhone still has to be tried ([#6](https://github.com/StevenBuglione/wordperch/issues/6)).
 
 Signing out removes the books kept on the device from the browser's storage at once. A reading place not sent yet waits there, without its book, until that reader returns.
 
@@ -805,6 +813,8 @@ tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_focus
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
+The emulator uses the computer's graphics card where the account may use one, and software otherwise. The first line it prints says which. Software drawing in emulator 37.2.12 crashes when the TV app opens a book. A check stops with `EmulatorCrashed` and the signal when the emulator itself ends, so that isn't mistaken for a fault of the app. When a check fails for another reason, the app's threads and Android's own report go to `apps/flutter/build/native/threads.txt` before the emulator is deleted. The check says so when they show [the emulator's freeze](phone-screens.md#when-the-app-freezes).
+
 Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the language choice, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The focus check presses Tab on the welcome page of the emulator build and fails if most of the screen changes: Android lays a light highlight over a focused view, and here that view is the whole app, so `MainActivity` turns it off. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
 
 ### Android TV compatibility
@@ -824,6 +834,17 @@ On the API 36 x86-64 TV emulator, the release at 65934cf6 passed pairing and rev
 The Android editor checks use disposable API 36 Pixel 6 and Pixel Tablet profiles, a loopback server, synthetic passages and the preview APK. Type two lines across a rotation using both the accessible field and AppFlowy. Verify the displayed paragraphs, stored text and UTF-16 quote length. Reopen the note and replace both paragraphs with Ctrl+A and Backspace. The test uses a virtual USB keyboard because the ADB key combination lost the Ctrl modifier on API 36. The widget test separately forces an active composing word. Disconnect the fixture before saving and check the reader-scoped queue and waiting status. Stop the app, reconnect and verify exactly one revision with unchanged passage anchors. Synthetic screenshots stay in the ignored `apps/flutter/build/native/editor` directory. ADB input and Flutter key events cannot qualify a physical keyboard or a screen reader.
 
 On the web, `tests/integration/flutter_queues.py` also checks the saved edit, sync count and comparison prompt after a competing change. Keep the last loaded entries visible through a temporary connection failure. Reconcile the server copy when the queue shrinks, and clear remote rows on an authorization failure.
+
+### A call in the Android app
+
+`tests/integration/flutter_android_voice.py` starts, mutes, unmutes and ends a voice call in the preview APK of `tools/dev/flutter-native emulator`. The voice service is a stand-in on loopback, so no AI is asked. The microphone hears silence and the emulator plays nothing.
+
+```sh
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_voice.py
+ANDROID_ADB_SERVER_PORT=… ANDROID_SERIAL=… python3 tests/integration/flutter_android_voice.py --talkback CONSOLE_PORT
+```
+
+The second line uses a running emulator that has TalkBack, and works only by swiping and double-tapping. It installs the app there, and removes it and turns TalkBack off at the end.
 
 ### Android release startup
 
@@ -848,6 +869,20 @@ python3 tests/integration/flutter_android_going_back.py 290.apk 291.apk 292.apk 
 ```
 
 Each build writes to the same `reader.apk`, so copy it away before the next one. The server is the later one. The check signs all four with one temporary key, reads without a connection on the newer app and goes back while there still is none. With `--tv` the same packages go onto a TV emulator, which is paired once and steered with the remote's keys.
+
+### One reader on a phone and in a browser
+
+`tests/integration/flutter_two_devices.py` walks one reader through the Android app and Chromium at the same time. It needs `tools/dev/flutter-native emulator-profile`, the web reader and a JDK:
+
+```bash
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_two_devices.py reader.apk
+```
+
+The phone goes offline, reads on and changes a note. Meanwhile the browser reads further and changes the same note, and the server restarts. When the phone comes back, nothing newer may be replaced, and the note must ask which version to keep. Then the reader goes back in the book on purpose, and the phone has to follow. A second reader must never see any of it.
+
+### A long reading session
+
+`tests/integration/flutter_long_session.py` reads for about half an hour in the Android app without closing it: 12 rounds of 150 page turns, with a second book in between. It fails if the page isn't the expected one, if the server has another place, if Android ended the app, or if its memory grew by more than 40 MiB. Memory is what Android counts for the whole app in the Library, after both books are closed. Change the length with `--rounds` and `--turns`.
 
 ### Architecture-specific Android packages
 

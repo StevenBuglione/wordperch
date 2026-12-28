@@ -204,9 +204,7 @@ impl Opened {
     }
 
     pub(super) fn check<S: Services>(&self, db: &Connection) -> Result<()> {
-        if !prepare::still::<S>(db, &self.reader)? {
-            return Err(Error::Failure("sign_in_required"));
-        }
+        prepare::require_current::<S>(db, &self.reader)?;
         allowed::<S>(db, &self.reader.grant.id)
     }
 

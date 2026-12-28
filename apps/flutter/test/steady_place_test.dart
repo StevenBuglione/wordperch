@@ -102,6 +102,25 @@ void main() {
     await wait(tester, SteadyPlace.rest);
   });
 
+  phone('a page turned while a slow save runs is saved right after it', (
+    tester,
+    server,
+    r,
+  ) async {
+    final slow = server.silence = Completer<void>();
+    r.seek(500);
+    await wait(tester, SteadyPlace.rest);
+    r.seek(900);
+    await wait(tester, SteadyPlace.rest);
+    expect(server.saves, 0);
+    server.silence = null;
+    slow.complete();
+    await wait(tester, const Duration(milliseconds: 1));
+    expect(server.place, ('a', 900));
+    await wait(tester, SteadyPlace.often * 3);
+    expect(server.saves, 2);
+  });
+
   phone('a place read without a network arrives when the network is back', (
     tester,
     server,

@@ -6,7 +6,6 @@ import '../../data/reading_settings.dart';
 import '../../kit.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/symbol_view.dart';
-import '../chat/phone_passage.dart';
 import '../i18n/language.dart';
 import '../live/clear.dart';
 import '../place_store.dart';
@@ -130,15 +129,12 @@ class _ReadingCornersState extends State<ReadingCorners>
         fit: StackFit.expand,
         children: [
           if (widget.edge case final edge?) Positioned.fill(child: edge),
-          switch (PhoneQuestionSlot.of(context)) {
-            final question? => _middle(room, room.topMiddle, question),
-            null => _middle(
-              room,
-              widget.tall ? room.close.center.dy : room.topMiddle,
-              widget.top,
-              width: room.topWidth,
-            ),
-          },
+          _middle(
+            room,
+            widget.tall ? room.close.center.dy : room.topMiddle,
+            widget.top,
+            width: room.topWidth,
+          ),
           _middle(room, room.bottomMiddle, widget.bottom, away: _menuOpen),
           _corner(
             room.close,

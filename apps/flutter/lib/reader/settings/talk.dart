@@ -11,7 +11,6 @@ import '../voice/agent_choices.dart';
 import '../wide/settings_ai.dart';
 import '../wide/settings_sheet.dart';
 import 'heading.dart';
-import 'options.dart';
 import 'pane.dart';
 import 'phone_rows.dart';
 
@@ -30,7 +29,8 @@ class _TalkSettingsState extends State<TalkSettings> {
   );
   VoiceAgents? offer;
   bool owner = false, busy = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   @override
   void initState() {
@@ -54,11 +54,11 @@ class _TalkSettingsState extends State<TalkSettings> {
       if (mounted) {
         setState(() {
           offer = now;
-          problem = null;
+          problemSaid = null;
         });
       }
     } on Object catch (e) {
-      if (mounted) setState(() => problem = humanError(e));
+      if (mounted) setState(() => problemSaid = (_) => humanError(e));
     } finally {
       busy = false;
     }
@@ -134,68 +134,7 @@ class _TalkSettingsState extends State<TalkSettings> {
   Widget build(BuildContext context) {
     final w = context.words;
     final offer = this.offer;
-    if (displayOf(context).mobile) return _phone(w, offer);
-    if (offer == null) {
-      return OptionGroup(
-        [
-          PhoneRow(
-            w.talkAgent,
-            value: problem == null ? null : w.commonTryAgain,
-            disclosure: false,
-            onTap: problem == null ? null : () => load(desk.refresh),
-          ),
-        ],
-        title: w.readerTalk,
-        note: problem ?? w.talkNote,
-      );
-    }
-    final setup = PhoneRow(w.talkSetUp, onTap: setUp);
-    if (offer.agents.isEmpty) {
-      return OptionGroup(
-        [
-          if (owner)
-            setup
-          else
-            PhoneRow(
-              w.talkAgent,
-              value: w.settingsNoneAvailable,
-              disclosure: false,
-            ),
-        ],
-        title: w.readerTalk,
-        note: owner ? w.talkSetUpNote : w.talkNoAgents,
-      );
-    }
-    final on = offer.off != true;
-    final current = offer.current;
-    final voice = current?.voices
-        .where((voice) => voice.id == current.voice)
-        .firstOrNull;
-    return OptionGroup(
-      [
-        if (desk.switches)
-          PhoneToggle(
-            w.talkTitle,
-            on,
-            (next) => load(() => desk.turn(on: next)),
-          ),
-        if (on && desk.switches)
-          PhoneRow(
-            w.talkAgent,
-            value: current?.name_ ?? w.talkChoose,
-            onTap: choose,
-          ),
-        if (on && current != null && current.voices.isNotEmpty)
-          PhoneRow(
-            w.talkVoice,
-            value: voice?.name_ ?? w.talkChoose,
-            onTap: () => choose(voices: true),
-          ),
-        if (owner && on) setup,
-      ],
-      title: w.readerTalk,
-      note: problem ?? (on ? w.talkNote : w.talkOff),
-    );
+    return _phone(w, offer);
   }
 }
 
@@ -207,14 +146,8 @@ class _AgentsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final title = voices || displayOf(context).mobile
-        ? w.talkVoice
-        : w.talkAgent;
+    final title = w.talkVoice;
     final choices = AgentChoices(session, desk, voices: voices);
-    if (displayOf(context).mobile) return PhoneSettingsPage(title, [choices]);
-    return PreferencePage(
-      title,
-      SingleChildScrollView(padding: const EdgeInsets.all(16), child: choices),
-    );
+    return PhoneSettingsPage(title, [choices]);
   }
 }

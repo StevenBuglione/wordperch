@@ -39,6 +39,7 @@ check() {
   trap 'failed+=("$BASH_COMMAND")' ERR
   python3 "$root/tools/i18n/catalog" check
   python3 "$root/tools/i18n/flutter_catalog.py" --check
+  python3 "$root/tools/i18n/unused_texts.py"
   dart format --output=none --set-exit-if-changed $(find lib tool test -name '*.dart' ! -name '*.g.dart')
   python3 "$root/tools/dev/dart-lints"
   dart run tool/layers.dart
@@ -48,14 +49,21 @@ check() {
   dart run tool/haptics.dart
   dart run tool/scrolls.dart
   dart run tool/leaving.dart
-  python3 "$root/tools/dev/flutter-tests"
+  python3 "$root/tools/dev/flutter-tests" "$@"
   trap - ERR
   set -e
   (( ${#failed[@]} == 0 )) || { printf 'flutter-review: failed: %s\n' "${failed[@]}" >&2; exit 1; }
 }
+# Only the app's tests, such as the part of them that a second machine runs for the main gate.
+tests() {
+  echo "flutter-review: the app's tests, here: ${*:-all}"
+  prepare
+  python3 "$root/tools/dev/flutter-tests" "$@" || { echo 'flutter-review: failed: tools/dev/flutter-tests' >&2; exit 1; }
+}
 case "${1:-help}" in
   prepare) prepare ;;
-  check) check ;;
+  check) check "${@:2}" ;;
+  tests) tests "${@:2}" ;;
   dev)
     prepare
     export CHROME_EXECUTABLE="${CHROME_EXECUTABLE:-$(command -v chromium || command -v google-chrome || true)}"
@@ -68,5 +76,5 @@ case "${1:-help}" in
     assemble ;;
   assemble) assemble ;;
   start|stop|status) exec python3 "$root/tools/dev/flutter-review-host" "$1" ;;
-  *) echo "Usage: $0 {prepare|dev|check|build|assemble|start|stop|status}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {prepare|dev|check|tests|build|assemble|start|stop|status}" >&2; exit 2 ;;
 esac

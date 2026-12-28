@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/spoken_barrier.dart';
 import '../chat/phone_sheet.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -17,7 +18,7 @@ Future<void> connectAnAccount(
   LibrarySession session, {
   String? reason,
 }) {
-  if (displayOf(context).touchTools) {
+  if (displayOf(context).mobile) {
     return showChatSheet<void>(
       context,
       (w) => w.composerConnect,
@@ -29,7 +30,7 @@ Future<void> connectAnAccount(
       ),
     );
   }
-  return showDialog<void>(
+  return showSpokenDialog<void>(
     context: context,
     builder: (context) => Dialog(
       backgroundColor: Tones.of(context).raised,

@@ -6,21 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../data/conversations.dart';
 import '../data/free_models.dart';
-import '../domain/reading_question.dart';
 import '../kit.dart';
-import 'artwork.dart';
+import '../ui/spoken_barrier.dart';
 import 'ask_controller.dart';
-import 'chat/chat_words.dart';
 import 'chat/composer.dart';
 import 'chat/empty.dart';
 import 'chat/model_menu.dart';
 import 'chat/pick_book.dart';
-import 'chat/read_further.dart';
 import 'chat/terms.dart';
 import 'chat/transcript.dart';
-import 'chat/welcome.dart';
-import 'components.dart';
-import 'i18n/language.dart';
 import 'intelligence/accounts.dart';
 import 'library_session.dart';
 
@@ -30,69 +24,34 @@ class AskPage extends StatefulWidget {
     this.book,
     this.question,
     this.askNow = false,
-    this.origin,
-    this.paneHeader,
-    this.thread,
-    this.header = false,
-    this.onThread,
-    this.onDraftChanged,
-    this.resume,
     super.key,
   });
   final LibrarySession session;
-  final bool header;
-  final AskController? resume;
 
   final bool askNow;
-  final ReadingQuestion? origin;
-  final Widget Function(String title)? paneHeader;
-  final ValueChanged<String>? onThread;
-  final ValueChanged<bool>? onDraftChanged;
   final CatalogBook? book;
-  final String? question, thread;
+  final String? question;
   @override
   State<AskPage> createState() => AskPageState();
 }
 
 class AskPageState extends State<AskPage> {
-  bool _parked = false;
-  AskController park() {
-    _parked = true;
-    controller.draft.removeListener(draftChanged);
-    return controller;
-  }
-
-  late final controller =
-      widget.resume ??
-      AskController(
-        Conversations(widget.session.api, widget.session.reader.id),
-        feed: widget.session.activity,
-        origin: widget.origin,
-      );
-  void draftChanged() {
-    widget.onDraftChanged?.call(controller.draft.text.trim().isNotEmpty);
-  }
+  late final controller = AskController(
+    Conversations(widget.session.api, widget.session.reader.id),
+    feed: widget.session.activity,
+  );
 
   @override
   void initState() {
     super.initState();
-    if (widget.resume != null) {
-      controller.draft.addListener(draftChanged);
-      draftChanged();
-      unawaited(controller.refreshModels());
-      return;
-    }
     final ready = controller.refreshModels();
     if (widget.book != null) controller.reset(widget.book);
-    controller.draft.addListener(draftChanged);
     controller.draft.text = widget.question ?? '';
-    if (widget.thread case final id?) unawaited(controller.load(id));
     final first = widget.question;
-    if (widget.askNow && first != null && widget.thread == null) {
+    if (widget.askNow && first != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         await ready;
         if (!mounted ||
-            _parked ||
             ModalRoute.of(context)?.isCurrent != true ||
             controller.draft.text != first ||
             controller.thread != null ||
@@ -107,7 +66,7 @@ class AskPageState extends State<AskPage> {
 
   @override
   void dispose() {
-    if (!_parked) controller.dispose();
+    controller.dispose();
     super.dispose();
   }
 
@@ -127,14 +86,6 @@ class AskPageState extends State<AskPage> {
         controller.remote,
         controller.selected?.id,
         loaded: controller.catalog,
-        accountList:
-            displayOf(context).touchTools && !widget.session.api.isDisplay
-            ? IntelligenceAccounts(
-                widget.session,
-                fromChat: true,
-                embedded: true,
-              )
-            : null,
         connect: widget.session.api.isDisplay
             ? null
             : () {
@@ -142,12 +93,8 @@ class AskPageState extends State<AskPage> {
               },
       );
       if (connect && mounted && model == null) {
-        if (displayOf(context).touchTools) {
-          await controller.refreshModels();
-          return;
-        }
         final body = IntelligenceAccounts(widget.session, fromChat: true);
-        await showDialog<void>(
+        await showSpokenDialog<void>(
           context: context,
           builder: (c) => Dialog(
             backgroundColor: Tones.of(c).raised,
@@ -170,10 +117,7 @@ class AskPageState extends State<AskPage> {
   }
 
   Future<void> pickBook() async {
-    if (_dialog ||
-        controller.busy ||
-        controller.thread != null ||
-        widget.origin != null) {
+    if (_dialog || controller.busy || controller.thread != null) {
       return;
     }
     _dialog = true;
@@ -208,9 +152,6 @@ class AskPageState extends State<AskPage> {
     if (controller.selected?.enabled != true) return models();
     FocusManager.instance.primaryFocus?.unfocus();
     await controller.send(consent: consent, question: prompt);
-    if (mounted && controller.thread != null) {
-      widget.onThread?.call(controller.thread!['id'] as String);
-    }
   }
 
   @override
@@ -225,229 +166,73 @@ class AskPageState extends State<AskPage> {
           models,
     },
     child: Focus(
-      autofocus: !displayOf(context).couch,
       child: ListenableBuilder(
         listenable: controller,
         builder: (c, _) {
           final m = controller;
-          final display = displayOf(context);
-          final tv = display.couch;
-          final title =
-              m.thread?['title'] as String? ??
-              (widget.paneHeader != null && m.mode == 'ask'
-                  ? context.words.appTabChats
-                  : modeName(context.words, m.mode));
           return LayoutBuilder(
             builder: (c, box) {
               final tight = box.maxHeight < 240;
-              final phoneAsk = display.panelLayout;
-              final insets = tv && widget.header
-                  ? const EdgeInsets.symmetric(horizontal: 90, vertical: 40)
-                  : EdgeInsets.symmetric(
-                      horizontal: display.panelLayout && widget.origin == null
-                          ? (display.narrow
-                                ? display.inset
-                                : display.wideBrowser
-                                ? 48
-                                : 34)
-                          : phoneAsk && !tight
-                          ? 20
-                          : 12,
-                      vertical: tight
-                          ? 0
-                          : phoneAsk
-                          ? 6
-                          : 8,
-                    );
-              final unavailable = widget.thread != null && m.thread == null;
-              final freeContext =
-                  widget.origin == null &&
-                  m.thread == null &&
-                  widget.thread == null;
-              final conversation =
-                  widget.paneHeader != null && widget.origin == null;
-              final welcome =
-                  conversation &&
-                  freeContext &&
-                  m.messages.isEmpty &&
-                  !m.responding &&
-                  !tight;
-              final topModel =
-                  conversation &&
-                  m.thread == null &&
-                  box.maxWidth < 620 &&
-                  !tv &&
-                  !tight;
-              final input = ChatComposer(
+              final insets = EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: tight ? 0 : 8,
+              );
+              final freeContext = m.thread == null;
+              final composer = ChatComposer(
                 m,
                 key: _input,
-                phoneAsk: phoneAsk,
                 models: models,
                 send: send,
                 pick: freeContext ? pickBook : null,
-                modelInHeader: topModel,
               );
-              final composer = topModel
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ChatModel(m, models, quiet: phoneAsk),
-                        Flexible(child: input),
-                      ],
-                    )
-                  : input;
-              final centered =
-                  welcome &&
-                  box.maxHeight > 505 &&
-                  MediaQuery.viewInsetsOf(context).bottom == 0 &&
-                  m.error == null;
               final content = Padding(
                 padding: insets,
                 child: Column(
                   children: [
-                    if (widget.paneHeader != null && (!conversation || !tight))
-                      widget.paneHeader!(title)
-                    else if (widget.header && (!tight || unavailable))
-                      Padding(
-                        padding: EdgeInsets.symmetric(vertical: tv ? 16 : 0),
-                        child: Row(
-                          children: [
-                            if (!tv)
-                              SizedBox(
-                                width: 58,
-                                child: circle(
-                                  context.words.commonBack,
-                                  Icons.arrow_back_ios_new,
-                                  () => Navigator.maybePop(context),
-                                  flat: true,
-                                ),
-                              ),
-                            Expanded(
-                              child: BarTitle(
-                                text(
-                                  title,
-                                  tv ? 30 : 16,
-                                  color: tv ? white : muted,
-                                  lines: 1,
-                                  bold: true,
-                                  align: tv ? TextAlign.left : TextAlign.center,
-                                  phone: PhoneText.body,
-                                ),
-                              ),
-                            ),
-                            if (!tv) const SizedBox(width: 58),
-                          ],
-                        ),
-                      ),
-                    if (unavailable)
-                      Expanded(
-                        child: m.error == null
-                            ? const Center(
-                                child: CircularProgressIndicator.adaptive(),
-                              )
-                            : Notice(
-                                m.error!,
-                                retry: () => m.load(widget.thread!),
-                              ),
-                      )
-                    else ...[
-                      Expanded(
-                        child: GestureDetector(
-                          excludeFromSemantics: true,
-                          onTap: () =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
-                          behavior: HitTestBehavior.translucent,
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: tv
-                                    ? 1040
-                                    : display.panelLayout
-                                    ? 672
-                                    : 760,
-                              ),
-                              child: m.messages.isEmpty && !m.responding
-                                  ? welcome
-                                        ? ReaderWelcome(
-                                            m,
-                                            widget.session,
-                                            pickBook,
-                                            centered
-                                                ? ConstrainedBox(
-                                                    constraints: BoxConstraints(
-                                                      maxHeight: tv ? 254 : 250,
-                                                      maxWidth: tv
-                                                          ? 880
-                                                          : display.panelLayout
-                                                          ? 620
-                                                          : 680,
-                                                    ),
-                                                    child: composer,
-                                                  )
-                                                : null,
-                                            suggest: !widget.header,
-                                          )
-                                        : EmptyChat(
-                                            m,
-                                            tv,
-                                            session: widget.session,
-                                            choose: freeContext
-                                                ? pickBook
-                                                : null,
-                                          )
-                                  : Transcript(m, send),
-                            ),
+                    Expanded(
+                      child: GestureDetector(
+                        excludeFromSemantics: true,
+                        onTap: () =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
+                        behavior: HitTestBehavior.translucent,
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1040),
+                            child: m.messages.isEmpty && !m.responding
+                                ? EmptyChat(
+                                    m,
+                                    true,
+                                    session: widget.session,
+                                    choose: freeContext ? pickBook : null,
+                                  )
+                                : Transcript(m, send),
                           ),
                         ),
                       ),
-                      if (m.bookContext?['book'] case final String book
-                          when !tv)
-                        ReadFurther(
-                          m.remote,
-                          book,
-                          changed: m.readingBehind,
-                          key: ValueKey(book),
-                        ),
-                      if (m.error != null)
-                        text(
-                          m.error!,
-                          15,
-                          color: Tones.of(context).notice,
-                          lines: tight ? 1 : 2,
-                        ),
-                      if (m.busy || m.responding)
-                        const LinearProgressIndicator(),
-                      if (!centered)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: tv ? 1060 : 784,
-                            maxHeight:
-                                (box.maxHeight -
-                                        insets.vertical -
-                                        (widget.paneHeader != null
-                                            ? 66
-                                            : tight
-                                            ? 26
-                                            : 100))
-                                    .clamp(54.0, 410.0),
-                          ),
-                          child: composer,
-                        ),
-                    ],
+                    ),
+                    if (m.error != null)
+                      text(
+                        m.error!,
+                        15,
+                        color: Tones.of(context).notice,
+                        lines: tight ? 1 : 2,
+                      ),
+                    if (m.busy || m.responding) const LinearProgressIndicator(),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: 1060,
+                        maxHeight:
+                            (box.maxHeight -
+                                    insets.vertical -
+                                    (tight ? 26 : 100))
+                                .clamp(54.0, 410.0),
+                      ),
+                      child: composer,
+                    ),
                   ],
                 ),
               );
-              if (conversation) {
-                final showCover = m.messages.isEmpty && m.bookContext != null;
-                if (welcome && m.bookContext == null) return content;
-                return BookLight(
-                  widget.session,
-                  showCover ? m.book : null,
-                  content,
-                  dim: .45,
-                );
-              }
               return content;
             },
           );

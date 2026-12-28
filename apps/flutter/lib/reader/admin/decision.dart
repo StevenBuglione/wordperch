@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/adaptive.dart';
 import '../../ui/dialog_choice.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/typography.dart';
 import '../i18n/language.dart';
 
@@ -16,7 +17,7 @@ Future<bool?> ownerDecision(
   required bool destructive,
 }) {
   String cancel(ReaderStrings w) => dismiss?.call(w) ?? w.commonCancel;
-  if (displayOf(context).readerChrome) {
+  if (displayOf(context).mobile) {
     return showCupertinoDialog<bool>(
       context: context,
       builder: (c) => CupertinoAlertDialog(
@@ -43,7 +44,7 @@ Future<bool?> ownerDecision(
       ),
     );
   }
-  return showDialog<bool>(
+  return showSpokenDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
       scrollable: true,

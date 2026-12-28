@@ -60,7 +60,7 @@ class PageTone {
   ({Color background, Color ink}) palette(BuildContext context) {
     if (this == night) {
       final d = displayOf(context);
-      if (d.couch || d.readerChrome && !d.short) {
+      if (d.couch || !d.short) {
         if (Tones.of(context) == Tones.contrast ||
             MediaQuery.highContrastOf(context)) {
           return (background: Colors.black, ink: Colors.white);
@@ -250,11 +250,6 @@ class DisplayOptions extends StatelessWidget {
                 'scroll': context.words.readerScroll,
                 'pages': context.words.readerPages,
               }, 'scroll'),
-              if (look.paged && !displayOf(context).mobile)
-                choices(context.words.readerPages, 'columns', {
-                  '1': context.words.readerOne,
-                  '2': context.words.readerTwoSideBySide,
-                }, '2'),
             ],
             SpacingOptions(look, r.adjust),
             if (androidHyphenation)

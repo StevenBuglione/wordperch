@@ -29,6 +29,7 @@ use wordperch_store::{Error, now};
 use super::account::{Call, Private, Stop, finish, no_content, ok, trusted, untrusted};
 use super::catalog::{available, combined, scheduled};
 use super::mcp::seen_in;
+use super::prepare::access::is_link_refused;
 use super::support::{cookie, failure_after_private, language, private_json};
 use super::{Api, diagnostics};
 use crate::Services;
@@ -344,9 +345,11 @@ async fn deliver<S: Services>(
     row: &EventRow,
     secret: Option<String>,
 ) -> Result<Outcome, Stop> {
-    let event = match build(api, record, row).await? {
-        Ok(event) => event,
-        Err(reason) => return Ok(Outcome::Skipped(reason.into())),
+    let event = match build(api, record, row).await {
+        Ok(Ok(event)) => event,
+        Ok(Err(reason)) => return Ok(Outcome::Skipped(reason.into())),
+        Err(stop) if is_link_refused(&stop) => return Ok(Outcome::Waits(words::library_unlinked(EN).into())),
+        Err(stop) => return Err(stop),
     };
     let options = &api.config.automation;
     match record.target.as_str() {
@@ -488,6 +491,7 @@ pub(in crate::api) fn event<S: Services>(
 async fn automation_book<S: Services>(api: &Arc<Api<S>>, principal: &str, book: &str) -> Result<Option<Book>, Stop> {
     let reader = match scheduled(api, principal).await {
         Ok(reader) => reader,
+        Err(stop) if is_link_refused(&stop) => return Err(stop),
         Err(Stop::Fail(Error::Failure(_))) => return Ok(None),
         Err(other) => return Err(other),
     };

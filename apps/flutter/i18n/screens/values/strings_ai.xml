@@ -18,6 +18,8 @@
 
     <!-- Who answered and how long it took -->
     <string name="ai_free_model">free model</string>
+    <string name="ai_chatgpt_chooses">ChatGPT’s choice</string>
+    <string name="ai_home_voice">Home voice</string>
     <string name="ai_elapsed_seconds">%1$d s</string>
 
     <!-- The activity indicator, as a screen reader says it -->
@@ -34,7 +36,6 @@
         <item quantity="other">%1$d AI tasks waiting</item>
     </plurals>
     <string name="ai_tally_finished">AI tasks finished</string>
-    <string name="ai_indicator_done">Done</string>
 
     <!-- Activity -->
     <string name="ai_activity_title">Activity</string>
@@ -111,27 +112,20 @@
     <string name="ai_refused_other">Your server didn’t allow this. Nothing was sent</string>
 
     <!-- Chats -->
-    <string name="ai_chats_empty_title">No chats yet</string>
-    <string name="ai_chats_empty_body">Ask about a book, explain a passage or look up a word, and the conversation is kept here.</string>
     <string name="ai_group_pinned">Pinned</string>
     <string name="ai_group_today">Today</string>
     <string name="ai_group_yesterday">Yesterday</string>
     <string name="ai_group_this_week">This week</string>
     <string name="ai_group_earlier">Earlier</string>
-    <string name="ai_chat_more">More for %1$s</string>
     <string name="ai_new_chat">New chat</string>
-    <string name="ai_pin">Pin to the top</string>
     <string name="ai_unpin">Unpin</string>
-    <string name="ai_delete_chat">Delete chat</string>
     <string name="ai_thread_waiting">%1$s · waiting</string>
     <string name="ai_thread_writing">%1$s · writing %2$s</string>
 
     <!-- A chat -->
-    <string name="ai_send_unreachable">Couldn’t reach your server. Nothing was sent.</string>
     <string name="ai_send_no_model">Connect an AI account to ask. Nothing was sent.</string>
     <string name="ai_send_busy">This chat is still answering. Ask again when it’s done.</string>
     <string name="ai_send_unsupported">This kind of chat can’t take new questions yet. Nothing was sent.</string>
-    <string name="ai_send_refused">Your server didn’t take the question. Nothing was sent.</string>
     <string name="ai_placeholder_follow_up">Ask a follow-up</string>
     <string name="ai_placeholder_explain">Ask about this passage</string>
     <string name="ai_placeholder_words">Ask about a word</string>
@@ -150,12 +144,8 @@
     <string name="ai_ask_again">Ask again</string>
     <string name="ai_send">Send</string>
     <string name="ai_remove_context">Don’t include %1$s</string>
-    <string name="ai_model_chip_description">Model: %1$s. Change</string>
     <string name="ai_model_sheet_title">Model for this chat</string>
-    <string name="ai_any_free_model">Any free model</string>
-    <string name="ai_connect_another">Connect another account</string>
     <string name="ai_selected_passage">Selected passage</string>
-    <string name="ai_open_full_screen">Open full screen</string>
 
     <!-- Where an answer may read, what it sent and how it stands -->
     <string name="ai_choose_model">Choose a model</string>
@@ -195,29 +185,17 @@
     </plurals>
 
     <!-- AI accounts -->
-    <string name="ai_sign_in">Sign in</string>
-    <string name="ai_state_connected">Connected</string>
-    <string name="ai_state_not_for_you">Not available for you</string>
-    <string name="ai_state_unavailable">Unavailable right now</string>
-    <string name="ai_state_needs_sign_in">Needs you to sign in again</string>
-    <string name="ai_state_not_connected">Not connected</string>
     <string name="ai_chatgpt_privacy">Sends the passage you choose and your question to OpenAI.</string>
     <string name="ai_free_cost">Free models · nothing is charged</string>
     <string name="ai_free_privacy">Free models may keep and use what you send, including book passages.</string>
     <string name="ai_paid_router_cost">Billed to your own OpenRouter key, within the limits you set.</string>
     <string name="ai_paid_router_privacy">Zero-retention models only. Sends the passage you choose and your question to OpenRouter.</string>
     <string name="ai_connect_title">Connect an account</string>
-    <string name="ai_connect_note">Your sign-in or key stays on your server. Each answer says which account it used and what was sent.</string>
-    <string name="ai_connect_unreachable">Couldn’t reach your server.</string>
     <string name="ai_connect_none">Your server’s owner hasn’t turned on Claude, ChatGPT or OpenRouter.</string>
-    <string name="ai_openrouter_free">OpenRouter · free models</string>
 
     <!-- Before a chat first uses a free model -->
     <string name="ai_free_title">Before you use a free model</string>
-    <string name="ai_free_cost_note">Free through OpenRouter. Nothing is charged to you.</string>
-    <string name="ai_free_queue_note">It answers one request at a time, so an answer may wait its turn.</string>
     <string name="ai_free_privacy_note">The free model’s provider may keep the passages, notes and questions WordPerch sends, and use them to improve its service. Don’t use it for anything you’d keep private.</string>
-    <string name="ai_free_same_agreement">This is the same agreement as in Settings, for all your devices. You can withdraw it there, and pick another model any time.</string>
     <string name="ai_free_scan">Scan with your phone to agree there. Nothing to type here.</string>
     <string name="ai_free_qr">Code to scan with your phone’s camera</string>
     <string name="ai_free_save_failed">Couldn’t save that. Check your connection and try again.</string>
@@ -236,9 +214,6 @@
     <string name="ai_model_reasoning">Reasoning</string>
     <string name="ai_model_tools">Tools</string>
     <string name="ai_model_vision">Images</string>
-    <string name="ai_model_star">Add %1$s to favorites</string>
-    <string name="ai_model_unstar">Remove %1$s from favorites</string>
-    <string name="ai_greeting">What’s on your mind?</string>
     <string name="ai_chats_search">Search chats</string>
     <string name="ai_chats_none_found">No chats match “%1$s”</string>
     <string name="ai_chats_none_found_body">Try a name, a place or a word from the answer.</string>
@@ -281,7 +256,6 @@
         <item quantity="other">%1$d new answers</item>
     </plurals>
     <string name="ai_chats_about">Chats about %1$s</string>
-    <string name="ai_book_open_chat">Open chat</string>
     <string name="ai_book_forget_title">Forget this?</string>
     <plurals name="ai_book_due">
         <item quantity="one">%1$d card due</item>
@@ -353,13 +327,13 @@
     <string name="ai_problem_outcome_unknown">%1$s stopped partway. Check your plan’s usage before trying again.</string>
     <string name="ai_problem_busy">%1$s is still working on your last request. Try again in a moment.</string>
     <string name="ai_problem_unsupported">%1$s can’t do this in WordPerch. Choose another model.</string>
-    <string name="ai_problem_agreement">Before %1$s can answer, read what it keeps and agree to it in Settings, under Intelligence. Nothing was sent.</string>
+    <string name="ai_problem_agreement">Before %1$s can answer, read what it keeps and agree to it in Settings, under AI accounts. Nothing was sent.</string>
     <string name="ai_problem_adults_only">%1$s is only for people who are 18 or older. Choose another model.</string>
     <string name="ai_problem_owner_only">Only your server’s owner can use %1$s here. Choose another model.</string>
     <string name="ai_told_restarted">The server restarted before the answer was written. Try again.</string>
     <string name="ai_told_comparisons">You’ve used your comparisons for now. Nothing was sent.</string>
     <string name="ai_told_confirmation">Confirm what this costs before WordPerch sends it. Nothing was sent.</string>
-    <string name="ai_told_study_consent">Allow study prompts in Settings, under Intelligence. Nothing was sent.</string>
+    <string name="ai_told_study_consent">Your server no longer asks for study questions this way. Nothing was sent.</string>
     <string name="ai_told_owner">Your server’s owner hasn’t allowed this for you. Nothing was sent.</string>
     <string name="ai_told_question">Ask in a few words, up to 300 characters.</string>
     <string name="ai_told_word">Pick one word or a short phrase.</string>
@@ -426,9 +400,6 @@
     <string name="ai_look_answered_done">Did what you answered</string>
     <string name="ai_look_yours_stayed">You changed it first, so your words stayed</string>
     <string name="ai_look_unchanged">Nothing is changed yet</string>
-    <string name="ai_usage_reported">Reported cost · %1$s</string>
-    <string name="ai_usage_unknown">Cost unknown · %1$s</string>
-    <string name="ai_usage_plan">Check %1$s for requests made with your ChatGPT plan.</string>
     <string name="ai_usage_day_spent">You’ve used %1$s AI requests in the last 24 hours. Your books, notes and sources still work.</string>
     <string name="ai_usage_month_spent">You’ve used %1$s AI requests in the last 30 days. Your books, notes and sources still work.</string>
     <string name="ai_usage_day_near">You’ve used %1$s of %2$s AI requests for the last 24 hours.</string>
@@ -511,4 +482,81 @@
     </plurals>
     <string name="ai_job_translate">Translate “%1$s”</string>
     <string name="ai_job_define">Define “%1$s”</string>
+    <string name="ai_job_tidy">Tidy notes on %1$s</string>
+    <string name="ai_job_one_page">One page for %1$s</string>
+    <string name="ai_job_rule">Trying a rule on %1$s</string>
+    <string name="ai_job_layout">Trying a layout on %1$s</string>
+    <string name="ai_job_catch_up">Catch up on %1$s</string>
+    <string name="ai_job_test_me">Test me on %1$s</string>
+    <string name="ai_job_place">Finding the place of “%1$s”</string>
+    <string name="ai_job_which">Finding out which book “%1$s” is</string>
+    <string name="ai_act_back">Go back</string>
+    <string name="ai_act_forward">Go forward</string>
+    <string name="ai_act_chapter">Go to a chapter</string>
+    <string name="ai_act_return">Go back to your place</string>
+    <string name="ai_act_pause">Pause reading aloud</string>
+    <string name="ai_act_aloud">Read aloud</string>
+    <string name="ai_act_bookmark">Bookmark this passage</string>
+    <string name="ai_act_note">Write a note</string>
+    <string name="ai_act_undo">Undo</string>
+    <string name="ai_act_asked">Asked you first</string>
+    <string name="ai_act_sent">Not confirmed yet</string>
+    <string name="ai_act_saved">Saved</string>
+    <string name="ai_act_already">Already there</string>
+    <string name="ai_act_edge">Nowhere further to go</string>
+    <string name="ai_act_done">Done</string>
+    <string name="ai_act_done_chapter">Done, in chapter %1$s</string>
+    <string name="ai_act_done_in">Done, in %1$s</string>
+    <string name="ai_look_outline">Its outline</string>
+    <string name="ai_look_outline_of">Outline of %1$s</string>
+    <string name="ai_look_outline_chapter">Outline of chapter %1$s</string>
+    <string name="ai_look_chapters_range">Chapters %1$s–%2$s</string>
+    <plurals name="ai_look_parts">
+        <item quantity="one">%1$d part</item>
+        <item quantity="other">%1$d parts</item>
+    </plurals>
+    <plurals name="ai_look_parts_read">
+        <item quantity="one">%1$d part read</item>
+        <item quantity="other">%1$d parts read</item>
+    </plurals>
+    <plurals name="ai_look_words">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <string name="ai_do_picture_doing">Drawing a picture</string>
+    <string name="ai_do_picture_done">Drew a picture</string>
+    <string name="ai_do_redraw_doing">Changing the picture</string>
+    <string name="ai_do_redraw_done">Changed the picture</string>
+    <string name="ai_do_point_doing">Pointing at something</string>
+    <string name="ai_do_point_done">Pointed at something</string>
+    <string name="ai_do_ask_doing">Asking you something</string>
+    <string name="ai_do_ask_done">Asked you something</string>
+    <string name="ai_do_go_on_doing">Going on with the book</string>
+    <string name="ai_do_go_on_done">Went on with the book</string>
+    <string name="ai_do_finish_doing">Ending the conversation</string>
+    <string name="ai_do_finish_done">Ended the conversation</string>
+    <string name="ai_do_back_doing">Going back</string>
+    <string name="ai_do_back_done">Went back</string>
+    <string name="ai_do_forward_doing">Going forward</string>
+    <string name="ai_do_forward_done">Went forward</string>
+    <string name="ai_do_chapter_doing">Going to a chapter</string>
+    <string name="ai_do_chapter_done">Went to a chapter</string>
+    <string name="ai_do_place_doing">Going back to your place</string>
+    <string name="ai_do_place_done">Went back to your place</string>
+    <string name="ai_do_pause_doing">Pausing the reading</string>
+    <string name="ai_do_pause_done">Paused the reading</string>
+    <string name="ai_do_aloud_doing">Starting to read aloud</string>
+    <string name="ai_do_aloud_done">Started reading aloud</string>
+    <string name="ai_do_bookmark_doing">Bookmarking the passage</string>
+    <string name="ai_do_bookmark_done">Bookmarked the passage</string>
+    <string name="ai_do_note_doing">Writing a note</string>
+    <string name="ai_do_note_done">Wrote a note</string>
+    <string name="ai_do_asked_first">Asked you first</string>
+    <string name="ai_do_unconfirmed">Not confirmed yet</string>
+    <string name="ai_do_saved">Saved</string>
+    <string name="ai_do_already">Already there</string>
+    <string name="ai_do_edge">Nowhere further to go</string>
+    <string name="ai_do_did">Done</string>
+    <string name="ai_do_did_chapter">Done, in chapter %1$s</string>
+    <string name="ai_do_did_in">Done, in %1$s</string>
 </resources>

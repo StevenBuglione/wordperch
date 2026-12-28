@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/faded_picture.dart';
+import '../ui/hand_speed.dart';
 import 'dock_push.dart';
 import 'player_motion.dart';
 import 'reading_spot.dart';
@@ -98,7 +99,7 @@ class _ReadingLift extends State<ReadingLift>
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => HandDetector(
     behavior: HitTestBehavior.opaque,
     excludeFromSemantics: true,
     dragStartBehavior: DragStartBehavior.down,

@@ -120,7 +120,7 @@ pub(super) fn exported<S: Services>(
     let pages = if empty || !options.notes || options.format == "json" {
         Vec::new()
     } else {
-        S::Notebook::exported_markdown::<Ports<S>>(db, reader, book)?
+        S::Notebook::exported_markdown::<Ports<S>>(db, reader, book, options.language)?
     };
     let helpers = if book.is_some() {
         Vec::new()

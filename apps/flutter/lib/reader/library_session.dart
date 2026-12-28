@@ -26,6 +26,7 @@ import '../data/home_rest.dart';
 import '../data/kept_answers.dart';
 import '../data/last_film.dart';
 import '../data/music_shelf.dart';
+import '../data/note_drafts.dart';
 import '../data/notebook.dart';
 import '../data/notebook/page_desk.dart';
 import '../data/notebook/page_store.dart';
@@ -53,6 +54,7 @@ import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
 import '../data/test_rounds.dart';
 import '../data/tv_covers.dart';
+import '../data/unsent_words.dart';
 import '../data/waiting_places.dart';
 import 'alert_words.dart';
 import 'changes_elsewhere.dart';
@@ -128,23 +130,39 @@ class LibrarySession extends ChangeNotifier {
     } on Object catch (_) {}
   }
 
-  void resumePending(void Function(QueueNotice) notice) {
+  void resumePending(void Function(QueueNotice) tell) {
     final store = platformStore();
     if (store == null) return;
+    var held = false;
+    void notice(QueueNotice said) {
+      if (said.trouble == QueueTrouble.libraryNeeded ||
+          said.trouble == QueueTrouble.serverRefuses) {
+        if (held) return;
+        held = true;
+      }
+      tell(said);
+    }
+
     _cancelRefusals = whenRefused(
       WatchedStore.onThisDevice,
       () => notice((trouble: QueueTrouble.nothingKept, count: 1)),
     );
     final owner = ownerKey(api.server, reader.id, display: api.isDisplay);
     if (!api.isDisplay) {
-      downloads = Downloads(
-        SavedBooks(store, platformFiles(), owner),
-        api,
-        reader.id,
-        allowed: !offline && reader.permissions['download'] != false,
-        sounds: deviceSounds(),
-        carrier: deviceCarrier(),
-      );
+      downloads =
+          Downloads(
+              SavedBooks(store, platformFiles(), owner),
+              api,
+              reader.id,
+              allowed: !offline && reader.permissions['download'] != false,
+              sounds: deviceSounds(),
+              carrier: deviceCarrier(),
+            )
+            ..held = (refusal) {
+              if (heldNotice(refusal) case final trouble?) {
+                notice((trouble: trouble, count: 1));
+              }
+            };
       if (!offline) {
         cancelReconnect = store.listen((key) {
           if (key.isEmpty) unawaited(downloads!.reached());
@@ -153,6 +171,8 @@ class LibrarySession extends ChangeNotifier {
     }
     unawaited(_connect(store));
     if (!api.isDisplay) {
+      notes.drafts = NoteDrafts(store, owner);
+      unsentWords = UnsentWords(store, owner);
       notes.queue =
           NoteQueue(
               store,
@@ -253,6 +273,7 @@ class LibrarySession extends ChangeNotifier {
   late final keptAnswers = KeptAnswers(notes);
   late final notes = Annotations(api, reader.id);
   late CatchUps? catchUps = offline ? null : ServerCatchUps(api, reader.id);
+  UnsentWords? unsentWords;
   late TestRounds? testRounds = offline
       ? null
       : ServerTestRounds(api, reader.id);
@@ -289,7 +310,7 @@ class LibrarySession extends ChangeNotifier {
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
   ValueChanged<String>? putDown;
   void Function(RemoteNow tv)? takeHanded;
-  void Function(HeardBook book)? playRecording;
+  bool Function(HeardBook book)? playRecording;
   void Function(ListeningItem item)? openListening;
   bool Function(HeardBook ended, HeardBook next)? followRecording;
   final heard = ValueNotifier<HeardBook?>(null);
@@ -297,6 +318,7 @@ class LibrarySession extends ChangeNotifier {
   void Function(String name, List<CatalogBook> books)? startProject;
   bool _projects = false;
   Future<bool> Function(String book)? keepDocked;
+  VoidCallback? backAtBook;
   late final tvs = TvWatch(api, offline: offline)
     ..known = (() => elsewhere.marks.known)
     ..changed = elsewhere.heard;
@@ -506,7 +528,7 @@ class LibrarySession extends ChangeNotifier {
         } else if (!hasOpenedBook) {
           final book = _next(result);
           if (book != null && _holds(book)) return result;
-          if (book != null && book.percent < 100) {
+          if (book != null && !book.finished) {
             final settings = ReadingSettings.open(book.id, reader: reader.id);
             _ways.putIfAbsent(book.id, () => settings.then((s) => s.way));
             unawaited(
@@ -633,6 +655,13 @@ class LibrarySession extends ChangeNotifier {
         ? downloads?.cover(id) ?? Future<Uint8List?>.value()
         : _coverLine.ask(() => _tvCovers.cover(id)));
     return (bytes: bytes, size: CoverSize.whole);
+  }
+
+  void sendWaiting() {
+    if (_disposed || offline) return;
+    unawaited(downloads?.reached());
+    unawaited(notes.queue?.wake());
+    unawaited(notebook.reviews?.wake());
   }
 
   void refresh() {

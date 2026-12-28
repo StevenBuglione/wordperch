@@ -30,7 +30,7 @@ class StagedConversation extends Conversation implements StageFeed {
     PreviewSound sound,
     VoiceAgentInfo agent,
     this.canTouch,
-  ) : super(open, sound, agent, simulated: true);
+  ) : super(open, sound, agent);
   final StagedWire staged;
 
   @override

@@ -10,6 +10,8 @@ import '../../ui/haptics.dart';
 import '../../ui/heard_focus.dart';
 import '../../ui/hint_ink.dart';
 import '../../ui/row_ring.dart';
+import '../../ui/unbroken.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'desk.dart';
@@ -35,7 +37,6 @@ Future<PickedModel?> pickModel(
     current,
     thinking,
     reduced: motion(context, 1),
-    close: context.words.composerCloseAdd,
   );
   void leave() {
     if (route.isActive) navigator.removeRoute(route);
@@ -88,20 +89,26 @@ class _PickerRoute extends PopupRoute<PickedModel> {
     this.current,
     this.thinking, {
     required this.reduced,
-    required this.close,
   });
   final ChatModels models;
   final ModelId? current;
   final ValueNotifier<ThinkingLevel>? thinking;
   final Duration reduced;
-  final String close;
+  String _close = '';
 
   @override
   Color? get barrierColor => const Color(0x38000000);
   @override
   bool get barrierDismissible => true;
   @override
-  String get barrierLabel => close;
+  String get barrierLabel => _close;
+  @override
+  Widget buildModalBarrier() => Builder(
+    builder: (context) {
+      _close = context.words.composerCloseAdd;
+      return super.buildModalBarrier();
+    },
+  );
   @override
   Duration get transitionDuration =>
       reduced == Duration.zero ? reduced : const Duration(milliseconds: 340);
@@ -227,6 +234,7 @@ class _PickerState extends State<_Picker> {
                 color: Tones.of(context).accent,
                 phone: PhoneText.body,
               ),
+              worded: true,
               label: '${w.composerSignIn}, ${service.account.label}',
               run: connect,
             )
@@ -376,12 +384,13 @@ class _PlainRow extends StatelessWidget {
     this.trailing,
     this.label,
     this.accent = false,
+    this.worded = false,
   });
   final String title;
   final String? label;
   final Widget leading;
   final Widget? trailing;
-  final bool accent;
+  final bool accent, worded;
   final VoidCallback run;
 
   @override
@@ -390,33 +399,47 @@ class _PlainRow extends StatelessWidget {
     label: label ?? title,
     onTap: run,
 
-    child: HeardFocus(
-      child: RowRing(
-        (focused) => InkWell(
-          onFocusChange: focused,
-          onTap: run,
-          splashColor: Colors.transparent,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 46),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              child: Row(
-                children: [
-                  SizedBox(width: 20, child: Center(child: leading)),
-                  gap(12),
-                  Expanded(
-                    child: text(
-                      title,
-                      17,
-                      tracking: -.2,
-                      color: accent
-                          ? Tones.of(context).accent
-                          : Tones.of(context).ink,
-                    ),
+    child: _face(context, below: worded && stacksRows(context)),
+  );
+
+  Widget _face(BuildContext context, {required bool below}) => HeardFocus(
+    child: RowRing(
+      (focused) => InkWell(
+        onFocusChange: focused,
+        onTap: run,
+        splashColor: Colors.transparent,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 46),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            child: Row(
+              children: [
+                SizedBox(width: 20, child: Center(child: leading)),
+                gap(12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Unbroken.of(
+                        context,
+                        text(
+                          title,
+                          17,
+                          tracking: -.2,
+                          color: accent
+                              ? Tones.of(context).accent
+                              : Tones.of(context).ink,
+                        ),
+                      ),
+                      if (below) EndBelow(trailing!),
+                    ],
                   ),
-                  if (trailing case final trailing?) ...[gap(10), trailing],
+                ),
+                if (trailing case final trailing? when !below) ...[
+                  gap(10),
+                  trailing,
                 ],
-              ),
+              ],
             ),
           ),
         ),

@@ -291,6 +291,6 @@ class _CouchLibraryFindState extends State<CouchLibraryFind>
       erase: words.tvSearchDelete,
       clear: words.tvSearchClear,
     ),
-    extra: Localizations.localeOf(context).languageCode == 'es' ? 'ñ' : '',
+    letters: words.keyboardLetters,
   );
 }

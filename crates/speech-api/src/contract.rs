@@ -1,6 +1,7 @@
 #![expect(clippy::expect_used, reason = "contract tests fail by panicking")]
 
 mod choices;
+mod receipts;
 mod times;
 
 use std::sync::Arc;
@@ -14,6 +15,10 @@ pub use times::{
 };
 
 pub use choices::{a_changed_destination_needs_a_new_yes, the_service_keeps_its_key_until_it_is_replaced};
+pub use receipts::{
+    a_pause_a_book_a_voice_or_an_address_starts_another, a_stretch_of_listening_is_one_receipt,
+    receipts_are_each_readers_own, receipts_are_kept_for_thirty_days,
+};
 
 pub const KEY: &str = "synthetic-speech-key";
 pub const VOICE: &str = "alto";
@@ -195,5 +200,25 @@ macro_rules! speech_choices_contract {
         fn the_service_keeps_its_key_until_it_is_replaced() -> Result<(), String> {
             $crate::contract::the_service_keeps_its_key_until_it_is_replaced::<$db, $choices>(&$fresh)
         }
+    };
+}
+
+#[macro_export]
+macro_rules! speech_receipts_contract {
+    ($db:ty, $receipts:ty, $fresh:expr) => {
+        $crate::speech_receipts_contract!(@tests $db, $receipts, $fresh;
+            a_stretch_of_listening_is_one_receipt,
+            a_pause_a_book_a_voice_or_an_address_starts_another,
+            receipts_are_each_readers_own,
+            receipts_are_kept_for_thirty_days,
+        );
+    };
+    (@tests $db:ty, $receipts:ty, $fresh:expr; $($name:ident,)*) => {
+        $(
+            #[test]
+            fn $name() -> Result<(), String> {
+                $crate::contract::$name::<$db, $receipts>(&$fresh)
+            }
+        )*
     };
 }

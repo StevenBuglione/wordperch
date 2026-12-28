@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/task_feed.dart';
 import '../../domain/activity.dart';
 import '../../kit.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -22,29 +23,25 @@ Future<JobDestination?> showActivity(
     if (d.mobile) {
       return await showPanel<JobDestination>(context, ActivityPanel(feed));
     }
-    return await showDialog<JobDestination>(
+    return await showSpokenDialog<JobDestination>(
       context: context,
-      barrierColor: d.couch
-          ? Colors.black54
-          : Colors.black.withValues(alpha: .18),
+      barrierColor: Colors.black54,
       builder: (c) => SafeArea(
         child: Align(
-          alignment: d.couch ? Alignment.centerRight : Alignment.topRight,
+          alignment: Alignment.centerRight,
           child: Padding(
-            padding: d.couch
-                ? EdgeInsets.zero
-                : const EdgeInsets.fromLTRB(24, 64, 24, 32),
+            padding: EdgeInsets.zero,
             child: Material(
               color: Tones.of(c).raised,
               clipBehavior: Clip.antiAlias,
-              borderRadius: d.couch
-                  ? const BorderRadius.horizontal(left: Radius.circular(32))
-                  : BorderRadius.circular(26),
+              borderRadius: const BorderRadius.horizontal(
+                left: Radius.circular(32),
+              ),
               child: SizedBox(
-                width: d.couch ? 760 : 460,
-                height: d.couch ? double.infinity : null,
+                width: 760,
+                height: double.infinity,
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.all(d.couch ? 40 : 20),
+                  padding: const EdgeInsets.all(40),
                   child: ActivityPanel(feed),
                 ),
               ),
@@ -67,7 +64,9 @@ class ActivityPanel extends StatefulWidget {
 
 class _ActivityPanelState extends State<ActivityPanel> {
   Timer? clock;
-  String? busy, note;
+  String? busy;
+  Retold? noteSaid;
+  String? get note => noteSaid?.call(shownWords);
   @override
   void initState() {
     super.initState();
@@ -104,14 +103,13 @@ class _ActivityPanelState extends State<ActivityPanel> {
     }
     setState(() {
       busy = job.id;
-      note = null;
+      noteSaid = null;
     });
     final again = action == JobAction.retry;
-    final words = context.words;
     try {
       await (again ? widget.feed.retryTask : widget.feed.cancelTask)(job.id);
     } on Object catch (_) {
-      note = again ? words.aiRetryFailed : words.aiStopFailed;
+      noteSaid = (words) => again ? words.aiRetryFailed : words.aiStopFailed;
     } finally {
       if (mounted) setState(() => busy = null);
     }

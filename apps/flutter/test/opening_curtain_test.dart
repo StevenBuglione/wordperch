@@ -49,7 +49,7 @@ Widget _curtain(_Page page, Widget child, {bool signIn = false}) =>
       ),
     );
 
-Widget _warming(_Page page, List<WarmStep> steps, {bool library = true}) =>
+Widget _warming(_Page? page, List<WarmStep> steps, {bool library = true}) =>
     Directionality(
       textDirection: TextDirection.ltr,
       child: QuietWarmUp(
@@ -170,6 +170,54 @@ void main() {
     await _pass(tester, 1500);
     expect(left, 0);
     expect(page.steps, hasLength(4));
+  });
+
+  testWidgets('work asked for later starts again from its beginning', (
+    tester,
+  ) async {
+    final page = _Page();
+    await tester.pumpWidget(_warming(page, const [WarmStep('one', _done)]));
+    final quiet = QuietWarmUp.of(tester.element(find.text('Home')))!;
+    var left = 2, begun = 0;
+    WarmStep pages() {
+      begun++;
+      left = 2;
+      return WarmStep('pages', () async => --left == 0);
+    }
+
+    quiet.ask(pages());
+    await _pass(tester, 1500);
+    expect(page.steps, isEmpty, reason: 'the opening is still there');
+    page.left.complete();
+    await _pass(tester, 2000);
+    expect(page.steps, ['pages', 'pages', 'one']);
+    quiet.ask(pages());
+    await _pass(tester, 850);
+    expect(left, 1);
+    quiet.ask(pages());
+    await _pass(tester, 700);
+    expect(left, 2, reason: 'it waits for a quiet moment again');
+    await _pass(tester, 700);
+    expect((left, begun), (0, 3));
+    expect(page.steps.last, 'pages');
+    await _pass(tester, 3000);
+    expect(page.steps, hasLength(6), reason: 'nothing is left to do');
+  });
+
+  testWidgets('an app without an opening does only what a page asks for', (
+    tester,
+  ) async {
+    final done = <String>[];
+    WarmStep step(String name) => WarmStep(name, () async {
+      done.add(name);
+      return true;
+    });
+    await tester.pumpWidget(_warming(null, [step('menu')]));
+    QuietWarmUp.of(tester.element(find.text('Home')))!.ask(step('pages'));
+    await _pass(tester, 700);
+    expect(done, isEmpty);
+    await _pass(tester, 2000);
+    expect(done, ['pages']);
   });
 
   testWidgets('nothing is warmed without the graphics chip', (tester) async {

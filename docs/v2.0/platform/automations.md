@@ -49,6 +49,9 @@ Settings → Automations. A plugin can offer more targets as hooks.
   - A delivery in progress when the server stops is still waiting, and goes again after the restart.
 - **Dead letters.** Failed deliveries stay in the automation's history, the last hundred per automation, until the
   reader retries or deletes them. There is no separate dead-letter queue: the reader's history is it.
+- **A library that has to be linked again** makes its events wait. They are looked at every five minutes, no try is
+  counted, and events about other books go first. Those about the same book keep their order. Settings says what they wait for. They are sent once the
+  library is linked again.
 - **Pausing** keeps the queue. Resuming sends what waited, in order.
 
 **Alternatives considered:**

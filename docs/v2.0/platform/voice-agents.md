@@ -307,6 +307,8 @@ be told anything without answering it aloud, so there only the agent behind the 
 
 **How it ends.** The agent has two more tools in such a call: `go_on_reading` and `end_conversation`. The first needs the
 reader's own yes, as [every action does](#one-implementation-two-ways-in). A voice that can only propose uses `continue`.
+A yes or no to a question on the screen, such as whether to save a note, answers only that question. It never ends the
+conversation or starts the reading.
 
 | `ended.reason` | What the app does |
 | --- | --- |
@@ -418,6 +420,14 @@ Each device removes the answer from what the microphone hears, reduces noise and
 
 The previous audio settings come back when the conversation ends, so reading aloud sounds as it did. A phone call or
 another app that takes the microphone mutes the conversation.
+
+On December 27, 2026 an Android 16 emulator showed what Android itself decides, with the app of bf71e094c and a made-up
+voice service that answers with silence ([how to run it](../../contributing/flutter-client.md#a-call-in-the-android-app)).
+The call opens one microphone, the one Android filters for conversations, and only after Start talking. It stays open
+during an answer. Mute closes it, Unmute opens it, and End closes both. The same passed with TalkBack, by swiping and
+double-tapping. An answer folds the buttons away for TalkBack too. The orb is then called "Listening. Controls", and a
+double tap brings them back. **Not shown:** that an echo is really filtered out. That needs a phone, its loudspeaker
+and its microphone in one room (#319).
 
 On an iPhone, `AVAudioEngine` can stop itself when the audio hardware changes, for example just after voice processing
 starts. It announces this from a background thread, possibly while the app is letting that engine go. Two rules in
@@ -708,7 +718,6 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
   events. It needs a translator of its own.
 - **A Codex answer that hadn't started** when the reader pressed Stop can't be told from the next one if Codex leaves
   out item ids.
-- **Disconnecting the owner's service** doesn't end a talk that is already running. Turning a plugin off does.
 - **TVs have no Talk.**
 
 ## A combined mode, for later

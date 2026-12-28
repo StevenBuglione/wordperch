@@ -98,15 +98,17 @@ With the row showing, Left and Right move along it.
 - **A card in Continue Reading on the TV goes on the way the book was last read on it.** An audiobook plays at once, a book last listened to is read aloud at once, and any other book opens silently in Focus or Page. The Play key on Home and the card at the place you stopped do the same.
 - **A book the TV hasn't opened before** goes on the way its last finished chapter was read on another device. Without one, it opens in the mode the reader chose for all books, or silently in Focus.
 - **A card in Read next follows the book just finished.** The next book is read aloud at once only if the finished one was listened to. An audiobook always plays.
-- **Text size.** The TV draws on a fixed canvas, so the system text size doesn't change the player.
+- **Text size.** The TV draws on a fixed canvas and enlarges its words by the system's text size. `test/television_text_test.dart` checks that, and `test/couch_whole_words_test.dart` that no word is cut at 1.3 times.
 
 ## Playback and place
 
 - **Playback.** Opening a book, resuming it, changing mode, closing a sheet, returning to the app and returning from a chat never start sound. One Play does. The TV's Listen button above is a Play, and so is its card for an audiobook or a book last listened to. So are **Listen** and **Resume** with a play triangle on an audiobook and a chapter chosen on its page. Everything else that opens an audiobook or a film opens it paused at its place: the bar's title, a card in a chat, a link, a kept book without the server and a book sent to the TV to be read. If the connection drops before Play, repairing it stays silent too.
+- **An audiobook started over an open book** gets its own page there, on every device, and the book under it falls silent. Back returns to that book, paused at its place.
+- **Whatever plays has its controls on screen.** When an open book comes back to the front, an audiobook or film started over it pauses silently at its place and stays under Continue Reading or Continue Watching on Home, while the book's own music plays on. `test/back_at_book_test.dart` checks all three.
 - **Read on your TV.** The TV carries on aloud only when the book was playing on the phone at that moment, and otherwise it opens the book paused at its place, with Play in focus when its way is Listen.
 - **Continue Watching.** A tap on a film there means "go on watching" and plays it.
-- **The next chapter.** After you have started a book, Focus and Listen go on into the next chapter as described under [Focus on a phone](ux-lockdown-handoff.md#focus-on-a-phone).
-- **Place.** Changing mode keeps the exact word, and going back to Page returns to the same page. Closing a sheet, a note or an answer returns to the same place. Words that were picked stay picked. Where Ask or Explain opens beside the page on a tablet and lays it out again, they are picked again once the page is back.
+- **The next chapter.** After you have started a book, Focus and Listen go on into the next chapter as described under [Focus on a phone](ux-lockdown-handoff.md#focus-on-a-phone). With a screen reader on, Focus waits there on every device until someone chooses. A browser doesn't say whether a screen reader runs, so there it waits once the page's accessibility tree has been turned on. `turnWaits` decides this for the phone, the web and the TV. `test/chapter_turn_test.dart` checks it, and `flutter_focus.py` in Chromium and WebKit.
+- **Place.** Changing mode keeps the exact word, and going back to Page returns to the same page. Closing a sheet, a note or an answer returns to the same place. Words that were picked stay picked behind Look up, and on a tablet behind a note, Ask and Explain too, even where the panel beside the page lays it out again. On a phone, Highlight, a note, Ask and Explain end the selection, so that one Back leaves the book.
 
 ## Interaction count
 

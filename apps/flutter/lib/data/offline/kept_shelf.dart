@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import '../../domain/recording.dart';
+import '../../domain/waiting_writes.dart';
 import '../../speech/music_output.dart';
 import '../api.dart';
 import '../api/models.g.dart';
@@ -288,7 +289,7 @@ class KeptShelf extends AudiobookShelf {
         if (arrived) sent++;
       } on ApiFailure catch (failure) {
         if (failure.unavailable) return sent;
-        if (failure.status == 400) await _left.remove(left);
+        if (neverStorable(failure)) await _left.remove(left);
       }
     }
     return sent;

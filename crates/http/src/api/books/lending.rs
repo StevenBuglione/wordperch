@@ -3,6 +3,7 @@ use super::super::account::{Call, Stop, early, id_in, ok};
 use super::super::annotations::Borrowed;
 use super::super::book::opens_own;
 use super::super::catalog::{Reader, combined, reader, scheduled};
+use super::super::prepare::access::is_link_refused;
 use crate::Services;
 use axum::http::request::Parts;
 use axum::response::Response;
@@ -119,6 +120,14 @@ fn who_can_read<S: Services>(
     Ok(found)
 }
 
+fn about_the_borrower(stop: Stop) -> Stop {
+    if is_link_refused(&stop) {
+        refused("invalid_loan")
+    } else {
+        stop
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LendInput {
@@ -143,10 +152,10 @@ pub(super) async fn lend<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: 
         Err(Stop::Fail(Error::Failure(_))) => return Err(refused("invalid_loan")),
         other => other?,
     };
-    if opens_own(api, &target, &book).await? {
+    if opens_own(api, &target, &book).await.map_err(about_the_borrower)? {
         return Err(refused("borrower_has_book"));
     }
-    let view = combined(api, &target).await?.view();
+    let view = combined(api, &target).await.map_err(about_the_borrower)?.view();
     let (l, b) = (lender.grant.id.clone(), book.clone());
     let allowed = api
         .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::view_borrows(&view, db, &l, &b)?)))

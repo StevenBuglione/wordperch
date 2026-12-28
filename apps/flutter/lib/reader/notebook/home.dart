@@ -10,6 +10,7 @@ import '../../ui/riding_title.dart';
 import '../../ui/spoken_turn.dart';
 import '../../ui/title_search.dart';
 import '../chapter_name.dart' show chapterSpoken;
+import '../collection_chrome.dart';
 import '../components.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
@@ -274,11 +275,14 @@ class _NotesHomeState extends State<NotesHome> {
                   run: () => unawaited(
                     showPage<void>(
                       context,
-                      WayPage(
-                        widget.doors,
-                        book: book == null
-                            ? null
-                            : (id: book.book, title: book.title),
+                      CollectionDock.beside(
+                        context,
+                        WayPage(
+                          widget.doors,
+                          book: book == null
+                              ? null
+                              : (id: book.book, title: book.title),
+                        ),
                       ),
                       allowSnapshotting: false,
                     ),
@@ -397,10 +401,7 @@ class _NotesHomeState extends State<NotesHome> {
                       textAlign: align,
                       style: type(
                         28,
-                        book: !displayOf(context).mobile,
-                        weight: displayOf(context).mobile
-                            ? FontWeight.w700
-                            : null,
+                        weight: FontWeight.w700,
                         height: 1.12,
                         tracking: -.6,
                         color: tone.ink,
@@ -511,8 +512,7 @@ class _NotesHomeState extends State<NotesHome> {
               textAlign: TextAlign.center,
               style: type(
                 34,
-                book: !displayOf(context).mobile,
-                weight: displayOf(context).mobile ? FontWeight.w700 : null,
+                weight: FontWeight.w700,
                 height: 1.1,
                 tracking: -.7,
                 color: Tones.of(context).ink,

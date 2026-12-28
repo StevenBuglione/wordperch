@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/activity.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../front/parts.dart' show grouped;
 import '../i18n/language.dart';
 import '../inbox.dart' show fromAccount;
 import '../library_session.dart';
@@ -65,7 +66,7 @@ class _CouchActivityState extends State<CouchActivity> {
                 children: [
                   Flexible(
                     child: _Number(
-                      '${stats.minutes}',
+                      grouped(context, stats.minutes),
                       words.couchToday,
                       goal: switch (stats.goals['minutesPerDay']) {
                         final int goal when goal > 0 => words.couchGoalMinutes(
@@ -149,7 +150,9 @@ class _CouchActivityState extends State<CouchActivity> {
               ),
             ),
             detail: [
-              words.libraryMinutesShort(book['minutes'] ?? 0),
+              words.libraryMinutesShort(
+                grouped(context, book['minutes'] as int? ?? 0),
+              ),
               if ((book['finishDays'] as List? ?? const <int>[]).lastOrNull
                   case final int day)
                 '${words.couchFinished} ${local.formatMediumDate(stats.day(day))}',
@@ -192,7 +195,7 @@ class _Count extends StatelessWidget {
     textBaseline: TextBaseline.alphabetic,
     spacing: 10,
     children: [
-      text('$count', CouchText.name, bold: true),
+      text(grouped(context, count), CouchText.name, bold: true),
       if (goal case final most? when most > 0)
         Flexible(
           child: text(

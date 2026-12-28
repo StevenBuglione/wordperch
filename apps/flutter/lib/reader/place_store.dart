@@ -97,15 +97,6 @@ class Places extends ChangeNotifier {
       if (item.id != _leaving?.id) item,
   ];
 
-  Future<bool> keep(String href, int offset, String text) async {
-    bool kept() => items.any((b) => b.href == href && b.offset == offset);
-    if (kept()) return true;
-    await _run(() async {
-      items = [...items, await store.add(href, offset, text)];
-    });
-    return kept();
-  }
-
   Future<void> _run(Future<void> Function() fn) async {
     if (busy || _closed) return;
     error = null;

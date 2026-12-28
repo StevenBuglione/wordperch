@@ -6,6 +6,7 @@ import '../data/notes.dart';
 import '../kit.dart';
 import '../ui/leave_page.dart';
 import '../ui/readable_text.dart';
+import '../ui/spoken_barrier.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -17,6 +18,7 @@ Future<bool> confirmNote(
   Worded message,
   Worded ok, {
   bool? destructive,
+  Worded? cancel,
 }) async {
   if (destructive != null && phoneWriting(context)) {
     return writingDecision(
@@ -24,11 +26,11 @@ Future<bool> confirmNote(
       title: title,
       message: message,
       accept: ok,
-      cancel: (w) => w.commonCancel,
+      cancel: cancel ?? (w) => w.commonCancel,
       destructive: destructive,
     );
   }
-  return await showDialog<bool>(
+  return await showSpokenDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(title(c.words)),
@@ -37,7 +39,7 @@ Future<bool> confirmNote(
             TextButton(
               autofocus: true,
               onPressed: () => Navigator.pop(c, false),
-              child: Text(c.words.commonCancel),
+              child: Text(cancel?.call(c.words) ?? c.words.commonCancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(c, true),

@@ -104,7 +104,7 @@ class _FeedbackActions extends StatelessWidget {
     }
 
     final label = item['reply'] == null ? w.adminReply : w.adminReplyAgain;
-    if (!displayOf(context).readerChrome) {
+    if (!displayOf(context).mobile) {
       return actions([
         TextButton(onPressed: reply, child: Text(label)),
         for (final option in options.entries)

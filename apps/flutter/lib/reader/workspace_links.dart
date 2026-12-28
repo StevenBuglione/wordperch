@@ -103,6 +103,18 @@ class WorkspaceLinks {
     }
   }
 
+  Future<CatalogBook> _toRead(String id) async {
+    try {
+      return await session.catalog.book(id);
+    } on ApiFailure catch (failure) {
+      if (!failure.unavailable && !failure.libraryRejected) rethrow;
+      final kept = await session.downloads?.books.list() ?? const [];
+      final copy = kept.where((entry) => entry.id == id).firstOrNull;
+      if (copy == null) rethrow;
+      return copy.book;
+    }
+  }
+
   Future<void> visit(
     ReaderLocation route, {
     String? scan,
@@ -111,6 +123,8 @@ class WorkspaceLinks {
     final version = ++_generation;
     bool active() => context.mounted && version == _generation;
     final id = route.id;
+    Widget beside(Widget page) =>
+        CollectionDock.beside(context, page, bar: collectionBar);
     void page(
       Widget content, {
       String title = '',
@@ -202,7 +216,7 @@ class WorkspaceLinks {
           if (id == null) return;
           final book = route.key == 'book'
               ? await _pageOf(id)
-              : await session.catalog.book(id);
+              : await _toRead(id);
           if (!active()) return;
           if (route.key == 'book') {
             open(book);
@@ -216,7 +230,7 @@ class WorkspaceLinks {
           select(route);
         case 'shelf':
           if (id == 'upnext') {
-            page(Arrange(session, upNext: true));
+            page(beside(Arrange(session, upNext: true)));
           } else if ((id == 'shelf' || id == 'list') &&
               route.parts.length >= 3) {
             final title = pageTitle(route, context.words);
@@ -332,14 +346,14 @@ class WorkspaceLinks {
             page(OwnerPage(session.access, reader: true, initial: id));
           }
         case 'export':
-          if (!session.api.isDisplay) page(ExportPage(session.api));
+          if (!session.api.isDisplay) page(beside(ExportPage(session.api)));
         case 'note-suggestions':
           if (!session.api.isDisplay && active() && !displayOf(context).couch) {
-            page(NoteSuggestions(session.notebook));
+            page(beside(NoteSuggestions(session.notebook)));
           }
         case 'place-notes':
           if (id != null && !session.api.isDisplay) {
-            page(PassageReview(session.notebook, book: id));
+            page(beside(PassageReview(session.notebook, book: id)));
           }
         case 'finish-note':
           if (id == null || session.api.isDisplay) return;

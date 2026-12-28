@@ -11,6 +11,18 @@ import 'components.dart';
 import 'connections/credentials.dart' show connectReaderLibrary;
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'settings/phone_rows.dart';
+
+Future<void> linkLibrariesAgain(
+  BuildContext context,
+  LibrarySession session,
+) async {
+  final linked = await showPage<bool>(
+    context,
+    LibraryAccounts(session, returnOnLink: true),
+  );
+  if (linked ?? false) session.refresh();
+}
 
 class LibraryAccounts extends StatelessWidget {
   const LibraryAccounts(this.session, {this.returnOnLink = false, super.key});
@@ -27,26 +39,26 @@ class LibraryAccounts extends StatelessWidget {
         return ListView(
           padding: flowInsets(context, const EdgeInsets.all(20)),
           children: [
-            text(
-              context.words.clientLinkYourOwnAccountToSeeIts,
-              17,
-              color: muted,
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 18),
+              child: text(
+                context.words.clientLinkYourOwnAccountToSeeIts,
+                PhoneType.detail,
+                color: muted,
+                height: 1.3,
+              ),
             ),
-            gap(12),
             FutureBuilder<VaultList>(
               future: primary,
               builder: (context, snapshot) {
                 final shownByPhone = displayOf(context).mobile && !returnOnLink;
                 if (snapshot.data?.acceptsKavita == true && !shownByPhone) {
                   return AccountGroup('Kavita', [
-                    ListTile(
+                    PhoneRow(
+                      snapshot.data?.kavita == null
+                          ? context.words.kavitaConnect
+                          : context.words.kavitaReconnect,
                       leading: const WpGlyph(Icons.key),
-                      title: Text(
-                        snapshot.data?.kavita == null
-                            ? context.words.kavitaConnect
-                            : context.words.kavitaReconnect,
-                      ),
-                      trailing: const WpGlyph(Icons.chevron_right),
                       onTap: () async {
                         if (await connectReaderLibrary(context, session) &&
                             context.mounted) {
@@ -76,25 +88,25 @@ class LibraryAccounts extends StatelessWidget {
             ),
             for (final row in list)
               AccountGroup(row.name, [
-                ListTile(
-                  title: Text(switch (row.state) {
+                PhoneRow(
+                  switch (row.state) {
                     'linked' =>
                       row.account ?? context.words.settingsKeyConnected,
                     'needs_relink' => context.words.connectRelinkLibrary,
                     _ => context.words.connectLinkLibrary,
-                  }),
+                  },
                   leading: WpGlyph(
                     row.state == 'linked'
                         ? Icons.link
                         : Icons.library_books_outlined,
                   ),
-                  trailing: const WpGlyph(Icons.chevron_right),
                   onTap: () async {
                     final result = await showPanel<List<LinkedLibrary>>(
                       context,
                       _LinkForm(account, row),
                     );
                     if (result == null) return;
+                    session.sendWaiting();
                     await update(() async => result);
                     if (returnOnLink && context.mounted) {
                       leavePage(context, true);
@@ -104,9 +116,14 @@ class LibraryAccounts extends StatelessWidget {
                   },
                 ),
                 if (row.state != 'not_linked')
-                  ListTile(
-                    title: Text(context.words.settingsDisconnect),
-                    leading: const WpGlyph(Icons.link_off),
+                  PhoneRow(
+                    context.words.settingsDisconnect,
+                    leading: WpGlyph(
+                      Icons.link_off,
+                      color: destructiveTint(context),
+                    ),
+                    tint: destructiveTint(context),
+                    disclosure: false,
                     onTap: () async {
                       if (await confirmChange(
                         context,
@@ -141,7 +158,8 @@ class _LinkForm extends StatefulWidget {
 class _LinkFormState extends State<_LinkForm> {
   final secret = TextEditingController();
   bool busy = false;
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   @override
   void dispose() {
     secret.clear();
@@ -153,7 +171,7 @@ class _LinkFormState extends State<_LinkForm> {
     if (busy || secret.text.trim().length < 8) return;
     setState(() {
       busy = true;
-      error = null;
+      errorSaid = null;
     });
     try {
       final accounts = await holdPage(
@@ -164,7 +182,7 @@ class _LinkFormState extends State<_LinkForm> {
     } on Object catch (e) {
       if (mounted) {
         setState(() {
-          error = humanError(e);
+          errorSaid = (_) => humanError(e);
           busy = false;
         });
       }

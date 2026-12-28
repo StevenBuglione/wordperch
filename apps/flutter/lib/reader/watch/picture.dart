@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/films.dart';
 import '../../kit.dart';
+import '../../ui/ground.dart';
 
 class FilmPicture extends StatefulWidget {
   const FilmPicture(
@@ -153,13 +154,16 @@ class FilmShade extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => const DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.bottomCenter,
-        end: Alignment.topCenter,
-        colors: _down,
-        stops: [0, .35, .75],
+  Widget build(BuildContext context) => const AnnotatedRegion(
+    value: FootGround(.02),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: _down,
+          stops: [0, .35, .75],
+        ),
       ),
     ),
   );

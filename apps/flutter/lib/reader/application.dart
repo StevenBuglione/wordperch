@@ -26,6 +26,7 @@ import '../ui/ground.dart';
 import '../ui/keyboard_drag.dart';
 import '../ui/page_edge.dart';
 import '../ui/shades.dart';
+import '../ui/system_ink.dart';
 import 'access_page.dart';
 import 'climb.dart';
 import 'components.dart';
@@ -161,7 +162,7 @@ class _ReaderApplication extends State<ReaderApplication>
       handOver: perch.takeOver,
       child: QuietWarmUp(opening, child: child),
     ),
-    _ => child,
+    _ => QuietWarmUp(null, child: child),
   };
 
   Widget _edged(Color canvas, Widget child) {
@@ -372,7 +373,7 @@ class _ReaderApplication extends State<ReaderApplication>
                     resting: tones == Tones.paper
                         ? Brightness.dark
                         : Brightness.light,
-                    show: ClockInk.onSystem,
+                    show: SystemInk.show,
                     child: _edged(
                       tones.navigationCanvas,
                       ClockTap(

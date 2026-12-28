@@ -362,8 +362,8 @@ class NotesLab(chat_lab.Lab):
             db.execute("INSERT INTO ai_message(id,thread_id,principal_id,role,parts,text,created_at,seq,context) "
                        "VALUES(?,?,?,'reader',?,?,?,1,?)",
                        (message, thread, reader, json.dumps([{"type": "text", "text": asked}]), asked, left * 1000, context))
-            db.execute("INSERT INTO ai_place(subject,subject_id,edition_id,section,utf16_offset,own) VALUES('message',?,?,?,0,1)",
-                       (message, book, scrap["chapter"] - 1))
+            db.execute("INSERT INTO ai_place(subject,subject_id,edition_id,section,utf16_offset,own,book_id) "
+                       "VALUES('message',?,?,?,0,1,?)", (message, book, scrap["chapter"] - 1, book))
             return
         quote = scrap.get("quote") or text.split(". ", 1)[0]
         start = units(text[:text.index(quote)])

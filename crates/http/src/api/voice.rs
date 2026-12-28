@@ -42,7 +42,7 @@ use wordperch_store::{Error, now};
 use wordperch_voice_api::VoiceAgent;
 
 use super::account::{Call, Private, Stop, finish, ok, trusted};
-use super::support::{cookie, failure, query};
+use super::support::{cookie, failure, language, query};
 use super::{Api, access};
 use crate::Ports;
 use crate::Services;
@@ -155,7 +155,7 @@ async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
     let starts = starts(api, reader, book).await?;
     let mut told = json!({
         "available": refusal.is_none(),
-        "account": picked.map_or_default(|picked| picked.found.agent.about().name.clone()),
+        "account": picked.map_or_default(|picked| agents::named(picked.found.agent.about(), language(parts))),
         "code": refusal.as_ref().map(|r| r.0),
         "reason": refusal.map(|r| r.1),
     });
@@ -241,7 +241,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         .await
         .unzip();
     let backing = backing(api, &held, &open, &picked, &past).await;
-    let reading = reading::<S>(tasks.store(), held, &reader, &open);
+    let reading = reading::<S>(tasks.store(), held, &reader, &open, &picked.found.agent.about().id);
     let cards = shows_cards::<S>(tasks.store(), &reader, &open);
     let talk = Talk::<S> {
         id,
@@ -362,11 +362,12 @@ fn reading<S: Services>(
     token: Token,
     reader: &str,
     open: &voice::Open,
+    agent: &str,
 ) -> voice::session::Reading {
-    let (store, who) = (Arc::clone(store), reader.to_owned());
+    let (store, who, agent) = (Arc::clone(store), reader.to_owned(), agent.to_owned());
     let lost = move || {
         store
-            .read(|db| access::lost::<S>(db, &token, &who))
+            .read(|db| agents::lost::<S>(db, &token, &who, &agent))
             .unwrap_or(Some(voice::session::Lost::SignIn))
     };
     voice::session::Reading {

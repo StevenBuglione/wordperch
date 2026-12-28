@@ -7,7 +7,7 @@ use wordperch_library_api::home::cinema::{Book, Home, Summary};
 use wordperch_library_api::{
     catalog::query::QueryCalls as _, home::cinema::Cinema as _, notebook::Notebook as _, offline::Offline as _,
 };
-use wordperch_store::{Error, now};
+use wordperch_store::now;
 
 use super::super::super::Api;
 use super::super::super::account::{Stop, ok};
@@ -16,7 +16,7 @@ use super::super::super::chapter_names;
 use crate::Services;
 use std::path::Path;
 
-use super::{device_name, leave_off, started, with_facts, without};
+use super::{device_name, leave_off, link_again, started, with_facts, without};
 
 pub(super) async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader, code: &str) -> Result<Response, Stop> {
     let first = out_of_reach(api, &reader, code).await?;
@@ -40,9 +40,7 @@ pub(super) async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader,
 
 fn offline_page<S: Services>(db: &Connection, reader: &Reader, originals: &Path) -> wordperch_store::Result<Home> {
     let now = now();
-    if !S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now)? {
-        return Err(Error::Failure("sign_in_required"));
-    }
+    S::AccountsReader::require_current(db, &reader.grant, &reader.connection, now)?;
     let readable = readable::<S>(db, &reader.grant.id, originals, now)?;
     let ids: Vec<String> = readable.iter().map(|(w, _)| w.clone()).collect();
     let summaries = S::LibraryHomeCinema::summaries(db, &reader.grant.id, &ids)?;
@@ -80,6 +78,7 @@ fn offline_page<S: Services>(db: &Connection, reader: &Reader, originals: &Path)
         arriving: None,
         arriving_from: Vec::new(),
         silent_for_a_while: false,
+        link_again: link_again::libraries::<S>(db, &reader.grant, now)?,
     };
     with_facts::<S>(db, &reader.grant.id, None, home)
 }

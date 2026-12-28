@@ -2,6 +2,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_core::language::Language;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::inbox::told::Told;
@@ -26,7 +27,6 @@ use wordperch_store::{Error, now};
 
 use super::account::{Call, Private, Stop, act, finish, no_content, ok, token, trusted, untrusted};
 use super::catalog::{borrowed_books, combined, scheduled};
-use super::prepare::still;
 use super::{Api, diagnostics};
 use crate::Services;
 
@@ -334,7 +334,7 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !still::<S>(tx, &reader)? {
+                if !S::AccountsUpstream::still_current(tx, &reader.linked, &reader.connection)? {
                     return Ok(None);
                 }
                 let id = &reader.grant.id;

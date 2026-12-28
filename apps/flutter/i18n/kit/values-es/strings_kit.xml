@@ -1,13 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Las palabras propias del kit de diseño (#139). Borrador automático: necesita revisión de un hablante nativo. -->
 <resources>
-    <string name="kit_selected">Seleccionado</string>
-    <string name="kit_not_selected">No seleccionado</string>
-    <string name="kit_on">Activado</string>
-    <string name="kit_off">Desactivado</string>
-    <string name="kit_discard">Descartar</string>
-    <string name="kit_cancel">Cancelar</string>
-    <string name="kit_back_to">Volver a %1$s</string>
-
-    <string name="kit_allow_once">Permitir una vez</string>
 </resources>

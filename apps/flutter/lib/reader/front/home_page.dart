@@ -11,6 +11,7 @@ import '../../domain/home_rows.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../activity_page.dart';
+import '../collection_chrome.dart';
 import '../collections/arrange.dart';
 import '../collections/shelf_index.dart';
 import '../components.dart';
@@ -38,6 +39,7 @@ import 'home_opening.dart';
 import 'home_sections.dart';
 import 'home_words.dart';
 import 'late_row.dart';
+import 'link_again.dart';
 import 'parts.dart';
 import 'reading_length.dart';
 
@@ -174,6 +176,7 @@ class _FrontHomeState extends State<FrontHome> {
           FrontHeading(title, open: all),
           for (final (i, book) in books.indexed)
             ShelfRow(
+              key: ValueKey(book.id),
               session,
               book,
               widget.details,
@@ -225,7 +228,13 @@ class _FrontHomeState extends State<FrontHome> {
         WeekOfReading(
           days,
           () => unawaited(
-            showPage<void>(context, ActivityPage(session, widget.details)),
+            showPage<void>(
+              context,
+              CollectionDock.beside(
+                context,
+                ActivityPage(session, widget.details),
+              ),
+            ),
           ),
           headed: displayOf(context).abreast,
         ),
@@ -276,7 +285,7 @@ class _FrontHomeState extends State<FrontHome> {
   void _arrange() => unawaited(
     showPage<void>(
       context,
-      Arrange(session, upNext: true),
+      CollectionDock.beside(context, Arrange(session, upNext: true)),
       location: const ReaderLocation(['shelf', 'upnext']),
     ),
   );
@@ -323,8 +332,12 @@ class _FrontHomeState extends State<FrontHome> {
     );
   }
 
+  Widget? _linkAgain() => session.offline || home.linkAgain.isEmpty
+      ? null
+      : LinkAgainLine(session, home.linkAgain);
+
   Widget _offline(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(UiEdge.page, 8, UiEdge.page, 0),
+    padding: EdgeInsets.fromLTRB(homeEdge(context), 8, UiEdge.page, 0),
     child: Row(
       spacing: 10,
       children: [
@@ -366,9 +379,13 @@ class _FrontHomeState extends State<FrontHome> {
                     _offline(context)
                   else if (session.arriving case final late?)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: EdgeInsets.only(
+                        left: homeEdge(context) - UiEdge.page,
+                        top: 8,
+                      ),
                       child: LateLine(late),
                     ),
+                  ?_linkAgain(),
                   if (home.featured case final book?
                       when displayOf(context).abreast)
                     WideOpening(
@@ -415,7 +432,10 @@ class _FrontHomeState extends State<FrontHome> {
                     for (final section in _sections(context))
                       _spacesItself(section) ? section : _spaced(section),
                 ]
-              : [EmptyShelf(session, arriving: session.arriving)],
+              : [
+                  ?_linkAgain(),
+                  EmptyShelf(session, arriving: session.arriving),
+                ],
         ),
       ),
     ),

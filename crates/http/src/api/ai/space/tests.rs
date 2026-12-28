@@ -17,6 +17,7 @@ mod planted;
 mod restores;
 mod saved;
 pub(in crate::api) mod script;
+mod switched_off;
 mod thinking;
 pub(in crate::api) mod turns;
 pub(in crate::api) mod world;

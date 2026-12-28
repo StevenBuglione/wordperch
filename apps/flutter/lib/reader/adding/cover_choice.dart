@@ -74,7 +74,8 @@ class _CoverChoiceState extends State<CoverChoice> {
       : Future.value();
   _Trial? trial;
   bool busy = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   OwnCover get own => widget.own;
   CoverRef get book => widget.book;
@@ -103,7 +104,7 @@ class _CoverChoiceState extends State<CoverChoice> {
     busy = false;
     if (!mounted) return;
     setState(() {
-      problem = wrong;
+      problemSaid = wrong;
       if (picture != null) trial = (picture: picture, way: _Pick.picture);
     });
   }
@@ -123,7 +124,7 @@ class _CoverChoiceState extends State<CoverChoice> {
     if (busy) return;
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
     OwnCover? after;
     final wrong = await problemIn(context, () async {
@@ -140,7 +141,7 @@ class _CoverChoiceState extends State<CoverChoice> {
     if (wrong != null) {
       return setState(() {
         busy = false;
-        problem = context.words.addingNotSaved(wrong);
+        problemSaid = (ReaderStrings w) => w.addingNotSaved(wrong(w));
       });
     }
     widget.session.showCover(book.id, tried.picture?.image);
@@ -206,7 +207,7 @@ class _CoverChoiceState extends State<CoverChoice> {
                     : words.commonCancel,
                 () => setState(() {
                   trial = null;
-                  problem = null;
+                  problemSaid = null;
                 }),
               ),
           ],

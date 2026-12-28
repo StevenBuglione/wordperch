@@ -1,8 +1,9 @@
 typedef Json = Map<String, dynamic>;
 
 class ApiFailure implements Exception {
-  const ApiFailure(this.status, this.code);
+  const ApiFailure(this.status, this.code, {this.wait});
   final int status;
+  final Duration? wait;
   final String code;
   bool get libraryRejected =>
       code == 'upstream_key_rejected' ||

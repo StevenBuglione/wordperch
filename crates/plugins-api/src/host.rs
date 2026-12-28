@@ -137,7 +137,7 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
 
     fn uninstall(&self, id: &str, keep_data: bool) -> impl Future<Output = Result<bool, HostError<D::Failure>>> + Send;
 
-    fn folders(&self, id: &str) -> Result<Option<Overview>, HostError<D::Failure>>;
+    fn folders(&self, id: &str, language: Language) -> Result<Option<Overview>, HostError<D::Failure>>;
 
     fn choose_folder(&self, id: &str, directory: &str) -> Result<(), HostError<D::Failure>>;
 

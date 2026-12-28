@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/domain/figures.dart';
@@ -17,6 +19,18 @@ void main() {
     expect(figuresIn('es', '1.2×'), '1,2×');
     expect(figuresIn('es', 'v. 2, p. 3.'), 'v. 2, p. 3.');
     expect(figuresIn('en', '1,234.5'), '1,234.5');
+  });
+
+  test('every speed that can hold a fraction is written in the language', () {
+    final speed = RegExp(r"(figures\(\s*)?'(\$[^'\n]*)×'");
+    final loose = [
+      for (final file in Directory('lib/reader').listSync(recursive: true))
+        if (file is File && file.path.endsWith('.dart'))
+          for (final found in speed.allMatches(file.readAsStringSync()))
+            if (found[1] == null && !found[2]!.contains('.round()'))
+              '${file.path}: ${found[0]}',
+    ];
+    expect(loose, isEmpty);
   });
 
   test('a price reads the same way wherever it is shown', () {

@@ -9,6 +9,7 @@ import '../ui/expand_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
+import 'front/parts.dart' show grouped;
 import 'i18n/language.dart';
 import 'inbox.dart';
 import 'library_session.dart';
@@ -171,11 +172,15 @@ class _ActivityPage extends State<ActivityPage> {
                     for (final pair in {
                       'minutes': context.words.couchMinutes,
                       'activeDays': context.words.couchDaysRead,
-                      'booksFinished': context.words.settingsFinished,
+                      'booksFinished': context.words.couchFinished,
                     }.entries)
                       Column(
                         children: [
-                          text('${data[pair.key] ?? 0}', 28, bold: true),
+                          text(
+                            grouped(context, data[pair.key] as int? ?? 0),
+                            28,
+                            bold: true,
+                          ),
                           text(pair.value, 15, color: muted),
                         ],
                       ),
@@ -209,7 +214,7 @@ class _ActivityPage extends State<ActivityPage> {
           final dates = (row['finishDays'] as List? ?? []).cast<int>(),
               instants = (row['finishes'] as List? ?? []).cast<int>();
           final local = MaterialLocalizations.of(c);
-          final minutes = row['minutes'] as int? ?? 0;
+          final minutes = grouped(c, row['minutes'] as int? ?? 0);
           final description = dates.isEmpty
               ? c.words.libraryMinutesShort(minutes)
               : c.words.settingsActivityBook(

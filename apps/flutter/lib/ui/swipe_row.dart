@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'hand_speed.dart';
 import 'haptics.dart';
 import 'press.dart';
 import 'wp_glyph.dart';
@@ -115,7 +116,7 @@ class _SwipeRowState extends State<SwipeRow>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       width = box.maxWidth;
-      return GestureDetector(
+      return HandDetector(
         onHorizontalDragStart: (_) {
           shift.stop();
           if (widget.opened.value != this) widget.opened.value = null;
@@ -129,6 +130,10 @@ class _SwipeRowState extends State<SwipeRow>
           builder: (context, child) {
             final x = shift.value;
             final bare = x <= .5;
+            final row = Transform.translate(
+              offset: Offset(bare ? 0 : -x, 0),
+              child: IgnorePointer(ignoring: !bare, child: child),
+            );
             return Stack(
               clipBehavior: Clip.none,
               children: [
@@ -144,13 +149,7 @@ class _SwipeRowState extends State<SwipeRow>
                       ),
                     ),
                   ),
-                _Tuck(
-                  widget.tucked ? x : 0,
-                  child: Transform.translate(
-                    offset: Offset(bare ? 0 : -x, 0),
-                    child: IgnorePointer(ignoring: !bare, child: child),
-                  ),
-                ),
+                if (widget.tucked) _Tuck(x, child: row) else row,
                 if (!bare)
                   Positioned(
                     left: 0,

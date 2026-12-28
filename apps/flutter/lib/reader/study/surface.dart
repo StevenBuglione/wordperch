@@ -10,6 +10,7 @@ import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../intelligence/missing_account.dart';
+import '../intelligence/model_words.dart';
 import '../intelligence/problem_words.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
@@ -29,12 +30,11 @@ class StudySurface extends StatefulWidget {
     this.initial, {
     required this.onClose,
     this.note,
-    this.recapIntro,
     this.onUnserved,
     super.key,
   });
   final Json? note;
-  final Widget? recapIntro;
+
   final VoidCallback? onUnserved;
   final LibrarySession session;
   final String book, title;
@@ -279,13 +279,7 @@ class _StudySurfaceState extends State<StudySurface> {
       return NoteAnswer(widget.session, widget.note!, read, widget.onClose);
     }
     if (scope != null) {
-      return RecapSetup(
-        request,
-        scope,
-        change,
-        title: widget.title,
-        intro: widget.recapIntro,
-      );
+      return RecapSetup(request, scope, change, title: widget.title);
     }
     final failed = error != null || page?.failed == true;
     if (failed || page?.message != null) {
@@ -372,7 +366,11 @@ class _StudySurfaceState extends State<StudySurface> {
               phone: PhoneText.body,
             ),
             if (plan?.model != null)
-              text('${plan!.recipient} · ${plan!.model}', size, color: muted),
+              text(
+                '${plan!.recipient} · ${modelTitle(context.words, plan!.model!)}',
+                size,
+                color: muted,
+              ),
           ],
           if (active != null)
             action(
@@ -437,33 +435,11 @@ class _StudySurfaceState extends State<StudySurface> {
 
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context);
-    final spread = d.sidePanels && widget.note == null;
-    final body = StudyMotion(content(d.couch));
+    final body = StudyMotion(content(false));
     return LayoutBuilder(
       builder: (context, bounds) {
-        final margin = d.couch ? 32.0 : 16.0;
-        if (d.couch && widget.note == null && bounds.hasBoundedHeight) {
-          return SingleChildScrollView(
-            controller: scroll,
-            padding: EdgeInsets.all(margin),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: 1480,
-                  minHeight: (bounds.maxHeight - margin * 2).clamp(
-                    0.0,
-                    double.infinity,
-                  ),
-                ),
-                child: Center(child: body),
-              ),
-            ),
-          );
-        }
-        final inset = spread && bounds.hasBoundedHeight
-            ? ((bounds.maxHeight - 500) / 2).clamp(16.0, 148.0)
-            : margin;
+        const margin = 16.0;
+        final inset = margin;
         return SingleChildScrollView(
           controller: scroll,
           padding:
@@ -476,10 +452,7 @@ class _StudySurfaceState extends State<StudySurface> {
               HeadingRoom.inset(context),
           child: Align(
             alignment: Alignment.topCenter,
-            child: SizedBox(
-              width: spread ? 1024 : double.infinity,
-              child: body,
-            ),
+            child: SizedBox(width: double.infinity, child: body),
           ),
         );
       },

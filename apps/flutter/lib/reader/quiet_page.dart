@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../ui/ground.dart';
-import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
@@ -14,12 +13,7 @@ import 'page_timeline.dart';
 import 'reading_session.dart';
 
 double pageTimelineWidth(BuildContext context) {
-  final d = displayOf(context);
-  return d.narrow
-      ? 400.0
-      : d.panelLayout
-      ? 560.0
-      : double.infinity;
+  return double.infinity;
 }
 
 class QuietPage extends StatelessWidget {
@@ -55,22 +49,15 @@ class QuietPage extends StatelessWidget {
       safeBottom: 0,
     );
     final top = pageHeadingHeight(context);
-    final side = d.mobile ? 24.0 : 32.0;
+    const side = 24.0;
     final ink = pageInk(context, r);
-    final portrait = d.readerChrome && !d.short;
+    final portrait = !d.short;
     final paper = PageTone.of(context, r).palette(context).background;
     final timelineWidth = pageTimelineWidth(context);
-    final question = PhoneQuestionSlot.of(context);
     final anchored = centerPageHeading(context);
-    final titleGap = anchored && !d.short && question == null ? 62.0 : 10.0;
+    final titleGap = anchored && !d.short ? 62.0 : 10.0;
     Widget quietBar() => Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: anchored
-            ? 12
-            : d.mobile
-            ? 10
-            : 32,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: anchored ? 12 : 10),
       child: Row(
         children: [
           pageButton(
@@ -81,19 +68,17 @@ class QuietPage extends StatelessWidget {
           ),
           SizedBox(width: titleGap),
           Expanded(
-            child:
-                question ??
-                PageHeading(
-                  session,
-                  book,
-                  r,
-                  quiet: true,
-                  about: about,
-                  centered: anchored,
-                ),
+            child: PageHeading(
+              session,
+              book,
+              r,
+              quiet: true,
+              about: about,
+              centered: anchored,
+            ),
           ),
           ...extra,
-          if (anchored || question != null) SizedBox(width: titleGap),
+          if (anchored) SizedBox(width: titleGap),
           pageButton(words.settingsDisplay, PageIcon.type, display, tint: ink),
         ],
       ),
@@ -139,7 +124,7 @@ class QuietPage extends StatelessWidget {
             Align(
               alignment: Alignment.bottomCenter,
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: side),
+                padding: const EdgeInsets.symmetric(horizontal: side),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: timelineWidth),
                   child: PageTimeline(

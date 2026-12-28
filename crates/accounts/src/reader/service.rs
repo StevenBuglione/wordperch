@@ -31,6 +31,10 @@ impl wordperch_accounts_api::reader::Reader<Sqlite> for crate::Accounts {
         super::source_for(db, grant, now)
     }
     #[inline]
+    fn first_source(db: &Connection, grant: &Grant, now: i64) -> Result<String> {
+        super::first_source(db, grant, now)
+    }
+    #[inline]
     fn still_a_reader(db: &Connection, reader: &str) -> Result<bool> {
         super::still_a_reader(db, reader)
     }
@@ -52,6 +56,11 @@ impl wordperch_accounts_api::reader::Reader<Sqlite> for crate::Accounts {
     #[inline]
     fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<bool> {
         super::still_current(db, grant, connection, now)
+    }
+
+    #[inline]
+    fn require_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<()> {
+        super::require_current(db, grant, connection, now)
     }
 
     #[inline]

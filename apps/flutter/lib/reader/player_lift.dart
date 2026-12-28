@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/faded_picture.dart';
+import '../ui/hand_speed.dart';
 import 'artwork.dart';
 import 'device_style.dart';
 import 'display_options.dart';
@@ -82,7 +83,7 @@ class _PlayerLift extends State<PlayerLift>
     final speed = end?.primaryVelocity ?? 0;
     if (end != null &&
         ModalRoute.isCurrentOf(context) == true &&
-        (speed < -260 || (speed < 120 && travel >= 58))) {
+        (speed < -260 || speed < 120 && travel >= 58)) {
       leaveOpen();
       widget.open(rise.value == 0 ? null : lifted(rise.value));
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -96,7 +97,7 @@ class _PlayerLift extends State<PlayerLift>
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => HandDetector(
     excludeFromSemantics: true,
     behavior: HitTestBehavior.opaque,
     dragStartBehavior: DragStartBehavior.down,
@@ -246,7 +247,6 @@ class LiftedPlayer extends StatelessWidget {
                         screen: screen,
                         insets: insets,
                         playing: player.playing,
-                        question: item.voice?.hasParkedQuestion ?? false,
                         rtl: Directionality.of(context) == TextDirection.rtl,
                         spread: spread,
                         expanded: expanded,

@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use super::chapter_people::cast::{Cast, Mention};
 use super::numbers::in_stored_parts;
-use super::scope::{Passage, Scope};
+use super::scope::{Passage, Scope, unprinted};
 use super::text::int;
 use known::Known;
 use wordperch_core::reading::Failure;
@@ -30,6 +30,8 @@ pub struct XrayIndex {
     pub chapter: Option<i32>,
     pub entries: Vec<XrayEntry>,
     pub behind: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub numbered: Option<bool>,
 }
 
 pub(crate) fn tally<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(&'a str, i32)> {
@@ -90,6 +92,7 @@ pub fn xray_index(
             chapter: None,
             entries: Vec::new(),
             behind: false,
+            numbered: None,
         });
     };
     let (keep, chapter) = scoped(scope, kind, href, from, to);
@@ -126,6 +129,7 @@ pub fn xray_index(
         chapter,
         entries,
         behind: false,
+        numbered: unprinted(scope.numbered),
     })
 }
 

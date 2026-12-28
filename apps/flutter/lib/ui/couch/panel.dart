@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../spoken_barrier.dart';
 import 'bands.dart';
 import 'follow.dart';
 import 'glass.dart';
@@ -12,9 +13,8 @@ Future<T?> showCouchPanel<T>(
   double width = 860,
 }) {
   final flat = FlatGlass.at(context);
-  return showGeneralDialog<T>(
+  return showSpokenPanel<T>(
     context: context,
-    barrierDismissible: true,
     barrierLabel: dismiss,
     barrierColor: const Color(0x59000000),
     transitionDuration: MediaQuery.disableAnimationsOf(context)

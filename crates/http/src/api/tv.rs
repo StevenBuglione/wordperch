@@ -244,10 +244,9 @@ fn attachment_grant<S: Services>(
     session: &[u8],
     now: i64,
 ) -> wordperch_store::Result<(wordperch_accounts_api::reader::Grant, String)> {
-    let gone = || Error::Failure("sign_in_required");
-    let principal = S::AccountsReader::session_principal(db, session, now)?.ok_or_else(gone)?;
-    let sources = S::AccountsUpstream::sources_of(db, &principal, now)?;
-    let connection = sources.into_iter().next().ok_or_else(gone)?;
+    let principal =
+        S::AccountsReader::session_principal(db, session, now)?.ok_or(Error::Failure("sign_in_required"))?;
+    let connection = S::AccountsUpstream::first_source_of(db, &principal, now)?;
     Ok((
         S::AccountsReader::for_digest(db, session, &connection, now)?,
         connection,

@@ -42,7 +42,7 @@ class _ReadingDock extends State<ReadingDock> {
     choosing = open;
     widget.reader.openOver.show(
       this,
-      open: open && !displayOf(context).couch,
+      open: open,
       close: () => setState(() => choosing = false),
     );
   }
@@ -62,7 +62,7 @@ class _ReadingDock extends State<ReadingDock> {
   @override
   Widget build(BuildContext context) {
     final r = widget.reader, w = context.words, tones = Tones.of(context);
-    final d = displayOf(context), phone = d.mobile;
+    final d = displayOf(context);
     final active = r.listening
         ? w.settingsListen
         : r.focus
@@ -70,14 +70,8 @@ class _ReadingDock extends State<ReadingDock> {
         : w.settingsPage;
     final items = <(String, IconData, ValueChanged<BuildContext>)>[
       (w.readerContents, Icons.list, (_) => widget.contents()),
-      if (widget.xray case final xray? when !phone)
-        (w.settingsXray, Icons.center_focus_strong, (_) => xray()),
       if (widget.ask case final ask?)
         (w.readerAsk, Icons.chat_bubble_outline_rounded, (_) => ask()),
-      if (widget.talk case final talk? when !phone)
-        (w.readerTalk, Icons.graphic_eq, (_) => talk()),
-      if (widget.display case final display? when !phone)
-        (w.settingsDisplay, Icons.text_fields, display),
     ];
     void dismiss() {
       setState(() => choose(false));
@@ -93,13 +87,13 @@ class _ReadingDock extends State<ReadingDock> {
       if (choosing) widget.choosing?.call();
     }
 
-    if ((d.short || d.panelLayout) && r.focus && !r.listening && choosing) {
+    if (d.short && r.focus && !r.listening && choosing) {
       return TapRegion(
         onTapOutside: (_) => toggle(),
         child: PageModes(r, dismiss),
       );
     }
-    if (d.mobile && !r.listening && (!d.short || widget.progress != null)) {
+    if (!r.listening && (!d.short || widget.progress != null)) {
       return TapRegion(
         groupId: r,
         onTapOutside: choosing ? (_) => toggle() : null,
@@ -126,29 +120,17 @@ class _ReadingDock extends State<ReadingDock> {
     }
     return LayoutBuilder(
       builder: (context, box) {
-        final wide = !d.narrow && box.maxWidth >= 540;
-        final height = d.panelLayout ? 48.0 : 44.0;
-        final labels =
-            !d.panelLayout || MediaQuery.textScalerOf(context).scale(17) < 22;
-        final roomy =
-            d.panelLayout &&
-            box.maxWidth >= 670 &&
-            MediaQuery.textScalerOf(context).scale(1) <= 1.1;
+        final wide = box.maxWidth >= 540;
+        const height = 44.0;
         final pill = GlassSurface(
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: roomy
-                  ? 14
-                  : wide
-                  ? 12
-                  : 5,
+              horizontal: wide ? 12 : 5,
               vertical: 5,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: roomy
-                  ? 17
-                  : wide
+              spacing: wide
                   ? 10
                   : widget.display != null && box.maxWidth >= 350
                   ? 7
@@ -156,7 +138,7 @@ class _ReadingDock extends State<ReadingDock> {
               children: [
                 Press(
                   w.clientReadingMode,
-                  (d.short || d.panelLayout) && r.focus && !r.listening
+                  d.short && r.focus && !r.listening
                       ? toggle
                       : widget.chooseMode ?? toggle,
                   Container(
@@ -167,7 +149,7 @@ class _ReadingDock extends State<ReadingDock> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        text(active, roomy ? 17 : 15, bold: true, lines: 1),
+                        text(active, 15, bold: true, lines: 1),
                         gap(4),
                         WpGlyph(
                           choosing ? Icons.expand_less : Icons.expand_more,
@@ -179,15 +161,7 @@ class _ReadingDock extends State<ReadingDock> {
                   ),
                 ),
                 for (final item in items)
-                  if (wide &&
-                      labels &&
-                      (phone ||
-                          item.$1 == w.settingsXray ||
-                          widget.display != null &&
-                              box.maxWidth >= 670 &&
-                              (item.$1 == w.readerContents ||
-                                  item.$1 == w.readerAsk ||
-                                  item.$1 == w.readerTalk)))
+                  if (wide)
                     Press(
                       item.$1,
                       () => item.$3(context),
@@ -204,11 +178,7 @@ class _ReadingDock extends State<ReadingDock> {
                                   : null,
                             ),
                             gap(7),
-                            text(
-                              item.$1,
-                              roomy ? 17 : 15,
-                              weight: roomy ? FontWeight.w500 : FontWeight.w600,
-                            ),
+                            text(item.$1, 15, weight: FontWeight.w600),
                           ],
                         ),
                       ),
@@ -220,7 +190,6 @@ class _ReadingDock extends State<ReadingDock> {
                         item.$2,
                         () => item.$3(anchor),
                         flat: true,
-                        size: height,
                       ),
                     ),
               ],

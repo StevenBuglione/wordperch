@@ -105,6 +105,17 @@ pub fn markup(path: &Path, href: &str) -> Vec<Markup> {
     package::markup(&mut Book::new(archive), href).unwrap_or_default()
 }
 
+pub fn pictured(path: &Path, hrefs: Vec<String>) -> Vec<String> {
+    let Ok(archive) = ZipFile::open(path) else {
+        return Vec::new();
+    };
+    let book = &mut Book::new(archive);
+    let shows = |mark: &Markup| mark.kind == "figure" && mark.image.is_some();
+    let mut found = hrefs;
+    found.retain(|href| package::markup(book, href).is_ok_and(|marks| marks.iter().any(shows)));
+    found
+}
+
 pub fn contents(path: &Path) -> Result<Contents, Failure> {
     let archive = ZipFile::open(path).map_err(|e| invalid(format!("unreadable: {e}")))?;
     outline::contents(&mut Book::new(archive))

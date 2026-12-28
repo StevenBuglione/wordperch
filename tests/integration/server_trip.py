@@ -15,6 +15,7 @@ from intelligence_demo import sample_publication
 from server_journey import FOLDER, Reader, begins
 from server_nights import call, done, opens_book
 from server_setup import PASSWORD
+from server_trip_aloud import KEEPS_RECEIPTS, KIND, Aloud
 
 # Their images have the Python package that opens stored keys and notifications. Fedora's doesn't.
 SYSTEMS = "debian", "ubuntu"
@@ -60,6 +61,11 @@ class Trip:
         self.bob_href = max(blocks, key=lambda block: block["end"] - block["start"])["href"]
         self.signs_in("phone", "phone", "Ada phone")
         self.signs_in("tablet", "tablet", "Ada tablet")
+        titles = {book["id"]: book["title"] for book in books}
+        ours, theirs = self.reader.edition.split("/")[1], self.bob_edition.split("/")[1]
+        bobs, = self.wp.sql(f"SELECT series_id FROM reading_edition WHERE id='{theirs}'")[0]
+        self.aloud = Aloud(self.m, self.wp, {"jar": (ours, self.reader.block["href"], titles[self.book]),
+                                             "bob": (theirs, self.bob_href, titles[bobs])})
 
     def signs_in(self, jar, kind, name, left=None):
         head = [f"X-WordPerch-Device-Kind: {kind}", f"X-WordPerch-Device-Name: {name.replace(' ', '%20')}"]
@@ -162,8 +168,10 @@ class Trip:
         assert phones == [["phone-of-bob", self.language] if speaks else ["phone-of-bob"]], phones
         opened, aside = self.opened()
         assert opened == self.keys, "stored keys don't open: " + str({name: bool(secret) for name, secret in opened.items()})
+        aloud = self.aloud.whole()
         assert self.wp.sql("SELECT integrity_check FROM pragma_integrity_check") == [["ok"]]
         say(f"   build {build} has everything: {len(self.notes)} notes, {len(self.told)} messages, {len(self.devices)} devices, "
+            f"{'no place for' if aloud is None else aloud} receipts for reading aloud, "
             f"{len(opened)} keys, {aside or 0} set aside; the language of notifications is {self.language}")
 
     def moves(self, words, build):
@@ -174,7 +182,7 @@ class Trip:
         kept = answer.get("kept") or {}
         say(f"{words.split()[0]} to {build} in {took:.0f} s. Came along: {kept.get('brought')}. Left out: {kept.get('leftOut')}. "
             f"Notes: {[note['message'] for note in answer.get('notes', [])]}. Tables with fewer rows: {less or 'none'}")
-        return kept
+        return kept, [note["message"] for note in answer.get("notes", [])]
 
     def leaves_and_returns(self, build, tag):
         """The app left a server that didn't answer: it kept only the mark of its sign-in, and signs in again."""
@@ -214,11 +222,12 @@ class Trip:
         self.keys = {"ada openrouter": ROUTER, "ada openai": OPENAI, "bob openai": BOBS}
         self.bobs_app_starts()
         self.tells_bob()
+        self.aloud.hears("jar", 0)
 
     def goes_back(self):
         """The rollback takes along what was written since, and names a language that has no place."""
         spoke, language = self.speaks(), self.language
-        kept = self.moves("rollback", self.old)
+        kept, _ = self.moves("rollback", self.old)
         if not kept:
             return
         assert kept["brought"] and not kept["addBack"], kept
@@ -226,6 +235,9 @@ class Trip:
         self.language = None if lost else language
         named = [line for line in kept["leftOut"] if line.startswith("the language of notifications: ")]
         assert self.new < SAYS_THE_LANGUAGE or len(named) == bool(lost and language), kept["leftOut"]
+        receipts = [line for line in kept["leftOut"] if line.startswith(KIND)]
+        lost = self.new >= KEEPS_RECEIPTS and not self.aloud.keeps()
+        assert len(receipts) == lost, kept["leftOut"]
         said = json.loads(self.m.run(f"{self.wp.command} backup import-writes {shlex.quote(kept['file'])}").splitlines()[-1])
         assert not said["applied"] and not said["removed"], said
 
@@ -235,7 +247,8 @@ def check(machine, wp, files, book, changes, folder):
     machine.send(Path(__file__).with_name("server_trip_there.py"), "trip.py")
     begins(machine, wp, book)
     machine.run(f"umask 077; printf 'WORDPERCH_PUSH_ALLOW_PRIVATE=true\\nWORDPERCH_PUSH_ROUND_SECONDS=2\\n' >> {FOLDER}/settings.env")
-    machine.run("nohup python3 trip.py listen > trip.service 2> trip.wrong < /dev/null & sleep 2")
+    machine.run("nohup python3 trip.py listen > trip.service 2> trip.wrong < /dev/null & "
+                "nohup python3 trip.py speak > trip.voice 2>> trip.wrong < /dev/null & sleep 2")
     wp.ask("stop")
     wp.ask("start")
     trip = Trip(machine, wp, old, new, changes, folder)
@@ -246,6 +259,8 @@ def check(machine, wp, files, book, changes, folder):
 
     trip.moves("update --file three.tar --unsigned", new)
     trip.whole(new)
+    for jar, start in (("jar", 0), ("jar", 30), ("bob", 10)):
+        trip.aloud.hears(jar, start)
     trip.leaves_and_returns(new, "first")
     trip.names_phone("Porch phone")
     trip.reads(90, 60)
@@ -255,6 +270,8 @@ def check(machine, wp, files, book, changes, folder):
     trip.tells_bob()
     if new >= KEEPS_KEYS:
         trip.another_key_file()
+    if trip.aloud.keeps():
+        trip.aloud.one_is_too_old(trip.reader.name)
     trip.whole(new)
 
     trip.goes_back()
@@ -267,10 +284,17 @@ def check(machine, wp, files, book, changes, folder):
     trip.reads(120, 60)
     trip.writes(f"Written on {old} again", 70)
     trip.tells_bob()
+    trip.aloud.hears("jar", 60)
+    trip.aloud.clears("bob")
     trip.whole(old)
 
-    trip.moves("update --file three.tar --unsigned", new)
+    _, notes = trip.moves("update --file three.tar --unsigned", new)
+    if new >= KEEPS_RECEIPTS and changes:
+        assert any(KIND in note for note in notes), notes
     trip.whole(new)
+    trip.aloud.hears("jar", 90)
+    trip.aloud.clears("bob")
+    trip.aloud.hears("bob", 40)
     trip.tells_bob()
     trip.bobs_app_starts()
     trip.tells_bob()

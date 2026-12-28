@@ -171,12 +171,16 @@ int? numberSaidBy(OutlineEntry entry) =>
         ? null
         : _numberOf(_leading.firstMatch(entry.title), spoken: false));
 
-int? saidNumber(int? counted, String? title) {
-  final name = title?.trim() ?? '';
-  return name.isEmpty
-      ? counted
-      : numberSaidBy((title: name, depth: 0, section: 0, offset: 0));
-}
+int? saidNumber(String? title) =>
+    numberSaidBy((title: title?.trim() ?? '', depth: 0, section: 0, offset: 0));
+
+String? firstWordsOf(
+  Map<String, dynamic>? section,
+) => switch (section?['opening']) {
+  final String words when words.trim().isNotEmpty =>
+    '“${words.trim().replaceAll('“', '‘').replaceAll('”', '’').replaceAll('"', "'")}”',
+  _ => null,
+};
 
 final _division = RegExp(
   r'^(?:part|parte|book|libro|volume|volumen)\b',

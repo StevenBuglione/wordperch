@@ -59,10 +59,12 @@ class XrayPerson extends StatefulWidget {
 class _XrayPerson extends State<XrayPerson> {
   late Future<Json> data = widget.lookup.person(widget.name);
   Completer<void>? request;
-  String? notice;
+  Retold? noticeSaid;
+  String? get notice => noticeSaid?.call(shownWords);
   Json? about;
   bool saving = false, saved = false;
-  String? confirmation;
+  Retold? confirmationSaid;
+  String? get confirmation => confirmationSaid?.call(shownWords);
   void cancel() {
     final active = request;
     request = null;
@@ -86,12 +88,12 @@ class _XrayPerson extends State<XrayPerson> {
       if (answer['name'] == widget.name && body?['written'] == true) {
         about = body;
       } else {
-        notice = context.words.readerXrayNoPassage;
+        noticeSaid = (w) => w.readerXrayNoPassage;
       }
     } on Object catch (e) {
       if (mounted && request == pending) {
         final unbacked = e is ApiFailure && e.code == 'ai_answer_empty';
-        notice = unbacked ? context.words.readerXrayNoPassage : humanError(e);
+        noticeSaid = (w) => unbacked ? w.readerXrayNoPassage : humanError(e);
       }
     } finally {
       if (mounted && request == pending) setState(() => request = null);
@@ -145,9 +147,9 @@ class _XrayPerson extends State<XrayPerson> {
         id: const Uuid().v4(),
       );
       saved = true;
-      confirmation = shownWords.readerSavedToNotebook(widget.name);
+      confirmationSaid = (w) => w.readerSavedToNotebook(widget.name);
     } on Object catch (e) {
-      confirmation = humanError(e);
+      confirmationSaid = (_) => humanError(e);
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -264,7 +266,7 @@ class _XrayPerson extends State<XrayPerson> {
             if (request != null)
               action(context.words.settingsStop, Icons.stop, () {
                 cancel();
-                setState(() => notice = context.words.readerStopped);
+                setState(() => noticeSaid = (w) => w.readerStopped);
               })
             else if (canDescribe)
               action(
@@ -410,7 +412,11 @@ class _Counts extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         itemBuilder: (c, i) {
           final (:number, :name) = chapterCalled(reader, i + 1);
-          final said = name ?? c.words.libraryChapter(number);
+          final said =
+              name ??
+              (number == null
+                  ? c.words.studyPassage
+                  : c.words.libraryChapter(number));
           return Semantics(
             label: '$said, ${c.words.readerXrayMentions(counts[i], counts[i])}',
             child: ExcludeSemantics(

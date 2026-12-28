@@ -49,7 +49,7 @@ impl Default for Limits {
             max: 15 * 60,
             idle: 3 * 60,
             listen: 30,
-            recheck: 10,
+            recheck: 1,
             quiet: 10,
         }
     }
@@ -59,6 +59,7 @@ impl Default for Limits {
 pub enum Lost {
     SignIn,
     Ai,
+    Voice,
 }
 
 impl Lost {
@@ -66,6 +67,7 @@ impl Lost {
         match self {
             Self::SignIn => "sign_in_required",
             Self::Ai => "permission_denied",
+            Self::Voice => "voice_agent_not_found",
         }
     }
 
@@ -73,6 +75,7 @@ impl Lost {
         match self {
             Self::SignIn => super::SIGN_IN,
             Self::Ai => super::AI_OFF,
+            Self::Voice => super::NO_SUCH_AGENT,
         }
     }
 }

@@ -14,7 +14,7 @@ import tempfile
 
 from browser import PATIENCE, expect, sync_playwright
 
-from flutter_reader import accessible, click, open_reader, reading_server
+from flutter_reader import accessible, button, click, open_reader, reading_server
 from wording import WORDS
 
 SENTENCE = "In part {} the lantern {:04} glowed. "
@@ -22,17 +22,31 @@ LENGTH = len(SENTENCE.format(1, 0))
 COUNT = 290
 CHAPTERS = ["a.xhtml", "b.xhtml", "c.xhtml"]
 SAYS = re.compile(r"In part (\d) the lantern (\d{4}) glowed\.")
+# The app calls a section without a name by its first words, in curly quotes. The page's own text has none.
 PIECES = """() => {
   const found = [];
   const walk = root => {
     for (const e of root.querySelectorAll('*')) {
       if (e.shadowRoot) walk(e.shadowRoot);
       if (e.children.length || !/lantern \\d{4}/.test(e.textContent)) continue;
+      if (e.textContent.includes('“')) continue;
       found.push([e.textContent, e.getBoundingClientRect().top]);
     }
   };
   walk(document);
   return found;
+}"""
+ON_SCREEN = """() => {
+  const found = [];
+  const walk = root => {
+    for (const e of root.querySelectorAll('*')) {
+      if (e.shadowRoot) walk(e.shadowRoot);
+      const says = e.getAttribute('aria-label') || (e.children.length ? '' : e.textContent.trim());
+      if (says && e.checkVisibility() && !['SCRIPT', 'STYLE'].includes(e.tagName)) found.push(says.slice(0, 60));
+    }
+  };
+  walk(document.body);
+  return [...new Set(found)].slice(0, 25);
 }"""
 
 
@@ -87,11 +101,23 @@ class Scrolled:
         """At a chapter's start: how far down the page begins, and how many characters a pixel holds."""
         (self.top, _, _), (below, _, offset) = self.pieces()[:2]
         self.dense = offset / (below - self.top)
+        assert .1 < self.dense < 10, f"The page's text can't be measured: {self.pieces()[:3]}"
+
+    def below(self):
+        """The pieces under the top of the page. A page without any is a failure that says what is there instead."""
+        started = monotonic()
+        while True:
+            if found := [piece for piece in self.pieces() if piece[0] > self.top + 1]:
+                return found
+            home = button(self.page, WORDS.appTabHome).count()
+            assert not home, f"The book closed by itself. Home is on the screen, the server keeps {self.kept()}"
+            assert monotonic() - started < 3 * PATIENCE, (
+                f"The page shows no text, the server keeps {self.kept()}. On the screen: {self.page.evaluate(ON_SCREEN)}")
+            self.page.wait_for_timeout(100)
 
     def shown(self):
         """The words at the top of the page, counted back from the next piece below it."""
-        below = [piece for piece in self.pieces() if piece[0] > self.top + 1]
-        top, chapter, offset = below[0]
+        top, chapter, offset = self.below()[0]
         at = offset - (top - self.top) * self.dense
         if at >= 0 or chapter == 1:
             return chapter, max(0, round(at))

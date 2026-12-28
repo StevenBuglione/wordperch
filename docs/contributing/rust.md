@@ -56,19 +56,21 @@ Intermediate files live outside the checkout, under `RUST_BUILD_ROOT`. Each work
 
 ```sh
 RUST_BUILD_ROOT=/storage/wordperch-rust   # default: ~/.cache/wordperch/rust
-RUST_BUILD_MAX_GB=150                     # all build folders together
+RUST_BUILD_MAX_GB=150                     # everything in that folder together
 RUST_BUILD_IDLE_HOURS=48                  # how long an unused build folder stays
+RUST_BUNDLE_IDLE_HOURS=12                 # how long a bundle no round keeps stays in the Nix store
 RUST_FORGE_STORE_MAX=60G                  # forge store cap
 RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 ```
 
-**Automatic upkeep.** At most once an hour, `tools/dev/cargo` and `tools/dev/rust-gate` start `tools/dev/rust-prune` in the background. It removes:
+**Automatic upkeep.** Every `tools/dev/cargo` and `tools/dev/rust-gate` starts `tools/dev/rust-prune` in the background. It looks at the build folders at most every five minutes and at the Nix store at most once an hour. It removes:
 - build folders nothing has built in for two days;
 - build folders whose worktree no longer exists (each folder records its worktree in `.worktree`);
-- the longest unused folders, while all of them together take more than 150 GB;
-- old compiled dependencies of the server in the Nix store (`<hash>-wordperch-server-deps-<version>`), about half a gigabyte each. The newest three stay, and so does any that another store path, a root or a running build needs. It deletes them by name and never collects other garbage.
+- the longest unused folders, while everything under `RUST_BUILD_ROOT` takes more than 150 GB, forge's store included. A folder that is being built in counts for at least 15 GB, because it is still growing. The main gate's folder goes last, and never within twelve hours of its last build;
+- old compiled dependencies of the server in the Nix store (`<hash>-wordperch-server-deps-<version>`), about half a gigabyte each. The newest three stay, and so does any that another store path, a root or a running build needs. It deletes them by name and never collects other garbage;
+- old bundles in the Nix store (`<hash>-wordperch-bundle-...`), about 300 MB for each build. `tools/dev/bundle-round 298 PATH...` keeps a round's bundle: it takes the place of that round's earlier one, and only the three rounds kept last stay. Every other bundle goes 12 hours after it was built, unless a root or a running program needs it. Of a bundle's compiled dependencies the newest three stay for each processor.
 
-A build holds its folder's `.in-use` lock until it ends, and a held folder is never removed. A folder used in the last hour is only removed if its worktree is gone. A removed folder costs one full build.
+A build holds its folder's `.in-use` lock until it ends, and a held folder is never removed. Nothing else is safe from the limit, however recent. A removed folder costs one full build.
 
 Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entries older than 21 days.
 
@@ -102,7 +104,7 @@ Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entr
 
 `tools/dev/flutter-gate` runs the gate, so the main gate checks every `main` commit on the builder.
 
-Its perf lane counts the server's instructions per request: `rust-gate perf-run` on the fixture library, against this processor's baseline, and `rust-gate large-run` on a generated library of 20,000 books, against each path's ceiling. `rust-gate large-time` checks the same library against its [budgets in milliseconds](../v2.0/platform/large-libraries.md#budgets). Run that one by hand on an idle machine.
+Its perf lane counts the server's instructions per request: `rust-gate perf-run` on the fixture library, against this processor's baseline, and `rust-gate large-run` on a generated library of 20,000 books, against each path's ceiling. While `perf-run` counts, it has three cores to itself (`tools/dev/gate-processors`), because a count is made again whenever its server waited for a processor. `rust-gate large-time` checks the same library against its [budgets in milliseconds](../v2.0/platform/large-libraries.md#budgets). Run that one by hand on an idle machine.
 
 `tools/dev/rust-gate check` stops before the release build. Use it in a task lane before handing work over: the main gate builds what ships for every `main` commit anyway.
 
@@ -219,6 +221,25 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 - **OpenID Connect.** With `--oidc`, `serve.py` starts one OIDC stand-in (`tests/integration/oidc_provider.py`) on loopback, shared by every server, and sets it up on each the way an owner does in Admin (`PUT /api/v2/admin/sign-in`). The stand-in uses only Python's standard library. It signs RS256 ID tokens and back-channel logout tokens with a fixed test key kept in the file, so it must never be used for anything real. Its authorization endpoint signs in the configured test user without a prompt, and its token endpoint checks PKCE and rotates refresh tokens. A test controls it through `{issuer}/control`: it chooses the next user, makes the token endpoint fail, revokes refresh tokens, expires tokens and mints logout tokens. The descriptor then has an `oidc` entry, and the `oidc:` scenarios run. They cover the owner's sign-in settings, the browser round trip (followed by hand, with each cookie's attributes and each `Location` checked), linking, and back-channel logout. Without `--oidc` they are skipped. They make about 40 calls to the 60-a-minute `oidc-sign-in` bucket on each server.
 - **Load.** `--load` cycles a reader's read routes from several workers after one warm-up pass and reports each route's p50, p95 and p99, requests per second, start-up time, and the resident memory of the server's whole process tree (a server and its children count as one). The recorded baseline is in [rust-baseline.md](../v2.0/platform/rust-baseline.md).
 - **Contract coverage.** The contract is generated from the Rust wire types, and `cargo xtask contract --check` refuses a stale one. The conformance suite checks each reply against it, so a `null` the contract forbids fails.
+
+## An answer that takes several statements
+
+`Store::read` leases a connection and opens no transaction. Every statement in it sees the database as it is at that moment, so another request's write can land between two of them. An answer put together from several statements has to be right for each of those moments.
+
+Test that on purpose instead of with many rounds. `wordperch_testkit::between::change_before` (feature `between`) counts the statements of one answer and makes a change on a second connection right before the one you name:
+
+```rust
+for at in 0.. {
+    let home = a_fresh_copy();
+    let answer = change_before(at, &home.database, |db| refuse_the_key(db), |db| first_source(db, &grant, now))?;
+    let Some(answer) = answer else { break };
+    assert_ne!(code(answer), "sign_in_required", "before statement {at}");
+}
+```
+
+It returns `None` once the answer has fewer statements than that, so the loop covers every gap and goes on covering them when someone adds a statement. Give each round its own copy of the database, or undo the change before the next one. The function has to take a `&Connection`: the counter belongs to that connection. `crates/accounts/src/reader/tests.rs` tries four changes on seven functions this way.
+
+When a lookup finds nothing and the reason depends on more than one table, look again inside one short read transaction, as `at_one_moment` in `crates/accounts/src/reader.rs` does. The usual path then costs nothing more.
 
 ## Storage
 

@@ -263,6 +263,16 @@ pub struct SectionInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 0, maximum = 2)]
     pub depth: Option<i64>,
+    #[wire(
+        description = "The first words of a section that the book gives neither a name nor a printed number, shortened at a word. They are the book's own text, not a title. Absent for every other section."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, max_length = 60)]
+    pub opening: Option<String>,
+    #[wire(description = "True for a section without a name that holds a picture and no words. Absent otherwise.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub picture: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

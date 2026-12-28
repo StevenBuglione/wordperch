@@ -136,7 +136,7 @@ class NoteDetail extends StatelessWidget {
                     ].join(d.mobile ? ' · ' : '  ·  '),
                     tv
                         ? 21
-                        : d.mobile && d.w < 390
+                        : d.w < 390
                         ? 13
                         : onPhone(context, 13, 14),
                     color: muted,

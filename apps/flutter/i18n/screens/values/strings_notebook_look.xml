@@ -74,7 +74,6 @@
         <item quantity="one">Back to how you left it, except %1$d line you changed since</item>
         <item quantity="other">Back to how you left it, except %1$d lines you changed since</item>
     </plurals>
-    <string name="notebook_look_layouts">How this note is laid out</string>
     <string name="notebook_look_layout_kept">Kept for you</string>
     <string name="notebook_look_layout_questions">Questions</string>
     <string name="notebook_look_layout_cards">Idea cards</string>

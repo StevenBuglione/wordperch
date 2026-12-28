@@ -187,9 +187,7 @@ pub(super) fn shelf_page<S: Services>(
     size: i64,
 ) -> wordperch_store::Result<(Shelf, Option<Cursor>)> {
     let Shelving { view, libraries, ask } = shelving;
-    if !super::super::prepare::still::<S>(db, reader)? {
-        return Err(Error::Failure("sign_in_required"));
-    }
+    super::super::prepare::require_current::<S>(db, reader)?;
     let (grant, connection) = (&reader.grant, reader.connection.as_str());
     let states = S::LibraryCatalogStates::reading_states(db, &grant.id, view.limit())?;
     let (reading, finished) = split(&states);

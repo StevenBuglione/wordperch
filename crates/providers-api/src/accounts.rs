@@ -109,10 +109,13 @@ impl<D: Db, P: Hosts<D>> std::fmt::Debug for Entry<D, P> {
     }
 }
 
+pub type MayUseAi = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
 pub struct Setup<'a, A> {
     pub openrouter_api: String,
     pub turns: Arc<dyn crate::turns::Turns>,
     pub earlier: Option<&'a A>,
+    pub may_use_ai: MayUseAi,
 }
 
 impl<A> std::fmt::Debug for Setup<'_, A> {

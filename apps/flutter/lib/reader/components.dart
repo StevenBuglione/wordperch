@@ -56,6 +56,7 @@ String humanError(Object e) {
     }
     if (e.code == 'borrower_has_book') return w.libraryMenuBorrowerHasBook;
     if (e.code == 'loan_age_limit') return w.problemAgeLimit;
+    if (e.code == 'loan_paused') return w.problemLoanPaused;
     if (e.code == 'lending_off') {
       return w.clientYourServerSOwnerHasTurnedLending;
     }
@@ -292,9 +293,9 @@ Future<T?> showPanel<T>(BuildContext context, Widget child) {
             Flexible(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                  onPhone(context, UiEdge.page, 22),
+                  onPhone(c, UiEdge.page, 22),
                   0,
-                  onPhone(context, UiEdge.page, 22),
+                  onPhone(c, UiEdge.page, 22),
                   24,
                 ),
                 child: SizedBox(
@@ -316,18 +317,14 @@ void toast(BuildContext context, String label, {NoticeAction? action}) {
     showGlassNotice(context, label, action: action);
     return;
   }
-  if (d.couch && action == null) return showCouchNotice(context, label);
+  if (action == null) return showCouchNotice(context, label);
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
     ..showSnackBar(
       SnackBar(
         content: Text(label),
-        duration: action == null
-            ? const Duration(seconds: 4)
-            : const Duration(seconds: 20),
-        action: action == null
-            ? null
-            : SnackBarAction(label: action.label, onPressed: action.tap),
+        duration: const Duration(seconds: 20),
+        action: SnackBarAction(label: action.label, onPressed: action.tap),
       ),
     );
 }

@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 
+from answers import answered
 from browser import sync_playwright
 
 from flutter_contract import reading_server
@@ -68,7 +69,7 @@ def check(browser, wp, invitation, owner):
     secret = "Six blue lanterns by the sea."
     for label, value in [("Username", "Alex"), ("New password", secret)]:
         enter(page, page.get_by_role("textbox", name=label, exact=True), value)
-    with page.expect_response(lambda r: r.url.endswith("/auth/enroll")) as enrolled:
+    with answered(page, lambda r: r.url.endswith("/auth/enroll")) as enrolled:
         click(page, WORDS.setupContinue)
     recovery = enrolled.value.json()["recoveryCode"]
     click(page, WORDS.setupPhoneSavedCode)
@@ -159,7 +160,7 @@ def upgrade(browser):
         page.keyboard.press("ControlOrMeta+a")
         page.keyboard.insert_text("Rowan")
         enter(page, page.get_by_role("textbox", name=WORDS.settingsPassword, exact=True), PASSPHRASE)
-        with page.expect_response(lambda r: r.url.endswith("/me/account")) as made:
+        with answered(page, lambda r: r.url.endswith("/me/account")) as made:
             click(page, WORDS.finishAccountCreate)
         assert made.value.request.post_data_json == {"username": "Rowan", "password": PASSPHRASE}, made.value.request.post_data_json
         assert made.value.status == 200 and made.value.json()["recoveryCode"]

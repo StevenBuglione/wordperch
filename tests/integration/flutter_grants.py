@@ -1,6 +1,7 @@
 """Exercise personal library access on disposable servers. Never print a credential or snapshot."""
 import re
 
+from answers import answered
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, open_reader, reading_server
@@ -31,7 +32,7 @@ def verify(engine, width, height):
                 ("API keys", "keys", "key", "Script")]:
             settings(title)
             path = wp.origin + "/api/v2/me/" + end
-            with page.expect_response(lambda r: r.request.method == "POST" and r.url == path) as response:
+            with answered(page, lambda r: r.request.method == "POST" and r.url == path) as response:
                 click(page, "Make " + field)
             assert response.value.ok, response.value.status
             doc = response.value.json()
@@ -44,7 +45,7 @@ def verify(engine, width, height):
             expect(button(page, "Copy " + field)).to_be_visible()
             if end == "reading-apps":
                 expect(button(page, "Copy username")).to_be_visible()
-            with page.expect_response(lambda r: r.request.method == "GET" and r.url == path) as fresh:
+            with answered(page, lambda r: r.request.method == "GET" and r.url == path) as fresh:
                 click(page, WORDS.commonDone)
             assert doc["secret"] not in fresh.value.text()
             assert doc["secret"] not in page.url
@@ -53,7 +54,7 @@ def verify(engine, width, height):
             expect(button(page, "Copy " + field)).to_have_count(0)
             target = path + "/" + doc[field]["id"]
             if end == "agents":
-                with page.expect_response(lambda r: r.request.method == "PATCH" and r.url == target) as changed:
+                with answered(page, lambda r: r.request.method == "PATCH" and r.url == target) as changed:
                     page.get_by_role("switch", name=re.compile("^Allow changes")).last.click()
                 assert changed.value.ok and changed.value.json()["allowChanges"]
             row("Revoke " + field).click()

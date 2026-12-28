@@ -29,12 +29,16 @@ const studyBlocks = {
   'Motivation',
 };
 
+int? printedChapter(Object? chapter, {required bool numbered}) =>
+    numbered && chapter is int && chapter > 0 ? chapter : null;
+
 class StudyPage {
   StudyPage._(Json value)
     : mode = value['mode'] as String,
       upTo = value['upTo'] as int?,
       chapter = value['chapter'] as int?,
       first = value['from'] as int?,
+      numbered = value['numbered'] as bool? ?? true,
       person = value['person'] as String?,
       preparing = value['preparing'] as bool? ?? false,
       cached = value['cached'] as bool? ?? false,
@@ -46,7 +50,7 @@ class StudyPage {
   final String mode;
   final int? upTo, chapter, first;
   final String? person, message, code;
-  final bool preparing, cached;
+  final bool preparing, cached, numbered;
   final int withheld;
   final List<Json> sources, blocks;
 
@@ -65,7 +69,8 @@ class StudyPage {
       final n = source['chapter'] as int,
           quote = source['quote'] as String,
           start = source['start'] as int;
-      if (n < (first ?? 1) ||
+      if (n < 0 ||
+          n > 0 && n < (first ?? 1) ||
           n > (upTo ?? 0) ||
           chapter != null && n != chapter ||
           start < 0 ||
@@ -101,6 +106,8 @@ class StudyPage {
     }
     return true;
   }
+
+  int? printed(Object? chapter) => printedChapter(chapter, numbered: numbered);
 
   bool canSave(int index) {
     final b = blocks[index];

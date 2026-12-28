@@ -14,6 +14,7 @@ use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
+use wordperch_harness_api::{Harnesses, Loaded, Pending};
 use wordperch_intelligence::Intelligence;
 use wordperch_intelligence::tasks::store::Tasks;
 use wordperch_intelligence::voice::session::{Limits, Reading};
@@ -67,6 +68,22 @@ pub(crate) fn auth() -> Vec<u8> {
     .into_bytes()
 }
 
+#[derive(Debug)]
+pub(crate) struct Plugins {
+    shelf: Arc<dyn Harnesses>,
+    pub(crate) on: std::sync::Mutex<Vec<String>>,
+}
+
+impl Harnesses for Plugins {
+    fn find<'a>(&'a self, program: &'a str) -> Pending<'a, Arc<Loaded>> {
+        self.shelf.find(program)
+    }
+
+    fn connected(&self) -> Option<Vec<String>> {
+        Some(self.on.lock().unwrap().clone())
+    }
+}
+
 pub(crate) struct World {
     dir: tempfile::TempDir,
     pub(crate) engine: FakeEngine,
@@ -77,6 +94,7 @@ pub(crate) struct World {
     pub(crate) image: String,
     pub(crate) floor: Floor,
     pub(crate) turns: Arc<OneTurn>,
+    pub(crate) plugins: Arc<Plugins>,
 }
 
 static MIGRATED: LazyLock<Vec<u8>> = LazyLock::new(|| {
@@ -173,6 +191,10 @@ pub(crate) fn world_on(machine: Machine, dir: tempfile::TempDir, engine: FakeEng
         signed: None,
     };
     let turns = Arc::new(OneTurn::default());
+    let plugins = Arc::new(Plugins {
+        shelf: crate::shelf::harnesses(),
+        on: std::sync::Mutex::new(vec!["codex".to_owned()]),
+    });
     let hosting = Hosting {
         desk: wordperch_providers::desk::Desk::at(wordperch_testkit::turns::ADDRESS, Arc::<OneTurn>::clone(&turns)),
         runtime: Some(runtime),
@@ -186,7 +208,7 @@ pub(crate) fn world_on(machine: Machine, dir: tempfile::TempDir, engine: FakeEng
             Box::pin(async move { Ok(prepare) })
         }),
         runs: Arc::new(AgentRuns::default()),
-        harnesses: crate::shelf::harnesses(),
+        harnesses: Arc::<Plugins>::clone(&plugins),
     };
     let times = Times {
         prompt: Duration::from_secs(5),
@@ -207,6 +229,7 @@ pub(crate) fn world_on(machine: Machine, dir: tempfile::TempDir, engine: FakeEng
         image,
         floor: Floor::default(),
         turns,
+        plugins,
     }
 }
 
@@ -350,7 +373,11 @@ impl World {
     }
 
     pub(crate) fn live_reading(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Device {
-        self.conversation(agent, "ann", Limits::default(), (true, true), reading)
+        self.live_within(agent, Limits::default(), reading)
+    }
+
+    pub(crate) fn live_within(&self, agent: Arc<dyn VoiceAgent>, limits: Limits, reading: Reading) -> Device {
+        self.conversation(agent, "ann", limits, (true, true), reading)
     }
 
     fn conversation(

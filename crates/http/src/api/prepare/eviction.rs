@@ -50,7 +50,7 @@ pub(in crate::api) fn clear<S: Services>(
     leaving: Leaving<'_>,
 ) -> wordperch_store::Result<()> {
     S::ReadingForget::let_text_go(db, leaving.digest)?;
-    lock(&api.prepare.verified).retain(|_, verified| verified.digest != leaving.digest);
+    api.prepare.known.forget_file(leaving.digest);
     let covers = leaving
         .books
         .iter()

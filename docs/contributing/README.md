@@ -10,7 +10,7 @@ Start with the [sample app](#run-a-sample-library) to work on a feature, or the 
 
 Develop the reader and Studio in [apps/flutter](../../apps/flutter). Follow the [architecture guide](flutter-architecture.md) and [client verification guide](flutter-client.md) for scope and platform checks. The [reader behaviour reference](../tv-redesign/ux-lockdown-handoff.md) describes sheets, Back and the review flow.
 
-Follow a book from [Home](../../apps/flutter/lib/reader/home_hero.dart) to the [reader](../../apps/flutter/lib/reader/reading_page.dart), through the [Dart API client](../../apps/flutter/lib/data/api.dart) to the [Rust reading routes](../../crates/http/src/api/reading.rs).
+Follow a book from [Home](../../apps/flutter/lib/reader/front/home_page.dart) to the [reader](../../apps/flutter/lib/reader/reading_page.dart), through the [Dart API client](../../apps/flutter/lib/data/api.dart) to the [Rust reading routes](../../crates/http/src/api/reading.rs).
 
 | If you are changing | Start here |
 | --- | --- |
@@ -73,11 +73,11 @@ Use [Conventional Commits and the beta release workflow](releases.md). GitHub Ac
 | Reader and UI | `tools/dev/flutter-review check` |
 | Browser bundle | `tools/dev/flutter-reader` |
 | Server, contract and Dart client | `tools/dev/rust-gate check` |
-| Repository checks in Python, Node and Go | `tools/dev/test-files run`, and `tools/dev/test-files run --clone` for those that need Git history |
+| Repository checks in Python, Node, Go and Java | `tools/dev/test-files run`, and `tools/dev/test-files run --clone` for those that need Git history |
 | Checks of a built server and web reader | `tools/dev/rust-gate conformance-build`, `tools/dev/flutter-reader`, then `tools/dev/rust-gate server-run` |
 | End-to-end household and browser | `./tools/verify household` after the sample build, with Docker, Python Playwright and Chromium available |
 | Backup and restore | Run `python3 -I tests/integration/database_backup.py` after building the server. See [recovery procedures](../v2.0/WP-10-OPERATIONS.md). |
 
-For the household test, install Playwright in a Python virtual environment. Set `CHROME_BIN` to a Chromium executable or run `python -m playwright install chromium` in that environment. `WEBKIT_BIN` and `FIREFOX_BIN` do the same for the other two engines. Every browser check starts its browsers through `tests/integration/browser.py`, which prints the engine and version and stops the check if another engine answers. The test uses its own server and books. Use `./tools/verify household --private-ca --subpath` for the private TLS fixture or `./tools/verify household --same-origin-replacement` to exercise recovery after replacing the upstream server. For image tests, see [installation checks](../../deploy/README.md#reproduce-the-local-development-evidence).
+For the household test, install Playwright in a Python virtual environment. Set `CHROME_BIN` to a Chromium executable or run `python -m playwright install chromium` in that environment. `WEBKIT_BIN` and `FIREFOX_BIN` do the same for the other two engines. Every browser check starts its browsers through `tests/integration/browser.py`, which prints the engine and version and stops the check if another engine answers. To read what the server answered the app, use `answered` or `answers` from `tests/integration/answers.py`: Chromium sometimes drops the contents before a check reads them from `page.expect_response`. The test uses its own server and books. Use `./tools/verify household --private-ca --subpath` for the private TLS fixture or `./tools/verify household --same-origin-replacement` to exercise recovery after replacing the upstream server. For image tests, see [installation checks](../../deploy/README.md#reproduce-the-local-development-evidence).
 
 Record what ran, including the build, transport and device for user-facing changes. See [current scope](../v2.0/IMPLEMENTATION_STATUS.md) and [agent publishing instructions](../../AGENTS.md#finish-and-publish-completed-work).

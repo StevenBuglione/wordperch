@@ -42,17 +42,28 @@ where
         assert_eq!(found, sources, "{reader}");
         let still = held("still a reader", <A as Reader<D>>::still_a_reader(db, reader))?;
         assert_eq!(still, remains, "{reader}");
+        let first = <A as Upstream<D>>::first_source_of(db, reader, NOW);
+        match found.first() {
+            Some(library) => assert_eq!(&held("first source", first)?, library, "{reader}"),
+            None => refused("no source", first, "sign_in_required")?,
+        }
+        let again = held("refused links", <A as Upstream<D>>::refused_links(db, reader, NOW))?;
+        assert_eq!(again, Vec::<String>::new(), "{reader}");
         for library in found {
             let linked = held("linked", <A as Upstream<D>>::scheduled(db, reader, &library))?;
             assert!(held(
                 "current",
                 <A as Upstream<D>>::still_current(db, &linked, &library)
             )?);
+            held(
+                "ends linked",
+                <A as Upstream<D>>::require_current(db, &linked, &library),
+            )?;
         }
         refused(
             "folders the server doesn't have",
             <A as Upstream<D>>::scheduled(db, reader, "native-folders"),
-            "sign_in_required",
+            if remains { "no_library" } else { "sign_in_required" },
         )?;
     }
     Ok(())
@@ -87,10 +98,14 @@ where
         "current",
         <A as Reader<D>>::still_current(db, &grant, SOURCE, NOW)
     )?);
+    held(
+        "ends as it began",
+        <A as Reader<D>>::require_current(db, &grant, SOURCE, NOW),
+    )?;
     refused(
         "grant on another connection",
         <A as Reader<D>>::grant(db, Some(&token), ELSEWHERE, NOW),
-        "sign_in_required",
+        "no_library",
     )?;
     refused(
         "grant without a token",
@@ -127,6 +142,8 @@ where
         "current after sign-out",
         <A as Reader<D>>::still_current(db, &grant, SOURCE, NOW)
     )?);
+    let ended = <A as Reader<D>>::require_current(db, &grant, SOURCE, NOW);
+    refused("ends after sign-out", ended, "sign_in_required")?;
     Ok(())
 }
 
@@ -157,7 +174,7 @@ where
     refused(
         "key grant on another connection",
         <A as Reader<D>>::grant(db, Some(&created.secret), ELSEWHERE, NOW),
-        "sign_in_required",
+        "no_library",
     )?;
     held("revoke", <A as Keys<D>>::revoke(tx, Some(READER), &created.key.id, NOW))?;
     refused(

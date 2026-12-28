@@ -49,7 +49,7 @@ async fn folders_and_a_library_of_their_own_open_as_they_do_in_the_app() {
     let home = Shelves::new();
     let ada = home.enroll("ada").await;
     let bea = home.enroll("bea").await;
-    assert_eq!(home.on_schedule(&home.id("ada")).await, Err("sign_in_required"));
+    assert_eq!(home.on_schedule(&home.id("ada")).await, Err("no_library"));
     home.library("Hers", "The Glass Orchard", Some(&home.id("bea")));
     assert_eq!(home.same("bea", &bea).await, ["Hers"]);
     let nothing = Vec::<String>::new();
@@ -62,7 +62,7 @@ async fn folders_and_a_library_of_their_own_open_as_they_do_in_the_app() {
     assert_eq!(home.same("ada", &ada).await, ["Attic"]);
     home.only_sees("ada", &[]);
     assert_eq!(home.in_the_app(&ada).await, Err("no_library"));
-    assert_eq!(home.on_schedule(&home.id("ada")).await, Err("sign_in_required"));
+    assert_eq!(home.on_schedule(&home.id("ada")).await, Err("no_library"));
     home.only_sees("bea", &[]);
     assert_eq!(
         home.same("bea", &bea).await,

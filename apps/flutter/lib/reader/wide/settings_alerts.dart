@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/wp_symbol.dart';
 import '../i18n/language.dart';
+import '../i18n/moments.dart';
 import '../server/live_tile.dart';
 
 typedef NewsShown = ({bool books, bool guides, bool replies, bool reminder});
@@ -22,9 +23,7 @@ class NewsPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final paper = Tones.of(context) == Tones.paper;
-    final time = MaterialLocalizations.of(
-      context,
-    ).formatTimeOfDay(const TimeOfDay(hour: 20, minute: 0));
+    final time = clockTime(context, const TimeOfDay(hour: 20, minute: 0));
     return ExcludeSemantics(
       child: Container(
         margin: const EdgeInsets.only(bottom: 24),

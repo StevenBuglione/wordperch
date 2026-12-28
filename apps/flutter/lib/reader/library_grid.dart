@@ -410,8 +410,7 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
         ((savedCount ?? 0) > 0 || status == 'saved'))
       'saved': savedCount,
     if ((listCount ?? 0) > 0 || status == 'lists') 'lists': listCount,
-    if (!d.couch || (shelfCount ?? 0) > 0 || status == 'shelves')
-      'shelves': shelfCount == 0 ? null : shelfCount,
+    'shelves': shelfCount == 0 ? null : shelfCount,
   };
 
   Widget results(Display d) => grouping && index != null
@@ -527,7 +526,7 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
         ],
       );
     }
-    final directory = d.mobile && status == 'all' && sort == 'added';
+    final directory = status == 'all' && sort == 'added';
     final shelf = directory && books.length > 3;
     void showBooks() => browse('all');
     final rows = <(String, IconData, VoidCallback)>[
@@ -550,7 +549,7 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
           (w.libraryFilterSaved, Icons.bookmark_outline, () => browse('saved')),
       ],
     ];
-    final portrait = d.mobile && !d.short;
+    final portrait = !d.short;
     final controls = LibraryControls(
       counts: tally(d),
       selected: status,
@@ -573,26 +572,7 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
         slivers: [
           if (above > 0) SliverToBoxAdapter(child: SizedBox(height: above)),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              inset,
-              d.couch
-                  ? 2
-                  : d.short
-                  ? 4
-                  : d.mobile
-                  ? 0
-                  : d.browserTools
-                  ? 6
-                  : (20 - d.top).clamp(2, 20).toDouble(),
-              inset,
-              d.couch
-                  ? 24
-                  : d.mobile
-                  ? 18
-                  : d.browserTools
-                  ? 18
-                  : 28,
-            ),
+            padding: EdgeInsets.fromLTRB(inset, d.short ? 4 : 0, inset, 18),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -622,18 +602,14 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
                           progress['done'] ?? 0,
                           progress['total'] ?? 0,
                         ),
-                        d.couch ? 22 : 13,
+                        13,
                         color: muted,
                       ),
                     )
                   else if (arriving case final late? when books.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 10),
-                      child: text(
-                        arrivingTitle(w, late),
-                        d.couch ? 22 : 13,
-                        color: muted,
-                      ),
+                      child: text(arrivingTitle(w, late), 13, color: muted),
                     ),
                 ],
               ),
@@ -664,7 +640,7 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: Padding(
-                padding: EdgeInsets.fromLTRB(24, 24, 24, d.mobile ? 142 : 48),
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 142),
                 child: Center(
                   child: FutureBuilder(
                     future: widget.session.home,
@@ -681,11 +657,7 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
             )
           else
             footing(
-              portrait
-                  ? PhoneChrome.clearanceOf(context) + 20
-                  : d.mobile
-                  ? 152
-                  : 118,
+              portrait ? PhoneChrome.clearanceOf(context) + 20 : 152,
               more: !shelf,
             ),
         ],

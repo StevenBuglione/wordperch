@@ -11,7 +11,7 @@ The server is close: it installs, updates, goes back and restores without losing
 - Setting up a server from nothing to an open book passed on Debian 12, Ubuntu 24.04 and Fedora 45. The one-line install command was tried on Debian and Ubuntu. The release page and Tailscale were stand-ins.
 - An update survives a power cut, a full disk and a lost connection, and goes back with what readers wrote since.
 - From the app, on an emulator: updating, going back once, and four refusals: a changed file, a wrong signature, no connection and a full disk.
-- The bundles for x86-64 and ARM are built and signed with a throwaway key. An earlier, unsigned ARM bundle (`2af030615`, December 26) passed set-up, reading, backup, restore and restarts, but only on an [emulated ARM processor](platform/server-manager.md#the-bundle-for-arm) without an ARM kernel. No ARM computer has run it.
+- The bundles for x86-64 and ARM are built and signed with a throwaway key. The unsigned ARM bundle of build 296 (`5d4d10c75`) passed set-up, reading, backup, restore and restarts, but only on an [emulated ARM processor](platform/server-manager.md#the-bundle-for-arm) without an ARM kernel. No ARM computer has run it.
 - A server contacts nobody by itself, except GitHub when it looks for a new release.
 - Chromium, Firefox and WebKit on Linux read books, also without a connection.
 
@@ -32,7 +32,7 @@ The server is close: it installs, updates, goes back and restores without losing
 | | |
 | --- | --- |
 | Version | `0.1.0`, a prerelease |
-| Commit | `main` as it was on December 27, 2026, at `3c4811a3e`, which holds build 295's code. The full local gate passed there at 11:09. The owner's own server and iPhone follow `main` |
+| Commit | `main` as it was on December 27, 2026, at `5d4d10c75`, which is build 296. The full local gate passed there at 13:49, with 9,849 app tests. Of the 66 daily browser checks 64 passed. `flutter_listen.py` looked for Start where the page rightly said Resume. The corrected script passed on the same build in Chromium 156 and WebKit 27.2. `flutter_firefox.py` didn't run, because it found no Firefox there. Many findings below come from earlier builds. The linked record has the date or the build. The owner's own server follows `main` |
 | The candidate | **None is chosen.** The release pull request moves with every push. [#86](https://github.com/StevenBuglione/wordperch/issues/86) repeats the checks on its last commit. **It must not be merged as it stands:** it would close unfinished issues ([why, and the safe way](../contributing/releases.md#merge-the-first-release)) |
 | Left out | App Store, TestFlight and Google Play. macOS and Windows servers ([#348](https://github.com/StevenBuglione/wordperch/issues/348)). AI accounts and live voice, which stay off until an admin turns them on and have [their own list](intelligence/support.md) |
 
@@ -53,13 +53,26 @@ The server is close: it installs, updates, goes back and restores without losing
 | Installing and updating from a signed release | Stand-in: a page on the test machine and a throwaway key. Nothing was downloaded from GitHub | [Releases](platform/server-manager.md#releases), [#346](https://github.com/StevenBuglione/wordperch/issues/346#issuecomment-8119625301) |
 | NixOS, x86-64 | Tested, only for taking over an older server. It needs `nix-ld` | [Takeover](platform/server-takeover.md) |
 | Other Linux with systemd and glibc 2.28 or newer | Should work. Not tested | [Install guide](../../deploy/server-manager.md) |
-| Linux on 64-bit ARM, such as a Raspberry Pi | Built and signed with a throwaway key. An unsigned bundle of December 26 worked on an emulated ARM processor, with an x86-64 kernel and Nix's C library. Never run on such a computer. The secure address, updates and AI programs weren't tried | [The bundle for ARM](platform/server-manager.md#the-bundle-for-arm), December 27 |
+| Linux on 64-bit ARM, such as a Raspberry Pi | Built and signed with a throwaway key. The unsigned bundle of build 296 worked on an emulated ARM processor, with an x86-64 kernel and Nix's C library. Never run on such a computer. The secure address, updates and AI programs weren't tried | [The bundle for ARM](platform/server-manager.md#the-bundle-for-arm), December 27 |
 | Docker Compose | Tested on Linux x86-64 | [Verification record](IMPLEMENTATION_STATUS.md) |
 | macOS, Windows | Not supported | [#348](https://github.com/StevenBuglione/wordperch/issues/348) |
 | Kavita 0.9.1.4 | Tested against the unmodified program | [Kavita](platform/kavita-component.md) |
 | Other Kavita versions | Not tested | |
 | 20,000 books | Tested with a generated library and a pretend Kavita | [Large libraries](platform/large-libraries.md) |
 | A secure address through Tailscale | Real account, tried once with a browser. No phone, music or voice through it | [Server address](platform/server-address.md#checking-and-updating-it) |
+
+## Which versions go together
+
+A web reader always comes from its server, so the two have the same version. The phone and TV apps update on their own, and either side can be the newer one.
+
+| Pair | State | Proof |
+| --- | --- | --- |
+| Build 296 with the app or the server of December 24, 2026 (`500fab108`, the last version before Updates) | Tested as contracts: every call the app makes is compared both ways. No old app was run for it, and the versions in between aren't compared one by one | [Apps from before and after](platform/server-manager.md#apps-from-before-and-after), `test_app_versions.py`, passed for build 296 |
+| Builds 287 to 295 | Tested by running some pairs, named under [the review](#the-review-81-asks-for) | [Rehearsals](WP-10-OPERATIONS.md#rehearsal-with-two-versions) |
+| An app from before `500fab108` | Not compared, so nothing is promised. Where a request had to go, the server answers `app_update_required` and the app says to update it | the same |
+| An older server on the data of a newer one | Going back does this. If the update changed the database, the older server refuses it, and the backup from before the update returns with what readers wrote since | [Server manager](platform/server-manager.md) |
+
+Once there are releases, each one joins that comparison ([#346](https://github.com/StevenBuglione/wordperch/issues/346)).
 
 ## Browsers
 
@@ -81,9 +94,9 @@ The page needs Chrome or Edge 119, Firefox 120 or Safari 18.2. [Those numbers](D
 | --- | --- | --- |
 | iPhone, iOS 17 or newer | Real: the app was updated in place and kept its identity. Reading, listening, calls and turning the phone: simulator only | [#253](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807), [#4](https://github.com/StevenBuglione/wordperch/issues/4) |
 | iPad | Stand-in: simulator | [Study checks](intelligence/qualification.md), [#294](https://github.com/StevenBuglione/wordperch/issues/294) |
-| Android phone, Android 8 or newer | Stand-in: Android 16 emulator, also for setting up, updating and going back. Never updated on a real phone | [#4](https://github.com/StevenBuglione/wordperch/issues/4#issuecomment-8102607123), [device support](DEVICE_SUPPORT.md#by-device) |
-| Android tablet | Stand-in: emulator | [Interrupted edits](../contributing/flutter-client.md#interrupted-notebook-edits) |
-| Android TV | Real, in part: on a Sony BRAVIA a script sent the remote's keys. Library, a book, Back and sleep worked. Pairing, playing and changing readers: emulator only | [#5](https://github.com/StevenBuglione/wordperch/issues/5#issuecomment-8103315317) |
+| Android phone, Android 8 or newer | Stand-in: Android 16 emulator, also for setting up, updating and going back. In a debug build of 296's code, by touch, a sample book opened, turned a page, played and paused in Focus, and closed again on the same page. Never updated on a real phone | [#4](https://github.com/StevenBuglione/wordperch/issues/4#issuecomment-8102607123), [device support](DEVICE_SUPPORT.md#by-device) |
+| Android tablet | Stand-in: emulator. On 2026-12-27 with build 298's code (bf71e094c) on a Pixel Tablet profile: signing in, two pages side by side, a chapter played in Focus to its end, finishing the book, then Home, Library and Notebook both ways up | [Interrupted edits](../contributing/flutter-client.md#interrupted-notebook-edits) |
+| Android TV | Real, in part: on a Sony BRAVIA a script sent the remote's keys. Library, a book, Back and sleep worked. Pairing, playing and changing readers: emulator only. On 2026-12-27 with build 298's code (bf71e094c) on the emulator: pairing by code, a chapter played in Focus to its end and finishing the book. `flutter_native.py tv` passed too. Whether Listen can be heard wasn't checked | [#5](https://github.com/StevenBuglione/wordperch/issues/5#issuecomment-8103315317) |
 | Samsung, LG and Apple TV | Not supported | [#115](https://github.com/StevenBuglione/wordperch/issues/115) |
 
 The oldest Android and iOS versions haven't been run. The iPhone app can't be downloaded: someone with a Mac has to build and sign it. Everyone else uses the web reader.
@@ -116,7 +129,7 @@ The oldest Android and iOS versions haven't been run. The iPhone app can't be do
 - **Signing out** removes the books kept on that device. A place that wasn't sent yet waits for its reader ([devices](platform/devices.md#signing-a-device-out)).
 - **Doesn't work:** scanned PDFs, the Notebook in a page that was reloaded without a connection, a TV that starts without the server, and anything after 30 days without the library ([limits](platform/offline.md#limits)).
 - **Can be lost:** a page turned less than two seconds before the app is killed ([rehearsal](WP-10-OPERATIONS.md#rehearsal-with-two-versions)).
-- **Not tested:** a real phone, tablet or TV, and an iPhone or iPad at all.
+- **Not tested:** a real phone, tablet or TV, and an iPhone or iPad at all ([#4](https://github.com/StevenBuglione/wordperch/issues/4), [#294](https://github.com/StevenBuglione/wordperch/issues/294)). A TV keeps no books on purpose.
 
 ## Reading with assistive technology
 
@@ -130,7 +143,7 @@ What a reader can use instead: Listen in place of Page, Focus for one word at a 
 | --- | --- |
 | Cold start | Measured before the new opening was added: about 1.6 s to a usable Home in Chromium and 0.8 s to the first picture on an Android emulator, [measured on Linux](../contributing/flutter-client.md#browser-startup-and-updates) by December 16. No real device. The [new opening](platform/web-opening.md) was measured in Chromium and WebKit, and three of its goals for speed and smoothness aren't shown in both yet. In Chromium on Linux it costs a second visit next to nothing: the first page had its content after 0.72 s with a graphics card and 1.14 s without one, against 0.76 and 1.11 s without the opening ([#386](https://github.com/StevenBuglione/wordperch/issues/386)) |
 | Reading again and again | Places survive reloads, restarts and updates in tests. No long session with memory measured |
-| Two devices, one reader | [Tested](https://github.com/StevenBuglione/wordperch/issues/9#issuecomment-7679708179) on December 13 with the retired app. The Flutter app has [checks for competing places and notes](../contributing/flutter-client.md#interrupted-edits-and-study-reviews), not that whole walk |
+| Two devices, one reader | `tests/integration/flutter_two_devices.py` passed on 2026-12-27: the Android app on an emulator and Chromium at once, with the app of `fix/letters-after-save` and the server of build 295. The phone read and changed a note without a connection while the browser went further, changed the same note and the server restarted. Nothing newer was replaced, the note asked which version to keep, going back on purpose reached the phone, and a second reader saw none of it. Not on real devices, an iPhone or a TV |
 | Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) with apps up to 290 to 291 and back, also without a network and with a full disk. From 289 to 291 the server alone. From 291 to 292 and from 294 to 295, back and forward again with a script in place of the app. The apps were web readers. On an Android emulator the app of 290 and of 291 also [went back and forth](DEVICE_SUPPORT.md#go-back-on-a-phone-or-tv) with the server of 291 |
 | Updating the server and the iPhone together | [Stand-in](WP-10-OPERATIONS.md#rehearsal-of-the-household-updater) for the Mac and the phone. The server was real |
 | A signed TV update | Real on [December 19](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807) and [December 27](WP-10-OPERATIONS.md#rehearsal-with-a-television). With mixed versions on an emulator |

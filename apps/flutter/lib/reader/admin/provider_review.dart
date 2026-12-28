@@ -11,12 +11,11 @@ Future<bool> reviewProvider(
   List<String> terms,
   Worded accept,
 ) async {
-  if (!displayOf(context).readerChrome) {
+  if (!displayOf(context).mobile) {
     return confirm(context, title, (_) => terms.join('\n\n'), accept);
   }
   final approved = await showReaderSheet<bool>(
     context: context,
-    constraints: readingSheetConstraints(context),
     rounded: true,
     timing: SheetMotion.form,
     backgroundColor: Tones.of(context).raised,

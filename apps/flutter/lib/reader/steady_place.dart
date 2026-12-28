@@ -14,7 +14,7 @@ class SteadyPlace {
   late final Timer _often;
   Timer? _rest;
   ({String href, int offset, bool moving})? _last;
-  bool _busy = false, _closed = false;
+  bool _busy = false, _again = false, _closed = false;
 
   void _moved() {
     if (_closed || reader.closed) return;
@@ -26,7 +26,15 @@ class SteadyPlace {
     if (point == _last) return;
     _last = point;
     _rest?.cancel();
-    if (!point.moving) _rest = Timer(rest, () => unawaited(keep()));
+    if (!point.moving) _rest = Timer(rest, _rested);
+  }
+
+  void _rested() {
+    if (_busy) {
+      _again = true;
+    } else {
+      unawaited(keep());
+    }
   }
 
   bool get _known {
@@ -52,6 +60,9 @@ class SteadyPlace {
     } finally {
       _busy = false;
     }
+    if (!_again) return;
+    _again = false;
+    await keep();
   }
 
   void dispose() {

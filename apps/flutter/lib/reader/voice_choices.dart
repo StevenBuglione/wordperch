@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../data/server_speech.dart';
 import '../domain/server_voice.dart';
 import '../kit.dart';
+import '../speech/online.dart';
 import '../speech/retired_voices.dart';
 import '../speech/speaker.dart';
+import '../ui/leave_page.dart';
 import '../ui/menu_look.dart';
 import '../ui/menu_mark.dart';
 import '../ui/menu_note.dart';
@@ -27,7 +29,8 @@ class _VoicesState extends State<VoiceChoices> {
   );
   int example = 0;
   String? speaking;
-  String? message;
+  Retold? messageSaid;
+  String? get message => messageSaid?.call(shownWords);
   late Future<List<ServerSpeaker>> speakers = widget.player.speech.speakers();
   final served =
       <String, Future<List<({String id, String name, String? language})>>>{};
@@ -40,12 +43,12 @@ class _VoicesState extends State<VoiceChoices> {
       if (!mounted) return;
       setState(() {
         speakers = Future.value(now);
-        message = null;
+        messageSaid = null;
       });
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
-        message = humanError(e);
+        messageSaid = (_) => humanError(e);
         speakers = p.speech.speakers();
       });
     }
@@ -114,10 +117,17 @@ class _VoicesState extends State<VoiceChoices> {
     final name = option?.name ?? w.listenVoicesDefault;
     final key = id ?? '';
     final active = speaking == key;
-    void select() {
+    final online = p.readsOnline(id);
+    final about = [
+      if (option != null && option.language.isNotEmpty) option.language,
+      if (online) w.onlineMark,
+    ].join(' · ');
+    Future<void> select() async {
+      if (online && await OnlineSpeech.voice() != OnlineAnswer.yes) return;
+      if (!mounted) return;
       example++;
       p.chooseVoice(id);
-      Navigator.pop(context);
+      leavePage(context);
     }
 
     final preview = circle(
@@ -131,13 +141,24 @@ class _VoicesState extends State<VoiceChoices> {
           return;
         }
         setState(() {
-          message = null;
+          messageSaid = null;
           speaking = key;
         });
         bool ok = false;
         try {
+          final answer = online ? await p.r.mayReadOnline() : OnlineAnswer.yes;
+          if (answer != OnlineAnswer.yes) {
+            if (!mounted || turn != example) return;
+            return setState(() {
+              speaking = null;
+              if (answer == OnlineAnswer.private) {
+                messageSaid = (w) => w.listenServerPrivate;
+              }
+            });
+          }
           final chosen = ServerVoice.parse(id);
           p.silence();
+          p.forgetOnline();
           ok = chosen != null
               ? await p.sample(chosen)
               : await p.speaker.speak(
@@ -150,7 +171,8 @@ class _VoicesState extends State<VoiceChoices> {
         if (mounted && turn == example) {
           setState(() {
             speaking = null;
-            message = ok ? null : w.listenVoicesFailed;
+            messageSaid = (w) =>
+                ok || p.declinedOnline ? null : w.listenVoicesFailed;
           });
         }
       },
@@ -180,13 +202,7 @@ class _VoicesState extends State<VoiceChoices> {
               name,
               select,
               Container(
-                constraints: BoxConstraints(
-                  minHeight: phone
-                      ? 44
-                      : tv
-                      ? 74
-                      : 52,
-                ),
+                constraints: BoxConstraints(minHeight: phone ? 44 : 74),
                 padding: phone
                     ? const EdgeInsets.fromLTRB(MenuLook.bare, 6, 4, 6)
                     : const EdgeInsets.fromLTRB(8, 6, 4, 6),
@@ -200,21 +216,13 @@ class _VoicesState extends State<VoiceChoices> {
                         children: [
                           text(
                             name,
-                            phone
-                                ? MenuLook.words
-                                : tv
-                                ? 26
-                                : 16,
+                            phone ? MenuLook.words : 26,
                             tracking: phone ? -.25 : 0,
                           ),
-                          if (option != null && option.language.isNotEmpty)
+                          if (about.isNotEmpty)
                             text(
-                              option.language,
-                              phone
-                                  ? MenuLook.small
-                                  : tv
-                                  ? 22
-                                  : 14,
+                              about,
+                              phone ? MenuLook.small : 22,
                               color: muted,
                             ),
                         ],

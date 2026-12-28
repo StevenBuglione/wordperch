@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a browser, an iPhone or an iPad shows without the app: tools/i18n/flutter_catalog.py writes these into their files (#139). English is the source; see docs/contributing/translations.md. -->
+<resources>
+    <!-- The page a browser shows before the app has started, or when it can’t -->
+    <string name="host_open_failed">No se pudo abrir WordPerch</string>
+    <string name="host_open_failed_help">Comprueba tu conexión y vuelve a intentarlo. Si sigue pasando, cierra otras pestañas y abre WordPerch de nuevo.</string>
+    <string name="host_try_again">Reintentar</string>
+    <string name="host_browser_old">Este navegador es demasiado antiguo para WordPerch. Actualízalo o abre WordPerch en otro dispositivo.</string>
+    <string name="host_slow">La carga está tardando más de lo normal. Puedes esperar o reintentar.</string>
+
+    <!-- An alert that arrives without its own words -->
+    <string name="host_news">Novedades de tu servidor</string>
+    <string name="host_news_open">Abre tu bandeja de entrada para verlas.</string>
+
+    <!-- The name a browser gives itself in the list of devices with alerts -->
+    <string name="host_web_browser">Navegador web</string>
+    <string name="host_browser_on">%1$s en %2$s</string>
+
+    <!-- What the iPhone and iPad show themselves: the camera question, Shortcuts and Siri. %1$s is the app’s name. -->
+    <string name="host_camera">WordPerch usa la cámara para escanear el código QR que añade tu servidor. No se guarda ni se envía ninguna imagen.</string>
+    <string name="host_continue">Seguir leyendo</string>
+    <string name="host_continue_about">Abre el libro que estás leyendo por donde lo dejaste.</string>
+    <string name="host_say_continue">Seguir leyendo en %1$s</string>
+    <string name="host_say_open">Abrir mi libro en %1$s</string>
+</resources>

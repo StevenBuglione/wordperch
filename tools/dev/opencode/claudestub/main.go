@@ -12,9 +12,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"wordperch.dev/opencodelab/toolserver"
 )
 
 const (
@@ -130,7 +133,7 @@ func run(args []string, in io.Reader, out, errs io.Writer, wait func(time.Durati
 			}
 		}
 	case len(args) > 0 && args[0] == "--print":
-		return explain(in, out, errs, wait)
+		return explain(args, in, out, errs, wait)
 	default:
 		fmt.Fprintln(errs, "unsupported")
 		return 2
@@ -138,7 +141,7 @@ func run(args []string, in io.Reader, out, errs io.Writer, wait func(time.Durati
 	return 0
 }
 
-func explain(in io.Reader, out, errs io.Writer, wait func(time.Duration)) int {
+func explain(args []string, in io.Reader, out, errs io.Writer, wait func(time.Duration)) int {
 	passage, _ := io.ReadAll(io.LimitReader(in, 1<<20))
 	if !signedIn() {
 		fmt.Fprintln(errs, "Not logged in")
@@ -160,8 +163,13 @@ func explain(in io.Reader, out, errs io.Writer, wait func(time.Duration)) int {
 		line, _ := json.Marshal(event)
 		fmt.Fprintln(out, string(line))
 	}
-	write(map[string]any{"type": "system", "subtype": "init", "cwd": cwd, "session_id": "s", "tools": []string{"StructuredOutput"},
-		"mcp_servers": []any{map[string]any{"name": "wordperch", "status": "connected"}}, "model": "claude-haiku-5-5", "permissionMode": "dontAsk", "slash_commands": []any{}, "skills": []any{},
+	config := ""
+	if at := slices.Index(args, "--mcp-config"); at >= 0 && at+1 < len(args) {
+		config = args[at+1]
+	}
+	servers, tools, _ := toolserver.Claude(config)
+	write(map[string]any{"type": "system", "subtype": "init", "cwd": cwd, "session_id": "s", "tools": append([]string{"StructuredOutput"}, tools...),
+		"mcp_servers": servers, "model": "claude-haiku-5-5", "permissionMode": "dontAsk", "slash_commands": []any{}, "skills": []any{},
 		"apiKeySource": "none", "claude_code_version": version, "plugins": []any{}, "additional_directories": []any{}})
 	write(map[string]any{"type": "result", "subtype": "success", "is_error": false, "session_id": "s", "permission_denials": []any{},
 		"structured_output": map[string]string{"meaning": "Mara left the iron key with Jory beside the river.", "evidence": "left the old iron key with Jory"}})

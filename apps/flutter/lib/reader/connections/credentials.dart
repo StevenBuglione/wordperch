@@ -81,7 +81,7 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
                     header: true,
                     child: text(
                       context.words.settingsOnYourServer,
-                      tv ? 27 : 18,
+                      27,
                       bold: true,
                       phone: PhoneText.body,
                     ),
@@ -89,7 +89,7 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
                   gap(12),
                   ...entries,
                   gap(12),
-                  text(note, tv ? 24 : 15, color: muted, height: 1.4),
+                  text(note, 24, color: muted, height: 1.4),
                 ],
         );
       }, retry: tv ? null : reload),
@@ -188,9 +188,8 @@ class _DetailState extends State<_Detail> {
           (w) => kavita
               ? w.settingsRemoveKavitaTitle
               : w.settingsRemoveCredentialTitle(credentialTitle(w, entry)),
-          (w) => kavita
-              ? w.kavitaRemoveNote
-              : w.connectRemoveNote(entry.service),
+          (w) =>
+              kavita ? w.kavitaRemoveNote : w.connectRemoveNote(entry.service),
           (w) => w.commonRemove,
         ) ||
         !mounted) {
@@ -309,7 +308,9 @@ Future<bool> connectReaderLibrary(
   try {
     final current = await vault.list();
     if (!context.mounted || !current.acceptsKavita) return false;
-    return await openKavitaForm(context, vault, current);
+    final linked = await openKavitaForm(context, vault, current);
+    if (linked) session.sendWaiting();
+    return linked;
   } on Object catch (error) {
     if (context.mounted) toast(context, humanError(error));
     return false;

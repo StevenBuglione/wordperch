@@ -1,4 +1,5 @@
 mod pick;
+mod unlinked;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -87,9 +88,7 @@ pub(super) async fn in_edition<S: Services, T: Send + 'static>(
                 return S::AccountsReader::account(store, grant, true, now, |db| block(db, &grant.id, now));
             }
             store.write(|tx| {
-                if !super::prepare::still::<S>(tx, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                super::prepare::require_current::<S>(tx, &reader)?;
                 block(tx, &reader.grant.id, now)
             })
         })
@@ -376,6 +375,7 @@ pub(super) async fn permitted_copy<S: Services>(
         })
         .await?;
     let mut failure = None;
+    let mut passed_over = Vec::new();
     let mut silent = false;
     for copy in candidates {
         if !pick.allows(&copy.id) {
@@ -386,6 +386,7 @@ pub(super) async fn permitted_copy<S: Services>(
             break;
         }
         let Some(source) = sources.iter().find(|r| r.connection == copy.connection) else {
+            passed_over.push(copy);
             continue;
         };
         match from_source(api, source, copy, order).await {
@@ -398,7 +399,10 @@ pub(super) async fn permitted_copy<S: Services>(
             Err(other) => return Err(other),
         }
     }
-    Err(failure.unwrap_or_else(hidden))
+    match failure {
+        Some(stop) => Err(stop),
+        None => Err(unlinked::why_not_here(api, reader, passed_over).await),
+    }
 }
 
 async fn from_source<S: Services>(
@@ -425,7 +429,11 @@ async fn from_source<S: Services>(
         Err(Stop::Library("upstream_not_found")) => return Err(hidden()),
         other => other?,
     };
-    let detail = series_of(detail)?;
+    let detail = match detail {
+        Ok(series) => series,
+        Err(Failure("upstream_access_denied" | "upstream_not_found")) => return Err(hidden()),
+        Err(Failure(code)) => return Err(library_failed(api, reader, code).await),
+    };
     let section = wordperch_library_api::catalog::query::section(&reader.connection, &detail.library_id);
     if !upstream.libraries.iter().any(|(id, _)| *id == section) {
         return Err(hidden());
@@ -449,14 +457,6 @@ async fn from_source<S: Services>(
         },
         files,
     ))
-}
-
-fn series_of(detail: Result<Series, Failure>) -> Result<Series, Stop> {
-    match detail {
-        Ok(series) => Ok(series),
-        Err(Failure("upstream_key_rejected" | "upstream_access_denied" | "upstream_not_found")) => Err(hidden()),
-        Err(Failure(code)) => Err(Stop::Library(code)),
-    }
 }
 
 async fn live_place<S: Services>(
@@ -586,9 +586,7 @@ async fn offline_title<S: Services>(api: &Arc<Api<S>>, reader: &Reader, work: &s
     Ok(api
         .db(move |store| {
             let now = now();
-            if !store.read(|db| S::AccountsReader::still_current(db, &grant, &c, now))? {
-                return Err(Error::Failure("sign_in_required"));
-            }
+            store.read(|db| S::AccountsReader::require_current(db, &grant, &c, now))?;
             store.write(|tx| S::LibraryLoans::expire(tx, now))?;
             store.read(|db| Ok(S::LibraryOffline::title(db, &grant.id, &w, now)?))
         })

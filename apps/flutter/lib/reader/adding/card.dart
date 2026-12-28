@@ -7,6 +7,7 @@ import '../../kit.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/menu_button.dart';
 import '../../ui/wp_glyph.dart';
+import '../collection_chrome.dart';
 import '../collections/membership.dart';
 import '../components.dart' show showPage;
 import '../front/cover_faces.dart';
@@ -299,7 +300,10 @@ class _More extends StatelessWidget {
           () => unawaited(
             showPage<void>(
               context,
-              Membership(desk.session, arrival.book!.id, lists: false),
+              CollectionDock.beside(
+                context,
+                Membership(desk.session, arrival.book!.id, lists: false),
+              ),
             ),
           ),
           words.libraryMenuAddToCollection,

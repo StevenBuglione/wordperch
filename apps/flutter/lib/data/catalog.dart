@@ -42,6 +42,14 @@ class Accounts {
   Future<void> signOut() => api.signOut();
 }
 
+String _standing(String? said, {required int percent, int? finishedAt}) =>
+    said ??
+    (finishedAt != null || percent >= 100
+        ? 'finished'
+        : percent > 0
+        ? 'reading'
+        : 'unread');
+
 bool _drawn(String? state) => state == 'none' || state == 'replaced';
 
 class CoverRef {
@@ -110,7 +118,11 @@ class CatalogBook {
       seriesId = book['seriesId']?.toString(),
       number = book['number'] as num?,
       year = book['year'] as int?,
-      status = book['status'] as String? ?? 'unread',
+      status = _standing(
+        book['status'] as String?,
+        percent: book['progressPercent'] as int? ?? 0,
+        finishedAt: book['finishedAt'] as int?,
+      ),
       coverState = book['coverState'] as String?,
       rating = book['rating'] as String?,
       finishedAt = book['finishedAt'] as int?,
@@ -155,7 +167,11 @@ class CatalogBook {
       seriesId = book.seriesId?.value.toString(),
       number = book.number,
       year = book.year,
-      status = book.status?.wire ?? 'unread',
+      status = _standing(
+        book.status?.wire,
+        percent: book.progressPercent ?? 0,
+        finishedAt: book.finishedAt,
+      ),
       startedIn = book.startedIn,
       recording = RecordedCopy.of(book.recording),
       estimate = book.estimate ?? false,
@@ -186,11 +202,11 @@ class CatalogBook {
       seriesId = null,
       number = null,
       year = null,
-      status = switch (book.progressPercent) {
-        >= 100 => 'finished',
-        > 0 => 'reading',
-        _ => 'unread',
-      },
+      status = _standing(
+        null,
+        percent: book.progressPercent,
+        finishedAt: book.finishedAt,
+      ),
       startedIn = book.startedIn,
       recording = RecordedCopy.of(book.recording),
       estimate = book.estimate ?? false,
@@ -220,8 +236,11 @@ class CatalogBook {
   };
   final List<BookWriter> writers;
   final int percent;
+  bool get finished => status == 'finished';
+  bool get begun => begunAt(percent);
+  bool begunAt(int percent) => percent > 0 && percent < 100 && !finished;
   final String? startedIn, chapterTitle;
-  int? get chapterSaid => saidNumber(chapter, chapterTitle);
+  int? get chapterSaid => saidNumber(chapterTitle);
   final bool estimate, unavailable;
   int? get share => startedIn == null && percent > 0 ? percent : null;
 }

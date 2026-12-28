@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../data/ai_accounts.dart';
 import '../../kit.dart';
 import '../../ui/scan_code.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -28,13 +29,7 @@ Future<bool> connectAccount(
 }) async {
   if (!account.canStart) return false;
   final d = displayOf(context);
-  final surface = d.couch
-      ? 'tv'
-      : d.mobile
-      ? 'phone'
-      : d.name == 'pad' || d.name == 'tablet'
-      ? 'tablet'
-      : 'web';
+  final surface = d.couch ? 'tv' : 'phone';
   final flow = SignInController(
     accounts,
     account,
@@ -47,15 +42,15 @@ Future<bool> connectAccount(
     if (d.mobile) {
       await showPanel<void>(context, ConnectSheet(flow, reader));
     } else {
-      await showDialog<void>(
+      await showSpokenDialog<void>(
         context: context,
         builder: (c) => Dialog(
           backgroundColor: Tones.of(c).raised,
           insetPadding: const EdgeInsets.all(18),
           child: SizedBox(
-            width: d.couch ? 740 : 520,
+            width: 740,
             child: SingleChildScrollView(
-              padding: EdgeInsets.all(d.couch ? 42 : 24),
+              padding: const EdgeInsets.all(42),
               child: sheet,
             ),
           ),

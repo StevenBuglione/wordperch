@@ -474,8 +474,18 @@ class ChatDesk extends ChangeNotifier {
     _publish();
   }
 
+  List<ChatAttachment>? _refusedBeside;
+
+  bool get full => attachments.length >= ChatAttachment.most;
+  bool get refused => full && identical(_refusedBeside, attachments);
+
+  void refuse() {
+    _refusedBeside = attachments;
+    _publish();
+  }
+
   void attach(ChatAttachment item) {
-    if (attachments.length >= ChatAttachment.most) return;
+    if (full) return refuse();
     attachments = [...attachments, item];
     writing.value = true;
     _wrote();
@@ -602,7 +612,7 @@ class ChatDesk extends ChangeNotifier {
     final item = outgoing;
     if (item == null || chat.busy) return;
     outgoing = null;
-    chat.error = null;
+    chat.errorSaid = null;
     attachments = [...item.attachments, ...attachments];
     if (item.text.isNotEmpty) {
       draft.value = TextEditingValue(
@@ -731,9 +741,9 @@ class ChatDesk extends ChangeNotifier {
       _resend();
       return true;
     }
-    final problem = chat.error;
+    final problem = chat.errorSaid;
     if (_moments[from] case final saved?) _show(from, saved);
-    chat.error = problem;
+    chat.errorSaid = problem;
     _publish();
     return false;
   }

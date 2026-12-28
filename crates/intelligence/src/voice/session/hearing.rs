@@ -38,12 +38,15 @@ impl Live<'_> {
         if self.microphone.live() && self.board.moves_on(turn, text) {
             self.moved_on();
         }
+        let answered = self.actions.heard::<C>(turn, text, last);
+        if !answered.is_empty() {
+            self.board.spends(turn);
+        }
         self.board.heard(turn, text, last);
         self.timings.heard(turn, text, Instant::now());
         if let Some(opens) = &mut self.opens {
             opens.heard(text, last, Instant::now());
         }
-        let answered = self.actions.heard::<C>(turn, text, last);
         self.task.step(StepKind::Listening, "Listening", None);
         if last {
             self.thinking.said(text);

@@ -26,7 +26,9 @@ class RecentActivity extends StatefulWidget {
 class _RecentActivityState extends State<RecentActivity> {
   List<ModelReceipt>? receipts;
   Timer? poll;
-  String? busy, notice;
+  String? busy;
+  Retold? noticeSaid;
+  String? get notice => noticeSaid?.call(shownWords);
   int generation = 0;
   @override
   void initState() {
@@ -40,7 +42,7 @@ class _RecentActivityState extends State<RecentActivity> {
     super.dispose();
   }
 
-  Future<void> reload({String? message}) async {
+  Future<void> reload({Retold? message}) async {
     poll?.cancel();
     final version = ++generation;
     try {
@@ -48,7 +50,7 @@ class _RecentActivityState extends State<RecentActivity> {
       if (!mounted || version != generation) return;
       setState(() {
         receipts = rows;
-        notice = message;
+        noticeSaid = message;
       });
       if (rows.any((r) => r.state == 'started')) {
         poll = Timer(const Duration(seconds: 5), reload);
@@ -57,7 +59,7 @@ class _RecentActivityState extends State<RecentActivity> {
       if (mounted && version == generation) {
         setState(() {
           receipts = null;
-          notice = humanError(e);
+          noticeSaid = (_) => humanError(e);
         });
       }
     }
@@ -69,24 +71,22 @@ class _RecentActivityState extends State<RecentActivity> {
     generation++;
     setState(() {
       busy = r.id;
-      notice = null;
+      noticeSaid = null;
     });
-    String? message;
+    Retold? message;
     try {
       final result = await widget.store.check(r, notCharged: mark);
       if (result.uncertain) {
-        message = shownWords.aiReceiptUnconfirmed(r.providerLabel(shownWords));
+        message = (w) => w.aiReceiptUnconfirmed(r.providerLabel(w));
       }
     } on Object catch (_) {
-      message = shownWords.aiReceiptUnchecked;
+      message = (w) => w.aiReceiptUnchecked;
     }
     if (mounted) await reload(message: message);
     if (mounted) setState(() => busy = null);
   }
 
-  String get title => displayOf(context).mobile
-      ? context.words.phoneAiRequests
-      : context.words.settingsRecentActivity;
+  String get title => context.words.phoneAiRequests;
 
   Widget phone(
     List<ModelReceipt> rows,
@@ -97,7 +97,7 @@ class _RecentActivityState extends State<RecentActivity> {
     PhoneRow receipt(ModelReceipt r) => PhoneRow(
       taskName(context.words, r.task),
       key: ValueKey(r.id),
-      value: ago(context.words, r.time),
+      value: ago(context.words, r.last),
       subtitle: [
         r.line(context.words, true),
         ?r.comparison(context.words, rows),
@@ -192,7 +192,7 @@ class _RecentActivityState extends State<RecentActivity> {
 
   @override
   Widget build(BuildContext context) {
-    if (displayOf(context).couch || widget.store.api.isDisplay) {
+    if (widget.store.api.isDisplay) {
       return const SizedBox.shrink();
     }
     final rows = receipts;
@@ -330,7 +330,7 @@ class _ReceiptTile extends StatelessWidget {
                     Text(
                       r.destination == 'openai'
                           ? '${dayAndTime(context, r.planTime)} UTC'
-                          : ago(context.words, r.time),
+                          : ago(context.words, r.last),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],

@@ -120,9 +120,7 @@ fn number(parts: &Parts, name: &str, usual: u32, range: std::ops::RangeInclusive
 }
 
 pub(super) fn libraries<S: Services>(db: &Connection, reader: &Reader) -> Kept<Vec<String>> {
-    if !S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now())? {
-        return Err(Error::Failure("sign_in_required"));
-    }
+    S::AccountsReader::require_current(db, &reader.grant, &reader.connection, now())?;
     let open = native::open_to::<S>(db, &reader.grant.id, reader.asking.as_deref())?;
     let chosen = reader.key_libraries.as_ref();
     Ok(open

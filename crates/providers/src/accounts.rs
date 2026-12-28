@@ -1,7 +1,6 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use wordperch_accounts_api::vault;
-use wordperch_agents::recipes::programs::PROGRAMS;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_core::told::Told;
 use wordperch_harness_api::{ProgramSignIn, Supplied};
@@ -19,12 +18,16 @@ use super::routes::{self, AccountRoute};
 use super::{Failure, Problem, Text};
 use crate::settings::{self, ReaderOpenCode, Settings};
 use wordperch_intelligence_api::preferences::Preferences;
+use wordperch_providers_api::accounts::MayUseAi;
 
 mod listed;
+pub(crate) mod offered;
 mod questions;
 mod voices;
 
 pub use listed::OPENAI_WAITING;
+pub use offered::allowed;
+use offered::permitted;
 
 const CHATGPT_SESSIONS: &str = "https://chatgpt.com/#settings/Security";
 const CLAUDE_SESSIONS: &str = "https://claude.ai/settings/claude-code";
@@ -44,6 +47,7 @@ pub struct Wiring {
     pub relay: ImageFn,
     pub keys: super::keys::Keys,
     pub settings: Settings,
+    pub may_use_ai: MayUseAi,
     pub begun: Begun,
 }
 
@@ -51,24 +55,6 @@ impl std::fmt::Debug for Wiring {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Wiring")
     }
-}
-
-fn permitted(settings: Settings, db: &rusqlite::Connection, all: Vec<Entry>) -> wordperch_store::Result<Vec<Entry>> {
-    let mut kept = Vec::new();
-    for entry in all {
-        if allowed(settings, db, &entry.id)? {
-            kept.push(entry);
-        }
-    }
-    Ok(kept)
-}
-
-pub fn allowed(settings: Settings, db: &rusqlite::Connection, id: &str) -> wordperch_store::Result<bool> {
-    Ok(match id {
-        "claude" => (settings.claude_readers)(db)?,
-        "codex" => (settings.codex_operator)(db)?.is_some(),
-        _ => true,
-    })
 }
 
 pub fn from_environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Vec<Entry> {
@@ -84,6 +70,8 @@ fn claude_entry(wiring: &Wiring) -> (Entry, ClaudeProvider) {
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .remembering(&wiring.store)
         .noting(wiring.keys)
+        .while_permitted(Arc::clone(&wiring.may_use_ai))
+        .while_offered(offered::built_in(wiring, "claude"))
         .continuing(&wiring.begun)
         .ending_access_at(Some(CLAUDE_SESSIONS.into()));
     (
@@ -117,6 +105,8 @@ fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
     let check = Arc::clone(&operator);
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .operator(operator)
+        .while_permitted(Arc::clone(&wiring.may_use_ai))
+        .while_offered(offered::built_in(wiring, "codex"))
         .remembering(&wiring.store)
         .continuing(&wiring.begun)
         .ending_access_at(Some(CHATGPT_SESSIONS.into()));
@@ -163,6 +153,8 @@ fn plugged(wiring: &Wiring, supplied: &Arc<Supplied>) -> Plugged {
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .remembering(&wiring.store)
         .noting(wiring.keys)
+        .while_permitted(Arc::clone(&wiring.may_use_ai))
+        .while_offered(offered::plugged(&wiring.hosting, &supplied.id))
         .agreeing(agreements)
         .ending_access_at(supply.disclosure.as_ref().and_then(|shown| shown.manage.clone()));
     let method = match supply.sign_in {
@@ -239,6 +231,8 @@ pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry 
         .remembering(&wiring.store)
         .continuing(&wiring.begun)
         .ending_access_at(Some(router::KEYS_PAGE.into()))
+        .while_permitted(Arc::clone(&wiring.may_use_ai))
+        .while_offered(offered::open_router(wiring, named.is_some()))
         .precheck(precheck)
         .explain(explain);
     Entry {
@@ -458,16 +452,9 @@ impl Accounts {
     }
 
     pub fn voice(&self) -> Option<&CodexProvider> {
-        self.voice.as_ref().filter(|_| self.connected("codex"))
-    }
-
-    fn connected(&self, id: &str) -> bool {
-        let Some(programs) = self.wiring.hosting.harnesses.connected() else {
-            return true;
-        };
-        PROGRAMS
-            .iter()
-            .any(|program| program.provider == id && programs.iter().any(|connected| *connected == program.id))
+        self.voice
+            .as_ref()
+            .filter(|_| offered::connected(&self.wiring.hosting, "codex"))
     }
 
     fn plugged(&self) -> Vec<Entry> {
@@ -491,10 +478,10 @@ impl Accounts {
 
     fn all(&self) -> wordperch_store::Result<Vec<Entry>> {
         let mut entries = self.listed.clone();
-        entries.retain(|entry| self.connected(&entry.id));
+        entries.retain(|entry| offered::connected(&self.wiring.hosting, &entry.id));
         entries.extend(self.added.iter().cloned());
         entries.extend(self.plugged());
-        if self.lists_openrouter || !self.connected("openrouter") {
+        if self.lists_openrouter || !offered::connected(&self.wiring.hosting, "openrouter") {
             return Ok(entries);
         }
         let choice = self.wiring.store.read(self.wiring.settings.reader_open_code)?;

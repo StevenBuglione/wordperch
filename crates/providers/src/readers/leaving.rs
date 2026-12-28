@@ -9,7 +9,7 @@ impl ReaderProviders {
     pub async fn disconnect(&self, reader: &str) -> Result<Disconnected> {
         Self::connection(reader)?;
         self.cancel_flows_of(reader);
-        self.cancel(reader);
+        self.turns.leave(reader);
         self.accepted(reader);
         let written_ahead = self.provider.ends_access() && self.left(reader, false)?;
         let ended = self.guarded(self.provider.disconnect(reader).await);

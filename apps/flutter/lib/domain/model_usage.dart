@@ -1,9 +1,5 @@
 import '../data/api/models.g.dart' as wire;
-
-String groupedCount(int n) => n.toString().replaceAllMapped(
-  RegExp(r'(\d)(?=(\d{3})+$)'),
-  (m) => '${m[1]},',
-);
+import 'figures.dart';
 
 String _priced(String value, String unit) {
   final symbol = const {
@@ -43,11 +39,14 @@ class ModelReceipt {
       currency = row.currency,
       resolution = row.resolution?.wire,
       requestedModel = row.requestedModel,
-      compares = row.compares;
+      compares = row.compares,
+      aloud = row.aloud;
   final String id, task, model, destination, state, charge;
   final int time;
   final int? input, output, cost;
   final String? provider, currency, resolution, compares, requestedModel;
+  final wire.ReadAloudReceipt? aloud;
+  int get last => aloud?.until ?? time;
   bool get uncertain =>
       state == 'unknown' && charge != 'none' && resolution == null;
   bool get review =>

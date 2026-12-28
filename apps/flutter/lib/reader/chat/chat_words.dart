@@ -1,10 +1,10 @@
 import '../../domain/chat_answer.dart';
 import '../../domain/chat_history.dart';
 import '../../domain/chat_models.dart';
-import '../../domain/reading_question.dart';
 import '../../domain/study_shortcuts.dart';
 import '../../domain/wire_values.dart';
 import '../i18n/language.dart';
+import '../intelligence/model_words.dart';
 import '../intelligence/problem_words.dart';
 import '../thinking/words.dart';
 
@@ -52,15 +52,6 @@ extension CatchUpWords on CatchUpAsk {
     CatchUpAsk.recap => w.aiAskRecap,
     CatchUpAsk.cast => w.composerSayPeople,
   };
-}
-
-extension SavedTargetWords on SavedTarget {
-  String label(ReaderStrings w) =>
-      recap ? w.notesSavedRecapShortcut : w.notesSavedExplanationShortcut;
-}
-
-extension ReadingQuestionWords on ReadingQuestion {
-  String? first(ReaderStrings w) => explain ? w.appExplainPassage : prompt;
 }
 
 extension ChatSummaryWords on ChatSummary {
@@ -117,7 +108,8 @@ String answerLine(
       if (provider['free'] == true)
         w.aiFreeModel
       else ...[
-        provider['model'] ?? provider['label'],
+        if (provider['model'] ?? provider['label'] case final String named)
+          modelTitle(w, named),
         provider['account'],
       ],
     ],

@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/leave_page.dart';
 import '../../ui/reader_sheet.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/takes_keyboard.dart';
 import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
@@ -41,12 +42,13 @@ Future<Map<String, String>?> ownerForm(
   List<OwnerField> fields, {
   Worded? ok,
   Worded? detail,
-  Future<String?> Function(Map<String, String> values)? send,
+  Future<Retold?> Function(Map<String, String> values)? send,
 }) {
   final values = {for (final field in fields) field.key: field.value};
-  final phone = displayOf(context).readerChrome;
+  final phone = displayOf(context).mobile;
   final shown = <String>{};
-  String? expanded, problem;
+  String? expanded;
+  Retold? problem;
   var busy = false;
   void assign(OwnerField field, DateTime date) {
     final day = date.toIso8601String().split('T').first;
@@ -204,7 +206,10 @@ Future<Map<String, String>?> ownerForm(
               children: [
                 if (note != null) Text(note),
                 ...controls,
-                if (problem case final said?) ...[gap(16), SheetProblem(said)],
+                if (problem?.call(w) case final said?) ...[
+                  gap(16),
+                  SheetProblem(said),
+                ],
               ],
             ),
           ),
@@ -230,7 +235,7 @@ Future<Map<String, String>?> ownerForm(
         [
           gap(18),
           PhoneGroup(controls, elevated: true, footer: note),
-          if (problem case final said?) SheetProblem(said),
+          if (problem?.call(w) case final said?) SheetProblem(said),
         ],
         busy: busy,
         main: (label: save, run: ready() ? finish : null),
@@ -238,7 +243,7 @@ Future<Map<String, String>?> ownerForm(
       );
     },
   );
-  if (!phone) return showDialog(context: context, builder: form);
+  if (!phone) return showSpokenDialog(context: context, builder: form);
   return showFixedSheet<Map<String, String>>(
     context,
     Builder(builder: form),

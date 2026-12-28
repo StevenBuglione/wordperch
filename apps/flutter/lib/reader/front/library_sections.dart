@@ -117,6 +117,7 @@ class SeriesPiles extends StatelessWidget {
             children: [
               for (final one in series)
                 Press(
+                  key: ValueKey(one.id),
                   '${one.name}, ${seriesStanding(context, one)}',
                   () => open(one),
                   SizedBox(

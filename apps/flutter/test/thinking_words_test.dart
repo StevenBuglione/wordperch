@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/thinking.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
@@ -78,6 +80,15 @@ const english = [
   '3 pages',
   '2 helpers',
   '12 chapters',
+  'Chapter 4',
+  'Chapter 4 of 20',
+  'Chapters 2–4',
+  'Its outline',
+  'Outline of chapter 3',
+  'Outline of prologue',
+  '1 part',
+  '5 parts read',
+  '1,204 words',
   'Sent your message to Sample',
   'Sent your notes to Sample',
   'Sent the book’s details to Sample',
@@ -95,6 +106,42 @@ const english = [
   'Looking through your notebook',
   'Reading a page of your notebook',
   'Reading a chapter',
+  'Drawing a picture',
+  'Drew a picture',
+  'Changing the picture',
+  'Changed the picture',
+  'Pointing at something',
+  'Pointed at something',
+  'Asking you something',
+  'Asked you something',
+  'Going on with the book',
+  'Went on with the book',
+  'Ending the conversation',
+  'Ended the conversation',
+  'Going back',
+  'Went back',
+  'Going forward',
+  'Went forward',
+  'Going to a chapter',
+  'Went to a chapter',
+  'Going back to your place',
+  'Went back to your place',
+  'Pausing the reading',
+  'Paused the reading',
+  'Starting to read aloud',
+  'Started reading aloud',
+  'Bookmarking the passage',
+  'Bookmarked the passage',
+  'Writing a note',
+  'Wrote a note',
+  'Asked you first',
+  'Not confirmed yet',
+  'Saved',
+  'Already there',
+  'Nowhere further to go',
+  'Done',
+  'Done, in chapter 4',
+  'Done, in The Ferry',
 ];
 
 void main() {
@@ -105,6 +152,34 @@ void main() {
     for (final line in english) {
       expect(es.said(line), isNot(line), reason: line);
     }
+  });
+
+  test('everything done in the book for the reader has Spanish words', () {
+    const crates = '../../crates';
+    final titles = [
+      for (final m in RegExp(
+        r'act\(\s*"\w+",\s*"([^"]+)"',
+      ).allMatches(File('$crates/mcp/src/tools/acts.rs').readAsStringSync()))
+        m[1]!,
+    ];
+    expect(titles, hasLength(9));
+    final source = File(
+      '$crates/http/src/api/mcp/tools/acts.rs',
+    ).readAsStringSync();
+    final told = source.substring(
+      source.indexOf('fn told('),
+      source.indexOf('\n}\n', source.indexOf('fn told(')),
+    );
+    final results = [
+      for (final m in RegExp(r'"([A-Z][^"]*)"').allMatches(told))
+        m[1]!.replaceAll(RegExp(r'\{\w+\}'), '4'),
+    ];
+    expect(results, hasLength(10));
+    for (final line in [...titles, ...results]) {
+      expect(es.said(line), isNot(line), reason: line);
+    }
+    expect(en.said('Return to their place'), 'Go back to your place');
+    expect(es.said('Done, in Emma'), 'Hecho, en Emma');
   });
 
   test('names and numbers carry over', () {

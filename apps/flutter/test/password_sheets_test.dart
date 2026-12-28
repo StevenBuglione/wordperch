@@ -46,7 +46,7 @@ void main() {
       await _open(tester, size, (context) async {
         accepted = await adminPassword(context, (password) async {
           sent.add(password);
-          return password == _right ? null : 'Not that one';
+          return password == _right ? null : (_) => 'Not that one';
         });
       });
       expect(_entry(tester).focusNode.hasFocus, isTrue);

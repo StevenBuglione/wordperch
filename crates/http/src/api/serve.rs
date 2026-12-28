@@ -9,10 +9,10 @@ use super::table::admits;
 use super::{
     Api, access, account, adding, address, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts,
     annotations, ask, assistant, audiobooks, automations, backups, books, catalog, catch_up, changes, chapter_question,
-    compress, copies, covers, detail, diagnostics, display, glance, helpers, home, jobs, keys, library_setup, limit,
-    marketplace, mcp, metadata, music, new_password, note_pages, oidc, opds, owner, plugins, push, readers, reading,
-    reading_apps, screen, script_keys, sessions, setup, setup_progress, sign_in, signed_in, speech, study, study_ops,
-    test_me, updates, voice,
+    compress, copies, covers, detail, diagnostics, display, glance, helpers, home, jobs, keys, later, library_setup,
+    limit, marketplace, mcp, metadata, music, new_password, note_pages, oidc, opds, owner, plugins, push, readers,
+    reading, reading_apps, screen, script_keys, sessions, setup, setup_progress, sign_in, signed_in, speech, study,
+    study_ops, test_me, updates, voice,
 };
 use crate::Services;
 
@@ -49,9 +49,11 @@ impl<S: Services> Api<S> {
             Ok(checked) => checked,
             Err(refusal) => return Ok(refusal),
         };
+        let queued = key.is_none() && later::waits_in_apps(&route);
+        let told_later = |reply| if queued { later::told(reply) } else { reply };
         let bucket = match self.bucket(&route).map(limit::Bucket::spend) {
             Some(limit::Spend::Allowed(headers)) => Some(headers),
-            Some(limit::Spend::Refused(reply)) => return Ok(script_keys::logged(self, key, reply)),
+            Some(limit::Spend::Refused(reply)) => return Ok(script_keys::logged(self, key, told_later(reply))),
             None => None,
         };
         let limited = |reply| match &bucket {
@@ -60,7 +62,7 @@ impl<S: Services> Api<S> {
         };
         let request = match self.admitted(request, &route, key.is_some()).await {
             Ok(request) => request,
-            Err(refusal) => return Ok(limited(script_keys::logged(self, key, refusal))),
+            Err(refusal) => return Ok(limited(script_keys::logged(self, key, told_later(refusal)))),
         };
         let told = signed_in::Told::of(request.headers());
         if key.is_none() {
@@ -87,7 +89,7 @@ impl<S: Services> Api<S> {
         if let Some(token) = signs_in.then(|| signed_in::issued::<S>(&reply)).flatten() {
             signed_in::welcome(self, &told, token).await;
         }
-        let reply = script_keys::logged(self, key, reply);
+        let reply = script_keys::logged(self, key, told_later(reply));
         Ok(limited(self.activity.sends(compress::reply(reply, shrinks).await)))
     }
 

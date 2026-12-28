@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/reader_automations.dart';
-import '../../ui/worded_end.dart';
+import '../../kit.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/phone_rows.dart';
 import 'activity.dart';
 import 'copy.dart';
 
@@ -38,7 +39,8 @@ class _DestinationsState extends State<Destinations> {
   final name = TextEditingController(), detail = TextEditingController();
   Json? chosen;
   Set<String> events = {'highlight.created', 'note.created'};
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   @override
   void dispose() {
     name.dispose();
@@ -71,7 +73,7 @@ class _DestinationsState extends State<Destinations> {
   void select(Json? target) {
     detail.clear();
     chosen = target;
-    error = null;
+    errorSaid = null;
     if (target != null) {
       final available = (target['events'] as List).cast<String>();
       events = events.where(available.contains).toSet();
@@ -84,7 +86,7 @@ class _DestinationsState extends State<Destinations> {
         ? target['label'] as String
         : name.text.trim();
     final value = detail.text.trim(), store = widget.store;
-    setState(() => error = null);
+    setState(() => errorSaid = null);
     await widget.change(() async {
       String? secret;
       try {
@@ -92,12 +94,12 @@ class _DestinationsState extends State<Destinations> {
       } on ApiFailure catch (e) {
         if (!mounted) rethrow;
         setState(
-          () => error = switch (e.code) {
-            'automation_limit' => context.words.settingsAutomationLimit,
+          () => errorSaid = (w) => switch (e.code) {
+            'automation_limit' => w.settingsAutomationLimit,
             'invalid_automation' => switch (target['target']) {
-              'webhook' => context.words.settingsAutomationBadUrl,
-              'markdown' => context.words.settingsAutomationBadFolder,
-              _ => context.words.settingsAutomationBadOther,
+              'webhook' => w.settingsAutomationBadUrl,
+              'markdown' => w.settingsAutomationBadFolder,
+              _ => w.settingsAutomationBadOther,
             },
             _ => humanError(e),
           },
@@ -127,6 +129,12 @@ class _DestinationsState extends State<Destinations> {
         : target == chosen
         ? context.words.commonCancel
         : context.words.settingsSetUp,
+    style: typeOn(
+      context,
+      PhoneType.row,
+      tracking: -.2,
+      color: target['available'] == false ? muted : Tones.of(context).accent,
+    ),
   );
 
   @override
@@ -135,18 +143,11 @@ class _DestinationsState extends State<Destinations> {
     children: [
       AccountGroup(context.words.settingsAddAutomationTitle, [
         for (final target in widget.targets)
-          ListTile(
-            title: Text(target['label'] as String),
-            subtitle: stacksRows(context)
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_about(context.words, target)),
-                      EndBelow(_state(target)),
-                    ],
-                  )
-                : Text(_about(context.words, target)),
-            trailing: stacksRows(context) ? null : _state(target),
+          PhoneRow(
+            target['label'] as String,
+            subtitle: _about(context.words, target),
+            disclosure: false,
+            trailing: _state(target),
             onTap: target['available'] == false
                 ? null
                 : () =>
@@ -156,10 +157,10 @@ class _DestinationsState extends State<Destinations> {
       if (chosen case final target?) ...[
         AccountGroup(context.words.settingsWhatToSend, [
           for (final kind in (target['events'] as List).cast<String>())
-            SwitchListTile.adaptive(
-              title: Text(eventLabel(context.words, kind)),
-              value: events.contains(kind),
-              onChanged: (enabled) => setState(() {
+            PhoneToggle(
+              eventLabel(context.words, kind),
+              events.contains(kind),
+              (enabled) => setState(() {
                 if (enabled) {
                   events.add(kind);
                 } else if (events.length > 1) {
@@ -173,7 +174,7 @@ class _DestinationsState extends State<Destinations> {
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: displayOf(context).mobile ? 12 : 0,
+              spacing: 12,
               children: [
                 TextField(
                   controller: name,
@@ -216,12 +217,9 @@ class _DestinationsState extends State<Destinations> {
                     ),
                   ),
                 const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: OutlinedButton(
-                    onPressed: events.isEmpty ? null : () => save(target),
-                    child: Text(context.words.settingsAddAutomation),
-                  ),
+                FilledButton(
+                  onPressed: events.isEmpty ? null : () => save(target),
+                  child: Text(context.words.settingsAddAutomation),
                 ),
               ],
             ),

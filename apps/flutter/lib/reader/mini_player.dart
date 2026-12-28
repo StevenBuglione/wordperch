@@ -69,9 +69,7 @@ class MiniPlayer extends ShelfPlayer {
         ? 84.0
         : portrait
         ? PortraitDock.height
-        : d.mobile
-        ? 50.0
-        : 62.0;
+        : 50.0;
     final actionSize = tv ? 68.0 : 48.0;
     final hero = Hero(
       createRectTween: (a, b) => RectTween(begin: a, end: b),
@@ -102,32 +100,10 @@ class MiniPlayer extends ShelfPlayer {
         builder: (context, _) {
           final running = p.canPause;
           return Padding(
-            padding: EdgeInsets.symmetric(horizontal: tv ? 12 : 5),
+            padding: const EdgeInsets.symmetric(horizontal: 5),
             child: Row(
               children: [
-                if (d.panelLayout) ...[
-                  PhoneTransport(
-                    back.label,
-                    TransportMark.previous,
-                    () => p.skip(-1),
-                    mini: true,
-                    symbol: back.symbol,
-                  ),
-                  PhoneTransport(
-                    running ? w.readerPlaybackPause : w.settingsPlay,
-                    running ? TransportMark.pause : TransportMark.play,
-                    p.toggle,
-                    mini: true,
-                  ),
-                  PhoneTransport(
-                    ahead.label,
-                    TransportMark.next,
-                    () => p.skip(1),
-                    mini: true,
-                    symbol: ahead.symbol,
-                  ),
-                  gap(14),
-                ] else if (!d.mobile) ...[
+                if (!d.mobile) ...[
                   circle(
                     back.label,
                     Icons.fast_rewind_rounded,
@@ -156,13 +132,9 @@ class MiniPlayer extends ShelfPlayer {
                     w.libraryContinueListening,
                     expand,
                     Padding(
-                      padding: EdgeInsetsDirectional.only(start: tv ? 12 : 8),
+                      padding: const EdgeInsetsDirectional.only(start: 8),
                       child: Row(
-                        spacing: tv
-                            ? 20
-                            : d.short
-                            ? 7
-                            : 10,
+                        spacing: d.short ? 7 : 10,
                         children: [
                           if (jacket)
                             cover
@@ -176,9 +148,7 @@ class MiniPlayer extends ShelfPlayer {
                                 Flexible(
                                   child: text(
                                     item.book.title,
-                                    tv
-                                        ? 23
-                                        : d.short
+                                    d.short
                                         ? 15
                                         : portrait
                                         ? 17
@@ -200,9 +170,7 @@ class MiniPlayer extends ShelfPlayer {
                                           ? 19
                                           : d.short
                                           ? 13
-                                          : portrait
-                                          ? 14
-                                          : 15,
+                                          : 14,
                                       height: portrait ? 1.16 : 1.26,
                                       lines: 1,
                                       color: portrait
@@ -219,7 +187,6 @@ class MiniPlayer extends ShelfPlayer {
                         ],
                       ),
                     ),
-                    first: tv,
                     grow: false,
                     held: choices,
                   ),

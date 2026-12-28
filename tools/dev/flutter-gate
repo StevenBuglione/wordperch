@@ -18,19 +18,27 @@
 #            on a generated library of 20,000 books against each path's ceiling (rust-gate large-run)
 # server, compare, pages and perf start as soon as the binaries and the reader exist. Everything else waits for those, so ship
 # and android, which nobody waits for, leave the processors to them at first. They run even if the binaries fail.
-# flutter, ship, android and files also give way to the others whenever both want a processor.
+# ship, android and files also give way to the others whenever both want a processor, and flutter most of all: its tests
+# take every processor there is, and while the binaries are built, all but two of the lanes wait for them.
+# While the instructions are counted, the count has three cores to itself (tools/dev/gate-processors).
 # --only LANE... runs those lanes alone, and first the ones that make what they need. tools/dev/main-gate --again uses it.
+# --part 1-6/8 runs only the first six of eight groups of the app's tests, because another machine runs the others.
 # Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 lanes=(build lints rust ship flutter android reader server compare pages files perf)
+part=
+if [[ ${1:-} == --part && ${2:-} =~ ^([1-9][0-9]?-[1-9][0-9]?)/([1-9][0-9]?)$ ]]; then
+  part=" --groups ${BASH_REMATCH[2]} --part ${BASH_REMATCH[1]}"
+  shift 2
+fi
 if (( $# )); then
   only=" ${*:2} "
   [[ $1 == --only && $# -gt 1 ]] || only=
   for name in ${only:+"${@:2}"}; do
     [[ " ${lanes[*]} " == *" $name "* ]] || only=
   done
-  [[ -n $only ]] || { echo "usage: tools/dev/flutter-gate [--only LANE...], of ${lanes[*]}" >&2; exit 2; }
+  [[ -n $only ]] || { echo "usage: tools/dev/flutter-gate [--part 1-6/8] [--only LANE...], of ${lanes[*]}" >&2; exit 2; }
   [[ $only != *" server "* && $only != *" compare "* && $only != *" pages "* && $only != *" perf "* ]] || only+="build reader "
   [[ $only != *" rust "* ]] || only+="build "
   for name in "${lanes[@]}"; do
@@ -51,7 +59,8 @@ touch "$work/started"   # outputs must be newer than this (the folder itself cha
 lane() {
   local name=$1 way=() result=0; shift
   runs "$name" || return 0
-  [[ $name != @(flutter|ship|android|files) ]] || way=(nice -n 5)
+  [[ $name != @(ship|android|files) ]] || way=(nice -n 5)
+  [[ $name != flutter ]] || way=(nice -n 10)
   (
     set +e
     lane_start=$SECONDS
@@ -64,7 +73,9 @@ lane() {
       (( result != 0 )) || result=$status
       [[ $status == 0 || $command != await\ * ]] || break
     done
-    printf '== flutter-gate: lane %s took %ss\n' "$name" $((SECONDS - lane_start))
+    times >"$work/$name.times"   # its second line is what the lane's commands used, own and system, as 1m2.3s
+    printf '== flutter-gate: lane %s took %ss and %s processor seconds\n' "$name" $((SECONDS - lane_start)) \
+      "$(awk -F '[ms ]+' 'NR == 2 { printf "%d", $1 * 60 + $2 + $3 * 60 + $4 }' "$work/$name.times")"
     echo "$result" >"$work/$name.status"
   ) >"$work/$name.log" 2>&1 &
 }
@@ -76,7 +87,7 @@ lane build "tools/dev/rust-gate conformance-build" "$(mark binaries)"
 lane lints "tools/dev/rust-gate check-lints"
 lane reader tools/dev/flutter-reader "$(mark reader)"
 lane files "tools/dev/test-files run"
-lane flutter "tools/dev/flutter-review check"
+lane flutter "tools/dev/flutter-review check$part"
 # Waits for what another lane makes; gives up when the lane that would make it has failed.
 await() {
   local needed=$1 owner=$2
@@ -89,12 +100,13 @@ export work
 export -f await
 built="await binaries build && await reader reader"
 lane rust "await binaries build" "tools/dev/rust-gate check-tests"
-lane ship "await binaries build || true" "tools/dev/rust-gate ship"
+lane ship "await binaries build || true" "WORDPERCH_SHIP_CORES=8 tools/dev/rust-gate ship"
 lane android "await binaries build || true" "tools/dev/flutter-native android"
 lane server "$built" "tools/dev/rust-gate server-run"
 lane compare "$built" "tools/dev/rust-gate conformance-run"
 lane pages "$built" "tools/dev/rust-gate pages-run"
-lane perf "$built" "tools/dev/rust-gate perf-run" "tools/dev/rust-gate large-run"
+lane perf "$built" "tools/dev/gate-processors own $$ \$PPID" "tools/dev/rust-gate perf-run" \
+  "tools/dev/gate-processors shared $$ \$PPID" "tools/dev/rust-gate large-run"
 wait
 
 failed=()

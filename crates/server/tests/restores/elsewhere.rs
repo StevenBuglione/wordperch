@@ -148,6 +148,9 @@ fn lived_in(server: &Server) {
         db.pragma_update(None, "foreign_keys", true).unwrap();
         readers::write(&db, migration.version.as_str().parse().unwrap());
     }
+    let db = Connection::open(state.join(DATABASE_FILE)).unwrap();
+    let recent = "UPDATE speech_receipt SET started_at=unixepoch()-60, last_at=unixepoch()";
+    db.execute(recent, []).unwrap();
 }
 
 pub(super) fn joined(server: &Server, name: &str) -> String {

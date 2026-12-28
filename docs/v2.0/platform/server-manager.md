@@ -274,6 +274,7 @@ Left-out reader writes stay in `writes.json`. The answer names them in plain wor
 - Details somebody chose from a source the older version doesn't have return with that source turned off, until the server has looked at its plugins and its agreement. If the source isn't there after the update, the details wait for the next one.
 - Something removed before going back stays removed. A link between two books that somebody removed returns as removed.
 - The line counts only what a reader can see again. A remembered removal isn't counted, and if nothing else returned, the update says nothing.
+- What somebody cleared on the older version returns if that version had no place for it, because it couldn't note the clearing. Up to build 298 this is so for the receipts of what a voice service read aloud: they can be there again after the update. They hold no text of a book, and clearing the AI history again removes them.
 - Access, agreements with an AI service, spending limits, TVs that were signed out, new loans and new automations never return by themselves.
 - Each kind returns once, and `returned.json` in the kept folder notes which. If the next version has no place for all of a kind either, that kind waits for a later one.
 - If it can't be done, the update still counts, the answer says why, and the next update tries again.
@@ -444,7 +445,7 @@ With `--releases-only` it makes a page of releases with `tools/release/release`,
 
 `tests/integration/server_arm.py` starts the ARM bundle without an ARM computer. The machine is Debian 12 for x86-64, and QEMU translates each ARM program while it runs. The programs find Nix's ARM C library where a real system has its own.
 
-On December 27, 2026 this passed with an unsigned ARM bundle, built from `2af030615` on December 26:
+On December 27, 2026 this passed with the unsigned ARM bundle of build 296 (`5d4d10c75`):
 
 - All 80 programs and libraries in use were for ARM. Without the emulator the command didn't start.
 - Setup from nothing, an account, a sign-in, a book with its place, and a page of a PDF.

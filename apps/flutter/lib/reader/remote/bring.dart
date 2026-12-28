@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../ui/adaptive.dart';
 import '../corners/room.dart';
 import '../i18n/language.dart';
 
@@ -12,12 +11,8 @@ class BringHere extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context), w = context.words;
-    final label = d.mobile
-        ? w.remoteContinue
-        : d.name == 'web'
-        ? w.tvRemoteReadOnDevice
-        : w.tvRemoteReadOnTablet;
+    final w = context.words;
+    final label = w.remoteContinue;
     return GlassSurface(
       child: Press(
         label,

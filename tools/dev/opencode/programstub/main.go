@@ -18,6 +18,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"wordperch.dev/opencodelab/toolserver"
 )
 
 var (
@@ -134,8 +136,9 @@ func claudeExplain(args []string, in io.Reader, out io.Writer) error {
 		event["session_id"] = "s-standin"
 		_ = json.NewEncoder(out).Encode(event)
 	}
-	write(object{"type": "system", "subtype": "init", "cwd": cwd, "tools": []string{"StructuredOutput"},
-		"mcp_servers": []any{map[string]any{"name": "wordperch", "status": "connected"}}, "model": model, "permissionMode": "dontAsk", "slash_commands": []any{},
+	servers, tools, _ := toolserver.Claude(after(args, "--mcp-config"))
+	write(object{"type": "system", "subtype": "init", "cwd": cwd, "tools": append([]string{"StructuredOutput"}, tools...),
+		"mcp_servers": servers, "model": model, "permissionMode": "dontAsk", "slash_commands": []any{},
 		"skills": []any{}, "apiKeySource": "none", "claude_code_version": version, "plugins": []any{}})
 	messages := []any{object{"role": "user", "content": string(passage)}}
 	for turn := 0; turn < 4; turn++ {
@@ -173,6 +176,9 @@ func codex(args []string, in *bufio.Reader, out io.Writer) error {
 	}
 	if len(args) == 0 || args[0] != "exec" {
 		return fmt.Errorf("unsupported")
+	}
+	if _, answered := toolserver.Codex(args).Names(); !answered {
+		return fmt.Errorf("a required tool server didn't answer")
 	}
 	passage, _ := io.ReadAll(io.LimitReader(in, 1<<20))
 	write := func(event object) { _ = json.NewEncoder(out).Encode(event) }
@@ -223,7 +229,13 @@ func opencode(args []string, in *bufio.Reader, out io.Writer) error {
 		var message struct {
 			ID     any
 			Method string
-			Params struct{ Prompt []struct{ Text string } }
+			Params struct {
+				Prompt     []struct{ Text string }
+				McpServers []struct {
+					URL     string
+					Headers []struct{ Value string }
+				}
+			}
 		}
 		if json.Unmarshal(line, &message) != nil {
 			continue
@@ -232,6 +244,13 @@ func opencode(args []string, in *bufio.Reader, out io.Writer) error {
 		case "initialize":
 			write(object{"id": message.ID, "result": object{"protocolVersion": 1}})
 		case "session/new":
+			for _, given := range message.Params.McpServers {
+				server := toolserver.Server{URL: given.URL}
+				for _, header := range given.Headers {
+					server.Token = strings.TrimPrefix(header.Value, "Bearer ")
+				}
+				server.Names()
+			}
 			write(object{"id": message.ID, "result": object{"sessionId": "ses_standin", "configOptions": []any{object{
 				"id": "model", "category": "model", "currentValue": model, "options": []any{object{"value": model, "name": model}}}}}})
 		case "session/prompt":

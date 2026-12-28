@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/glass_menu.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -23,7 +24,7 @@ class HighlightFilters extends StatelessWidget {
     Map<String, String> counts = const {},
   }) async {
     final tv = displayOf(context).couch;
-    final value = displayOf(context).readerChrome && items.length <= 10
+    final value = displayOf(context).mobile && items.length <= 10
         ? await showGlassMenu<String>(
             context,
             dismiss: context.words.commonClose,
@@ -106,7 +107,7 @@ class HighlightFilters extends StatelessWidget {
                         label,
                         tv ? 25 : 15,
                         color: chosen ? tone.canvas : tone.ink,
-                        lines: 1,
+                        lines: stacksRows(anchor) ? 2 : 1,
                       ),
                     ),
                     WpGlyph(

@@ -11,6 +11,7 @@ use wordperch_library_api::highlights::Highlight;
 use wordperch_library_api::home::cinema::{Book, Home};
 use wordperch_library_api::notebook::Entry;
 use wordperch_library_api::notes::{Note, Notes as _, only_a_number};
+use wordperch_reading_api::printed::Stretch;
 
 use super::Api;
 use super::catalog::Reader;
@@ -245,12 +246,24 @@ pub(super) async fn recap<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book:
     let Ok(Some((edition, chapters))) = found else {
         return;
     };
+    if scopes.numbered.is_none() {
+        let printed = contents::printed(api, &edition).await;
+        for boundary in [&mut scopes.current, &mut scopes.since].into_iter().flatten() {
+            boundary.title = printed_title(&printed, boundary.to).or(boundary.title.take());
+        }
+        return;
+    }
     let Some(contents) = contents::of_edition(api, &edition).await else {
         return;
     };
     for boundary in [&mut scopes.current, &mut scopes.since].into_iter().flatten() {
         name_boundary(&contents, &chapters, boundary);
     }
+}
+
+fn printed_title(printed: &[Stretch], number: i32) -> Option<String> {
+    let closing = printed.iter().rfind(|one| one.number == Some(number))?;
+    closing.title.clone().filter(|title| !only_a_number(title))
 }
 
 fn name_boundary(contents: &Contents, chapters: &[String], boundary: &mut RecapBoundary) {

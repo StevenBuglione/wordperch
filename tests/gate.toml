@@ -1,7 +1,7 @@
 # What runs each test file. tools/dev/test-files reads this and fails when a test file is missing from it.
 # See docs/contributing/parallel-work.md.
 #
-# A new test_*.py, *.test.mjs or Go test needs no entry: tools/dev/test-files finds and runs it.
+# A new test_*.py, *.test.mjs, Go test or *Test.java of the Android app needs no entry: tools/dev/test-files finds and runs it.
 
 # Python tests that run where the gate's Git clone is, beside the builder. A builder has only a copy of the files.
 clone = [
@@ -57,6 +57,7 @@ daily = [
   # The longest one starts first, so nothing waits for it at the end.
   "tests/integration/flutter_settings_wide.py",
   "tests/integration/browser_silence.py",
+  "tests/integration/flutter_picked_words.py",
   "tests/integration/browser_startup.py",
   "tests/integration/flutter_accounts.py",
   "tests/integration/flutter_activity.py",
@@ -69,6 +70,7 @@ daily = [
   "tests/integration/flutter_dictation.py",
   "tests/integration/flutter_evidence.py",
   "tests/integration/flutter_finish.py",
+  "tests/integration/flutter_half_written_note.py",
   "tests/integration/flutter_firefox.py",
   "tests/integration/flutter_folder_library.py",
   "tests/integration/flutter_fonts.py",
@@ -165,7 +167,9 @@ files = ["apps/flutter/test/browser/**"]
 why = "a stand-in service, a fixture or shared code that the checks import or start"
 files = [
   "tests/integration/FlutterPushKeys.java",
+  "tests/integration/android_call.py",
   "tests/integration/android_emulator.py",
+  "tests/integration/answers.py",
   "tests/integration/app_versions.py",
   "tests/integration/browser.py",
   "tests/integration/contract_reader.py",
@@ -199,6 +203,7 @@ files = [
   "tests/integration/server_takeover_releases.py",
   "tests/integration/server_television.py",
   "tests/integration/server_trip.py",
+  "tests/integration/server_trip_aloud.py",
   "tests/integration/server_trip_there.py",
   "tests/integration/servers.py",
   "tests/integration/study_fixture.py",
@@ -244,17 +249,21 @@ files = [
   "tests/integration/flutter_android_focus.py",
   "tests/integration/flutter_android_going_back.py",
   "tests/integration/flutter_android_startup.py",
+  "tests/integration/flutter_android_voice.py",
   "tests/integration/flutter_app_lock.py",
   "tests/integration/flutter_app_lock_apple.py",
   "tests/integration/flutter_apple.py",
   "tests/integration/flutter_bravia.py",
   "tests/integration/flutter_bravia_navigation.py",
   "tests/integration/flutter_iphone.py",
+  "tests/integration/flutter_long_session.py",
   "tests/integration/flutter_music_apple.py",
   "tests/integration/flutter_two_sounds.py",
   "tests/integration/flutter_native.py",
+  "tests/integration/flutter_tv_renewal.py",
   "tests/integration/flutter_recording_apple.py",
   "tests/integration/flutter_safari.py",
+  "tests/integration/flutter_two_devices.py",
 ]
 
 [[by_hand]]

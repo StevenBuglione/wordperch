@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from zipfile import ZipFile
 
+from answers import answers
 from browser import expect, sync_playwright
 
 from flutter_markup import BOOKS
@@ -68,10 +69,8 @@ def verify(engine):
                 if urlsplit(request.url).path.endswith("/chapters/complete"):
                     completions.append(request.post_data_json)
 
-            replies = []
             page.on("request", record)
-            page.on("response", lambda response: replies.append(response)
-                    if urlsplit(response.url).path.endswith("/chapters/complete") else None)
+            replies = answers(page, lambda r: urlsplit(r.url).path.endswith("/chapters/complete"))
             reading_modes(page)
             click(page, WORDS.readerChromeModeFocus)
             speed(page, 350)
@@ -85,9 +84,10 @@ def verify(engine):
             expect(pause).to_have_count(0)
             waiting(page).click()
             expect(button(page, WORDS.readerChapterContinue)).to_be_visible(timeout=30000)
-            # The next chapter starts by itself unless the reader waits.
-            # The corner buttons' empty layer lies over the page, so Playwright takes the button for covered. A finger gets through.
-            button(page, WORDS.focusTurnWait).click(force=True)
+            # The page's accessibility tree is on, as for a screen reader. So the next chapter doesn't start by itself.
+            page.wait_for_timeout(12000)
+            expect(button(page, WORDS.readerChapterContinue)).to_be_visible()
+            expect(button(page, WORDS.focusTurnWait)).to_have_count(0)
             expect(button(page, WORDS.readerChapterLookBack)).to_be_visible()
             expect(button(page, WORDS.commonDone)).to_be_visible()
             # Done leaves the book. A swipe down stays in this chapter.
@@ -99,6 +99,7 @@ def verify(engine):
             assert not completions, completions
             waiting(page).click()
             expect(button(page, WORDS.readerChapterContinue)).to_be_visible()
+            # The corner buttons' empty layer lies over the page, so Playwright takes the button for covered. A finger gets through.
             button(page, WORDS.readerChapterContinue).click(force=True)
             expect(button(page, WORDS.readerChapterContinue)).to_have_count(0)
             expect(playing(page)).to_be_attached()

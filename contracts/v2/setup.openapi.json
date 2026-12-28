@@ -2276,6 +2276,36 @@
         }
       }
     },
+    "/api/v2/me/ai/{provider}/handoff/progress": {
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      ],
+      "post": {
+        "operationId": "aiHandoffProgress",
+        "description": "How the sign-in that a Scan to sign in code began is going, for the screen that shows the code. waiting until the phone that scanned it is done, then connected, refused, cancelled or expired. A code that isn't this reader's reads as expired.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiHandoffRedeem"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Progress",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiSignInProgress"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "same"
+      }
+    },
     "/api/v2/me/credentials": {
       "get": {
         "operationId": "listCredentials",
@@ -20625,6 +20655,15 @@
             "description": "How deep the name is in the book's table of contents, 0 at the top.",
             "minimum": 0,
             "maximum": 2
+          },
+          "opening": {
+            "type": "string",
+            "description": "The first words of a section that the book gives neither a name nor a printed number, shortened at a word. They are the book's own text, not a title. Absent for every other section.",
+            "maxLength": 60
+          },
+          "picture": {
+            "type": "boolean",
+            "description": "True for a section without a name that holds a picture and no words. Absent otherwise."
           }
         }
       },
@@ -20974,6 +21013,10 @@
           "path": {"type": "string"},
           "digest": {"type": "string"},
           "metadata": {"$ref": "#/components/schemas/FolderMetadata"},
+          "corrected": {
+            "type": "boolean",
+            "description": "Whether someone changed the title, the authors or the series by hand. An older server leaves it out."
+          },
           "addedAt": {"type": "integer"},
           "changedAt": {"type": "integer"}
         }
@@ -21618,6 +21661,11 @@
           "silentForAWhile": {
             "type": "boolean",
             "description": "Whether the libraries `arriving` is about haven't answered for a minute or longer."
+          },
+          "linkAgain": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The libraries that refused this reader's key, by name, while others still answer. Their books are missing until the reader links them again."
           },
           "featured": {"oneOf": [{"$ref": "#/components/schemas/HomeBook"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
@@ -22585,6 +22633,10 @@
           "compares": {
             "type": ["string", "null"],
             "description": "The receipt of the answer this one was compared with (#67)."
+          },
+          "aloud": {
+            "$ref": "#/components/schemas/ReadAloudReceipt",
+            "description": "Set only for read_aloud, a stretch of listening with a voice service outside this server, where model is the service's name and destination its address (#104)."
           }
         }
       },
@@ -24576,6 +24628,20 @@
         }
       },
       "PushTestResult": {"type": "object", "required": ["sent"], "properties": {"sent": {"type": "boolean"}}},
+      "ReadAloudReceipt": {
+        "type": "object",
+        "description": "What a voice service was given to read aloud. It has no book text. The receipt's time is when the first passage was sent.",
+        "required": ["book", "characters", "until", "paidBy"],
+        "properties": {
+          "book": {"type": "string", "description": "The book's title"},
+          "characters": {
+            "type": "integer",
+            "description": "Every character sent, including passages sent twice or not played"
+          },
+          "until": {"type": "integer", "description": "When the last passage was sent"},
+          "paidBy": {"$ref": "#/components/schemas/PluginPayer"}
+        }
+      },
       "Reader": {
         "type": "object",
         "required": ["id", "name", "role"],
@@ -25157,6 +25223,10 @@
             "items": {"type": "string"},
             "description": "People named at least twice so far, most often first.",
             "maxItems": 8
+          },
+          "numbered": {
+            "type": "boolean",
+            "description": "False when the book prints no chapter numbers. The numbers here then only tell its chapters apart and are never shown."
           }
         }
       },
@@ -25573,6 +25643,15 @@
             "description": "How deep the name is in the book's table of contents, 0 at the top.",
             "minimum": 0,
             "maximum": 2
+          },
+          "opening": {
+            "type": "string",
+            "description": "The first words of a section that the book gives neither a name nor a printed number, shortened at a word. They are the book's own text, not a title. Absent for every other section.",
+            "maxLength": 60
+          },
+          "picture": {
+            "type": "boolean",
+            "description": "True for a section without a name that holds a picture and no words. Absent otherwise."
           }
         }
       },
@@ -27021,6 +27100,10 @@
             "description": "Generated recap lines left out because no cited passage supports them. Their text is never sent.",
             "minimum": 0,
             "default": 0
+          },
+          "numbered": {
+            "type": "boolean",
+            "description": "False when the book prints no chapter numbers. The numbers here then only tell its chapters apart and are never shown."
           }
         }
       },
@@ -27119,7 +27202,11 @@
           "end": {"type": "integer"},
           "quote": {"type": "string"},
           "names": {"type": "array", "items": {"type": "string"}},
-          "highlighted": {"type": "boolean"}
+          "highlighted": {"type": "boolean"},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The chapter's name, when the book prints no number for it."
+          }
         }
       },
       "Suggestion": {
@@ -28210,7 +28297,7 @@
       },
       "VoiceDropped": {
         "type": "object",
-        "description": "The voice stopped on its own (such as `voice_dropped`) or lost its account (`signed_out`), or the reader lost their sign-in (`sign_in_required`) or the use of AI (`permission_denied`); `ended` follows.",
+        "description": "The voice stopped on its own (such as `voice_dropped`), lost its account (`signed_out`) or was turned off (`voice_agent_not_found`), or the reader lost their sign-in (`sign_in_required`) or the use of AI (`permission_denied`); `ended` follows.",
         "required": ["type", "code", "reason"],
         "properties": {
           "type": {"type": "string", "const": "dropped"},
@@ -28978,7 +29065,11 @@
           "scope": {"type": "string"},
           "chapter": {"type": ["integer", "null"]},
           "entries": {"type": "array", "items": {"$ref": "#/components/schemas/XrayEntry"}},
-          "behind": {"type": "boolean"}
+          "behind": {"type": "boolean"},
+          "numbered": {
+            "type": "boolean",
+            "description": "False when the book prints no chapter numbers. The numbers here then only tell its chapters apart and are never shown."
+          }
         }
       },
       "XrayLink": {

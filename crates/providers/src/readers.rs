@@ -1,7 +1,9 @@
 mod begun;
 mod flows;
+mod handing;
 mod leaving;
 mod noting;
+mod offered;
 mod settling;
 mod standing_by;
 
@@ -19,9 +21,11 @@ use crate::settings;
 pub use begun::Begun;
 use begun::{Flow, Handoff, Open};
 use noting::NotedFn;
+pub use offered::{GLANCE, NOT_OFFERED, NOT_PERMITTED, OfferedFn};
 use settling::Settling;
 use wordperch_accounts_api::vault::Noted;
 use wordperch_intelligence_api::tasks::problems::EMPTY;
+use wordperch_providers_api::accounts::MayUseAi;
 use wordperch_providers_api::gate::{Outcome, Receipt, Usage};
 pub use wordperch_providers_api::readers::Pending;
 pub use wordperch_providers_api::readers::QrReference;
@@ -38,6 +42,8 @@ pub type ClockFn = Arc<dyn Fn() -> i64 + Send + Sync>;
 pub struct ReaderProviders {
     provider: Arc<dyn AccountProvider>,
     operator: Option<OperatorFn>,
+    offered: OfferedFn,
+    permitted: MayUseAi,
     precheck: PrecheckFn,
     explain: ExplainFn,
     now: ClockFn,
@@ -65,6 +71,8 @@ impl ReaderProviders {
         Self {
             provider,
             operator: None,
+            offered: Arc::new(|| true),
+            permitted: Arc::new(|_| true),
             precheck: Arc::new(|_| None),
             explain: Arc::new(|_, reason| reason),
             now: Arc::new(super::now),
@@ -258,7 +266,7 @@ impl ReaderProviders {
         self.sign_in_allowed(reader)?;
         self.prune();
         let mut handoffs = lock(&self.open.handoffs);
-        if handoffs.values().filter(|h| h.owner == reader).count() >= 3 {
+        if handoffs.values().filter(|h| h.owner == reader && h.open()).count() >= 3 {
             return Err(self.code("sign_in_busy"));
         }
         let reference = wordperch_crypto::tokens::secret_token().map_err(|e| Error::Random(e.to_string()))?;
@@ -269,6 +277,9 @@ impl ReaderProviders {
                 owner: reader.to_owned(),
                 digest: wordperch_crypto::tokens::verifier(&reference),
                 expires,
+                redeemed: false,
+                flow: None,
+                ended: None,
             },
         );
         Ok(QrReference {
@@ -282,17 +293,7 @@ impl ReaderProviders {
             return Err(self.code("sign_in_on_tv"));
         }
         self.prune();
-        let held = {
-            let mut handoffs = lock(&self.open.handoffs);
-            let found = handoffs
-                .get(&key(reference))
-                .is_some_and(|h| wordperch_crypto::tokens::verifier_matches(reference, &h.digest));
-            if found { handoffs.remove(&key(reference)) } else { None }
-        };
-        let held = held.ok_or_else(|| self.code("handoff_invalid"))?;
-        if held.owner != reader {
-            return Err(self.code("handoff_other_reader"));
-        }
+        self.taken(reader, reference)?;
         self.begin(reader, surface).await
     }
 
@@ -315,6 +316,7 @@ impl ReaderProviders {
             expires_at: expires,
             user_code: sign_in.user_code().map(str::to_owned),
         };
+        self.goes_on(reader, &id, expires);
         lock(&self.open.flows).insert(
             id,
             Flow {
@@ -349,6 +351,7 @@ impl ReaderProviders {
             return Err(self.code("sign_in_invalid"));
         }
         let status = self.guarded(sign_in.submit(prepared).await)?;
+        self.over(flow, status.wire());
         if status == AccountStatus::Connected {
             self.accepted(reader);
             self.note(reader, Noted::SignedIn);
@@ -426,11 +429,14 @@ impl ReaderProviders {
         running: &Running,
         settling: &mut Settling<'_>,
     ) -> Result<TaskResult> {
-        let cancelled = self.code("cancelled");
+        let ended = |running: &Running| self.code(if running.has_left() { "signed_out" } else { "cancelled" });
+        if let Some(why) = self.withheld(reader) {
+            return Err(Error::Failure(why));
+        }
         settling.receipt.sending().await?;
         settling.recorded = true;
         if running.is_stopped() {
-            return Err(cancelled);
+            return Err(ended(running));
         }
         settling.called = true;
         let trace = wordperch_signals::current();
@@ -440,12 +446,14 @@ impl ReaderProviders {
         let (sender, mut names) = tokio::sync::mpsc::unbounded_channel::<String>();
         let bounded = bounded(request.clone(), settling, sender);
         let run = self.provider.run(bounded);
-        tokio::pin!(run);
+        let withdrawn = self.withdrawn(reader);
+        tokio::pin!(run, withdrawn);
         let ran = loop {
             tokio::select! {
                 ran = &mut run => break ran,
                 Some(id) = names.recv() => settling.receipt.reference(&id),
-                () = running.stopped() => return Err(cancelled),
+                () = running.stopped() => return Err(ended(running)),
+                why = &mut withdrawn => return Err(Error::Failure(why)),
             }
         };
         while let Ok(id) = names.try_recv() {
@@ -465,7 +473,8 @@ impl ReaderProviders {
                 if let Some(trace) = &trace {
                     crate::harness::supply(trace, failure.detail.as_deref());
                 }
-                return Err(Error::Failure((self.explain)(reader, self.reason(failure.problem))));
+                let told = || (self.explain)(reader, self.reason(failure.problem));
+                return Err(Error::Failure(self.withheld(reader).unwrap_or_else(told)));
             }
         };
         match task::check(&request, result.draft) {

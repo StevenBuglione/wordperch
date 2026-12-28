@@ -7,7 +7,7 @@ use wordperch_intelligence_api::voice::purpose::Purpose;
 use wordperch_testkit::voice::{KEY, VoiceServer};
 use wordperch_voice_api::Abilities;
 
-use crate::actions::{Script, reading, script};
+use crate::actions::{Script, library, reading, script};
 use crate::agents::endpoint;
 use crate::live::{of, say};
 use crate::sessions::until;
@@ -134,6 +134,38 @@ async fn a_voice_that_can_only_propose_goes_on_reading_after_a_yes() {
     let frames = until(&mut device, "ended").await;
     let place = json!({"href": "c2.xhtml", "offset": 40});
     assert_eq!(over(&frames), (&json!("reading"), Some(&place)));
+}
+
+#[tokio::test]
+async fn a_yes_to_a_note_saves_it_and_only_the_next_yes_goes_on_reading() {
+    let world = library().await;
+    let mut script = script(Abilities {
+        actions: vec!["continue".into(), "note".into()],
+        typed: true,
+        opens: true,
+        interrupts: true,
+        ..Abilities::default()
+    });
+    let mut device = start(&world, &script, Purpose::CatchUp, 10).await;
+    script.told().await;
+    let proposes = |action: &str, turn| {
+        let action = action.to_owned();
+        script.agent.send(Output::Proposed { action, turn }).unwrap();
+    };
+    script.hears(1, "Please note that Mara lied.");
+    proposes("note", 1);
+    until(&mut device, "question").await;
+    script.hears(2, "Yes.");
+    proposes("continue", 2);
+    let saved = until(&mut device, "outcome").await.pop().unwrap();
+    assert_eq!((&saved["action"], &saved["state"]), (&json!("note"), &json!("saved")));
+    script.answers(3, "It's noted. Ready to go on?");
+    until(&mut device, "answer").await;
+    script.hears(3, "Yes.");
+    proposes("continue", 3);
+    let frames = until(&mut device, "ended").await;
+    assert_eq!(over(&frames).0, "reading");
+    assert!(frames.iter().any(|frame| frame["turn"] == 3), "{frames:?}");
 }
 
 #[tokio::test]

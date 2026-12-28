@@ -163,15 +163,10 @@ fn check(input: &StudyRequest) -> std::result::Result<(), Stop> {
 const LENSES: [&str; 7] = ["meaning", "simple", "context", "people", "reason", "analogy", "terms"];
 
 pub(super) fn require_current<S: Services>(db: &Connection, reader: &Reader, now: i64) -> Result<()> {
-    let live = if reader.scheduled {
-        crate::api::prepare::still::<S>(db, reader)?
+    if reader.scheduled {
+        crate::api::prepare::require_current::<S>(db, reader)
     } else {
-        S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now)?
-    };
-    if live {
-        Ok(())
-    } else {
-        Err(Error::Failure("sign_in_required"))
+        S::AccountsReader::require_current(db, &reader.grant, &reader.connection, now)
     }
 }
 

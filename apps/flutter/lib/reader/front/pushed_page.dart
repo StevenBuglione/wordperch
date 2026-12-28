@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/eased_text.dart';
+import '../../ui/said_afresh.dart';
 import '../collection_chrome.dart';
 import '../landscape_dock.dart';
 import '../phone_chrome.dart';
@@ -26,7 +27,7 @@ class _PushedPageState extends State<PushedPage> {
 
   @override
   Widget build(BuildContext context) {
-    final child = EasedText(KeyedSubtree(key: _kept, child: widget.child));
+    final child = EasedText(SaidAfresh(key: _kept, child: widget.child));
     if (WideBody.of(context) != null || BesideList.of(context) != null) {
       return child;
     }

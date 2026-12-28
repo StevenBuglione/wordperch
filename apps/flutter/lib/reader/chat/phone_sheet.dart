@@ -27,16 +27,8 @@ class _PhoneSheet extends StatefulWidget {
   State<_PhoneSheet> createState() => _SheetState();
 }
 
-void showChatDetail(BuildContext context, String label, Widget page) {
-  context.findAncestorStateOfType<_SheetState>()!.open(label, page);
-}
-
 class _SheetState extends State<_PhoneSheet> {
   ({String label, Widget page})? detail;
-  void open(String label, Widget body) {
-    FocusScope.of(context).unfocus();
-    setState(() => detail = (label: label, page: body));
-  }
 
   void back() => setState(() => detail = null);
 
@@ -62,10 +54,11 @@ class _SheetState extends State<_PhoneSheet> {
           minChildSize: large ? .72 : .42,
           initialChildSize: large ? .98 : .68,
           maxChildSize: .98,
-          builder: (c, scroll) => Material(
+          builder: (c, scroll) => SheetFace(
             color: tone.raised,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-            clipBehavior: Clip.antiAlias,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+            ),
             child: SafeArea(
               top: false,
               bottom: false,

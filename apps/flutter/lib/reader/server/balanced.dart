@@ -11,12 +11,13 @@ class Balanced extends StatelessWidget {
       text: TextSpan(text: words, style: style),
       textDirection: TextDirection.ltr,
       textScaler: scaler,
-    )..layout(maxWidth: most);
+    )..layout();
     if (painter.minIntrinsicWidth > most) {
       final fit = most / painter.minIntrinsicWidth * .98;
       painter.dispose();
       return (most, fit);
     }
+    painter.layout(maxWidth: most);
     final lines = painter.computeLineMetrics().length;
     var low = most / 2, high = most;
     while (lines > 1 && high - low > 2) {

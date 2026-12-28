@@ -9,13 +9,14 @@ import '../../ui/wp_glyph.dart';
 import '../admin/owner_form.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../i18n/moments.dart';
 import '../phone_sign_in.dart';
 import '../settings/form_sheet.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'words.dart';
 
-typedef PasswordCheck = Future<String?> Function(String password);
+typedef PasswordCheck = Future<Retold?> Function(String password);
 
 Future<bool> adminPassword(
   BuildContext context,
@@ -24,16 +25,15 @@ Future<bool> adminPassword(
   Worded? detail,
   Worded? ok,
 }) async {
-  final w = context.words;
   var accepted = false;
-  Future<String?>? checking;
-  Future<String?> send(Map<String, String> values) async {
+  Future<Retold?>? checking;
+  Future<Retold?> send(Map<String, String> values) async {
     try {
       final problem = await check(values['password']!);
       accepted = problem == null;
       return problem;
     } on Object catch (e) {
-      return switch (e) {
+      return (ReaderStrings w) => switch (e) {
         ApiFailure(code: 'admin_proof_rejected') => w.adminDoorWrongPassword,
         ApiFailure(code: 'admin_locked' || 'request_rate_limited') =>
           w.adminDoorLocked,
@@ -79,28 +79,26 @@ class IsThisYou extends StatefulWidget {
 
 class _IsThisYou extends State<IsThisYou> {
   bool busy = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
-  Future<void> run(Future<String?> Function() work) async {
+  Future<void> run(Future<Retold?> Function() work) async {
     if (busy) return;
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
-    String? failure;
+    Retold? failure;
     try {
       failure = await work();
     } on Object catch (e) {
-      failure = mounted
-          ? e is ApiFailure && _answered(e)
-                ? context.words.adminApprovalOver
-                : humanError(e)
-          : null;
+      failure = (w) =>
+          e is ApiFailure && _answered(e) ? w.adminApprovalOver : humanError(e);
     }
     if (!mounted) return;
     setState(() {
       busy = false;
-      problem = failure;
+      problemSaid = failure;
     });
   }
 
@@ -119,16 +117,13 @@ class _IsThisYou extends State<IsThisYou> {
     final result = await widget.door.approveHere(id, w.adminApprovalReason);
     if (result == DoorResult.needsPassword) {
       if (!mounted) return null;
-      String? over;
+      Retold? over;
       final accepted = await adminPassword(context, (password) async {
         try {
-          return doorProblem(
-            w,
-            await widget.door.approveWithPassword(id, password),
-          );
+          return doorSaid(await widget.door.approveWithPassword(id, password));
         } on ApiFailure catch (e) {
           if (!_answered(e)) rethrow;
-          over = w.adminApprovalOver;
+          over = (w) => w.adminApprovalOver;
           return null;
         }
       });
@@ -139,7 +134,7 @@ class _IsThisYou extends State<IsThisYou> {
       if (mounted) close(w.adminApprovalDone);
       return null;
     }
-    return doorProblem(w, result);
+    return doorSaid(result);
   });
 
   Future<void> refuse() => run(() async {
@@ -200,10 +195,7 @@ class _IsThisYou extends State<IsThisYou> {
                 value: deviceTitle(w, asking.device, asking.kind),
               ),
               PhoneRow(w.adminApprovalAccount, value: asking.account),
-              PhoneRow(
-                w.adminApprovalTime,
-                value: MaterialLocalizations.of(context).formatTimeOfDay(at),
-              ),
+              PhoneRow(w.adminApprovalTime, value: clockTime(context, at)),
             ], elevated: true),
             if (problem case final message?)
               Semantics(
@@ -236,6 +228,10 @@ class _IsThisYou extends State<IsThisYou> {
 }
 
 bool _answered(ApiFailure failure) => {404, 409}.contains(failure.status);
+
+Retold? doorSaid(DoorResult result) => doorProblem(shownWords, result) == null
+    ? null
+    : (w) => doorProblem(w, result);
 
 String? doorProblem(ReaderStrings w, DoorResult result) => switch (result) {
   DoorResult.opened => null,

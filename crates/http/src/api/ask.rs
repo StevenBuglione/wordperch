@@ -179,9 +179,7 @@ async fn read_current<S: Services, T: Send + 'static>(
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                if !S::AccountsReader::still_current(db, &g, &c, now())? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(db, &g, &c, now())?;
                 block(db, &g.id)
             })
         })
@@ -198,9 +196,7 @@ async fn write_current<S: Services>(
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(tx, &g, &c, now)?;
                 block(tx, &g.id, now)
             })
         })

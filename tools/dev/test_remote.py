@@ -55,6 +55,31 @@ class Limits(unittest.TestCase):
         self.assertEqual(done.returncode, 98)
         self.assertIn("doesn't count as a pass", done.stderr)
 
+    def beside_each_other(self, *commands):
+        """How long each command, made from one that keeps a certain core busy for four seconds, had that core."""
+        core = min(os.sched_getaffinity(0))
+        work = ("import os, sys, time; os.sched_setaffinity(0, {int(sys.argv[1])}); end = time.monotonic() + 4\n"
+                "while time.monotonic() < end: pass\nprint(time.process_time())")
+        busy = f"{sys.executable} -c {shlex.quote(work)} {core}"
+        jobs = [subprocess.Popen(["bash", "-c", command(busy)], env=SESSION, text=True, stdout=subprocess.PIPE)
+                for command in commands]
+        return [float(each.communicate(timeout=60)[0]) for each in jobs]
+
+    def test_a_job_that_goes_first_has_most_of_a_busy_processor(self):
+        first, other = self.beside_each_other(lambda busy: limited({}, f"nice -n 10 {busy}", first=True),
+                                              lambda busy: limited({}, busy))
+        self.assertGreater(first, other * 3)
+
+    def test_a_job_that_goes_first_takes_nothing_more_from_the_owners_programs(self):
+        def owners(busy):
+            return f"systemd-run --user --scope --quiet --collect --slice=wordperchtestowner.slice -p CPUWeight=100 {busy}"
+        subprocess.run(["systemctl", "--user", "set-property", "--runtime", "wordperchtest.slice", "CPUWeight=100"], env=SESSION,
+                       check=True, timeout=20)
+        for first in (False, True):
+            with self.subTest(first=first):
+                job, own = self.beside_each_other(lambda busy: limited({}, busy, first=first), owners)
+                self.assertGreater(own, job * .7)
+
     def test_a_job_that_lost_a_process_keeps_its_own_failure(self):
         done = job(f"{sys.executable} -c {shlex.quote(EAT)}; exit 7", job_memory="200M")
         self.assertEqual(done.returncode, 7)
@@ -146,12 +171,19 @@ class Limits(unittest.TestCase):
             start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
                      "main.__globals__['SLICE'] = 'wordperchtest.slice'; sys.argv = sys.argv[1:]; main()")
             env = {**SESSION, "WORDPERCH_MACHINES": str(inventory), "HOME": tmp}
+            for name, days in (("repo", 9), ("unused", 9), ("used", 1)):
+                (big / name).mkdir(parents=True)
+                (big / name / remote["MANIFEST"]).touch()
+                os.utime(big / name / remote["MANIFEST"], (time.time() - days * 86400,) * 2)
+            (big / "repo/built-before").touch()
             build = "mkdir -p out && cat kept.txt web/page > out/result && echo hers > /tmp/scratch && pwd"
             done = subprocess.run([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), "run", "here", "--back", "out", "--with", "web",
                                    "--", "sh", "-c", build], cwd=repo, env=env, text=True, capture_output=True, timeout=60)
             self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, str(big / "repo")), done.stderr)
             self.assertEqual((repo / "out/result").read_text(), "keptbuilt")
             self.assertEqual((big / "tmp/scratch").read_text(), "hers\n")
+            self.assertTrue((big / "repo/built-before").exists() and (big / "used").exists())
+            self.assertFalse((big / "unused").exists())
 
     def test_a_machine_short_of_room_still_runs_the_clean_up(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -414,16 +446,19 @@ class Refusals(unittest.TestCase):
             fake.chmod(0o755)
             start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
                      "main.__globals__['execute'] = lambda *a, **k: {}; sys.argv = sys.argv[1:]; main()")
-            for why, told, ended, code in (("No space left on device (28)", "no space on this computer", 0, 1),
-                                           ("Input/output error (5)", "rsync ended with 11", 0, 1),
-                                           ("No space left on device (28)", "no space on this computer", 7, 7)):
-                done = subprocess.run([sys.executable, "-c", start.format(ended), str(ROOT / "tools/dev/remote"), "run", "here", "--back", "out",
+            for option, why, told, ended, code in (
+                    ("--back", "No space left on device (28)", "couldn't copy out back: no space on this computer", 0, 1),
+                    ("--back", "Input/output error (5)", "couldn't copy out back: rsync ended with 11", 0, 1),
+                    ("--back", "No space left on device (28)", "couldn't copy out back: no space on this computer", 7, 7),
+                    ("--bring", "Input/output error (5)", "out stays there: rsync ended with 11", 0, 0),
+                    ("--bring", "Input/output error (5)", "out stays there: rsync ended with 11", 7, 7)):
+                done = subprocess.run([sys.executable, "-c", start.format(ended), str(ROOT / "tools/dev/remote"), "run", "here", option, "out",
                                        "--", "true"], cwd=repo, text=True, capture_output=True, timeout=60,
                                       env={**os.environ, "WORDPERCH_MACHINES": str(inventory), "WHY": why,
                                            "PATH": f"{tools}:{os.environ['PATH']}"})
                 self.assertEqual(done.returncode, code, done.stderr)
                 self.assertIn(why, done.stderr)
-                self.assertEqual(done.stderr.splitlines()[-1], f"remote: couldn't copy out back: {told}")
+                self.assertEqual(done.stderr.splitlines()[-1], f"remote: {told}")
 
     def test_this_computer_needs_a_folder_outside_the_checkout(self):
         for folder in ("", "builds", str(ROOT / "builds")):

@@ -32,6 +32,7 @@ class _TellingSceneState extends State<TellingScene> {
   final _speech = SpeechInput();
   final _input = TextEditingController();
   final _field = FocusNode(debugLabel: 'Own words');
+  String _kept = '';
   _Way _way = _Way.choosing;
   bool _hears = false, _missed = false;
 
@@ -42,6 +43,25 @@ class _TellingSceneState extends State<TellingScene> {
   void initState() {
     super.initState();
     unawaited(_look());
+    unawaited(_recall());
+  }
+
+  Future<void> _recall() async {
+    final left = await run.leftUnsent();
+    if (!mounted) return;
+    if (left != null && _input.text.isEmpty) {
+      _input.text = left;
+      if (_way != _Way.hearing) setState(() => _way = _Way.writing);
+    }
+    _kept = left ?? '';
+    _input.addListener(_wrote);
+    _wrote();
+  }
+
+  void _wrote() {
+    if (_input.text == _kept || run.turn != turn) return;
+    _kept = _input.text;
+    run.wrote(_kept);
   }
 
   Future<void> _look() async {

@@ -13,6 +13,11 @@ impl wordperch_library_api::catalog::sync::Sync<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn last_libraries(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<Option<Vec<String>>> {
+        super::last_libraries(db, principal, connection)
+    }
+
+    #[inline]
     fn ready(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<bool> {
         super::ready(db, principal, connection)
     }

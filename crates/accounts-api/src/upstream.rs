@@ -55,8 +55,11 @@ pub trait Upstream<D: Db> {
     fn scoped_sections(allowed: Option<&[String]>, connection: &str, sections: &[String]) -> Vec<String>;
     fn readers_of(db: &D::Conn, library: Library<'_>, now: i64) -> Result<Vec<String>, D::Failure>;
     fn sources_of(db: &D::Conn, reader: &str, now: i64) -> Result<Vec<String>, D::Failure>;
+    fn first_source_of(db: &D::Conn, reader: &str, now: i64) -> Result<String, D::Failure>;
+    fn refused_links(db: &D::Conn, reader: &str, now: i64) -> Result<Vec<String>, D::Failure>;
     fn scheduled(db: &D::Conn, reader: &str, connection: &str) -> Result<Linked, D::Failure>;
     fn still_current(db: &D::Conn, linked: &Linked, connection: &str) -> Result<bool, D::Failure>;
+    fn require_current(db: &D::Conn, linked: &Linked, connection: &str) -> Result<(), D::Failure>;
     fn key(
         store: &D::Store,
         aead: &Aead,
@@ -64,7 +67,7 @@ pub trait Upstream<D: Db> {
         connection: &str,
         now: i64,
     ) -> Result<Zeroizing<String>, KeyFailure>;
-    fn of_grant(db: &D::Conn, grant: &crate::reader::Grant) -> Result<Linked, D::Failure>;
+    fn link_for(db: &D::Conn, grant: &crate::reader::Grant, connection: &str, now: i64) -> Result<Linked, D::Failure>;
     fn keep_created(tx: &D::Tx<'_>, linked: &Linked, connection: &str, created: &str) -> Result<(), D::Failure>;
     fn keep_created_for(
         tx: &D::Tx<'_>,
@@ -75,5 +78,4 @@ pub trait Upstream<D: Db> {
         now: i64,
     ) -> Result<(), D::Failure>;
     fn key_rejected(tx: &D::Tx<'_>, linked: &Linked, now: i64) -> Result<(), D::Failure>;
-    fn was_refused(db: &D::Conn, linked: &Linked, connection: &str) -> Result<bool, D::Failure>;
 }

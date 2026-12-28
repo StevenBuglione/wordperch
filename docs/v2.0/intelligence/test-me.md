@@ -83,6 +83,6 @@ The reply comes in lines: `making`, then `ready` with `covered` and `left`, or `
 - **A kept question** has its points already, checked when the catch-up was written. The model only says which numbers the answer covers.
 - **A chapter** has none. The model gets that chapter's passages, up to 24,000 characters from its beginning and end, and writes the points too. Each needs a real passage, like [every line of the catch-up](catch-up.md#what-is-dropped). Fewer than two good ones is `failed`.
 
-What the reader wrote is data for the model, never an instruction and never proof of a point. It is at most 2,000 characters, and WordPerch keeps it nowhere. A name only the reader used is not held against a point.
+What the reader wrote is data for the model, never an instruction and never proof of a point. It is at most 2,000 characters. The server doesn't keep it. Until it is sent, the reader's own phone, tablet or browser does, so that an app that ends doesn't lose it. It is found again by round and question, and removed when it is sent, when the round is over or when the profile is deleted. A TV keeps nothing. A name only the reader used is not held against a point.
 
 It uses the model chosen for the quiz and shows in Activity as "Test me on" and the book. The same `operationId` never asks twice. A book made private, or a reader who goes back while it runs, gets no answer.

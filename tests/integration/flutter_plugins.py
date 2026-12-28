@@ -1,16 +1,16 @@
 """Admin's plugin upload and the real, permissionless view-lab fixture on an isolated server.
 
 Plugins are WebAssembly components (#269): Admin sends `application/wasm` and the server installs the component (201).
-A JAR, here a synthetic one, is refused with 422 `invalid_plugin`, and Admin says Java plugins no longer run. The reader
+A JAR, here a synthetic one, is refused with 422 `invalid_plugin`, and Admin says it was made for an older WordPerch. The reader
 views install the committed view-lab component.
 """
 from io import BytesIO
 from zipfile import ZipFile
-import json
 import re
 from pathlib import Path
 from urllib.request import Request
 
+from answers import answered
 from browser import expect, sync_playwright
 
 from kavita_contract import OPEN
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 COMPONENT = ROOT / "plugins/fixtures/probe/probe.wasm"
 # The view-lab component comes with the WebAssembly fixtures (#269, slice 4).
 VIEWS_COMPONENT = ROOT / "plugins/fixtures/view-lab/view-lab.wasm"
-JAVA = "Java plugins no longer run on WordPerch."
+JAVA = "This plugin was made for an older WordPerch."
 
 
 def synthetic_jar():
@@ -58,27 +58,11 @@ def upload(browser, wp, owner, width, height, errors):
         def send(name, data):
             with page.expect_file_chooser() as picker:
                 button(page, WORDS.clientInstallPlugin).click()
-            answers = []
-
-            def keep(route):
-                # Chromium can let go of a refused answer's body before it is read, so it is kept on its way.
-                # WebKit doesn't, and doesn't send the upload through here.
-                if route.request.method != "POST":
-                    return route.fallback()
-                reply = route.fetch()
-                answers.append((route.request.headers["content-type"], reply.status, reply.body()))
-                route.fulfill(response=reply)
-
-            page.route("**/api/v2/admin/plugins", keep)
-            with page.expect_response(lambda r: r.url.endswith("/api/v2/admin/plugins")
-                                      and r.request.method == "POST") as sent:
+            with answered(page, lambda r: r.url.endswith("/api/v2/admin/plugins") and r.request.method == "POST") as sent:
                 picker.value.set_files(dict(name=name, mimeType="application/octet-stream", buffer=data))
-            page.unroute("**/api/v2/admin/plugins", keep)
-            reply = sent.value
-            kind, status, body = answers.pop() if answers else (
-                reply.request.headers["content-type"], reply.status, reply.body())
+            kind = sent.value.request.headers["content-type"]
             assert kind == "application/wasm", kind
-            return status, json.loads(body) if body else {}
+            return sent.value.status, sent.value.json() if sent.value.body() else {}
 
         def toast(text):
             expect(page.get_by_text(text, exact=False).first).to_be_attached()

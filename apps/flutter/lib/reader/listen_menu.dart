@@ -73,8 +73,6 @@ Future<void> listenTools(
         ? 550
         : display.short
         ? 286
-        : display.sidePanels
-        ? 300
         : 252,
     dismiss: MaterialLocalizations.of(anchor).modalBarrierDismissLabel,
     items: [

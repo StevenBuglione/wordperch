@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/dialog_choice.dart';
+import '../ui/spoken_barrier.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -232,7 +233,7 @@ class AccountGroup extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                 child: text(
                   title,
-                  displayOf(context).couch ? 22 : 16,
+                  22,
                   bold: true,
                   color: muted,
                   phone: PhoneText.second,
@@ -275,7 +276,7 @@ Future<bool> confirmChange(
         ) ??
         false;
   }
-  return await showDialog<bool>(
+  return await showSpokenDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(title(c.words)),

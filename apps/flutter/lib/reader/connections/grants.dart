@@ -3,11 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/discovery.dart' show items;
 import '../../data/reader_grants.dart';
-import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
+import '../settings/item.dart';
+import '../settings/phone_rows.dart';
 import 'activity.dart';
 import 'copy.dart';
 import 'form.dart';
@@ -19,9 +20,7 @@ class GrantPage extends StatelessWidget {
   final bool agents;
   @override
   Widget build(BuildContext context) {
-    if (api.isDisplay ||
-        displayOf(context).couch ||
-        (!agents && kind == ReaderGrant.agent)) {
+    if (api.isDisplay || !agents && kind == ReaderGrant.agent) {
       return Subpage(
         (w) => w.settingsSectionLibrary,
         Notice(context.words.clientUnavailableOnThisDevice),
@@ -52,12 +51,12 @@ class GrantPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-              child: Column(
-                children: [CopyValue(address, store.address), Text(help)],
+            PhoneGroup([
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 8, 0),
+                child: CopyValue(address, store.address),
               ),
-            ),
+            ], footer: help),
             GrantForm(store, list, change),
             if (!list.entries.any(GrantSummary.live))
               AccountGroup(
@@ -66,7 +65,7 @@ class GrantPage extends StatelessWidget {
                   ReaderGrant.agent => context.words.settingsYourAgentsList,
                   ReaderGrant.script => context.words.settingsYourKeys,
                 },
-                [ListTile(title: Text(context.words.settingsNoneYet))],
+                [PhoneRow(context.words.settingsNoneYet)],
               ),
             for (final entry in list.entries.where(GrantSummary.live))
               _ActiveGrant(store, list, entry, change),
@@ -79,24 +78,24 @@ class GrantPage extends StatelessWidget {
                   for (final item in list.entries.where(
                     (item) => !GrantSummary.live(item),
                   ))
-                    ListTile(
-                      title: Text(item['label'] as String),
-                      subtitle: Text(
-                        '${item['revokedAt'] != null ? context.words.settingsApiKeyRevoked : context.words.settingsApiKeyExpired} · ${_summary(context, kind, item)}',
-                      ),
+                    PhoneRow(
+                      item['label'] as String,
+                      subtitle:
+                          '${item['revokedAt'] != null ? context.words.settingsApiKeyRevoked : context.words.settingsApiKeyExpired} · ${_summary(context, kind, item)}',
                     ),
                 ],
               ),
             if (kind == ReaderGrant.script && agents)
-              ListTile(
-                title: Text(context.words.settingsAgents),
-                subtitle: Text(context.words.clientConnectAnAIAppOverMCP),
-                trailing: const WpGlyph(Icons.chevron_right),
-                onTap: () => openPreference<void>(
-                  context,
-                  GrantPage(api, ReaderGrant.agent, agents: agents),
+              PhoneGroup([
+                PhoneRow(
+                  context.words.settingsAgents,
+                  subtitle: context.words.clientConnectAnAIAppOverMCP,
+                  onTap: () => openPreference<void>(
+                    context,
+                    GrantPage(api, ReaderGrant.agent, agents: agents),
+                  ),
                 ),
-              ),
+              ]),
           ],
         ),
       );
@@ -151,56 +150,48 @@ class _ActiveGrant extends StatelessWidget {
         id = entry['id'] as String,
         label = entry['label'] as String;
     return AccountGroup(label, [
-      ListTile(title: Text(_summary(context, kind, entry))),
+      PhoneRow(_summary(context, kind, entry)),
       if (kind == ReaderGrant.agent)
-        SwitchListTile.adaptive(
-          title: Text(context.words.settingsAllowChanges),
-          subtitle: Text(context.words.settingsAllowChangesNote),
-          value: entry['allowChanges'] == true,
-          onChanged: (value) => change(() => store.change(id, value)),
+        PhoneToggle(
+          context.words.settingsAllowChanges,
+          entry['allowChanges'] == true,
+          (value) => change(() => store.change(id, value)),
+          subtitle: context.words.settingsAllowChangesNote,
         ),
       if (kind == ReaderGrant.script) ...[
-        ListTile(
-          title: Text(context.words.settingsApiKeyCan),
-          subtitle: Text(
-            [
-              for (final scope in entry['scopes'] as List)
-                scopeNames(context.words)[scope] ?? scope,
-            ].join(', '),
-          ),
+        PhoneRow(
+          context.words.settingsApiKeyCan,
+          subtitle: [
+            for (final scope in entry['scopes'] as List)
+              scopeNames(context.words)[scope] ?? scope,
+          ].join(', '),
         ),
         if (entry['libraries'] case final List<Object?> ids)
-          ListTile(
-            title: Text(context.words.settingsLibraries),
-            subtitle: Text(
-              [
-                for (final id in ids)
-                  snapshot.libraries[id] ??
-                      context.words.connectLibraryUnavailable,
-              ].join(', '),
-            ),
+          PhoneRow(
+            context.words.settingsLibraries,
+            subtitle: [
+              for (final id in ids)
+                snapshot.libraries[id] ??
+                    context.words.connectLibraryUnavailable,
+            ].join(', '),
           ),
       ],
       if (kind != ReaderGrant.app)
         for (final recent in items(entry, 'recent').take(3))
-          ListTile(
-            title: Text(
+          PhoneRow(
+            kind == ReaderGrant.agent
+                ? recent['summary'] as String
+                : '${recent['method']} ${recent['path']}',
+            subtitle: [
+              if (kind == ReaderGrant.script) recent['status'],
               kind == ReaderGrant.agent
-                  ? recent['summary'] as String
-                  : '${recent['method']} ${recent['path']}',
-            ),
-            subtitle: Text(
-              [
-                if (kind == ReaderGrant.script) recent['status'],
-                kind == ReaderGrant.agent
-                    ? ago(context.words, recent['at'] as int)
-                    : activityDate(context, recent['at'] as int),
-              ].join(' · '),
-            ),
+                  ? ago(context.words, recent['at'] as int)
+                  : activityDate(context, recent['at'] as int),
+            ].join(' · '),
           ),
-      ListTile(
-        title: Text(kind.revocation(context.words)),
-        trailing: const WpGlyph(Icons.link_off),
+      SettingsItem(
+        kind.revocation(context.words),
+        action: SettingAction.destructive,
         onTap: () async {
           if (await confirmChange(
             context,

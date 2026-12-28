@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../data/progress.dart';
 import '../ui/adaptive.dart';
 import '../ui/dialog_choice.dart';
+import '../ui/spoken_barrier.dart';
 import '../ui/typography.dart' show dialogWords;
 import 'contents/names.dart';
+import 'devices/words.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
@@ -18,7 +20,7 @@ String _said(ReaderStrings words, ReadingSession r, Checkpoint there) {
   if (r.journal.begun) {
     return far == near ? words.placeBegunSaid : words.placeBegunBody(far, near);
   }
-  return switch ((there.device, far == near)) {
+  return switch ((deviceSaid(words, there.device), far == near)) {
     (final device?, true) => words.tvPlaceOnNamed(device),
     (null, true) => words.tvPlaceOn,
     (final device?, false) => words.placeTwoNamed(device, far, near),
@@ -61,7 +63,7 @@ Future<WhichPlace?> askPlace(
       ),
     );
   }
-  return showDialog<WhichPlace>(
+  return showSpokenDialog<WhichPlace>(
     context: context,
     builder: (c) => AlertDialog(
       title: Text(c.words.tvPlaceTwo),

@@ -22,7 +22,8 @@ class MainGateTests(unittest.TestCase):
         self.gate = self.home / "main-gate"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         inventory = base / "machines.toml"
-        inventory.write_text('[machines.fixture]\nroles = ["build"]\n[machines.phones]\nroles = ["ios"]\n')
+        inventory.write_text('[machines.fixture]\nroles = ["build"]\n[machines.phones]\nroles = ["ios"]\n'
+                             '[machines.second]\nroles = ["build"]\n')
         self.env.update(XDG_CACHE_HOME=str(base / "cache"), MAIN_GATE_MIN_FREE_GB="0", WORDPERCH_MACHINES=str(inventory),
                         GIT_AUTHOR_NAME="Fixture", GIT_AUTHOR_EMAIL="fixture@example.test",
                         GIT_COMMITTER_NAME="Fixture", GIT_COMMITTER_EMAIL="fixture@example.test")
@@ -32,8 +33,30 @@ class MainGateTests(unittest.TestCase):
             self.git(path, "remote", "add", "origin", str(self.source))
         self.write("apps/flutter/pubspec.lock", "fixture")
         self.write("tools/dev/flutter-gate", (ROOT / "tools/dev/flutter-gate").read_text())
+        self.write("tools/dev/gate-processors", (ROOT / "tools/dev/gate-processors").read_text())
         self.write("tools/dev/remote", """#!/usr/bin/env bash
 set -eu
+if [[ ${3:-} == --first ]]; then
+  echo "$2" >>../first
+  set -- "${@:1:2}" "${@:4}"
+fi
+# "--bring": what these runs make is already here.
+kept=()
+while [[ $# -gt 0 && $1 != -- ]]; do
+  if [[ $1 == --bring ]]; then echo "$2" >>../brought; shift 2; else kept+=("$1"); shift; fi
+done
+set -- "${kept[@]}" "$@"
+if [[ "$*" == 'run '*' -- tools/dev/flutter-review tests '* ]]; then
+  echo "$2 ${*:6}" >>../halves
+  if [[ $2 == second ]]; then
+    case ${SECOND:-} in
+      unreachable) exit 255 ;;
+      full) exec sleep 60 ;;
+      lost) shift 3; "$@"; exit 255 ;;
+    esac
+  fi
+  shift 3; exec env HALF=1 "$@"
+fi
 if [[ "$*" == 'run fixture -- tools/dev/rust-gate coverage' ]]; then shift 3; exec "$@"; fi
 if [[ "$*" == 'run fixture -- tools/dev/rust-gate pages-daily'* ]]; then shift 3; exec "$@"; fi
 [[ "$*" == 'run fixture --back apps/flutter/build/reader -- '* ]]
@@ -80,7 +103,23 @@ if [[ ${SIMULATE:-} == "$name" ]]; then exit 1; fi
         for stage, output in (("review", ""), ("reader", "reader/main.dart.js"), ("native", "native/android/reader.apk")):
             self.write("tools/dev/flutter-" + stage, f"""#!/usr/bin/env bash
 set -eu
+if [[ '{stage}' == review && ${{SIMULATE:-}} != no-reports ]]; then
+  mkdir -p apps/flutter/build/test-reports
+  if [[ $1 == tests ]]; then name=7; else name=1; fi
+  git rev-parse HEAD >"apps/flutter/build/test-reports/$name.json.gz"
+fi
+if [[ '{stage}' == review && $1 == tests ]]; then
+  echo "flutter-review: the app's tests, here: ${{*:2}}"
+  if [[ ${{SECOND:-}} == broken ]]; then
+    echo "  group 5: test/a_test.dart: sinks" >&2
+    echo 'flutter-review: failed: tools/dev/flutter-tests' >&2
+    exit 1
+  fi
+  echo "flutter-tests: 20 tests in ${{THEIRS:-4}} of 10 files, in 4 groups"
+  exit 0
+fi
 echo '{stage}' >>../steps
+[[ '{stage}' != review || "$*" != *--part* ]] || echo "flutter-tests: 30 tests in 6 of 10 files, in 5 groups"
 if [[ ${{SIMULATE:-}} == {stage}* ]]; then
   echo 'flutter-review: failed: python3 "$root/tools/dev/flutter-tests"'
   [[ $SIMULATE != *-format ]] || echo "flutter-review: failed: dart format --output=none --set-exit-if-changed lib"
@@ -167,6 +206,26 @@ fi
                       "rust-conformance-run", "rust-perf-run", "rust-large-run", "rust-server-run", "rust-pages-run", "files",
                       "files--app-browser", "files--reader", "files--clone"])
         self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
+
+    def reports(self):
+        return {path.name[len("main-gate-"):-len(".reports")]: {each.name: each.read_text().strip() for each in path.iterdir()}
+                for path in self.home.glob("main-gate-*.reports")}
+
+    def test_the_last_ten_runs_keep_the_reports_of_the_apps_tests(self):
+        self.env["MAIN_GATE_HELPER"] = "second"
+        self.verify("review", "FAIL")
+        first = self.git(self.source, "rev-parse", "HEAD")
+        self.assertEqual({first[:8]: {name: first for name in ("1.json.gz", "7.json.gz")}}, self.reports())
+        self.verify("no-reports")
+        self.assertEqual([first[:8]], list(self.reports()), "a run without reports keeps no older one as its own")
+        for age in range(1, 11):
+            older = self.home / f"main-gate-older{age:03}.reports"
+            older.mkdir()
+            os.utime(older, (10**9 - age, 10**9 - age))
+        self.verify()
+        second = self.git(self.source, "rev-parse", "HEAD")
+        self.assertEqual({first[:8], second[:8], *(f"older{age:03}" for age in range(1, 9))}, set(self.reports()))
+        self.assertEqual({"apps/flutter/build/test-reports"}, set((self.home / "brought").read_text().split()))
 
     def test_a_commit_is_checked_before_it_becomes_main_and_not_again_afterwards(self):
         self.commit()
@@ -457,8 +516,64 @@ fi
         self.verify("missing-reader", "FAIL")
         self.verify("missing-native", "FAIL")
 
+    def shared(self, second="", expected="PASS", mode="", **said):
+        """One commit's check with a second machine. Returns who ran which half, and the last line of the log."""
+        self.write("tools/dev/flutter-tests", "# knows --part\n")
+        (self.home / "halves").unlink(missing_ok=True)
+        self.env.update(MAIN_GATE_HELPER="second", SECOND=second, **said)
+        self.verify(mode, expected)
+        halves = self.home / "halves"
+        return halves.read_text().splitlines() if halves.exists() else [], self.last_line()
+
+    THEIRS = "second --groups 8 --part 7-8 --jobs 12 --none-skipped"
+
+    def test_a_second_machine_runs_half_of_the_apps_tests(self):
+        halves, line = self.shared()
+        self.assertEqual([self.THEIRS], halves)
+        self.assertTrue(line.endswith("| "), line)
+        self.assertEqual("tools/dev/flutter-gate --part 1-6/8", (self.home / "commands").read_text().strip())
+        self.assertEqual(["fixture", "second"], sorted((self.home / "first").read_text().split()), "both go before other jobs")
+
+    def test_a_failure_in_either_half_fails_the_commit_and_can_be_repeated_whole(self):
+        for second, mode in (("broken", ""), ("", "review")):
+            with self.subTest(second=second, mode=mode):
+                halves, line = self.shared(second, "FAIL", mode)
+                self.assertEqual([self.THEIRS], halves, "a failed test isn't an unfinished half")
+                self.assertTrue(line.endswith("| flutter"), line)
+                revision = self.git(self.source, "rev-parse", "HEAD")
+                told = (self.home / f"main-gate-{revision[:8]}.out").read_text()
+                self.assertEqual(second == "broken",
+                                 f"failed in groups 7-8 on second, at {revision[:9]}" in told and "test/a_test.dart: sinks" in told)
+                result, steps = self.gate_again(self.git(self.source, "rev-parse", "HEAD"))
+                self.assertEqual((0, ["files--reader", "reader", "review"]), (result.returncode, steps), result.stderr)
+                self.assertEqual("PASS", self.last_line().split()[0])
+                self.assertEqual("tools/dev/flutter-gate --only flutter reader",
+                                 (self.home / "commands").read_text().splitlines()[-1])
+
+    def test_the_first_machine_runs_what_the_second_did_not_finish(self):
+        for second in ("unreachable", "full", "lost"):
+            with self.subTest(second=second):
+                halves, line = self.shared(second)
+                self.assertEqual([self.THEIRS, self.THEIRS.replace("second", "fixture")], halves)
+                self.assertTrue(line.startswith("PASS ") and line.endswith("| "), line)
+
+    def test_halves_that_are_not_the_whole_fail(self):
+        for theirs in ("3", "5"):
+            with self.subTest(theirs=theirs):
+                _, line = self.shared(expected="FAIL", THEIRS=theirs)
+                self.assertTrue(line.endswith("| flutter"), line)
+
+    def test_without_a_second_machine_the_first_runs_everything(self):
+        for helper in ("", "phones", "nowhere", "fixture"):
+            with self.subTest(helper=helper):
+                self.write("tools/dev/flutter-tests", "# knows --part\n")
+                self.env["MAIN_GATE_HELPER"] = helper
+                self.verify()
+                self.assertFalse((self.home / "halves").exists())
+                self.assertEqual("tools/dev/flutter-gate", (self.home / "commands").read_text().splitlines()[-1])
+
     def test_flutter_gate_takes_only_lanes_it_has(self):
-        for words in (["--fast"], ["--only"], ["--only", "compare", "speed"], ["compare"]):
+        for words in (["--fast"], ["--part"], ["--part", "4"], ["--part", "1-4/8", "compare"], ["--only"], ["--only", "compare", "speed"], ["compare"]):
             result = subprocess.run([ROOT / "tools/dev/flutter-gate", *words], capture_output=True, text=True, timeout=20)
             self.assertEqual(2, result.returncode)
             self.assertIn("usage: tools/dev/flutter-gate", result.stderr)

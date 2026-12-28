@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/chats/arriving.dart';
 import 'package:wordperch_playground/reader/chats/group.dart';
 import 'package:wordperch_playground/reader/chats/line.dart';
+import 'package:wordperch_playground/reader/chats/room_page.dart';
 import 'package:wordperch_playground/reader/chats/rooms.dart';
 import 'package:wordperch_playground/reader/chats/stage.dart';
 import 'package:wordperch_playground/reader/composer/composer.dart';
@@ -191,4 +193,23 @@ void main() {
       expect(stage(tour).rooms.desk.chat.thread, isNotNull);
     });
   });
+
+  for (final asked in const ['Recap', 'Who’s who', 'Quiz']) {
+    testWidgets('$asked on a book’s page beside the list shows its answer', (
+      tester,
+    ) async {
+      await PhoneTour.run(tester, screen: const Size(1194, 834), (tour) async {
+        await tour.tap('Chats');
+        await tour.tap('A World of Tides');
+        expect(find.byType(RoomPage), findsOneWidget);
+        await tour.tap(asked);
+        expect(stage(tour).rooms.room, isNull);
+        expect(find.byType(RoomPage), findsNothing);
+        expect(find.byType(ChatArrival), findsOneWidget);
+        final desk = stage(tour).rooms.desk;
+        expect(desk.chat.busy || desk.chat.thread != null, isTrue);
+        expect(desk.book?.title, 'A World of Tides');
+      });
+    });
+  }
 }

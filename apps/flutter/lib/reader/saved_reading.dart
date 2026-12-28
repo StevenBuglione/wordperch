@@ -5,6 +5,7 @@ import '../data/offline/downloads.dart';
 import '../data/offline/left_places.dart';
 import '../data/progress.dart';
 import '../data/reading_journal.dart';
+import '../domain/waiting_writes.dart';
 import 'reading_session.dart';
 
 class SavedReading {
@@ -217,8 +218,9 @@ class SavedReading {
       ok = answer;
     } on ApiFailure catch (e) {
       if (waiting != null && e.unavailable) return true;
-      if (storage == null || !e.unavailable) rethrow;
-      if (!await _keepUnsent(storage, place)) rethrow;
+      if (storage == null || !e.unavailable && !holdsForAll(e)) rethrow;
+      final kept = await _keepUnsent(storage, place);
+      if (!kept || !e.unavailable && !e.libraryRejected) rethrow;
       return true;
     }
     if (ok) await _arrived(storage, place, before, begins: begins);

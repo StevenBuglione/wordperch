@@ -24,15 +24,23 @@ class PassageTools extends StatelessWidget {
   final Color ink;
   final VoidCallback dismiss;
 
+  static final _goesBack = {
+    Icons.edit_note,
+    Icons.chat_bubble_outline,
+    Icons.lightbulb_outline,
+    Icons.menu_book_outlined,
+  };
+
   @override
   Widget build(BuildContext context) => Builder(
     builder: (c) {
       final close = (c.words.readerCloseSelection, Icons.close, () {});
       final phone = displayOf(c).mobile;
+      final keeps = displayOf(c).roomy;
       final tone = ink.computeLuminance() < .5 ? Tones.paper : Tones.of(c);
       Widget control(String title, IconData icon, VoidCallback run) {
         void choose() {
-          dismiss();
+          if (!keeps || !_goesBack.contains(icon)) dismiss();
           run();
         }
 

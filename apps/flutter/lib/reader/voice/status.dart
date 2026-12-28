@@ -35,6 +35,7 @@ extension SpokenStatus on Conversation {
       'sign_in_required' => w.voiceSignInAgain,
       'passage_out_of_reach' => w.voiceOutOfReach,
       'signed_out' => w.voiceSignedOut(account),
+      'voice_agent_not_found' => w.voiceTurnedOff,
       'voice_not_allowed' => w.voiceNotAllowed(account),
       'voice_not_recognized' => w.voiceNotRecognized(account),
       'voice_consent_required' => w.voiceAgreeFirst(account),
@@ -46,23 +47,7 @@ extension SpokenStatus on Conversation {
   String? stopped(ReaderStrings w) => switch (dropCode) {
     'voice_not_allowed' => w.voiceNotAllowed(account),
     'signed_out' => w.voiceSignedOut(account),
-    _ => null,
-  };
-
-  String privacy(ReaderStrings w) => saves
-      ? microphoneDenied
-            ? w.voiceSavedHere
-            : w.voiceLivePrivacy
-      : microphoneDenied || continuous
-      ? w.phoneVoiceClear
-      : w.phoneVoicePrivacy;
-
-  String? goes(ReaderStrings w) =>
-      agent.destination.isEmpty ? null : w.voiceGoes(agent.destination);
-
-  String? outcome(ReaderStrings w) => switch (acted) {
-    (action: 'bookmark', done: true) => w.voiceBookmarked,
-    (action: 'bookmark', done: false) => w.voiceBookmarkFailed,
+    'voice_agent_not_found' => w.voiceTurnedOff,
     _ => null,
   };
 }

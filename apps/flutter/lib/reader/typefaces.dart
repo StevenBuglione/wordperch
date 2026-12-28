@@ -47,7 +47,11 @@ class _Typefaces extends State<Typefaces> {
       final bytes = await picker.pickFont();
       if (!mounted || bytes == null) return;
       await widget.fonts.upload(bytes);
-      if (mounted) setState(() => result = widget.fonts.ensure());
+      if (mounted) {
+        setState(() {
+          result = widget.fonts.ensure();
+        });
+      }
     } on Object catch (e) {
       if (mounted) toast(context, _problem(context.words, e));
     } finally {
@@ -57,7 +61,11 @@ class _Typefaces extends State<Typefaces> {
 
   Future<void> show(String family) async {
     await openPreference<void>(context, _Family(widget.fonts, family));
-    if (mounted) setState(() => result = widget.fonts.ensure());
+    if (mounted) {
+      setState(() {
+        result = widget.fonts.ensure();
+      });
+    }
   }
 
   String summary(List<ReaderFont> group) {
@@ -121,12 +129,6 @@ class _Typefaces extends State<Typefaces> {
                 : ListView(
                     padding: flowInsets(context, const EdgeInsets.all(20)),
                     children: [
-                      if (!tv)
-                        ListTile(
-                          leading: const WpGlyph(Icons.add),
-                          title: Text(context.words.clientAddFont),
-                          onTap: busy ? null : add,
-                        ),
                       if (busy) const LinearProgressIndicator(),
                       ListTile(
                         title: Text(context.words.settingsFontRoom),
@@ -143,11 +145,7 @@ class _Typefaces extends State<Typefaces> {
                       ),
                       Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Text(
-                          tv
-                              ? context.words.settingsFontsElsewhereTv
-                              : context.words.clientTTFOTFWOFFOrWOFF2UpTo,
-                        ),
+                        child: Text(context.words.settingsFontsElsewhereTv),
                       ),
                       if (data.faces.isEmpty)
                         ListTile(title: Text(context.words.settingsNoFonts)),
@@ -155,9 +153,7 @@ class _Typefaces extends State<Typefaces> {
                         ListTile(
                           title: Text(
                             group.key,
-                            style: TextStyle(
-                              fontSize: tv ? 25 : onPhone(context, 17, 18),
-                            ),
+                            style: const TextStyle(fontSize: 25),
                           ),
                           subtitle: Text(summary(group.value)),
                           trailing: const WpGlyph(Icons.chevron_right),
@@ -167,7 +163,9 @@ class _Typefaces extends State<Typefaces> {
                   ),
           ),
         ),
-        retry: () => setState(() => result = widget.fonts.refresh()),
+        retry: () => setState(() {
+          result = widget.fonts.refresh();
+        }),
       ),
     );
   }
@@ -318,7 +316,7 @@ class _FamilyState extends State<_Family> {
   @override
   Widget build(BuildContext context) {
     final style = StyleScope.of(context);
-    final tv = widget.fonts.api.isDisplay || displayOf(context).couch;
+
     final catalog = widget.fonts.catalog!;
     final faces = catalog.families[name] ?? [];
     final chosen =
@@ -339,9 +337,7 @@ class _FamilyState extends State<_Family> {
       (_) => name,
       (context) => Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: tv ? 960 : settingsColumn(context, 680),
-          ),
+          constraints: const BoxConstraints(maxWidth: 960),
           child: ListView(
             padding: flowInsets(context, const EdgeInsets.all(20)),
             children: [
@@ -367,7 +363,7 @@ class _FamilyState extends State<_Family> {
                               : context.words.settingsPreviewText,
                           style: TextStyle(
                             fontFamily: state.data ?? 'Newsreader',
-                            fontSize: tv ? 30 : 20,
+                            fontSize: 30,
                             height: 1.4,
                           ),
                         ),
@@ -405,34 +401,7 @@ class _FamilyState extends State<_Family> {
                     subtitle: Text(
                       '${f.weight} · ${(f.size / 1024).ceil()} KB',
                     ),
-                    trailing: tv
-                        ? null
-                        : IconButton(
-                            tooltip: context.words.adminRemoveNamed(f.style),
-                            icon: const WpGlyph(Icons.delete_outline),
-                            onPressed: busy
-                                ? null
-                                : () => update(f, remove: true),
-                          ),
                   ),
-                if (!tv) ...[
-                  gap(20),
-                  TextField(
-                    controller: label,
-                    decoration: InputDecoration(
-                      labelText: context.words.settingsTypefaceName,
-                    ),
-                    enabled: !busy,
-                  ),
-                  gap(14),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton(
-                      onPressed: busy ? null : () => update(faces.first),
-                      child: Text(context.words.settingsRename),
-                    ),
-                  ),
-                ],
               ],
             ],
           ),

@@ -64,7 +64,7 @@ Every request goes through the same steps before its route (`crates/http/src/api
 
 - **Script keys** (`script_keys.rs`). A first `Authorization` that is an API key (`Bearer wpk_…`) is authenticated in one write transaction. A key that isn't live gets 401 `api_key_invalid`; one without the route's scope gets 403 `api_key_scope`. Every request a live key makes is logged to `api_key_use` with its path and status. Any other `Authorization` is left to the route. A key belongs in that header only. In the reader cookie it signs nobody in, because that way it skipped its scopes and the log ([API keys](api-keys.md)).
 - **Reader permissions** (`fallback/permission.rs`): 403 `permission_denied` before routing.
-- **Routing** (`fallback/`). The route tree is `api/fallback/routes.txt`. Empty segments are dropped and each segment is decoded on its own, so `/api/v2//me` and `/api/v2/m%65` reach `GET /me`. A path with a malformed escape is a plain-text 400 `Url decode failed for …`. A miss is an empty 404, a known path with another method an empty 405 with no `Allow`, and the voice socket without its upgrade headers an empty 400. `{base}` and `{base}/reader` redirect with an empty 302 to `{base}/reader/`.
+- **Routing** (`fallback/`). The handlers are asked first. The route tree in `api/fallback/routes.txt` decides only what none of them takes, and odd spellings of a path. `every_contract_operation_is_found` keeps it complete, because the check that every route declares what it needs goes through that list. Empty segments are dropped and each segment is decoded on its own, so `/api/v2//me` and `/api/v2/m%65` reach `GET /me`. A path with a malformed escape is a plain-text 400 `Url decode failed for …`. A miss is an empty 404, a known path with another method an empty 405 with no `Allow`, and the voice socket without its upgrade headers an empty 400. `{base}` and `{base}/reader` redirect with an empty 302 to `{base}/reader/`.
 - **Queries** (`crate::query`). A name without `=` has an empty value, `+` is a space, and bytes that aren't UTF-8 decode leniently. An escape that can't be decoded is a plain-text 400 `Unable to decode query parameters`. Numbers accept digits of any script.
 - **Bodies** (`wordperch_core::json`). JSON bodies are read strictly: whole numbers may be quoted or use exponents, a repeated key keeps its last value, and `null` is allowed only where a value may be missing. A body the reader refuses gets the route's 400 code. `ignoreUnknownKeys` mode is used only for imports.
 - **Headers** are read as their first value, in ISO-8859-1.
@@ -103,7 +103,7 @@ Almost everything is a row, read on each request. The exceptions are per process
 
 - the rate limit windows;
 - one-time links: an original's download, a reader's export and a highlights export (five minutes each);
-- the hourly verified copy of a book's original, and the ten-minute throttle on offline confirmations;
+- which file each reader last had checked for a book, and the ten-minute throttle on offline confirmations;
 - AI tasks while they run, the task stream, and the key that seals X-Ray's offers and Study's tickets;
 - OpenRouter's public model list (six hours) and a library's writers (six hours);
 - the plugin host's instances.
@@ -212,12 +212,19 @@ Preparing a book, and every route that reads a book's file, are in `crates/conte
 `POST /books/{id}/prepare` (`prepare/mod.rs`):
 
 1. The reader's access (or a loan's), and `download_denied`.
-2. The verified copy, kept for an hour and checked in the background every 10 seconds.
+2. The file this reader had checked before, if the library reports no change. It is checked again behind the answer.
 3. The reading order (`Series/volumes`).
 4. The download to a temporary file, then the 32 MiB limit; only a comic may pass it.
 5. An EPUB, KEPUB or FB2 digest already prepared reuses its edition without reading the file again.
 6. The format, detected in this order: PDF, comic, KEPUB or FB2, a Kindle book (refused with `unsupported_kindle_book` or `unsupported_ebook_drm` after the size check), then EPUB.
 7. The original kept under `originals/<sha>.epub`, and the edition, resources, blocks and metadata written in one transaction, with notes and places carried from the reader's earlier edition.
+
+**A file that was checked before** opens without waiting for a download. The server remembers, for each reader and book, which file it had from the library and when. It keeps this in memory, so the first opening after a restart downloads the file.
+
+- **Before the answer**, as for every opening, the server asks the library whether the reader may still open the book. An hour after the last check it also asks whether the library still lists the file.
+- **Behind the answer**, the server downloads the file again and compares it. The same file counts as checked for another hour. A different one is used from the next opening on, with notes and places carried as in step 7. A change the library has already scanned is noticed before the answer.
+- **Refusals.** When the download is refused or the book is gone, the reader's checked file and their right to open the book offline are forgotten, so the next opening asks for the file first. An opening more than an hour after the last check waits for the answer of an earlier one that is still running. If the library is away, nothing is forgotten and the next opening checks again.
+- **How often.** Within the hour, at most one check in ten seconds for a book. The server never downloads the same book twice at the same time to open or check it, whoever asks.
 
 A book opened exactly as it was left has nothing to save but two times: when it was last opened and when its file was last used. The server then answers from a reading connection and saves the times right afterwards, through the same write path as everything else, because waiting for the disk took up to 117 ms on a busy computer. Anything else to put right (another edition, a note or bookmark elsewhere, a joined copy, a file that was let go) is saved before the answer, as always. Until the times are saved, the file can't be evicted; if saving them fails, it stays protected until the server restarts and the failure is logged. A stopping server waits up to ten seconds for these saves.
 

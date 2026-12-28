@@ -230,9 +230,7 @@ async fn read_to_place<S: Services>(
     let reach = api
         .db(move |store| {
             store.write(|tx| {
-                if !prepare::still::<S>(tx, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                prepare::require_current::<S>(tx, &reader)?;
                 S::ReadingEvidence::count_read_to_place(tx, &reader.grant.id, &edition)
             })
         })

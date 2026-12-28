@@ -66,7 +66,7 @@ Future<Json?> enterStorage(
         saved = reply.object;
         return null;
       } on Object catch (e) {
-        return copyRefusal(w, e);
+        return (ReaderStrings w) => copyRefusal(w, e);
       }
     },
   );
@@ -116,7 +116,7 @@ Future<FoundCopies?> findCopies(
         ]);
         return null;
       } on Object catch (e) {
-        return copyRefusal(w, e);
+        return (ReaderStrings w) => copyRefusal(w, e);
       }
     },
   );

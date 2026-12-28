@@ -77,6 +77,12 @@ pub struct FolderEntry {
     pub path: String,
     pub digest: String,
     pub metadata: FolderMetadata,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Whether someone changed the title, the authors or the series by hand. An older server leaves it out."
+    )]
+    pub corrected: Option<bool>,
     pub added_at: i64,
     pub changed_at: i64,
 }

@@ -21,6 +21,7 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
   - Forgetting a book in Settings removes its access record along with the reader's other data for that book.
 - **What "down" means.** Only "upstream unavailable" and DNS errors count as down. Any other answer from the library, a refusal included, is treated as an answer.
 - **Home while the library is down.** It lists only the books the reader may still open, with their places, and sets `libraryOffline: true`. Phones, tablets and the web show a quiet notice above the content: "Library offline. Opened books still read." The Library tab, search, shelves and covers need the library and stay unavailable until it returns. Covers show their typeset placeholders.
+- **Home when one of several libraries refuses its key.** The other libraries' books stay. `linkAgain` in Home's answer lists the refused libraries by name, only for the reader whose link it is. Phones, tablets and the web show a quiet line above the books, "North is disconnected", with Reconnect beside it. A TV says to reconnect on the phone. The line goes away once the library is linked again, or when its link or the library is removed. A refused only library fails the whole page with `upstream_key_rejected`, and Home asks to reconnect instead.
 - **Backups.** Backups copy only the originals still kept. An evicted original is left out of the archive, and the restored server fetches it again when someone next opens the book.
 
 ### On devices
@@ -65,6 +66,18 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
 
 **Older versions.** An older server ignores the headers and sends none, and the app then works as it did before. An older app sends no number, and the server then checks only the revision, as before. When an older app goes from the end of a text back to its beginning, the server takes that as a new reading. One case stays open: if an older app first takes over the current revision and then saves its earlier place, the server can't tell that from ordinary reading.
 
+### When something waiting may leave the queue
+
+Notes, finished marks, card reviews and reading places written while the server is away wait on the device. One of them leaves the queue only when the server says it is stored, or that this very item can never be stored: the note no longer exists, or its text isn't valid. Anything about the sign-in, the link to a library, a permission, a limit or the server itself means "later".
+
+- **The app** has a list of the answers that end the wait, `neverStorable` in `lib/domain/waiting_writes.dart`. It keeps the item after any other answer, also one it doesn't know. A note with an unknown answer is set aside for that round, so the notes behind it still go.
+- **How often.** When the server refuses, the pause between two tries grows from 2 seconds to 15 minutes, and on a TV from 1 to 15 minutes. When there is no answer at all, a note is tried again after 30 seconds at most. A wait the server asks for (`Retry-After`) is kept. The app also tries everything at each start and after the library is connected again.
+- **What the reader sees.** One message in a session says that notes and places stay on the device, and why. A waiting note stays in its book's notes, is counted on the Notes page and can be deleted. A finished mark or a place has no list of its own; a newer place replaces the one that waits.
+- **The server** turns every other refusal of such a request into 503 `reader_unavailable`, because app versions already installed keep an item only for that answer. The real code and status travel beside it as `because` and `refused`, so the app still says that the library has to be connected again. `crates/http/src/api/later.rs` names the requests and does this in one place. A request with an API key gets the original answer.
+- **Both lists** are compared with `tests/fixtures/waiting-writes.json`, and a test on each side goes through every code the server's sources can answer with.
+
+A book that can't be opened is a case of its own, described next: its notes and places wait for it.
+
 ### When a reader may no longer open a book
 
 A reader can lose a book when its library is taken from them, an age limit changes or a loan ends. The book then leaves everything that shows it, and the reader's own work stays.
@@ -80,6 +93,7 @@ A reader can lose a book when its library is taken from them, an age limit chang
 | A place read or listened to offline and not sent yet | The device keeps the place without the book or its sound | It is sent once, unless a newer place was saved elsewhere |
 | A note or notebook page written offline and not sent yet | It stays on the device, and nothing else waits for it | It is sent once |
 
+- A library that refuses the reader's key hasn't taken a book from them. Questions about its books get `upstream_key_rejected`, also while another library of theirs still answers, so a kept book stays on the device and opens from there, and notes and places wait until the library is linked again. This is said only about books the refused link had shown the reader before; every other book stays `book_not_found`. Up to build 298 a second working library made the server call the book gone, and the device then removed its kept copy.
 - A device that is offline can't know that access ended. Until it reaches the server, a kept book can still be read there.
 - Work that waits on a device belongs to the reader who wrote it. It is never sent for another reader who signs in on the same device.
 - An audiobook kept on a device goes the same way. Its unsent listening place waits without the sound, the title or the cover.
@@ -102,5 +116,5 @@ A reader can lose a book when its library is taken from them, an age limit chang
 
 - The conformance suite runs against a Kavita stand-in that can go down. "a book reads on while its library is down" (`suite/reading.rs`) and "a book opens from the copy kept while its library is down" (`suite/prepare.rs`) check that a book the reader opened still reads while Kavita returns 503, and that other books and other readers are refused.
 - `a_book_taken_away_leaves_only_the_readers_own_words_and_comes_back_whole` (`crates/http/src/api/catalog/scheduled/tests/taken.rs`) asks every read operation of the API, on a phone and a paired TV, before a book is taken away, while it is gone and after it is back. A second reader in the same household is asked too.
-- On devices, `kept_books_refused_test.dart` covers a kept book that is refused and its place, `unkept_place_test.dart` the place of a book that isn't kept, `note_queue_test.dart` a note, `page_writer_test.dart` a notebook page, and `kept_books_owner_test.dart` and `kept_books_inherited_place_test.dart` a device that changed readers (all in `apps/flutter/test`).
+- On devices, `waiting_writes_test.dart` covers what ends the wait, `kept_books_refused_test.dart` covers a kept book that is refused and its place, `unkept_place_test.dart` the place of a book that isn't kept, `note_queue_test.dart` a note, `page_writer_test.dart` a notebook page, and `kept_books_owner_test.dart` and `kept_books_inherited_place_test.dart` a device that changed readers (all in `apps/flutter/test`).
 - `apps/flutter/test/offline_pictures_test.dart` covers a kept book's pictures: size, failures, Wi-Fi, permission, removal, and a book kept before pictures were.

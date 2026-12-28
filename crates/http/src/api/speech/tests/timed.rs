@@ -125,10 +125,13 @@ impl World {
         json_of(self.sends("ann", "PUT", "me/speech/hello-voice", &yes).await).await
     }
 
-    async fn reads(&self, who: &str) -> Response {
+    fn passage() -> Value {
         let end = PLACE + TEXT.len();
-        let passage =
-            json!({"edition": "e1", "href": "one", "start": PLACE, "end": end, "voice": VOICE, "speedPercent": 100});
+        json!({"edition": "e1", "href": "one", "start": PLACE, "end": end, "voice": VOICE, "speedPercent": 100})
+    }
+
+    async fn reads(&self, who: &str) -> Response {
+        let passage = Self::passage();
         let display = if who == "tv" { "display/" } else { "" };
         let path = format!("{display}me/speech/hello-voice/readings/timed");
         let reply = self.sends(who, "POST", &path, &passage).await;
@@ -277,4 +280,56 @@ async fn a_voice_its_owner_pays_for_is_heard_on_a_tv_without_the_readers_account
     world.service.replies(Reply::Audio);
     world.service.finishes();
     world.reads("tv").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_voice_service_was_sent_is_one_receipt_without_the_text() {
+    let world = World::with(&[]).await;
+    let receipts = || async {
+        let list = world.sends("ann", "GET", "me/intelligence/usage", &Value::Null).await;
+        json_of(list).await.as_array().unwrap().clone()
+    };
+    let to = world.agrees().await["speakers"][0]["destination"].clone();
+    assert_eq!(receipts().await, Vec::<Value>::new(), "agreeing sends nothing");
+    world.service.replies(Reply::Audio);
+    world.service.finishes();
+    for who in ["ann", "tv"] {
+        drop(world.reads(who).await);
+    }
+    world.service.replies(Reply::Refuses {
+        status: 503,
+        code: "overloaded",
+    });
+    let passage = World::passage();
+    let refused = world.sends("ann", "POST", "me/speech/hello-voice/readings", &passage);
+    assert_eq!(refused.await.status(), 503);
+    let listed = receipts().await;
+    let [receipt] = listed.as_slice() else {
+        unreachable!("{listed:?}")
+    };
+    assert_eq!(receipt["task"], "read_aloud");
+    assert_eq!(receipt["destination"], to);
+    assert_eq!(receipt["aloud"]["characters"], json!(3 * TEXT.chars().count()));
+    assert!(!receipt.to_string().contains("Mara"), "{receipt}");
+    let counted = world.api.db(|store| {
+        store.read(|db| {
+            let requests = db.query_row("SELECT count(*) FROM ai_operation", [], |row| row.get::<_, i64>(0))?;
+            Ok::<_, wordperch_store::Error>(requests)
+        })
+    });
+    assert_eq!(counted.await.ok(), Some(0), "a reading counted as an AI request");
+    let store = world.api.store().unwrap();
+    let changed = store.write(|tx| {
+        tx.execute(
+            "INSERT INTO reader_permission(principal_id,intelligence,updated_at) SELECT id,0,1 FROM library_reader WHERE true \
+             ON CONFLICT DO UPDATE SET intelligence=0",
+            [],
+        )
+        .map_err(wordperch_store::Error::from)
+    });
+    assert!(changed.unwrap() > 0);
+    assert_eq!(receipts().await, listed, "a reader without AI can't see what was sent");
+    let cleared = world.sends("ann", "DELETE", "me/ask-history", &Value::Null).await;
+    assert_eq!(cleared.status(), 204);
+    assert_eq!(receipts().await, Vec::<Value>::new());
 }

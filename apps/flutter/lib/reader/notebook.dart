@@ -7,10 +7,8 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../domain/note_facts.dart';
 import '../domain/proposal/local.dart';
-import '../domain/study_shortcuts.dart';
 import 'components.dart';
 import 'device_style.dart';
-import 'i18n/language.dart';
 import 'library_session.dart';
 import 'note_browser.dart';
 import 'note_list.dart';
@@ -96,7 +94,6 @@ class NotebookPageState extends State<NotebookPage>
     });
   }
 
-  SavedTarget? shortcutTarget;
   @override
   bool expanded = false;
   @override
@@ -168,27 +165,6 @@ class NotebookPageState extends State<NotebookPage>
     return KeyEventResult.handled;
   }
 
-  Future<void> shortcut({required bool due, SavedTarget? saved}) async {
-    search.clear();
-    index.query('');
-    index.narrow(NoteFilter.all, null);
-    index.reset();
-    await index.load(all: true);
-    if (!mounted || !TickerMode.valuesOf(context).enabled) return;
-    if (index.error != null || index.more) {
-      toast(context, context.words.clientCouldnTLoadYourNotesTryAgain);
-      return;
-    }
-    if (due) return tool('review');
-    final found = index.visible.where((n) => n['id'] == saved?.id).singleOrNull;
-    if (saved == null || found == null || savedTarget(found) != saved) {
-      setState(() => selected = null);
-      toast(context, context.words.notesSavedNoteGone);
-      return;
-    }
-    select(found, expected: saved);
-  }
-
   Future<void> show(String id) async {
     search.clear();
     index.query('');
@@ -200,12 +176,11 @@ class NotebookPageState extends State<NotebookPage>
   }
 
   @override
-  void select(Json item, {SavedTarget? expected}) {
+  void select(Json item) {
     if (!mounted) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       selected = item['id'] as String;
-      shortcutTarget = expected;
       expanded = true;
     });
   }
@@ -213,7 +188,7 @@ class NotebookPageState extends State<NotebookPage>
   void tag(String name) {
     setState(() {
       expanded = false;
-      if (displayOf(context).readerChrome) browsing = true;
+      if (displayOf(context).mobile) browsing = true;
     });
     index.narrow(NoteFilter.all, null);
     search.text = '#$name';
@@ -228,7 +203,7 @@ class NotebookPageState extends State<NotebookPage>
       return true;
     }
     if (!expanded) {
-      if (!browsing || !displayOf(context).readerChrome) return false;
+      if (!browsing || !displayOf(context).mobile) return false;
       find.unfocus();
       search.clear();
       index.query('');
@@ -262,9 +237,8 @@ class NotebookPageState extends State<NotebookPage>
       final list = index.visible;
       final selectedItem = list.where((n) => n['id'] == selected).firstOrNull;
       final recent =
-          (!short || d.readerChrome) &&
           !expanded &&
-          (chosen == null || d.readerChrome) &&
+          (chosen == null || d.mobile) &&
           !browsing &&
           !index.filtering &&
           index.order == NoteOrder.recent &&
@@ -280,7 +254,7 @@ class NotebookPageState extends State<NotebookPage>
           !index.loading &&
           index.error == null;
       final field = NoteSearch(index, search, find);
-      final searching = d.readerChrome && browsing && chosen == null && !empty;
+      final searching = d.mobile && browsing && chosen == null && !empty;
       final browse = NoteBrowser(
         widget.session,
         index,
@@ -319,7 +293,7 @@ class NotebookPageState extends State<NotebookPage>
           if (single ||
               chosen != null ||
               split && expanded ||
-              d.readerChrome && browsing)
+              d.mobile && browsing)
             const SingleActivator(LogicalKeyboardKey.escape): back,
         },
         child: NoteWorkspace(
@@ -380,8 +354,7 @@ class NotebookPageState extends State<NotebookPage>
                       session: widget.session,
                       recent: true,
                       hold: _hold,
-                      select:
-                          d.readerChrome && !display && !tv && chosen == null
+                      select: d.mobile && !display && chosen == null
                           ? startWith
                           : null,
                       leading: Column(
@@ -416,11 +389,10 @@ class NotebookPageState extends State<NotebookPage>
         !displayOf(context).couch &&
         item['bookId'] != null &&
         item['revision'] != null;
-    final saved = shortcutTarget?.id == facts.id ? shortcutTarget : null;
     return (
-      edit: editable ? () => open(item, expected: saved) : null,
+      edit: editable ? () => open(item) : null,
       history: editable && !facts.unplaced
-          ? () => open(item, expected: saved, history: true)
+          ? () => open(item, history: true)
           : null,
       read: item['bookId'] != null && (!display || !facts.unplaced)
           ? () => route(item)

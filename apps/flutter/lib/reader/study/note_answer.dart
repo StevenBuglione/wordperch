@@ -58,13 +58,12 @@ class _NoteAnswerState extends State<NoteAnswer> {
     future: pending,
     builder: (context, state) {
       final w = context.words;
-      final tv = displayOf(context).couch;
       final a = state.data;
       final n = widget.item;
-      final size = tv ? 27.0 : 18.0;
+      const size = 18.0;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: tv ? 22 : 14,
+        spacing: 14,
         children: [
           if (state.connectionState != ConnectionState.done) ...[
             text(w.notesReadingPassage, size, color: muted),
@@ -75,7 +74,6 @@ class _NoteAnswerState extends State<NoteAnswer> {
               w.commonTryAgain,
               Icons.refresh,
               () => setState(() => pending = request()),
-              tv: tv,
             ),
           ] else if (a.empty != null || a.components.isEmpty) ...[
             text(
@@ -97,7 +95,7 @@ class _NoteAnswerState extends State<NoteAnswer> {
                 'end': start + (n['quote'] as String).length,
                 'quote': n['quote'],
               });
-            }, tv: tv),
+            }),
           ] else ...[
             for (final block in a.layout)
               if (block == AnswerBlock.summary) ...[
@@ -106,7 +104,7 @@ class _NoteAnswerState extends State<NoteAnswer> {
                   liveRegion: true,
                   child: text(
                     a.written ? w.notesPlainLanguage : w.notesAuthorsWords,
-                    tv ? 37 : 25,
+                    25,
                     label: true,
                     weight: FontWeight.w600,
                     phone: PhoneText.heading,
@@ -116,7 +114,7 @@ class _NoteAnswerState extends State<NoteAnswer> {
                   BookFacts(a)
                 else
                   text(w.notesSourceOnly, size, color: muted),
-                if (a.written && !tv)
+                if (a.written)
                   AnswerSave(
                     widget.session,
                     book,
@@ -144,7 +142,7 @@ class _NoteAnswerState extends State<NoteAnswer> {
                 child: text(w.asking(a.next.first), size),
               ),
           ],
-          action(w.commonDone, Icons.check, widget.close, tv: tv),
+          action(w.commonDone, Icons.check, widget.close),
         ],
       );
     },

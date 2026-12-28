@@ -5,6 +5,7 @@ use tokio::sync::mpsc;
 
 use super::reached::Way;
 use super::{Api, Arc, KEY_REJECTED, Reach, Reader, Services, Stop, Upstream, query, with_upstream};
+use crate::api::prepare::require_current;
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
 use wordperch_folders_api::NATIVE;
 use wordperch_library_api::catalog::query::QueryCalls as _;
@@ -77,28 +78,34 @@ fn may_hold(connection: &str, library: &str) -> bool {
     query::resolve(connection, library).is_some_and(|(owner, _)| owner == connection)
 }
 
-fn linked_sources<S: Services>(db: &rusqlite::Connection, original: &Reader) -> wordperch_store::Result<Vec<Reader>> {
+pub(in crate::api) fn linked_sources<S: Services>(
+    db: &rusqlite::Connection,
+    original: &Reader,
+) -> wordperch_store::Result<Vec<Reader>> {
     let grant = &original.grant;
-    let connections = if original.scheduled {
+    let mut connections = if original.scheduled {
         S::AccountsUpstream::sources_of(db, &grant.id, now())?
     } else {
         S::AccountsReader::sources(db, grant, now())?
     };
     if original.scheduled && connections.is_empty() {
-        return Err(Error::Failure("sign_in_required"));
+        connections.push(S::AccountsUpstream::first_source_of(db, &grant.id, now())?);
     }
     connections
         .into_iter()
-        .map(|connection| {
+        .filter_map(|connection| {
             if connection == original.connection {
-                return Ok(original.clone());
+                return Some(Ok(original.clone()));
             }
-            let linked = S::AccountsUpstream::scheduled(db, &grant.id, &connection)?;
-            Ok(Reader {
-                linked,
-                connection,
-                ..original.clone()
-            })
+            match S::AccountsUpstream::scheduled(db, &grant.id, &connection) {
+                Ok(linked) => Some(Ok(Reader {
+                    linked,
+                    connection,
+                    ..original.clone()
+                })),
+                Err(Error::Failure(_)) => None,
+                Err(why) => Some(Err(why)),
+            }
         })
         .collect()
 }
@@ -176,14 +183,14 @@ async fn alone<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Upstre
 }
 
 pub(super) async fn no_longer_linked<S: Services>(api: &Arc<Api<S>>, reader: &Reader, otherwise: &'static str) -> Stop {
-    let (linked, connection) = (reader.linked.clone(), reader.connection.clone());
-    let refused = api
-        .db(move |store| store.read(|db| S::AccountsUpstream::was_refused(db, &linked, &connection)))
-        .await;
-    match refused {
-        Ok(true) => Stop::Library(KEY_REJECTED),
-        Ok(false) => Stop::Fail(Error::Failure(otherwise)),
-        Err(failed) => failed.into(),
+    let reader = reader.clone();
+    match api
+        .db(move |store| store.read(|db| require_current::<S>(db, &reader)))
+        .await
+    {
+        Ok(()) => Stop::Fail(Error::Failure(otherwise)),
+        Err(Error::Failure(KEY_REJECTED)) => Stop::Library(KEY_REJECTED),
+        Err(why) => why.into(),
     }
 }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../domain/waiting_writes.dart';
 import '../api.dart';
 import '../asked_place.dart';
 import '../audiobooks.dart';
@@ -14,6 +15,7 @@ import '../which_reading.dart';
 import 'kept_item.dart';
 import 'kept_recordings.dart';
 import 'kept_shelf.dart';
+import 'later_tries.dart';
 import 'left_finishes.dart';
 import 'left_places.dart';
 import 'picture_keeper.dart';
@@ -60,12 +62,15 @@ class Downloads {
   final _saving = <String>{}, _earlier = <String>{};
   int _window = 0;
   bool _active = true;
+  void Function(ApiFailure refusal)? held;
+  late final _tries = LaterTries(() => unawaited(sendPlaces()));
   void Function()? _unwatch;
   double Function()? _pixels;
   bool _filling = false, _again = false, _checking = false;
 
   void dispose() {
     _active = false;
+    _tries.dispose();
     _unwatch?.call();
     keeper?.dispose();
   }
@@ -380,6 +385,7 @@ class Downloads {
     bool current() =>
         _active && window == _window && !_saving.contains(book.id);
     try {
+      await _nameChapters(book, edition, details);
       final entries = await books.list();
       if (!current() ||
           entries.any(
@@ -446,6 +452,17 @@ class Downloads {
         previous: SavedCopy(seed, books.files),
       );
     } on Object catch (_) {}
+  }
+
+  Future<void> _nameChapters(
+    CatalogBook book,
+    Edition edition,
+    Future<Json?>? opened,
+  ) async {
+    final detail = await opened, entry = detail?['book'];
+    if (detail == null || entry is! Json || !_active) return;
+    if (entry['id'] != book.id || entry['loan'] != null) return;
+    await books.renameChapters(book.id, edition.id, detail);
   }
 
   String? _verifiedText(SavedCopy copy, Block block) {
@@ -560,11 +577,20 @@ class Downloads {
   Future<int> _sendPlaces() async {
     if (api.isDisplay || !_active) return 0;
     var sent = 0;
+    ApiFailure? refusal;
+    void later(ApiFailure answer) {
+      if (answer.status != 0) refusal ??= answer;
+    }
+
     try {
-      sent += await left.send(refused: _refused, mine: _signedIn);
+      sent += await left.send(refused: _refused, mine: _signedIn, held: later);
+    } on ApiFailure catch (failure) {
+      later(failure);
     } on Object catch (_) {}
     try {
-      await finishes.send(api, refused: _refused, mine: _signedIn);
+      await finishes.send(api, refused: _refused, mine: _signedIn, held: later);
+    } on ApiFailure catch (failure) {
+      later(failure);
     } on Object catch (_) {}
     var waiting = const <SavedEntry>[];
     try {
@@ -575,9 +601,12 @@ class Downloads {
       try {
         if (await _sendPlace(entry)) sent++;
       } on ApiFailure catch (failure) {
-        if (_unanswered(failure)) return sent;
+        if (!neverStorable(failure)) later(failure);
+        if (_unanswered(failure)) break;
       } on Object catch (_) {}
     }
+    if (_active) _tries.after(refusal);
+    if (refusal case final answer? when _active) held?.call(answer);
     return sent;
   }
 

@@ -3,12 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
-import '../chat/phone_passage.dart';
+import '../../ui/foot_room.dart';
 import '../composer/hub.dart';
 import '../composer/open_book.dart' show PagePassage;
 import '../device_style.dart';
 import '../display_options.dart';
 import '../page_tone.dart';
+import '../passage_asked.dart';
 import '../reading_session.dart';
 import 'leave.dart';
 import 'room.dart';
@@ -87,6 +88,7 @@ class _BesideTalk extends State<BesideTalk> {
     final open = hub != null;
     final beside = room.besides;
     const inset = WideRoom.inset;
+    final foot = FootRoom.over(around.padding.bottom, otherwise: inset);
     final low = WideRoom.below(around.size.height);
     final taken = !open
         ? Size.zero
@@ -98,8 +100,8 @@ class _BesideTalk extends State<BesideTalk> {
       around.size.height - taken.height,
     );
     final panel = beside
-        ? Size(WideRoom.talk, around.size.height - _top(around) - inset)
-        : Size(around.size.width - 2 * inset, low - inset);
+        ? Size(WideRoom.talk, around.size.height - _top(around) - foot)
+        : Size(around.size.width - 2 * inset, low - foot);
     final time = _moving ? motion(context, 320) : Duration.zero;
     final reading = around.copyWith(
       size: page,
@@ -127,8 +129,7 @@ class _BesideTalk extends State<BesideTalk> {
                 data: reading,
                 child: PageSpread(
                   two: open ? beside && room.spreadBesideTalk : beside,
-                  child: PhoneQuestionSlot(
-                    null,
+                  child: PassageAsked(
                     passage: open ? passage : null,
                     child: child,
                   ),
@@ -140,7 +141,7 @@ class _BesideTalk extends State<BesideTalk> {
             duration: time,
             curve: curve,
             end: open || !beside ? inset : -panel.width - inset,
-            bottom: open || beside ? inset : -panel.height - inset,
+            bottom: open || beside ? foot : -panel.height - inset,
             width: panel.width,
             height: panel.height,
             child: hub == null

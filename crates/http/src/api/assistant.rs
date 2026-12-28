@@ -3,6 +3,7 @@ use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::assistant::history::HistoryCalls as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::assistant::turns::TurnsCalls as _;
+use wordperch_speech_api::Receipts as _;
 use wordperch_study_api::search::Search as _;
 
 use axum::extract::Request;
@@ -104,9 +105,7 @@ async fn read_current<S: Services, T: Send + 'static>(
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                if !S::AccountsReader::still_current(db, &g, &c, now())? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(db, &g, &c, now())?;
                 block(db, &g.id)
             })
         })
@@ -282,9 +281,7 @@ fn signed_in_turn<S: Services>(
     request: &TurnRequest,
 ) -> wordperch_store::Result<TurnResponse> {
     let now = now();
-    if !S::AccountsReader::still_current(tx, grant, connection, now)? {
-        return Err(Error::Failure("sign_in_required"));
-    }
+    S::AccountsReader::require_current(tx, grant, connection, now)?;
     S::AiTurns::run_turn::<Ports<S>>(tx, &grant.id, request, now)
 }
 
@@ -297,7 +294,8 @@ async fn clear_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Re
     let removed = api.study.forget(&reader.grant.id, None);
     act(api, token, false, true, move |db, grant, _| {
         S::AiHistory::forget_operations(db, &grant.id, &removed)?;
-        S::AiHistory::clear_history(db, &grant.id)
+        S::AiHistory::clear_history(db, &grant.id)?;
+        S::SpeechReceipts::clear(db, &grant.id)
     })
     .await?;
     Ok(no_content())

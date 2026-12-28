@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api/calls.g.dart';
 import '../../data/api/models.g.dart';
 import '../../domain/problem_text.dart';
+import '../devices/words.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
@@ -26,7 +27,8 @@ class ProblemPage extends StatefulWidget {
 
 class _ProblemPageState extends State<ProblemPage> {
   ServerProblemDetail? _found;
-  String? _failure;
+  Retold? _failureSaid;
+  String? get _failure => _failureSaid?.call(shownWords);
 
   @override
   void initState() {
@@ -35,7 +37,7 @@ class _ProblemPageState extends State<ProblemPage> {
   }
 
   Future<void> _look() async {
-    if (_failure != null) setState(() => _failure = null);
+    if (_failure != null) setState(() => _failureSaid = null);
     try {
       final found = await ApiCalls(
         widget.api,
@@ -45,9 +47,9 @@ class _ProblemPageState extends State<ProblemPage> {
       if (!mounted) return;
       final gone = error is ApiFailure && error.code == 'problem_not_found';
       setState(
-        () => _failure = gone
-            ? context.words.diagnosticsProblemGone
-            : humanError(error),
+        () =>
+            _failureSaid = (w) =>
+                gone ? w.diagnosticsProblemGone : humanError(error),
       );
     }
   }
@@ -73,7 +75,7 @@ class _ProblemPageState extends State<ProblemPage> {
       PhoneRow(w.diagnosticsHowOften, value: _often(problem.count)),
       PhoneRow(
         w.diagnosticsWhere,
-        value: problem.device ?? w.diagnosticsServer,
+        value: deviceSaid(w, problem.device) ?? w.diagnosticsServer,
       ),
       if (problem.reader case final reader?)
         PhoneRow(w.diagnosticsWhose, value: reader),

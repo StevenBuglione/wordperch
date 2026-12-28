@@ -35,26 +35,27 @@ class ArchiveActions extends StatefulWidget {
 
 class _ArchiveActions extends State<ArchiveActions> {
   bool busy = false;
-  String? message;
+  Retold? messageSaid;
+  String? get message => messageSaid?.call(shownWords);
 
   Future<void> restore() async {
     if (busy) return;
     setState(() {
       busy = true;
-      message = null;
+      messageSaid = null;
     });
     try {
       final file = await picker.pickArchive();
       if (!mounted || file == null) return;
       final result = await ReaderExports(widget.session.api).restore(file);
       if (!mounted) return;
-      message = importReport(shownWords, result);
+      messageSaid = (w) => importReport(w, result);
       widget.session.refresh();
       await widget.onChange?.call();
     } on Object catch (e) {
-      message = switch (e) {
-        ApiFailure(code: 'invalid_archive') => shownWords.settingsImportInvalid,
-        ApiFailure(status: 413) => shownWords.libraryExportTooLarge,
+      messageSaid = (w) => switch (e) {
+        ApiFailure(code: 'invalid_archive') => w.settingsImportInvalid,
+        ApiFailure(status: 413) => w.libraryExportTooLarge,
         _ => humanError(e),
       };
     } finally {
@@ -83,7 +84,7 @@ class _ArchiveActions extends State<ArchiveActions> {
         widget.session.api,
         widget.session.reader.id,
         widget.session.downloads,
-      ).leave();
+      ).erase();
       if (mounted) SessionHost.finish(context);
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
@@ -98,9 +99,8 @@ class _ArchiveActions extends State<ArchiveActions> {
       return const SizedBox.shrink();
     }
     final w = context.words;
-    final phone = displayOf(context).mobile;
     Widget entry(SettingsItem row, String footer) =>
-        phone ? PhoneGroup([row], footer: footer) : row;
+        PhoneGroup([row], footer: footer);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -109,7 +109,6 @@ class _ArchiveActions extends State<ArchiveActions> {
             SettingsItem(
               w.settingsExportData,
               icon: Icons.file_download_outlined,
-              detail: phone ? null : w.settingsExportDataNote,
               onTap: busy
                   ? null
                   : () => openPreference<void>(
@@ -127,7 +126,6 @@ class _ArchiveActions extends State<ArchiveActions> {
               w.settingsImportExport,
               icon: Icons.upload_file_outlined,
               action: SettingAction.perform,
-              detail: phone ? null : w.settingsImportNote,
               onTap: busy ? null : restore,
             ),
             w.settingsImportNote,
@@ -147,7 +145,6 @@ class _ArchiveActions extends State<ArchiveActions> {
               w.settingsDeleteProfile,
               icon: Icons.person_remove_outlined,
               action: SettingAction.destructive,
-              detail: phone ? null : w.settingsDeleteProfileNote,
               onTap: busy ? null : remove,
             ),
             w.settingsDeleteProfileNote,

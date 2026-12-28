@@ -134,7 +134,7 @@ pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call
     if grant.live_tools().contains(&call.tool) {
         return match on_stage(api, grant, call).await {
             Ok(told) => {
-                grant.emit(event("done", Some(call.tool.title.to_owned())));
+                grant.emit(event("done", None));
                 S::McpRpc::result(&told)
             }
             Err(stage) if of_the_book(stage.reason) => refused_book(why_no_book(api, grant, call).await),
@@ -387,9 +387,7 @@ async fn in_book<S: Services>(
     let told = api
         .db(move |store| {
             store.read(|db| {
-                if !super::super::super::prepare::still::<S>(db, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                super::super::super::prepare::require_current::<S>(db, &reader)?;
                 allowed::<S>(db, &id, Some(&book))?;
                 let edition =
                     S::LibraryNotes::edition_for(db, &id, &book)?.ok_or(Error::Failure("passage_not_read"))?;

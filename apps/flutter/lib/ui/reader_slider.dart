@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/figures.dart';
+
 class ReaderSlider extends StatefulWidget {
   const ReaderSlider({
     required this.value,
@@ -67,7 +69,10 @@ class _ReaderSlider extends State<ReaderSlider> {
         down = (w.value - step).clamp(w.min, w.max);
     String describe(double value) =>
         w.semanticFormatterCallback?.call(value) ??
-        '${(100 * (value - w.min) / (w.max - w.min)).round()}%';
+        figuresIn(
+          Localizations.localeOf(context).languageCode,
+          '${(100 * (value - w.min) / (w.max - w.min)).round()}%',
+        );
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return Semantics(
       slider: true,

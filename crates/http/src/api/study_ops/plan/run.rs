@@ -11,7 +11,6 @@ use wordperch_intelligence_api::study::operations::Ticket as _;
 use wordperch_intelligence_api::study::store::StoreCalls as _;
 
 use rusqlite::Connection;
-use wordperch_intelligence_api::rules::ask::study_sources;
 use wordperch_intelligence_api::rules::study::{Progress, StudyDraft, StudyHistory, StudyPage, build_study_page};
 use wordperch_intelligence_api::tasks::problems::UNUSABLE;
 use wordperch_providers_api::task as gate_task;
@@ -269,9 +268,8 @@ pub(super) fn commit<S: Services>(
 ) -> Result<StudyPage> {
     let (reader, book, edition, input) = (&check.reader.grant.id, &check.book, &check.edition, &check.input);
     let now_reading = S::AiScope::read_scope::<Ports<S>>(tx, reader, edition, book)?;
-    if !page.authorized(&now_reading)
-        || input.note_id.is_some() && study_sources(&now_reading, &input.sources()) != check.sources
-    {
+    let sources = || S::AiScope::sources::<Ports<S>>(tx, edition, &now_reading, &input.sources());
+    if !page.authorized(&now_reading) || input.note_id.is_some() && sources()? != check.sources {
         return Err(Error::Failure("invalid_question"));
     }
     kept(tx, check.up_to)?;

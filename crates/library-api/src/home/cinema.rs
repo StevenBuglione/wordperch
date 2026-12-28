@@ -263,6 +263,8 @@ pub struct Home {
     pub arriving_from: Vec<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub silent_for_a_while: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub link_again: Vec<String>,
 }
 
 impl Home {

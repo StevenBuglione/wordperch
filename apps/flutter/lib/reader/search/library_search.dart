@@ -28,7 +28,6 @@ import '../wide/arrows.dart';
 import 'phone_header.dart';
 import 'result_list.dart';
 import 'results_model.dart';
-import 'tv_keyboard.dart';
 
 class LibrarySearch extends StatefulWidget {
   const LibrarySearch(
@@ -170,7 +169,7 @@ class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
 
   Future<void> visit(Json match, {bool person = false}) async {
     final id = match['bookId'] as String?;
-    if (id == null || (person && !session.reader.canAsk)) return;
+    if (id == null || person && !session.reader.canAsk) return;
     final run = ++jump;
     try {
       final book = CatalogBook.fromJson(
@@ -287,25 +286,6 @@ class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
             );
           },
         );
-        if (d.couch) {
-          return SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                text(w.tvSearchTitle, 34, bold: true, phone: PhoneText.page),
-                gap(16),
-                text(
-                  w.tvSearchBody,
-                  26,
-                  color: muted,
-                  phone: PhoneText.heading,
-                ),
-                gap(28),
-                suggestions(),
-              ],
-            ),
-          );
-        }
         final past = model.recent?.items ?? [];
         if (upright) {
           return SliverToBoxAdapter(
@@ -436,22 +416,6 @@ class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
         );
       },
     );
-    if (d.couch) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(d.w * .047, d.h * .06, d.w * .047, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: d.w * .302,
-              child: TvKeyboard(input, titles, changed),
-            ),
-            gap(d.w * .031),
-            Expanded(child: CustomScrollView(slivers: [results])),
-          ],
-        ),
-      );
-    }
     if (front) {
       return ArrowReach(
         PhoneSearchView(
@@ -472,14 +436,7 @@ class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.only(
-                top: d.wideBrowser
-                    ? 6
-                    : d.mobile
-                    ? 12
-                    : 18,
-                bottom: d.panelLayout ? 24 : 14,
-              ),
+              padding: const EdgeInsets.only(top: 12, bottom: 14),
               child: Row(
                 spacing: 8,
                 children: [
@@ -493,7 +450,7 @@ class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
                     child: TweenAnimationBuilder<double>(
                       duration: motion(context, 235),
                       curve: curve,
-                      tween: Tween(begin: d.mobile ? 1.0 : .32, end: 1),
+                      tween: Tween(begin: 1.0, end: 1),
                       builder: (context, fraction, child) => Align(
                         alignment: Alignment.centerLeft,
                         child: FractionallySizedBox(
@@ -502,11 +459,10 @@ class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
                         ),
                       ),
                       child: TextField(
-                        autofocus: !d.mobile && widget.initial.isEmpty,
                         controller: input,
                         autocorrect: false,
                         style: type(
-                          d.panelLayout ? 20 : onPhone(context, 17, 16),
+                          onPhone(context, 17, 16),
                           color: Tones.of(context).ink,
                         ),
                         inputFormatters: [
@@ -521,14 +477,14 @@ class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
                           isDense: true,
                           fillColor: Tones.of(
                             context,
-                          ).ink.withValues(alpha: d.panelLayout ? .115 : .06),
+                          ).ink.withValues(alpha: .06),
                           prefixIcon: const WpGlyph(Icons.search, size: 20),
                           prefixIconConstraints: const BoxConstraints(
                             minHeight: 44,
                             minWidth: 44,
                           ),
-                          contentPadding: EdgeInsets.symmetric(
-                            vertical: d.panelLayout ? 16 : 10,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 10,
                             horizontal: 16,
                           ),
                           border: const OutlineInputBorder(

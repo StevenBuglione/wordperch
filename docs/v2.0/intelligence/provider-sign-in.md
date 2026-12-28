@@ -43,6 +43,7 @@ Each reader signs in to an AI provider with their own account, from any of their
 | `DELETE /api/v2/me/ai/{provider}/sign-in/{flow}` | Reader | Cancels a sign-in, so the server stops asking the provider. Another reader's flow is left alone. |
 | `POST /api/v2/me/ai/{provider}/handoff` | Reader or TV | Makes a QR reference. |
 | `POST /api/v2/me/ai/{provider}/handoff/redeem` | Reader's phone | Redeems the reference and starts the sign-in there. |
+| `POST /api/v2/me/ai/{provider}/handoff/progress` | Reader or TV | How the sign-in from that code is going: `waiting`, then `connected`, `refused`, `cancelled` or `expired`. The reference is in the body, never in the address. A code that isn't this reader's reads as `expired`. |
 | `DELETE /api/v2/me/ai/{provider}` | Reader | Signs out and removes the token on the server. |
 | `GET /api/v2/me/ai/{provider}/consent` | Reader | What allowing a reader-key provider means, and the consent given, if any ([#17](implementation.md#usage-limits-and-uncertain-charges)). |
 | `PUT /api/v2/me/ai/{provider}/consent` | Reader | Allows it once, or changes the spend bounds. `{"perTask":20000,"daily":200000,"revision":1}`, in millionths of a dollar; no bounds for a provider that reports no cost. |
@@ -75,11 +76,11 @@ The generic device-code route for a declared provider, with one-time client regi
 - **Routes.** The routes above, for the signed-in reader's own profile only: status, begin, complete, cancel, disconnect, and the QR handoff. The owner's admin session is no reader, so it can't act for anyone.
 - **Settings → Intelligence → Your AI accounts → Claude.** A page of its own, on a TV too:
   - **Account** shows the category only: Claude plan, Another kind of Claude account, or Not signed in. It never shows an email or a token.
-  - **Sign in to Claude** opens Claude's own `claude.ai/oauth/authorize` page in the system's in-app browser: `SFSafariViewController` on iPhone and iPad, a Custom Tab on Android, a new tab on the web. The reader pastes Claude's one-time code back once.
-  - **Sign out of Claude** asks first.
-  - **Scan to sign in** shows the QR code. It is on every sign-in screen, the TV included.
-  - **Open Claude** opens `claude.ai` as an ordinary link.
-- **The phone that scans.** Before it starts anything, it shows the reader's name, Claude and `claude.ai`, and asks the reader to continue. The server refuses another reader's phone. The screen that showed the code turns Connected, or Expired.
+  - **Connect**, then **Sign in to claude.ai**, opens Claude's own `claude.ai/oauth/authorize` page in the system's in-app browser: `SFSafariViewController` on iPhone and iPad, a Custom Tab on Android, a new tab on the web. The reader pastes Claude's one-time code back once.
+  - **Sign out** asks first.
+  - **Use another device** shows the QR code. It is on every sign-in screen. On a TV it is called **Scan to sign in** and is the only way in. The screen that shows the code asks every three seconds how it's going and changes to Connected, Expired or Cancelled by itself. Closing the sign-in on the phone, or scanning with another reader's phone, uses the code up, so the screen says Cancelled and offers **Try again**. With a server from before build 298 it can only tell Connected and Expired.
+  - **Manage at claude.ai** opens it as an ordinary link.
+- **The phone that scans.** Before it starts anything, it shows the reader's name, Claude and `claude.ai`, and asks the reader to continue. The server refuses another reader's phone. The screen that showed the code turns Connected, Expired or Cancelled.
 - **While Explain runs.** The request card reads "Explain with Claude" and "Uses your Claude plan · 1 passage", with Stop beside it.
 - **Verified with a stand-in Claude** in a fake engine, with no real account ([`providers_claude.rs`](../../../crates/server/tests/intelligence_providers_claude.rs), [`readers.rs`](../../../crates/providers/tests/readers.rs) and the AI settings [conformance suite](../../../crates/conformance/src/suite/ai_settings.rs)):
   - the switch is off by default and hides every route;
@@ -87,6 +88,7 @@ The generic device-code route for a declared provider, with one-time client regi
   - a wrong code ends the sign-in;
   - the owner's session is refused;
   - the TV may only show a QR code, which only its reader's phone redeems, once and in time.
+- **The screens are tested** on a phone, a tablet, the web on both sizes and a TV ([`claude_sign_in_test.dart`](../../../apps/flutter/test/claude_sign_in_test.dart)): connecting, a wrong code, signing out, whose phone scanned, and how the code ends. Claude's own page, a real code and a real sign-out still need a person with a Claude account.
 - **Screens.** The tests don't look at the connection sheet's layout. Check it and its wording in WordPerch Studio on each device size.
 
 ## Still to do

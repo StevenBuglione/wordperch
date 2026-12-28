@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/reader_grants.dart';
-import '../../ui/whole_label.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/phone_choice.dart';
+import '../settings/phone_rows.dart';
 import 'copy.dart';
 
 Map<String, String> scopeNames(ReaderStrings w) => {
@@ -128,7 +129,7 @@ class _GrantFormState extends State<GrantForm> {
   Widget build(BuildContext context) =>
       AccountGroup(kind.creation(context.words), [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: TextField(
             controller: label,
             maxLength: 60,
@@ -141,46 +142,32 @@ class _GrantFormState extends State<GrantForm> {
           ),
         ),
         if (kind == ReaderGrant.agent)
-          SwitchListTile.adaptive(
-            value: allow,
-            onChanged: (v) => setState(() => allow = v),
-            title: Text(context.words.settingsAllowChanges),
-            subtitle: Text(context.words.clientLetsTheAgentMakeChanges),
+          PhoneToggle(
+            context.words.settingsAllowChanges,
+            allow,
+            (v) => setState(() => allow = v),
+            subtitle: context.words.clientLetsTheAgentMakeChanges,
           ),
         if (kind == ReaderGrant.script) ...[
           for (final entry in scopeNames(context.words).entries)
             _choice(entry, scopes),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(context.words.settingsExpires),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final entry in <int?, String>{
-                      30: context.words.settingsApiKeyDays_30,
-                      90: context.words.settingsApiKeyDays_90,
-                      365: context.words.settingsApiKeyYear,
-                      null: context.words.settingsApiKeyNoExpiry,
-                    }.entries)
-                      ChoiceChip(
-                        label: FitLine(Text(entry.value)),
-                        selected: days == entry.key,
-                        onSelected: (_) => setState(() => days = entry.key),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+          PhoneChoice<int>(
+            context.words.settingsExpires,
+            {
+              30: context.words.settingsApiKeyDays_30,
+              90: context.words.settingsApiKeyDays_90,
+              365: context.words.settingsApiKeyYear,
+              0: context.words.settingsApiKeyNoExpiry,
+            },
+            days ?? 0,
+            (n) => setState(() => days = n == 0 ? null : n),
           ),
           if (widget.snapshot.libraries.length > 1) ...[
-            SwitchListTile.adaptive(
-              title: Text(context.words.settingsAllLibraries),
-              subtitle: Text(context.words.settingsApiKeyLibrariesNote),
-              value: all,
-              onChanged: (v) => setState(() => all = v),
+            PhoneToggle(
+              context.words.settingsAllLibraries,
+              all,
+              (v) => setState(() => all = v),
+              subtitle: context.words.settingsApiKeyLibrariesNote,
             ),
             if (!all)
               for (final entry in widget.snapshot.libraries.entries)
@@ -189,20 +176,17 @@ class _GrantFormState extends State<GrantForm> {
         ],
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: OutlinedButton(
-              onPressed: create,
-              child: Text(kind.make(context.words)),
-            ),
+          child: FilledButton(
+            onPressed: create,
+            child: Text(kind.make(context.words)),
           ),
         ),
       ]);
   Widget _choice(MapEntry<String, String> entry, Set<String> selected) =>
-      SwitchListTile.adaptive(
-        title: Text(entry.value),
-        value: selected.contains(entry.key),
-        onChanged: (on) => setState(() {
+      PhoneToggle(
+        entry.value,
+        selected.contains(entry.key),
+        (on) => setState(() {
           if (on) {
             selected.add(entry.key);
           } else {

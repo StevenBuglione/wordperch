@@ -13,9 +13,9 @@ import '../speech/native_audio.dart'
     if (dart.library.js_interop) '../speech/web_audio.dart';
 import '../speech/native_speaker.dart'
     if (dart.library.js_interop) '../speech/web_speaker.dart';
+import '../speech/online.dart';
 import '../speech/speaker.dart';
 import 'chapter_reading.dart';
-import 'chat/parked_question.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'listening/heard_book.dart';
@@ -24,6 +24,7 @@ import 'now_playing.dart';
 import 'passage_player.dart';
 import 'reading_session.dart';
 import 'voice/sound_floor.dart';
+import 'why_silent.dart';
 import 'words_ahead.dart';
 
 class ListenController extends ChangeNotifier
@@ -33,25 +34,15 @@ class ListenController extends ChangeNotifier
     : speaker = engine ?? makeSpeaker(),
       _output = output,
       track = NarrationTrack(r.text) {
+    if (speaker case final OnlineSpeaker online) {
+      online.mayGoOnline = _mayGoOnline;
+    }
     preview();
     r.stopVoice = pause;
     r.addListener(_followReader);
   }
   @override
   final ReadingSession r;
-  ParkedQuestion? _question;
-  bool get hasParkedQuestion => _question != null;
-
-  void parkQuestion(ParkedQuestion? question) {
-    _question?.controller.dispose();
-    _question = question;
-  }
-
-  ParkedQuestion? takeQuestion() {
-    final question = _question;
-    _question = null;
-    return question;
-  }
 
   final Speaker speaker;
   final AudioOutput? _output;
@@ -60,6 +51,26 @@ class ListenController extends ChangeNotifier
   PassagePlayer get passages =>
       _passages ??= PassagePlayer(speech, _output ?? makeAudioOutput());
   ApiFailure? serverFailure;
+  Future<OnlineAnswer>? _online;
+  OnlineAnswer? _onlineSaid;
+
+  Future<OnlineAnswer> _mayGoOnline() =>
+      _online ??= r.mayReadOnline().then((answer) => _onlineSaid = answer);
+
+  bool get declinedOnline => _onlineSaid == OnlineAnswer.no;
+
+  void forgetOnline() => _online = _onlineSaid = null;
+
+  bool readsOnline(String? id) => switch (speaker) {
+    final OnlineSpeaker engine when id != null => engine.online(id),
+    _ => false,
+  };
+
+  void _sayWhyNotOnline() {
+    if (_onlineSaid != OnlineAnswer.private || serverFailure != null) return;
+    serverFailure = const ApiFailure(403, 'book_private');
+  }
+
   @override
   NarrationTrack track;
   ReadRange? highlight;
@@ -71,8 +82,9 @@ class ListenController extends ChangeNotifier
   bool _closed = false, ended = false, _reciting = false;
   @override
   bool playing = false;
+  Retold? errorSaid;
   @override
-  String? error;
+  String? get error => errorSaid?.call(shownWords);
   bool Function({required bool stops})? atEnd;
   @override
   bool get canPause => playing || remaining > 0;
@@ -176,7 +188,7 @@ class ListenController extends ChangeNotifier
     if (track.text != r.text) {
       track = NarrationTrack(r.text);
       ended = false;
-      error = null;
+      errorSaid = null;
     }
     if (!playing) preview();
   }
@@ -307,7 +319,7 @@ class ListenController extends ChangeNotifier
       if (resume) await _play();
     } on Object catch (e) {
       if (!current(turn)) return;
-      error = humanError(e);
+      errorSaid = (_) => humanError(e);
       _notify();
     }
   }
@@ -317,7 +329,7 @@ class ListenController extends ChangeNotifier
     pause();
     r.seek(offset);
     ended = false;
-    error = null;
+    errorSaid = null;
     preview();
     if (resume) {
       unawaited(_play(carriesOn: heard));
@@ -357,6 +369,7 @@ class ListenController extends ChangeNotifier
     _reciting = true;
     _await(carriesOn: heard);
     serverFailure = null;
+    forgetOnline();
     if (serverVoice != null) passages.output.prepare();
     _notify();
     bool spoken;
@@ -451,7 +464,8 @@ class ListenController extends ChangeNotifier
     _still();
     _await(carriesOn: heard);
     ended = false;
-    error = null;
+    errorSaid = null;
+    forgetOnline();
     _notify();
     try {
       final href = r.href, source = r.text;
@@ -493,15 +507,17 @@ class ListenController extends ChangeNotifier
         if (!ok) {
           _still();
           playing = false;
-          error = shownWords.readerNoVoice;
+          errorSaid = whySilent(_onlineSaid);
           _notify();
           return;
         }
+        _sayWhyNotOnline();
         if (reported < range.end) {
           unawaited(r.journal.observe(href, source, reported, range.end));
         }
         reported = range.end;
         r.spoken(reported);
+        _notify();
       }
       if (!current(turn)) return;
       _still();
@@ -539,7 +555,7 @@ class ListenController extends ChangeNotifier
       if (current(turn)) {
         _still();
         playing = false;
-        error = humanError(e);
+        errorSaid = (_) => humanError(e);
       }
     }
     if (current(turn)) _notify();
@@ -571,7 +587,7 @@ class ListenController extends ChangeNotifier
       }
     } on Object catch (e) {
       if (current(turn)) {
-        error = humanError(e);
+        errorSaid = (_) => humanError(e);
         _notify();
       }
     }
@@ -581,7 +597,6 @@ class ListenController extends ChangeNotifier
   void dispose() {
     _closed = true;
     SoundFloor.shared.leave(this);
-    parkQuestion(null);
     r.removeListener(_followReader);
     r.stopVoice = null;
     pause();

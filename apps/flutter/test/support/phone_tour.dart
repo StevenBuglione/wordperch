@@ -31,9 +31,11 @@ import 'package:wordperch_playground/studio/music/replies.dart';
 import 'package:wordperch_playground/studio/sample_devices.dart';
 import 'package:wordperch_playground/studio/sample_glance.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
+import 'package:wordperch_playground/ui/orb_light.dart';
 
 import 'faded_glass.dart';
 import 'open_calls.dart';
+import 'orb_view.dart';
 import 'page_measure.dart';
 
 class SampleReplies extends http.BaseClient {
@@ -149,6 +151,7 @@ class PhoneTour {
     final messenger = tester.binding.defaultBinaryMessenger
       ..setMockMethodCallHandler(_links, (_) async => true);
     addTearDown(() => messenger.setMockMethodCallHandler(_links, null));
+    addTearDown(() => OrbLight.leftToPictures = null);
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final storage = DeviceStorage({
@@ -191,7 +194,8 @@ class PhoneTour {
         browser: browser,
         history: history,
       );
-      await tester.pumpWidget(around?.call(app, library) ?? app);
+      final view = OrbView(tester.view)..leaveOrbToPictures();
+      await pumpOrbView(tester, view, around?.call(app, library) ?? app);
       await tour.settle();
       try {
         await body(tour);
@@ -199,7 +203,7 @@ class PhoneTour {
         expect(faded, isEmpty, reason: faded.join('\n'));
       } finally {
         glass?.stop();
-        await tester.pumpWidget(const SizedBox());
+        await pumpOrbView(tester, view, const SizedBox());
         await tester.pump(const Duration(seconds: 31));
         api.close();
         await calls.answered();
@@ -242,6 +246,16 @@ class PhoneTour {
 
   CatalogBook get book => CatalogBook.fromJson(library.books.first);
 
+  Future<void> becomes(Size screen, [FakeViewPadding? edges]) async {
+    tester.view.physicalSize = screen;
+    if (edges != null) {
+      tester.view
+        ..padding = edges
+        ..viewPadding = edges;
+    }
+    await settle();
+  }
+
   Future<void> settle([int frames = 14]) async {
     for (var i = 0; i < frames; i++) {
       await tester.pump(const Duration(milliseconds: 120));
@@ -272,13 +286,19 @@ class PhoneTour {
 
   Future<void> steps(List<String> names) async {
     for (final name in names) {
-      await tap(name);
+      if (name.startsWith('?')) {
+        if (_shows(name.substring(1))) await tap(name.substring(1));
+      } else {
+        await tap(name.split('|').firstWhere(_shows, orElse: () => name));
+      }
     }
   }
 
+  bool _shows(String name) => labels.contains(name);
+
   Future<void> allBooks() async {
     await tap('Library');
-    await tapStarting('All ');
+    if (!displayOf(context).roomy) await tapStarting('All ');
   }
 
   Future<void> visit(List<String> path) async {

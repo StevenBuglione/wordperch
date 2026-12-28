@@ -28,6 +28,14 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
         super::sources_of(db, reader, now)
     }
     #[inline]
+    fn first_source_of(db: &Connection, reader: &str, now: i64) -> Result<String> {
+        super::first_source_of(db, reader, now)
+    }
+    #[inline]
+    fn refused_links(db: &Connection, reader: &str, now: i64) -> Result<Vec<String>> {
+        super::members::refused_links(db, reader, now)
+    }
+    #[inline]
     fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Linked> {
         super::scheduled(db, reader, connection)
     }
@@ -35,6 +43,11 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
     #[inline]
     fn still_current(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
         super::still_current(db, linked, connection)
+    }
+
+    #[inline]
+    fn require_current(db: &Connection, linked: &Linked, connection: &str) -> Result<()> {
+        super::require_current(db, linked, connection)
     }
 
     #[inline]
@@ -49,8 +62,8 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
     }
 
     #[inline]
-    fn of_grant(db: &Connection, grant: &crate::reader::Grant) -> Result<Linked> {
-        super::of_grant(db, grant)
+    fn link_for(db: &Connection, grant: &crate::reader::Grant, connection: &str, now: i64) -> Result<Linked> {
+        super::link_for(db, grant, connection, now)
     }
 
     #[inline]
@@ -73,10 +86,5 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
     #[inline]
     fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<()> {
         super::key_rejected(tx, linked, now)
-    }
-
-    #[inline]
-    fn was_refused(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
-        super::was_refused(db, linked, connection)
     }
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/adaptive.dart';
 import '../../ui/dialog_choice.dart';
+import '../../ui/spoken_barrier.dart';
 import '../i18n/language.dart';
 
 Future<bool?> ownerReceipt(
@@ -24,7 +25,7 @@ Future<bool?> ownerReceipt(
       }
     }
 
-    if (displayOf(c).readerChrome) {
+    if (displayOf(c).mobile) {
       return CupertinoAlertDialog(
         title: Text(title),
         content: Material(
@@ -62,14 +63,14 @@ Future<bool?> ownerReceipt(
     );
   }
 
-  if (displayOf(context).readerChrome) {
+  if (displayOf(context).mobile) {
     return showCupertinoDialog<bool>(
       context: context,
       barrierDismissible: dismissible,
       builder: build,
     );
   }
-  return showDialog<bool>(
+  return showSpokenDialog<bool>(
     context: context,
     barrierDismissible: dismissible,
     builder: build,

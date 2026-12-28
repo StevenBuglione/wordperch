@@ -32,17 +32,16 @@ class VoiceServicePanel extends StatefulWidget {
 
 class _VoiceServiceState extends State<VoiceServicePanel> {
   static const _patience = Duration(seconds: 60);
-  String? said;
+  Retold? said;
   Map<String, String> refused = const {};
 
-  Future<void> ask(OwnerSectionState page, Future<String?> Function() work) =>
+  Future<void> ask(OwnerSectionState page, Future<Retold?> Function() work) =>
       page.change(() async {
-        final w = context.words;
-        String? words;
+        Retold? words;
         try {
           words = await work();
         } on ApiFailure catch (failure) {
-          words = voiceRefusal(w, failure);
+          words = (w) => voiceRefusal(w, failure);
         }
         if (mounted) setState(() => said = words);
       });
@@ -118,16 +117,17 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
   }
 
   Future<void> test(OwnerSectionState page) => ask(page, () async {
-    final w = context.words;
     final reply = await widget.api.call(
       Operation.testAdminVoice,
       requestTimeout: _patience,
     );
     final heard = VoiceTest.fromJson(reply.object);
-    final seconds = w.figures((heard.millis / 1000).toStringAsFixed(1));
-    return heard.spoken
-        ? w.adminVoiceTested(seconds, heard.answer)
-        : w.adminVoiceTestedText(seconds, heard.answer);
+    return (ReaderStrings w) {
+      final seconds = w.figures((heard.millis / 1000).toStringAsFixed(1));
+      return heard.spoken
+          ? w.adminVoiceTested(seconds, heard.answer)
+          : w.adminVoiceTestedText(seconds, heard.answer);
+    };
   });
 
   Future<void> disconnect(BuildContext context, OwnerSectionState page) async {
@@ -161,7 +161,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
       body: VoiceFirstAgent(agent: id.isEmpty ? null : id).toJson(),
     );
     return panel([
-      if (displayOf(context).readerChrome)
+      if (displayOf(context).mobile)
         PhoneChoice(w.adminVoiceFirst, names, current, choose)
       else ...[
         text(w.adminVoiceFirst, 16, bold: true, phone: PhoneText.body),
@@ -220,7 +220,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
                   ),
               ] else
                 Text(w.adminVoiceNone),
-              if (said case final words?)
+              if (said?.call(context.words) case final words?)
                 Semantics(liveRegion: true, child: Text(words)),
               actions([
                 TextButton(

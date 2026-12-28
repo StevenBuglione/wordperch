@@ -26,7 +26,8 @@ class _LibraryBooksState extends State<LibraryBooks> {
   static const _step = 40, _searchable = 8;
 
   List<FolderEntry>? _books;
-  String? _failure;
+  Retold? _failureSaid;
+  String? get _failure => _failureSaid?.call(shownWords);
   String _query = '';
   int _shown = _step;
   bool _busy = false;
@@ -45,11 +46,11 @@ class _LibraryBooksState extends State<LibraryBooks> {
       if (mounted) {
         setState(() {
           _books = books;
-          _failure = null;
+          _failureSaid = null;
         });
       }
     } on Object catch (e) {
-      if (mounted) setState(() => _failure = humanError(e));
+      if (mounted) setState(() => _failureSaid = (_) => humanError(e));
     }
   }
 
@@ -143,11 +144,13 @@ class _LibraryBooksState extends State<LibraryBooks> {
       book.metadata.title,
       detail: authors.isEmpty ? book.path : authors.join(', '),
       open: _busy ? null : () => unawaited(_edit(book)),
-      trailing: IconButton(
-        tooltip: w.ownerLibraryFileDetails,
-        onPressed: _busy ? null : () => unawaited(_restore(book)),
-        icon: WpGlyph(Icons.restore, color: Tones.of(context).secondary),
-      ),
+      trailing: book.corrected == false
+          ? null
+          : IconButton(
+              tooltip: w.ownerLibraryFileDetails,
+              onPressed: _busy ? null : () => unawaited(_restore(book)),
+              icon: WpGlyph(Icons.restore, color: Tones.of(context).secondary),
+            ),
     );
   }
 }

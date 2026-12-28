@@ -147,7 +147,7 @@ fn work(job: &str) -> Both {
             "Comprobar el servicio de inicio de sesión",
         ),
         "home_edition" => ("Preparing Home", "Preparar Inicio"),
-        "push" => ("Sending notifications", "Enviar avisos"),
+        "push" => ("Sending notifications", "Enviar notificaciones"),
         "study_sweep" => ("Tidying up study cards", "Ordenar las tarjetas de estudio"),
         "automations" => ("Running automations", "Ejecutar automatizaciones"),
         _ => ("Work in the background", "Una tarea en segundo plano"),

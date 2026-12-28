@@ -2,7 +2,7 @@
 """Run the tests outside Cargo and Flutter, and fail when a test file is neither run by the gate nor listed.
 
     tools/dev/test-files check          # every test file is run, or tests/gate.toml says why not
-    tools/dev/test-files run            # check, then the Python, Node and Go tests a builder can run
+    tools/dev/test-files run            # check, then the Python, Node, Go and Java tests a builder can run
     tools/dev/test-files run --clone    # the ones that need this clone's Git history or a person's computer
     tools/dev/test-files run --server   # the checks of a built server (tools/dev/rust-gate server-run calls this)
     tools/dev/test-files run --browser  # the built web reader and the Flutter browser tests in Chromium, which the
@@ -13,11 +13,11 @@
     tools/dev/test-files run --daily    # the other checks of those pages, once a day
     tools/dev/test-files run --pages tests/integration/flutter_listen.py    # only the named ones
 
-`run` starts the tests side by side and prints how long each took and how many it skipped. It finds test_*.py, *.test.mjs
-and Go tests by name, so a new one runs without being listed. With --clone a skipped test fails, because no other part of
+`run` starts the tests side by side and prints how long each took and how many it skipped. It finds test_*.py, *.test.mjs,
+Go tests and the Android app's *Test.java by name, so a new one runs without being listed. With --clone a skipped test fails, because no other part of
 the gate can run it. A check that ends with code 77 can't run here, and says why: it is named as not run. With --every
-it fails instead, so the gate never passes without it. Node and Go come from Nix where they aren't installed; on a
-builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the plain, --server and --pages
+it fails instead, so the gate never passes without it. Node, Go and Java come from Nix where they aren't installed; on
+a builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the plain, --server and --pages
 ones, and tools/dev/main-gate the --clone and --daily ones and, in two parts, the --browser ones.
 """
 import argparse
@@ -52,6 +52,8 @@ CANT_RUN = 77
 # The lists in the table that each option for a browser runs.
 BROWSERS = {"browser": ("reader", "browser"), "app-browser": ("browser",), "reader": ("reader",)}
 DART = "apps/flutter/test/"
+# A test in its test folder has a main method and throws when something is wrong. It can use only classes without Android.
+JAVA = "apps/flutter/android/app/src/"
 # tests/integration/flutter_browser.py runs the tests in this folder in Chromium.
 BROWSER = "apps/flutter/test/browser/"
 # tools/dev/flutter-review runs every *_test.dart in that folder, then once more the files whose tag it finds as this text.
@@ -126,7 +128,8 @@ class Tests:
 
     def found(self):
         """The tests this tool runs without being told: what each is, by name."""
-        kinds = {"python": r"(^|/)test_[^/]+\.py$", "node": r"\.test\.mjs$", "go": r"_test\.go$"}
+        kinds = {"python": r"(^|/)test_[^/]+\.py$", "node": r"\.test\.mjs$", "go": r"_test\.go$",
+                 "java": rf"^{JAVA}test/java/.*Test\.java$"}
         return {kind: [name for name in self.all if re.search(pattern, name) and not self.listed(name)]
                 for kind, pattern in kinds.items()}
 
@@ -164,7 +167,7 @@ class Tests:
 
 
 def program(name, package):
-    """The command that starts Node or Go here, from Nix where it isn't installed, or nothing."""
+    """The command that starts Node, Go or the Java compiler here, from Nix where it isn't installed, or nothing."""
     if shutil.which(name):
         return [shutil.which(name)]
     if not shutil.which("nix"):
@@ -192,6 +195,13 @@ def only_defines(source):
 def python(name):
     path = Path(name)
     return [sys.executable, "-m", "unittest", "discover", "-s", str(path.parent), "-p", path.name]
+
+
+def java(javac, name, out):
+    """Compiles one Java test with the app's classes it uses, then starts it."""
+    started = name.removeprefix(f"{JAVA}test/java/").removesuffix(".java").replace("/", ".")
+    return ["sh", "-ec", '"$1" -d "$2" -sourcepath "$3" "$4"; exec "$(dirname "$1")/java" -cp "$2" "$5"', "java-test",
+            javac, out, f"{JAVA}main/java", name, started]
 
 
 def run(job):
@@ -249,6 +259,9 @@ def jobs(tests, group, home):
     packages = sorted({str(Path(name).parent) for name in found["go"]})
     out += [(name, [*go, "test", "-v", "."], ROOT / name, env) for name in packages] if go else []
     absent += [] if go else packages
+    javac = found["java"] and program("javac", "jdk17")
+    out += [(name, java(javac[0], name, f"{home}/java-{number}"), ROOT, env) for number, name in enumerate(found["java"])] if javac else []
+    absent += [] if javac else found["java"]
     return out, absent
 
 

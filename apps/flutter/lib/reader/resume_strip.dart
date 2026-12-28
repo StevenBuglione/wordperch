@@ -88,9 +88,6 @@ class ResumeStrip extends ShelfPlayer {
     final w = context.words;
     final book = spot.book;
     final aloud = tv == null && book.heard != null;
-    if (on == null && !aloud) {
-      ReadingStill.preparePage(context, session, spot);
-    }
     final mode = aloud
         ? w.settingsListen
         : switch (spot.way) {
@@ -123,7 +120,7 @@ class ResumeStrip extends ShelfPlayer {
       phone: PhoneText.note,
     );
     bool both(BuildContext context, double room) =>
-        spot.chapterTitle != null ||
+        spot.chapterTitle != null && spot.chapterSaid == null ||
         nameWithin(
               context,
               description,

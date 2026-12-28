@@ -76,7 +76,7 @@ void main() {
                     memory,
                     place: 'b',
                     fixed: const [],
-                    name: (source) => source.title,
+                    name: (_, source) => source.title,
                     open: (_) {},
                   ),
                   later: space.knownLater,

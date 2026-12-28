@@ -1,5 +1,5 @@
 import '../../domain/ai_problems.dart';
-import '../../domain/model_usage.dart';
+import '../../domain/figures.dart';
 import '../i18n/language.dart';
 
 String get tooLong => shownWords.aiProblemTooLong(
@@ -89,7 +89,8 @@ String told(ReaderStrings w, String? code, String message) =>
     w.asWritten || code == null ? message : _told(w, code) ?? message;
 
 String? _told(ReaderStrings w, String code) => switch (code) {
-  'permission_denied' => w.aiProblemTurnedOff,
+  'permission_denied' => w.voiceAiOff,
+  'voice_agent_not_found' => w.voiceTurnedOff,
   'ai_message_too_long' => tooLong,
   'server_restarted' => w.aiToldRestarted,
   'upstream_unavailable' => w.aiProblemNoAnswer,
@@ -112,6 +113,8 @@ String? _told(ReaderStrings w, String code) => switch (code) {
   'intelligence_conflict' => w.aiToldMovedOn,
   'ai_provider_not_found' => w.aiToldNoProvider,
   'no_library' => w.aiToldNoLibrary,
+  'upstream_key_rejected' => w.aiToldLibraryKey,
+  'loan_paused' => w.problemLoanPaused,
   'sign_in_required' => w.aiToldSignIn,
   'codex_voice_off' => w.aiToldVoiceOff,
   'codex_voice_unavailable' => w.aiToldVoiceUnavailable,

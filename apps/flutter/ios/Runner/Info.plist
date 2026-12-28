@@ -84,5 +84,52 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>org.w3.woff</string>
+			<key>UTTypeDescription</key>
+			<string>WOFF font</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.font</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>woff</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>font/woff</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>org.w3.woff2</string>
+			<key>UTTypeDescription</key>
+			<string>WOFF2 font</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.font</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>woff2</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>font/woff2</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>

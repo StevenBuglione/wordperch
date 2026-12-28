@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'offline/storage.dart';
 
 class NotePins {
-  NotePins(this.store, String owner) : key = 'notebook.pins.$owner';
+  NotePins(this.store, String owner) : key = keyFor(owner);
+  static String keyFor(String owner) => 'notebook.pins.$owner';
   final QueueStore? store;
   final String key;
   Set<String> ids = const {};

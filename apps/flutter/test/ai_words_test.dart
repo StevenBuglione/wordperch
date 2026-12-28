@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/activity.dart';
 import 'package:wordperch_playground/reader/chat/chat_words.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/intelligence/activity_words.dart';
+import 'package:wordperch_playground/reader/intelligence/model_words.dart';
 import 'package:wordperch_playground/reader/intelligence/problem_words.dart';
 import 'package:wordperch_playground/reader/thinking/words.dart';
 
@@ -23,6 +26,8 @@ ActivityJob _job(
   'provider': ?provider,
   ...also,
 });
+
+const _api = '../../crates/http/src/api';
 
 void main() {
   test('activity is told in the reader’s language', () {
@@ -100,16 +105,65 @@ void main() {
   });
 
   test('a job is named in the reader’s language', () {
-    String named(ReaderStrings w, String title) => ActivityJob({
-      'title': title,
-      'kind': 'word',
-      'status': 'completed',
-    }).title(w);
+    String named(ReaderStrings w, String title, {String kind = 'word'}) =>
+        ActivityJob({
+          'title': title,
+          'kind': kind,
+          'status': 'completed',
+        }).title(w);
     expect(named(_en, 'Translate “barge”'), 'Translate “barge”');
     expect(named(_es, 'Translate “barge”'), 'Traducir «barge»');
     expect(named(_es, 'Define “barge”'), 'Definir «barge»');
     expect(named(_es, 'Word'), _es.aiFeatureWords);
     expect(named(_es, 'The barge at dawn'), 'The barge at dawn');
+    for (final (kind, said, spanish) in [
+      ('tidy', 'Tidy notes on ', 'Ordenar las notas de '),
+      ('tidy', 'One page for ', 'Una sola página para '),
+      ('tidy', 'Trying a rule on ', 'Probar una regla en '),
+      ('tidy', 'Trying a layout on ', 'Probar un diseño en '),
+      ('recap', 'Catch up on ', 'Ponerte al día con '),
+      ('quiz', 'Test me on ', 'Ponerte a prueba con '),
+    ]) {
+      expect(named(_es, '${said}Dracula', kind: kind), '${spanish}Dracula');
+      expect(named(_en, '${said}Dracula', kind: kind), '${said}Dracula');
+    }
+    expect(
+      named(_es, 'Finding the place of “Emma”', kind: 'other'),
+      'Buscar el lugar de «Emma»',
+    );
+    expect(
+      named(_es, 'Finding out which book “Emma” is', kind: 'other'),
+      'Averiguar qué libro es «Emma»',
+    );
+    expect(
+      named(_es, 'Catch up on chapter 3', kind: 'ask'),
+      'Catch up on chapter 3',
+      reason: 'a question stays in the reader’s own words',
+    );
+  });
+
+  test('every title the server gives a job has Spanish words', () {
+    final given = {
+      for (final path in [
+        'catch_up/making.rs',
+        'test_me/judging.rs',
+        'adding/looking/advice/matching.rs',
+        'adding/looking/advice/naming.rs',
+      ])
+        for (final m in RegExp(
+          r'title: format!\("([^"]+)"',
+        ).allMatches(File('$_api/$path').readAsStringSync()))
+          m[1]!.replaceAll('{}', 'Emma'),
+      for (final m in RegExp(
+        r'&str = "((?:One page|Trying)[^"]+)"',
+      ).allMatches(File('$_api/tidying/filing.rs').readAsStringSync()))
+        '${m[1]} Emma',
+    };
+    expect(given, hasLength(7));
+    for (final title in given) {
+      final job = ActivityJob({'title': title, 'kind': 'tidy'});
+      expect(job.title(_es), isNot(title), reason: title);
+    }
   });
 
   test('what a model costs is told in Spanish', () {
@@ -122,12 +176,12 @@ void main() {
   test('what a model looks at is told in the reader’s language', () {
     const looks = {
       'Reading chapter 3 in “The River Lamp”':
-          'Leyendo el capítulo 3 en “The River Lamp”',
-      'Looked up Mara in “The River Lamp”': 'Buscó a Mara en “The River Lamp”',
+          'Leyendo el capítulo 3 en «The River Lamp»',
+      'Looked up Mara in “The River Lamp”': 'Buscó a Mara en «The River Lamp»',
       'Searching “The River Lamp” for “el libro”':
-          'Buscando “el libro” en “The River Lamp”',
+          'Buscando «el libro» en «The River Lamp»',
       'Went over “The River Lamp” up to chapter 4':
-          'Repasó “The River Lamp” hasta el capítulo 4',
+          'Repasó «The River Lamp» hasta el capítulo 4',
       'Wrote “People”': 'Escribió «People»',
       'Looked through your notebook': 'Buscó en tu cuaderno',
     };
@@ -178,5 +232,33 @@ void main() {
     };
     expect(lookedUp(_en, recap), 'Read chapters 1–4, searched the book');
     expect(lookedUp(_es, recap), 'Leyó los capítulos 1–4, buscó en el libro');
+  });
+
+  test('a model the server names itself is named in the reader’s language', () {
+    final kept = {
+      "ChatGPT's choice": (
+        'ChatGPT’s choice',
+        'Lo que elija ChatGPT',
+        '../../crates/providers-api/src/catalog.rs',
+      ),
+      'Home voice': (
+        'Home voice',
+        'Voz de casa',
+        '../../crates/providers/src/remote.rs',
+      ),
+    };
+    for (final MapEntry(:key, value: (english, spanish, source))
+        in kept.entries) {
+      expect(File(source).readAsStringSync(), contains('"$key"'));
+      expect(modelTitle(_en, key), english);
+      expect(modelTitle(_es, key), spanish);
+      final job = _job('done', provider: {'model': key, 'label': 'ChatGPT'});
+      expect(job.ended(_es, '8 s'), contains(spanish));
+      final message = {
+        'provider': {'model': key, 'label': 'ChatGPT'},
+      };
+      expect(answerLine(_es, message, null), contains(spanish));
+    }
+    expect(modelTitle(_es, 'Sonnet 5.6'), 'Sonnet 5.6');
   });
 }

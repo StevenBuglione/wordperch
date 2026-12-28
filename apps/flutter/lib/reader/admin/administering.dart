@@ -24,8 +24,7 @@ Future<({bool opened, T? value})> administering<T>(
         context.mounted &&
         await adminPassword(
           context,
-          (given) async =>
-              doorProblem(words, await door.openWithPassword(given)),
+          (given) async => doorSaid(await door.openWithPassword(given)),
           detail: (_) => reason,
         ),
   );

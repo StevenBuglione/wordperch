@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use common::{ann, fixture, get};
 use songs::{Home, home};
+use wordperch_core::language::Language;
 use wordperch_music_api::contract::{SONGS, wav};
 use wordperch_plugins_api::folders::{MOST_FOLDERS, Overview};
 
@@ -27,7 +28,7 @@ async fn asked(home: &Home, path: &str, query: &[(&str, &str)]) -> String {
 }
 
 fn overview(home: &Home) -> Overview {
-    home.lab.host.folders(LAB).unwrap().unwrap()
+    home.lab.host.folders(LAB, Language::English).unwrap().unwrap()
 }
 
 fn choose(home: &Home, directory: &str) -> Result<String, String> {
@@ -239,7 +240,7 @@ async fn a_plugin_that_never_asked_for_folders_has_none() {
     let home = home();
     home.put("Quiet/a.txt", "words");
     home.lab.running_lab().await;
-    assert!(home.lab.host.folders(common::LAB).unwrap().is_none());
+    assert!(home.lab.host.folders(common::LAB, Language::English).unwrap().is_none());
     let refused = home.lab.host.choose_folder(common::LAB, "Quiet").unwrap_err();
     assert_eq!(refused.to_string(), "plugin_folder_not_found");
 }

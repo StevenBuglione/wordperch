@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,6 +26,7 @@ class GitHookTests(unittest.TestCase):
         for name in ("lefthook.yml", "tools/git-hooks/commits.py", "tools/git-hooks/pre-push/subjects",
                      "tools/git-hooks/addresses.py", "tools/git-hooks/pre-push/addresses",
                      "tools/git-hooks/migrations.py", "tools/git-hooks/pre-push/migrations",
+                     "tools/git-hooks/stored_keys.py", "tools/git-hooks/pre-push/stored-keys",
                      "tools/dev/setup-hooks", ".github/release-please-config.json"):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -66,6 +68,41 @@ class GitHookTests(unittest.TestCase):
                 self.assertIn("Invalid outgoing commits", self.run_cmd(
                     "git", "push", "origin", "HEAD:refs/heads/" + branch, success=False))
         self.run_cmd("git", "push", "origin", "--delete", "main")
+
+    def test_a_push_that_changes_the_app_checks_its_stored_names(self):
+        self.run_cmd("tools/dev/setup-hooks")
+        tools = self.root / "bin"
+        tools.mkdir()
+        flutter = tools / "flutter"
+        flutter.write_text('#!/bin/sh\n[ -z "$GIT_DIR" ] || exit 9\necho "$PWD $*" >>"$HOME/asked"\nexit "$(cat "$HOME/answer")"\n')
+        flutter.chmod(0o755)
+        self.env["PATH"] = f"{tools}{os.pathsep}{self.env['PATH']}"
+        app, asked, answer = self.root / "apps/flutter", self.root / "asked", self.root / "answer"
+        (app / ".dart_tool").mkdir(parents=True)
+        (app / ".dart_tool/package_config.json").write_text("{}")
+
+        def commit(name):
+            file = self.root / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(name + str(time.monotonic()))
+            self.run_cmd("git", "add", "--", name)
+            self.run_cmd("git", "commit", "-m", "fix: change a file")
+
+        answer.write_text("1")
+        commit("docs/words.md")
+        self.run_cmd("git", "push", "origin", "HEAD:refs/heads/words")
+        self.assertFalse(asked.exists())
+        commit("apps/flutter/lib/reader/voice.dart")
+        commit("docs/later.md")
+        self.assertIn("A phone refuses to save", self.run_cmd(
+            "git", "push", "origin", "HEAD:refs/heads/voice", success=False))
+        self.assertIn(f"{app} test --no-pub test/storage_keys_test.dart", asked.read_text())
+        answer.write_text("0")
+        self.run_cmd("git", "push", "origin", "HEAD:refs/heads/voice")
+        asked.unlink()
+        answer.write_text("1")
+        self.run_cmd("git", "push", "origin", "HEAD:refs/heads/again")
+        self.assertFalse(asked.exists(), "what a remote branch already has is not checked again")
 
     def test_a_migration_numbered_below_main_is_refused(self):
         self.run_cmd("tools/dev/setup-hooks")

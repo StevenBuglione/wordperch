@@ -50,64 +50,64 @@ class _ChaptersState extends State<_Chapters> {
     ];
     return FractionallySizedBox(
       heightFactor: .86,
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(38)),
-        child: ColoredBox(
-          color: ground,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Center(child: SheetGrip()),
+      child: SheetFace(
+        color: ground,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Center(child: SheetGrip()),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 14, 28, 12),
+              child: text(
+                words.libraryBookChapters,
+                22,
+                bold: true,
+                tracking: -.5,
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                controller: _scroll,
+                padding: EdgeInsets.fromLTRB(
+                  14,
+                  0,
+                  14,
+                  silent.isNotEmpty
+                      ? 0
+                      : 24 + MediaQuery.paddingOf(context).bottom,
+                ),
+                itemCount: book.chapters.length,
+                separatorBuilder: (_, _) => const ContentsLine(),
+                itemBuilder: (context, i) => ChapterRow(
+                  book.chapterNamed(words, book.chapters[i]),
+                  book.playsChapter(i)
+                      ? book.lengthOf(words, book.chapters[i])
+                      : words.libraryChapterUnheard,
+                  () {
+                    Navigator.pop(context);
+                    unawaited(book.goToChapter(i));
+                  },
+                  ground: ground,
+                  current: i == book.chapterHere,
+                  done: i < (book.chapterHere ?? 0),
+                  marksDone: true,
+                ),
+              ),
+            ),
+            if (silent.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(28, 14, 28, 12),
-                child: text(
-                  words.libraryBookChapters,
-                  22,
-                  bold: true,
-                  tracking: -.5,
+                padding: EdgeInsets.fromLTRB(
+                  28,
+                  12,
+                  28,
+                  16 + MediaQuery.paddingOf(context).bottom,
                 ),
+                child: text(silent.join(' '), 15, color: muted, height: 1.3),
               ),
-              Expanded(
-                child: ListView.separated(
-                  controller: _scroll,
-                  padding: EdgeInsets.fromLTRB(
-                    14,
-                    0,
-                    14,
-                    silent.isNotEmpty
-                        ? 0
-                        : 24 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  itemCount: book.chapters.length,
-                  separatorBuilder: (_, _) => const ContentsLine(),
-                  itemBuilder: (context, i) => ChapterRow(
-                    book.chapterNamed(words, book.chapters[i]),
-                    book.playsChapter(i)
-                        ? book.lengthOf(words, book.chapters[i])
-                        : words.libraryChapterUnheard,
-                    () {
-                      Navigator.pop(context);
-                      unawaited(book.goToChapter(i));
-                    },
-                    ground: ground,
-                    current: i == book.chapterHere,
-                    done: i < (book.chapterHere ?? 0),
-                    marksDone: true,
-                  ),
-                ),
-              ),
-              if (silent.isNotEmpty)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    28,
-                    12,
-                    28,
-                    16 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  child: text(silent.join(' '), 15, color: muted, height: 1.3),
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );

@@ -241,6 +241,8 @@ void main() {
     final work = UnsentWork.count({
       'notes.waiting': '[{"id":"a"}]',
       'notes.waiting.https://one.example.reader.1': '[{"id":"b"},{"id":"c"}]',
+      'notes.drafts.https://one.example.reader.1': '[{"id":"d"}]',
+      'notes.words.https://one.example.reader.1': '[{"id":"e"}]',
       'cards.waiting.https://two.example.reader.2': '[{"reviewId":"r"}]',
       'saved.books': '[{"bookId":"x","placeUnsent":true},{"bookId":"y"}]',
       'notebook.unsent.https://one.example.reader.1': '["p","q"]',
@@ -248,12 +250,13 @@ void main() {
           '{"a":{"text":"Why?"},"b":{"text":"","spot":40},"c":{"text":"","queue":[{"text":"And then?"}]}}',
       'notes.lastReader': 'someone',
     });
-    expect((work.notes, work.cards, work.places), (3, 1, 1));
+    expect((work.notes, work.cards, work.places), (5, 1, 1));
     expect((work.pages, work.chats), (2, 2));
     expect(work.isEmpty, false);
     expect(UnsentWork.count(const {}).isEmpty, true);
     expect(UnsentWork.count({'saved.books': '[]'}).isEmpty, true);
     expect(UnsentWork.count({'notes.waiting.a': 'damaged'}).notes, 1);
+    expect(UnsentWork.count({'notes.drafts.a': 'damaged'}).notes, 1);
     expect(UnsentWork.count({'saved.books': 'damaged'}).places, 1);
     expect(UnsentWork.count({'notebook.unsent.a': 'damaged'}).pages, 1);
     expect(

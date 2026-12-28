@@ -175,24 +175,9 @@ class ClearAnswer extends StatelessWidget {
     List<AnswerSource> sources,
     OpenPlace place,
   ) {
-    var chosen = '';
     return SelectableWords(
-      onSelectionChanged: (value) => chosen = value?.plainText ?? '',
-      contextMenuBuilder: (context, region) =>
-          AdaptiveTextSelectionToolbar.buttonItems(
-            anchors: region.contextMenuAnchors,
-            buttonItems: [
-              ContextMenuButtonItem(
-                label: context.words.composerQuoteAnswer,
-                onPressed: () {
-                  ContextMenuController.removeAny();
-                  region.clearSelection();
-                  _ask(chosen);
-                },
-              ),
-              ...region.contextMenuButtonItems,
-            ],
-          ),
+      askLabel: context.words.composerQuoteAnswer,
+      ask: _ask,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AnswerCard.around,

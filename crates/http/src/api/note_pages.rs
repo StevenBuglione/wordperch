@@ -18,7 +18,7 @@ use super::ai::reply;
 use super::book::with_book;
 use super::catalog::reader;
 use super::export::disposition;
-use super::support::{private, private_json, query};
+use super::support::{language, private, private_json, query};
 use super::tidying::whole::{by_hand, offered};
 use crate::{Ports, Services};
 
@@ -121,8 +121,9 @@ async fn answered<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: &Route
     }
     match route {
         Route::Home => {
-            let read = |db: &Connection, grant: &Grant, now: i64| {
-                let mut home = S::Notebook::home::<Ports<S>>(db, &grant.id, now_millis())?;
+            let language = language(&call.parts);
+            let read = move |db: &Connection, grant: &Grant, now: i64| {
+                let mut home = S::Notebook::home::<Ports<S>>(db, &grant.id, now_millis(), language)?;
                 home.resting = super::tidying::why_resting::<S>(db, &grant.id, now)?.map(str::to_owned);
                 Ok(home)
             };
@@ -197,7 +198,9 @@ async fn history<S: Services>(api: &Arc<Api<S>>, parts: &Parts, page: String) ->
 }
 
 async fn markdown<S: Services>(api: &Arc<Api<S>>, parts: &Parts, page: String) -> Result<Response, Stop> {
-    let read = move |db: &Connection, grant: &Grant, _: i64| S::Notebook::markdown::<Ports<S>>(db, &grant.id, &page);
+    let language = language(parts);
+    let read =
+        move |db: &Connection, grant: &Grant, _: i64| S::Notebook::markdown::<Ports<S>>(db, &grant.id, &page, language);
     let page = personal(api, parts, false, false, read).await?;
     let mut reply = Response::new(Body::from(page.text));
     let headers = reply.headers_mut();

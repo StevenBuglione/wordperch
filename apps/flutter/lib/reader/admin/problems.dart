@@ -4,6 +4,7 @@ import '../../data/api/calls.g.dart';
 import '../../data/api/models.g.dart' hide DeviceReports;
 import '../../data/diagnostics/records_file.dart';
 import '../../data/diagnostics/reports.dart';
+import '../devices/words.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
@@ -28,7 +29,8 @@ class _OwnerProblemsState extends State<OwnerProblems> {
   Widget _problem(ServerProblem problem) => PhoneRow(
     problem.text,
     subtitle: [
-      problem.device ?? context.words.diagnosticsServer,
+      deviceSaid(context.words, problem.device) ??
+          context.words.diagnosticsServer,
       ?problem.reader,
       problemTime(context, problem.last),
       if (problem.count > 1) context.words.diagnosticsTimes(problem.count),

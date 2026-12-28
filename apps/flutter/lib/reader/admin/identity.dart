@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../ui/leave_page.dart';
 import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
+import '../settings/item.dart';
+import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'permissions.dart';
 
@@ -271,29 +273,33 @@ class _GroupsState extends State<_Groups> {
                 ),
               ]),
             ]),
-        actions([
-          TextButton(onPressed: add, child: Text(context.words.adminAddGroup)),
-          FilledButton(
-            onPressed: !dirty || widget.page.busy
-                ? null
-                : () async {
-                    final ok = await widget.page.change(() async {
-                      await widget.page.api.call(
-                        Operation.setGroupPermissions,
-                        body: rows.where((g) => !removed.contains(g)).toList(),
-                      );
-                    });
-                    if (ok && mounted) {
-                      setState(() {
-                        rows.removeWhere(removed.contains);
-                        removed.clear();
-                        dirty = false;
-                      });
-                    }
-                  },
-            child: Text(context.words.adminSaveGroups),
+        PhoneGroup([
+          SettingsItem(
+            context.words.adminAddGroup,
+            action: SettingAction.perform,
+            onTap: add,
           ),
         ]),
+        FilledButton(
+          onPressed: !dirty || widget.page.busy
+              ? null
+              : () async {
+                  final ok = await widget.page.change(() async {
+                    await widget.page.api.call(
+                      Operation.setGroupPermissions,
+                      body: rows.where((g) => !removed.contains(g)).toList(),
+                    );
+                  });
+                  if (ok && mounted) {
+                    setState(() {
+                      rows.removeWhere(removed.contains);
+                      removed.clear();
+                      dirty = false;
+                    });
+                  }
+                },
+          child: Text(context.words.adminSaveGroups),
+        ),
       ],
     ),
   );

@@ -124,6 +124,7 @@ class _LinkedCoverState extends State<LinkedCover> {
     return _Travels(
       this,
       child: Hero(
+        key: ValueKey(widget.book.id),
         tag: ('couch', widget.book.id),
         createRectTween: (begin, end) => RectTween(begin: begin, end: end),
         flightShuttleBuilder: _flying,

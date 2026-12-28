@@ -158,22 +158,26 @@ class _PluginItemPageState extends State<PluginItemPage> {
       load: _load,
       busy: (item) => item.isInstalling,
       seen: _seen,
-      builder: (context, item, live) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Heading(item),
-          ..._actions(context, item, live),
-          const SizedBox(height: 26),
-          ..._facts(context, item),
-          if (item.isInstalled) ...[
-            if (item.permissions.contains('folders:read'))
-              _Folders(shop.api, item.id),
-            _Settings(shop.api, item.id, key: ValueKey(item.version)),
-            if (!item.isUpdating) _manage(context, item, live),
-          ] else if (item.isMissing)
-            PhoneGroup([_removal(context, item, live)]),
-        ],
-      ),
+      builder: (context, item, live) {
+        final actions = _actions(context, item, live);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Heading(item),
+            ...actions,
+            if (actions.lastOrNull is! ReleaseOrigin)
+              const SizedBox(height: 26),
+            ..._facts(context, item),
+            if (item.isInstalled) ...[
+              if (item.permissions.contains('folders:read'))
+                _Folders(shop.api, item.id),
+              _Settings(shop.api, item.id, key: ValueKey(item.version)),
+              if (!item.isUpdating) _manage(context, item, live),
+            ] else if (item.isMissing)
+              PhoneGroup([_removal(context, item, live)]),
+          ],
+        );
+      },
     ),
   ]);
 
@@ -498,17 +502,19 @@ class _Terms extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final program = item.program;
+    final known = item.size > 0;
     final size = w.figures(megabytes(item.size));
     return Column(
       children: [
-        _Line(
-          program == null
-              ? w.marketPluginSize(size)
-              : [
-                  w.marketTerms(program.vendor),
-                  w.marketSize(size, program.vendor),
-                ].join(' '),
-        ),
+        if (program != null || known)
+          _Line(
+            program == null
+                ? w.marketPluginSize(size)
+                : [
+                    w.marketTerms(program.vendor),
+                    if (known) w.marketSize(size, program.vendor),
+                  ].join(' '),
+          ),
         if (program != null)
           TextButton(
             style: TextButton.styleFrom(

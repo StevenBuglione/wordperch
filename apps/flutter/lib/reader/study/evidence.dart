@@ -6,6 +6,7 @@ import '../../data/api.dart';
 import '../../domain/study_page.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../chapter_name.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'evidence_people.dart';
@@ -139,9 +140,17 @@ class EvidenceState extends State<Evidence> {
       index.people.keys.firstOrNull ??
       '';
   Map<(String, int), int> get offsets => widget.place.offsets;
+
+  String _from(ReaderStrings w, Json source) {
+    final page = widget.page, number = page.printed(source['chapter']);
+    final name = chapterOfSource(w, page, source);
+    if (source['highlighted'] != true) return name ?? w.studyFromYourReading;
+    if (number != null) return w.studyChapterYourHighlight(number);
+    return [?name, w.librarySearchYourHighlight].join('  ·  ');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
     final who = group == 'Characters' ? person : '';
     final items = who.isEmpty ? index.groups[group] : index.people[who];
     final key = (group, who.isEmpty ? 0 : widget.place.person);
@@ -153,8 +162,6 @@ class EvidenceState extends State<Evidence> {
         : widget.page.sources[items[at]];
     final tones = Tones.of(context);
     final w = context.words;
-    final d = displayOf(context);
-    final phone = d.readerChrome;
     final inBook = studyShowsBook(context);
     final categories = {
       'source': w.studyPassage,
@@ -170,13 +177,10 @@ class EvidenceState extends State<Evidence> {
       },
       focusNode: readButton,
       tint: inBook ? GlassSurface.selection(context) : null,
-      tv: tv,
       flat: true,
     );
     final inline =
-        phone &&
-        items == null &&
-        MediaQuery.textScalerOf(context).scale(16) <= 20;
+        items == null && MediaQuery.textScalerOf(context).scale(16) <= 20;
     final names =
         (source['names'] as List?)?.cast<String>().toSet() ?? <String>{};
     return Container(
@@ -185,15 +189,15 @@ class EvidenceState extends State<Evidence> {
           : BoxDecoration(
               color: tones.surface(context),
               borderRadius: BorderRadius.circular(
-                tv ? 32 : onPhone(context, UiCorner.card, 22),
+                onPhone(context, UiCorner.card, 22),
               ),
             ),
-      padding: inBook ? EdgeInsets.zero : EdgeInsets.all(tv ? 28 : 17),
+      padding: inBook ? EdgeInsets.zero : const EdgeInsets.all(17),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (index.groups.isNotEmpty) ...[
-            if (phone && categories.length <= 3)
+            if (categories.length <= 3)
               StudyChoice(categories, group, choose)
             else
               Options(
@@ -202,7 +206,7 @@ class EvidenceState extends State<Evidence> {
                 choose,
                 semantics: {'Contrast': w.clientEarlierPassages},
               ),
-            gap(phone ? 6 : 14),
+            gap(6),
           ],
           if (who.isNotEmpty) ...[
             EvidencePeople(
@@ -218,20 +222,13 @@ class EvidenceState extends State<Evidence> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    text(
-                      source['highlighted'] == true
-                          ? w.studyChapterYourHighlight(source['chapter'])
-                          : w.studyChapter(source['chapter']),
-                      tv ? 23 : 15,
-                      color: muted,
-                      bold: true,
-                    ),
+                    text(_from(w, source), 15, color: muted, bold: true),
                     if (items != null && items.length > 1)
                       text(
                         who.isEmpty
                             ? w.studyMomentNOfM(at + 1, items.length)
                             : w.studyPassageNOfM(at + 1, items.length),
-                        tv ? 22 : 14,
+                        14,
                         color: muted,
                         phone: PhoneText.second,
                       ),
@@ -250,7 +247,7 @@ class EvidenceState extends State<Evidence> {
               if (items != null && items.length > 1) ...[
                 IconButton(
                   tooltip: w.studyEarlierPassage,
-                  iconSize: tv ? 32 : 24,
+                  iconSize: 24,
                   onPressed: at == 0
                       ? null
                       : () => select(() => offsets[key] = at - 1),
@@ -258,7 +255,7 @@ class EvidenceState extends State<Evidence> {
                 ),
                 IconButton(
                   tooltip: w.studyLaterPassage,
-                  iconSize: tv ? 32 : 24,
+                  iconSize: 24,
                   onPressed: at == items.length - 1
                       ? null
                       : () => select(() => offsets[key] = at + 1),
@@ -271,16 +268,11 @@ class EvidenceState extends State<Evidence> {
             gap(12),
             text(
               w.studyNamedTogether,
-              tv ? 22 : 14,
+              14,
               color: muted,
               phone: PhoneText.second,
             ),
-            text(
-              names.join('  ·  '),
-              tv ? 25 : 16,
-              bold: true,
-              phone: PhoneText.body,
-            ),
+            text(names.join('  ·  '), 16, bold: true, phone: PhoneText.body),
           ],
           if (group != 'source' || widget.shownQuote != source['quote']) ...[
             gap(inline ? 2 : 12),
@@ -327,7 +319,7 @@ class QuotedLine extends StatelessWidget {
       child: Text.rich(
         TextSpan(children: spans),
         style: type(
-          displayOf(context).couch ? 29 : onPhone(context, 17, 19),
+          onPhone(context, 17, 19),
           book: true,
           height: 1.45,
           color: tones.ink,

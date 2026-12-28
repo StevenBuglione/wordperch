@@ -6,6 +6,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/faded_glass.dart';
 import '../ui/glass_menu.dart';
+import '../ui/hand_speed.dart';
 import '../ui/phone_transport.dart';
 import 'artwork.dart';
 import 'i18n/language.dart';
@@ -75,7 +76,7 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
         ),
         GlassMenuItem(
           'book',
-          w.readerLayoutBook,
+          w.libraryKindBook,
           Icons.menu_book_rounded,
           checked: widget.scope == 'book',
         ),
@@ -115,7 +116,7 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
   }
 
   Widget header(BuildContext context, EdgeInsets safe, bool short) {
-    return GestureDetector(
+    return HandDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragUpdate: (event) =>
           setState(() => pull = math.max(0, (pull ?? 0) + event.delta.dy)),

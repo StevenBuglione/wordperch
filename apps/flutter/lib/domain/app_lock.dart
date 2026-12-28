@@ -244,7 +244,9 @@ class UnsentWork {
         places += items.length;
       } else if (key.startsWith('cards.waiting')) {
         cards += items.length;
-      } else if (key.startsWith('notes.waiting')) {
+      } else if (key.startsWith('notes.waiting') ||
+          key.startsWith('notes.drafts') ||
+          key.startsWith('notes.words')) {
         notes += items.length;
       } else if (key.startsWith('notebook.unsent')) {
         pages += items.length;

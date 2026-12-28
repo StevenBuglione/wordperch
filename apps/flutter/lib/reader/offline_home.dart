@@ -88,7 +88,11 @@ class _OfflineHome extends State<OfflineHome> {
     super.initState();
     unheardFormats.addListener(_heardFormats);
     FormatCheck.whenNeeded();
-    session.playRecording = (book) => unawaited(door.show(context, book));
+    session.playRecording = (book) {
+      if (door.open) return false;
+      unawaited(door.show(context, book));
+      return true;
+    };
     session.resumePending((notice) {
       if (mounted) toast(context, queueNotice(context.words, notice));
     });

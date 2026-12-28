@@ -494,6 +494,20 @@ void main() {
     expect(talk.stopped(w), isNull);
   });
 
+  for (final (code, words) in [
+    ('voice_agent_not_found', 'This voice was turned off on your server.'),
+    ('signed_out', 'needs you to sign in again'),
+    ('permission_denied', 'AI is turned off for you on this server.'),
+    ('sign_in_required', 'Sign in again'),
+  ]) {
+    live('a call ended by $code says that and not a lost line', (t) async {
+      await began(t);
+      wire().say({'type': 'dropped', 'code': code, 'reason': 'Stopped'});
+      await t.pump();
+      expect(talk.status(w), contains(words));
+    });
+  }
+
   test('the call sounds are short, soft and end in silence', () {
     for (final tone in [readyTone, hangUpTone]) {
       final samples = tone.buffer.asInt16List();
