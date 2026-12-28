@@ -5487,6 +5487,7 @@ class ReaderStrings {
   String thinkingMinutes(Object? v1) => _language == 'es' ? "$v1 minutos" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱîñûţéš ŏñ⟧" : "$v1 minutes";
   String thinkingNameDoing(Object? v1) => _language == 'es' ? "Buscando a $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķîñĝ ûþ $v1 ŏñé⟧" : "Looking up $v1";
   String thinkingNameDone(Object? v1) => _language == 'es' ? "Buscó a $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķéđ ûþ $v1 ŏñé⟧" : "Looked up $v1";
+  String thinkingNamedBook(Object? v1) => _language == 'es' ? "«$v1»" : kDebugMode && _language == 'en-XA' ? "⟦“$v1” ŏ⟧" : "“$v1”";
   String get thinkingNoMatches => _language == 'es' ? "Sin resultados" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ɱåţçĥéš ŏñé⟧" : "No matches";
   String get thinkingNotAsked => _language == 'es' ? "No lo pediste" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû đîđñ’ţ åšķ ƒöŕ ţĥåţ ŏñé ţŵŏ⟧" : "You didn’t ask for that";
   String get thinkingNotMet => _language == 'es' ? "Todavía no aparece" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ɱéţ ýéţ ŏñé⟧" : "Not met yet";

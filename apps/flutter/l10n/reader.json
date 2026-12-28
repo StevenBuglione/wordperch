@@ -4447,6 +4447,10 @@
     "en": "Searched the book",
     "es": "Buscó en el libro"
   },
+  "thinkingNamedBook": {
+    "en": "“%1$s”",
+    "es": "«%1$s»"
+  },
   "thinkingSearchForDoing": {
     "en": "Searching the book for “%1$s”",
     "es": "Buscando «%1$s» en el libro"

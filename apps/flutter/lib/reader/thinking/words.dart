@@ -275,9 +275,9 @@ final _phrases = <(RegExp, _Phrase)>[
   (RegExp(r'^([\d,]+) notes$'), (w, m) => w.thinkingNotes(m[1])),
 ];
 
-final _inBook = RegExp(r'^(.+) in (“[^“”]+”)$');
+final _inBook = RegExp(r'^(.+) in “([^“”]+)”$');
 final _overBook = RegExp(
-  r'^(Searching|Searched|Going over|Went over) (“[^“”]+”)(.*)$',
+  r'^(Searching|Searched|Going over|Went over) “([^“”]+)”(.*)$',
 );
 
 final _chapter = RegExp(r'chapter (\S+)$');
@@ -288,14 +288,20 @@ extension ThinkingWords on ReaderStrings {
   String? _known(String line) {
     if (_inBook.firstMatch(line) case final found?) {
       final looked = _known(found[1]!);
-      if (looked != null) return notesHighlightsLine(looked, found[2]);
+      if (looked != null) {
+        return notesHighlightsLine(looked, thinkingNamedBook(found[2]));
+      }
     }
     if (_overBook.firstMatch(line) case final found?) {
       if (asWritten) return line;
       final looked = _known('${found[1]} the book${found[3]}');
       final at = looked?.lastIndexOf(aiLookTheBook) ?? -1;
       if (looked != null && at >= 0) {
-        return looked.replaceRange(at, at + aiLookTheBook.length, found[2]!);
+        return looked.replaceRange(
+          at,
+          at + aiLookTheBook.length,
+          thinkingNamedBook(found[2]),
+        );
       }
     }
     for (final (pattern, phrase) in _phrases) {
