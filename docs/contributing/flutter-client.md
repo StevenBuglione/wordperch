@@ -391,6 +391,8 @@ Android restores the existing alarm identities, UnifiedPush keys and registratio
 
 One such call stays on the main thread on purpose: turning the audio session on and off. Reading aloud, music and calls share that session, and each expects it in the state the one before left it. Moving it means giving all of them one shared order, which only a real iPhone can prove. Until then a stalled audio service can hold up the app.
 
+**Declare a file type that iOS doesn't know.** The file window greys out what the app didn't ask for, and `file_picker` asks by Apple's type names. It leaves out an extension without one and says so only in its log. iOS 27.2 has no type for WOFF and WOFF2, so `UTImportedTypeDeclarations` in `Info.plist` names both. Books and plugins are asked for as any file, because an unknown kind gets a clear message afterwards.
+
 The Android upgrade rehearsal inserts a new book into the disposable Inbox after sending the app to the background. It forces job 4701, checks the news notification and opens the Inbox. The iOS test injects a local silent notification into each simulator and waits for a new authenticated request. These rehearsals cannot establish delivery through a real distributor or APNs.
 
 Run `tests/integration/flutter_alerts.py` against the browser release. The OS notification, subscription and delivery endpoints are synthetic. Account preferences use the disposable server. Run `test/reader_alerts_test.dart` from the Flutter suite for local days, reminder timing, permission refusal and sign-out during registration. Real push delivery requires separate device verification.

@@ -502,17 +502,19 @@ class _Terms extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final program = item.program;
+    final known = item.size > 0;
     final size = w.figures(megabytes(item.size));
     return Column(
       children: [
-        _Line(
-          program == null
-              ? w.marketPluginSize(size)
-              : [
-                  w.marketTerms(program.vendor),
-                  w.marketSize(size, program.vendor),
-                ].join(' '),
-        ),
+        if (program != null || known)
+          _Line(
+            program == null
+                ? w.marketPluginSize(size)
+                : [
+                    w.marketTerms(program.vendor),
+                    if (known) w.marketSize(size, program.vendor),
+                  ].join(' '),
+          ),
         if (program != null)
           TextButton(
             style: TextButton.styleFrom(

@@ -8,7 +8,6 @@ import '../../data/wordperch_accounts.dart';
 import '../../domain/account_rules.dart';
 import '../../ui/readable_text.dart';
 import '../../ui/scan_code.dart';
-import '../../ui/spoken_barrier.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 import 'decision.dart';
@@ -130,27 +129,8 @@ class _Code extends StatelessWidget {
   }
 }
 
-Future<void> openPermissions(BuildContext context, Api api, Json reader) {
-  final child = ReaderPermissions(
-    api,
-    reader['id'] as String,
-    reader['name'] as String,
-  );
-  if (MediaQuery.sizeOf(context).width < 680) {
-    return showPanel<void>(context, child);
-  }
-  return showSpokenDialog<void>(
-    context: context,
-    builder: (_) => Dialog(
-      alignment: Alignment.centerRight,
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 476),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: child,
-        ),
-      ),
-    ),
-  );
-}
+Future<void> openPermissions(BuildContext context, Api api, Json reader) =>
+    showPanel<void>(
+      context,
+      ReaderPermissions(api, reader['id'] as String, reader['name'] as String),
+    );

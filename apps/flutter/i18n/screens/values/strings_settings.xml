@@ -257,7 +257,7 @@
     <string name="settings_ask_history">Question history</string>
     <string name="settings_forget_book">Forget a book</string>
     <string name="settings_forget_book_note">Its position, notes and history.</string>
-    <string name="settings_forget_intro">Forgetting a book removes your place, highlights, notes and questions. Kavita keeps its own progress.</string>
+    <string name="settings_forget_intro">Forgetting a book removes your place, highlights, notes and questions. If a book comes from Kavita, Kavita keeps its own progress.</string>
     <string name="settings_find_started_book">Find a started book</string>
     <string name="settings_in_progress">In progress</string>
     <string name="settings_no_started_books">No books started yet</string>

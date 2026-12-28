@@ -32,6 +32,11 @@ const _pages = {
   'Libraries',
   'Plugins',
   'A plugin without its file',
+  'Your scripts',
+  'Reading apps',
+  'Company sign-in',
+  'Custom plugins',
+  'A person’s permissions',
 };
 
 void main() {

@@ -19,10 +19,6 @@
     "en": "Save groups to apply these changes.",
     "es": "Guarda los grupos para aplicar estos cambios."
   },
-  "clientUntilRemoved": {
-    "en": "No limit",
-    "es": "Sin límite"
-  },
   "clientAPluginRunsForYouOnlyWhile": {
     "en": "A plugin runs for you only while it’s on. Turning one off stops it at once. What it stored stays on your server.",
     "es": "Un complemento solo se ejecuta mientras está activado. Al desactivarlo se detiene de inmediato. Sus datos se quedan en tu servidor."
