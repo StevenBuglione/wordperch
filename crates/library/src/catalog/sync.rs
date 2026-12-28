@@ -72,6 +72,18 @@ pub fn libraries(db: &Connection, principal: &str, connection: &str) -> rusqlite
     Ok(kept.and_then(|kept| serde_json::from_str(&kept).ok()))
 }
 
+pub fn last_libraries(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<Option<Vec<String>>> {
+    let kept: Option<String> = db
+        .query_row_cached(
+            "SELECT libraries FROM catalog_sync WHERE principal_id=? AND connection_id=?",
+            params![principal, connection],
+            |r| r.get(0),
+        )
+        .optional()?
+        .flatten();
+    Ok(kept.and_then(|kept| serde_json::from_str(&kept).ok()))
+}
+
 pub fn ready(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<bool> {
     Ok(state(db, principal, connection)?.is_some_and(|s| s.finished_at.is_some() && s.series_total > 0))
 }

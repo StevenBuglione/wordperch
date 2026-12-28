@@ -380,7 +380,8 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
       try {
         return await read(null);
       } on ApiFailure catch (e) {
-        if (!e.unavailable || api.isDisplay || downloads == null) rethrow;
+        final waits = e.unavailable || e.libraryRejected;
+        if (!waits || api.isDisplay || downloads == null) rethrow;
         final copy = await downloads.cached(id);
         if (copy == null) rethrow;
         return read(copy);

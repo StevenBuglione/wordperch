@@ -103,6 +103,18 @@ class WorkspaceLinks {
     }
   }
 
+  Future<CatalogBook> _toRead(String id) async {
+    try {
+      return await session.catalog.book(id);
+    } on ApiFailure catch (failure) {
+      if (!failure.unavailable && !failure.libraryRejected) rethrow;
+      final kept = await session.downloads?.books.list() ?? const [];
+      final copy = kept.where((entry) => entry.id == id).firstOrNull;
+      if (copy == null) rethrow;
+      return copy.book;
+    }
+  }
+
   Future<void> visit(
     ReaderLocation route, {
     String? scan,
@@ -202,7 +214,7 @@ class WorkspaceLinks {
           if (id == null) return;
           final book = route.key == 'book'
               ? await _pageOf(id)
-              : await session.catalog.book(id);
+              : await _toRead(id);
           if (!active()) return;
           if (route.key == 'book') {
             open(book);

@@ -4,6 +4,7 @@
     python3 trip.py counts         how many rows each table has
     python3 trip.py keys KEY       every stored provider key, opened with this key file as the server would
     python3 trip.py listen         a push service on this machine's own address: prints it, then each message in trip.heard
+    python3 trip.py speak          a voice service that only this machine reaches: prints it, then what it was sent in trip.spoken
 
 Debian's and Ubuntu's cloud images have the Python package cryptography.
 """
@@ -144,10 +145,45 @@ def listen():
     server.serve_forever()
 
 
+def speak():
+    key = "made-up-voice-key"
+
+    class Voice(BaseHTTPRequestHandler):
+        def answers(self, status, kind, body):
+            self.send_response(status)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            known = self.headers.get("Authorization") == f"Bearer {key}"
+            self.answers(200 if known else 401, "application/json", json.dumps({"voices": ["alto"] if known else []}).encode())
+
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            if self.headers.get("Authorization") != f"Bearer {key}":
+                self.answers(401, "application/json", b"{}")
+                return
+            with Path("trip.spoken").open("a") as spoken:
+                spoken.write(json.dumps(json.loads(body)) + "\n")
+            self.answers(200, "audio/mpeg", b"audio of the passage")
+
+        def log_message(self, *_):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Voice)
+    Path("trip.spoken").touch()
+    print(json.dumps({"address": f"http://127.0.0.1:{server.server_port}", "key": key}), flush=True)
+    server.serve_forever()
+
+
 if __name__ == "__main__":
     what, *more = sys.argv[1:]
     if what == "listen":
         listen()
+    elif what == "speak":
+        speak()
     elif what == "mark":
         print(mark(*more))
     else:

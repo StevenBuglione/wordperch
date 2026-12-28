@@ -39,7 +39,9 @@ fn said<T>(opened: &Result<T, Stop>) -> Option<&'static str> {
 fn person(ada: &Linked) -> String {
     ada.house
         .db
-        .query_row("SELECT principal_id FROM reader_account", [], |row| row.get(0))
+        .query_row("SELECT principal_id FROM reader_account ORDER BY rowid", [], |row| {
+            row.get(0)
+        })
         .unwrap()
 }
 
@@ -399,6 +401,109 @@ async fn what_an_app_kept_for_later_is_not_taken_as_delivered_when_the_key_is_re
     let later = [later.clone(), later.clone(), later];
     assert_eq!(sent_from_the_queue(&ada, &book, Some(&REFUSED)).await, later);
     assert_eq!(sent_from_the_queue(&ada, &book, None).await, later);
+}
+
+async fn shown_to(ada: &Linked, cookie: &str) -> Vec<String> {
+    let listed = ada.house.call("GET", "books", cookie, Value::Null).await;
+    let books = listed.body["books"].as_array().unwrap();
+    books
+        .iter()
+        .map(|book| book["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+async fn with_two_libraries_and_one_refused() -> (Linked, String, Vec<String>, Vec<String>) {
+    let ada = Linked::new().await;
+    let id = person(&ada);
+    let bea = ada.house.enroll("bea", From::App("tablet", "Tablet")).await;
+    let hers: String = ada
+        .house
+        .db
+        .query_row(
+            "SELECT principal_id FROM reader_account WHERE principal_id<>?",
+            [&id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    bind(&ada.house, &hers, &RESTRICTED);
+    sync(&ada.house, &[&ada.cookie, &bea]).await;
+    let (books, her_books) = (shown_to(&ada, &ada.cookie).await, shown_to(&ada, &bea).await);
+    add_the_second(&ada.house.db);
+    let aead = ada.house.server.aead().unwrap();
+    let mut again = Connection::open(ada.house.db.path().unwrap()).unwrap();
+    for reader in [&id, &hers] {
+        link_the_second(&mut again, &aead, reader, &OWNER);
+        bind(&ada.house, reader, &REFUSED);
+    }
+    (ada, bea, books, her_books)
+}
+
+#[tokio::test]
+async fn a_book_of_the_refused_library_is_not_called_gone_while_another_library_works() {
+    let (ada, _, books, _) = with_two_libraries_and_one_refused().await;
+    let book = &books[0];
+    ada.house
+        .db
+        .execute(
+            "INSERT INTO reading_edition(id,series_id,source_sha256,text_version) VALUES('e1',?,'s','v')",
+            [book],
+        )
+        .unwrap();
+    let paths = [
+        "books/BOOK",
+        "books/BOOK/detail",
+        "books/BOOK/cover",
+        "books/BOOK/bookmarks",
+        "books/BOOK/xray",
+        "books/BOOK/recap-scopes",
+        "books/BOOK/catch-up",
+        "books/BOOK/suggestions",
+        "me/ai/books/BOOK/space",
+        "editions/e1/progress",
+        "editions/e1/manifest",
+        "editions/e1/chapters",
+        "editions/e1/content",
+    ]
+    .map(|path| path.replace("BOOK", book))
+    .into_iter()
+    .collect::<Vec<_>>();
+    let refused = (401, Some("upstream_key_rejected".to_owned()));
+    let mut otherwise = Vec::new();
+    for path in paths.iter().chain(&paths) {
+        let told = answer(&ada, path).await;
+        if told != refused {
+            otherwise.push((path, told));
+        }
+    }
+    assert!(otherwise.is_empty(), "{otherwise:?}");
+    let later = (503, Some("reader_unavailable".to_owned()));
+    let later = [later.clone(), later.clone(), later];
+    assert_eq!(sent_from_the_queue(&ada, book, None).await, later);
+}
+
+#[tokio::test]
+async fn a_book_the_refused_link_never_showed_stays_not_found() {
+    let (ada, bea, books, hers) = with_two_libraries_and_one_refused().await;
+    let gone = (404, Some("book_not_found".to_owned()));
+    let hidden = books.iter().find(|book| !hers.contains(book)).unwrap();
+    let ask = async |cookie: &str, book: &str| {
+        let reply = ada
+            .house
+            .call("GET", &format!("books/{book}"), cookie, Value::Null)
+            .await;
+        (reply.status, reply.body["code"].as_str().map(str::to_owned))
+    };
+    let refused = (401, Some("upstream_key_rejected".to_owned()));
+    assert_eq!(ask(&bea, &hers[0]).await, refused);
+    assert_eq!(ask(&bea, hidden).await, gone);
+    assert_eq!(ask(&ada.cookie, hidden).await, refused);
+    assert_eq!(ask(&ada.cookie, "no-such-book").await, gone);
+
+    ada.house
+        .db
+        .execute("DELETE FROM reader_credential WHERE provider<>?", [SECOND])
+        .unwrap();
+    assert_eq!(ask(&ada.cookie, &books[0]).await, gone);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
