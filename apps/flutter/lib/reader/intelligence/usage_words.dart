@@ -3,8 +3,8 @@ import '../../data/api/models.g.dart'
 import '../../domain/model_usage.dart';
 import '../../domain/spending.dart';
 import '../i18n/language.dart';
-import 'model_words.dart';
 import '../reading_time.dart';
+import 'model_words.dart';
 
 String receiptCost(ReaderStrings w, int amount, String unit) {
   final least = leastMoney(amount, unit);
