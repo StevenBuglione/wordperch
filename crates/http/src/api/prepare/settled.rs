@@ -7,7 +7,7 @@ use wordperch_library_api::{offline::Offline as _, works::Works as _};
 use wordperch_reading_api::prepared::Prepared as _;
 use wordperch_store::{Error, now};
 
-use super::{Purpose, ReadingCopy, StoreInput, lock, still};
+use super::{Purpose, ReadingCopy, StoreInput, lock, require_current};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
@@ -95,9 +95,9 @@ pub(super) async fn settled<S: Services>(
                 let Some(work) = S::LibraryWorks::settled(db, &selected, &digest, &kept)? else {
                     return Ok::<_, Error>(None);
                 };
-                let nothing_to_save = still::<S>(db, &who)?
-                    && still::<S>(db, &source)?
-                    && S::LibraryWorks::canonical(db, &book)? == work
+                require_current::<S>(db, &who)?;
+                require_current::<S>(db, &source)?;
+                let nothing_to_save = S::LibraryWorks::canonical(db, &book)? == work
                     && S::LibraryOffline::held(db, &digest)?
                     && S::ReadingPrepared::settled(db, &who.grant.id, &work, &kept)?;
                 Ok(nothing_to_save.then_some(work))
@@ -145,7 +145,12 @@ async fn keep_times<S: Services>(api: Arc<Api<S>>, opening: Opening) {
             store.write(|tx| {
                 let now = now();
                 S::LibraryOffline::opened_again(tx, &file, now)?;
-                if purpose.opens() && still::<S>(tx, &reader)? {
+                let still_theirs = match require_current::<S>(tx, &reader) {
+                    Ok(()) => true,
+                    Err(Error::Failure(_)) => false,
+                    Err(why) => return Err(why),
+                };
+                if purpose.opens() && still_theirs {
                     S::ReadingPrepared::opened_again(tx, &reader.grant.id, &work, &edition, now)?;
                 }
                 Ok::<_, Error>(())
