@@ -64,7 +64,7 @@ class _Entry extends StatelessWidget {
               for (final line in entry.lines) ...[
                 gap(8),
                 text(
-                  '“$line”',
+                  context.words.quoted(line),
                   PhoneText.body.size,
                   book: true,
                   optical: true,

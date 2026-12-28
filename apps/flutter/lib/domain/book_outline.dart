@@ -1,3 +1,5 @@
+import 'quotation.dart';
+
 typedef OutlineEntry = ({String title, int depth, int section, int offset});
 
 List<OutlineEntry> outlineOf(
@@ -174,13 +176,18 @@ int? numberSaidBy(OutlineEntry entry) =>
 int? saidNumber(String? title) =>
     numberSaidBy((title: title?.trim() ?? '', depth: 0, section: 0, offset: 0));
 
-String? firstWordsOf(
-  Map<String, dynamic>? section,
-) => switch (section?['opening']) {
-  final String words when words.trim().isNotEmpty =>
-    '“${words.trim().replaceAll('“', '‘').replaceAll('”', '’').replaceAll('"', "'")}”',
-  _ => null,
-};
+String? firstWordsOf(Map<String, dynamic>? section, String language) =>
+    switch (section?['opening']) {
+      final String words when words.trim().isNotEmpty => quotedIn(
+        language,
+        words
+            .trim()
+            .replaceAll(RegExp('[“«]'), '‘')
+            .replaceAll(RegExp('[”»]'), '’')
+            .replaceAll('"', "'"),
+      ),
+      _ => null,
+    };
 
 final _division = RegExp(
   r'^(?:part|parte|book|libro|volume|volumen)\b',

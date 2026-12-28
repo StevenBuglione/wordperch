@@ -78,7 +78,7 @@ The Spanish draft uses neutral Spanish, addresses the reader as *tú* and uses s
 | book | libro |
 | library | biblioteca |
 | reader (a person) | lector |
-| owner (of the server) | propietario |
+| owner, admin (of the server) | administrador |
 | server | servidor |
 | Home | Inicio |
 | Library (tab) | Biblioteca |
@@ -94,6 +94,7 @@ The Spanish draft uses neutral Spanish, addresses the reader as *tú* and uses s
 | sign in, sign out | iniciar sesión, cerrar sesión |
 | account | cuenta |
 | password | contraseña |
+| password (of the app lock) | código |
 | invitation code | código de invitación |
 | device | dispositivo |
 | TV (the device) | televisor |
@@ -107,7 +108,8 @@ The Spanish draft uses neutral Spanish, addresses the reader as *tú* and uses s
 | Quiz | Cuestionario |
 | Study | Estudio |
 | Listen | Escuchar |
-| Inbox | Bandeja de entrada |
+| Inbox, What’s new (on the TV) | Bandeja de entrada |
+| alert, notification | notificación |
 | Intelligence | Inteligencia |
 | AI | IA |
 | model (AI) | modelo |
@@ -117,3 +119,22 @@ The Spanish draft uses neutral Spanish, addresses the reader as *tú* and uses s
 | spoiler | spoiler |
 | permission | permiso |
 | plugin | complemento |
+
+Say one action one way:
+
+| English | Spanish |
+| --- | --- |
+| Resume (something already opened) | Reanudar |
+| Continue (the next step) | Continuar |
+| Continue reading, Continue watching | Seguir leyendo, Seguir viendo |
+| Try again (a button) | Reintentar |
+| Try again (in a sentence) | Inténtalo de nuevo |
+| Check again, Ask again | Volver a comprobar, Volver a preguntar |
+| Show answer, Reveal answer | Mostrar respuesta |
+| Read passage | Leer pasaje |
+| Search, Find, Look for (in a search field) | Buscar … |
+| Keep (a helper) | Conservar |
+| Remove (a helper) | Eliminar |
+| flashcard | tarjeta |
+
+Put a passage or a title in « », with `words.quoted(passage)` in Dart. After a comma or a colon, start with a small letter: `words.midway(date)`.

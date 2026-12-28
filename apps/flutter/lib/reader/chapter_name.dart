@@ -10,8 +10,11 @@ String? sectionName(ReaderStrings words, Json? section) {
       sectionBeginning(words, section);
 }
 
+String? beginningOf(Json? section) =>
+    firstWordsOf(section, shownWords.language);
+
 String? sectionBeginning(ReaderStrings words, Json? section) =>
-    section?['picture'] == true ? words.libraryPicture : firstWordsOf(section);
+    section?['picture'] == true ? words.libraryPicture : beginningOf(section);
 
 ({int? number, int? counted, String name, bool picture}) _chapter(
   ReadingSession r, [
@@ -39,7 +42,7 @@ String? sectionBeginning(ReaderStrings words, Json? section) =>
   final name = at >= 0
       ? rows[at].title
       : nameless
-      ? firstWordsOf(facts) ?? ''
+      ? beginningOf(facts) ?? ''
       : own;
   final printed = at < 0 ? null : numberSaidBy(rows[at]);
   final counted = facts?['chapter'] as int?;

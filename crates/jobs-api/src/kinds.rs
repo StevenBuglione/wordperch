@@ -27,12 +27,12 @@ impl Kind {
 pub fn advice(reason: &str, language: Language) -> &'static str {
     match reason {
         "interrupted_repeatedly" => {
-            language.pick("The server stopped during this job 5 times. Check the server's log and free disk space, then try again.", "El servidor se detuvo 5 veces durante esta tarea. Mira el registro del servidor y el espacio libre en disco, y vuelve a intentarlo.")
+            language.pick("The server stopped during this job 5 times. Check the server's log and free disk space, then try again.", "El servidor se detuvo 5 veces durante esta tarea. Mira el registro del servidor y el espacio libre en disco e inténtalo de nuevo.")
         }
         "unexpected_error" => {
             language.pick("Something unexpected stopped it. The server's log has the details; try again, and report it if it fails again.", "Algo inesperado la detuvo. El registro del servidor tiene los detalles; vuelve a intentarlo y avisa si falla de nuevo.")
         }
-        _ => language.pick("Try again. If it fails again, the server's log has the details.", "Vuelve a intentarlo. Si falla de nuevo, el registro del servidor tiene los detalles."),
+        _ => language.pick("Try again. If it fails again, the server's log has the details.", "Inténtalo de nuevo. Si falla de nuevo, el registro del servidor tiene los detalles."),
     }
 }
 
@@ -51,10 +51,10 @@ pub const CATALOG_SYNC: Kind = Kind {
             language.pick("The library this sync was for has been replaced or removed. Nothing to do: the current library syncs when its readers open it.", "La biblioteca de esta sincronización se reemplazó o se quitó. No hay nada que hacer: la biblioteca actual se sincroniza cuando sus lectores la abren.")
         }),
         ("library_plugin_off", |language| {
-            language.pick("This library's plugin isn't running. Open Plugins to turn it on or install it, then try again.", "El complemento de esta biblioteca no está en marcha. Abre Complementos para activarlo o instalarlo y vuelve a intentarlo.")
+            language.pick("This library's plugin isn't running. Open Plugins to turn it on or install it, then try again.", "El complemento de esta biblioteca no está en marcha. Abre Complementos para activarlo o instalarlo e inténtalo de nuevo.")
         }),
         ("library_unreachable", |language| {
-            language.pick("The library didn't answer. Check that Kavita is running and that the server can reach it, then try again.", "La biblioteca no respondió. Comprueba que Kavita esté en marcha y que el servidor pueda acceder a él, y vuelve a intentarlo.")
+            language.pick("The library didn't answer. Check that Kavita is running and that the server can reach it, then try again.", "La biblioteca no respondió. Comprueba que Kavita esté en marcha y que el servidor pueda acceder a él e inténtalo de nuevo.")
         }),
     ],
 };
@@ -102,10 +102,10 @@ pub const BACKUP: Kind = Kind {
     pausable: false,
     reasons: &[
         ("backup_no_space", |language| {
-            language.pick("There isn't enough free space for another backup. Free some space on the server, or delete a backup you no longer need, then try again.", "No hay espacio suficiente para otra copia de seguridad. Libera espacio en el servidor o elimina una copia que ya no necesites y vuelve a intentarlo.")
+            language.pick("There isn't enough free space for another backup. Free some space on the server, or delete a backup you no longer need, then try again.", "No hay espacio suficiente para otra copia de seguridad. Libera espacio en el servidor o elimina una copia que ya no necesites e inténtalo de nuevo.")
         }),
         ("backup_write_failed", |language| {
-            language.pick("The server couldn't write the backup. Check that the backup folder has free space and the server may write to it, then try again.", "El servidor no pudo escribir la copia de seguridad. Comprueba que la carpeta de copias tenga espacio libre y que el servidor pueda escribir en ella, y vuelve a intentarlo.")
+            language.pick("The server couldn't write the backup. Check that the backup folder has free space and the server may write to it, then try again.", "El servidor no pudo escribir la copia de seguridad. Comprueba que la carpeta de copias tenga espacio libre y que el servidor pueda escribir en ella e inténtalo de nuevo.")
         }),
         ("backup_check_failed", |language| {
             language.pick("The backup didn't match what it copied, so it was thrown away. A book's original may be missing or changing; try again, and check the server's log if it fails again.", "La copia de seguridad no coincidía con lo que copió, así que se descartó. Puede que falte el original de un libro o que esté cambiando; vuelve a intentarlo y, si falla de nuevo, mira el registro del servidor.")

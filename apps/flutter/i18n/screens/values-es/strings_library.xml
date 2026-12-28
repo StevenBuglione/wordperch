@@ -97,13 +97,13 @@
     <string name="library_start_focus">Empezar Enfoque</string>
     <string name="library_start">Empezar</string>
     <string name="library_start_title">Empezar %1$s</string>
-    <string name="library_continue">Seguir</string>
+    <string name="library_continue">Continuar</string>
     <string name="library_read_again">Volver a leer</string>
 
     <!-- Home -->
     <string name="library_home_recap">Resumen</string>
     <string name="library_home_cast">Quién es quién</string>
-    <string name="library_home_check_connection">Revisa la conexión de este dispositivo y vuelve a intentarlo.</string>
+    <string name="library_home_check_connection">Revisa la conexión de este dispositivo e inténtalo de nuevo.</string>
     <string name="library_home_cant_reach">No se puede conectar con tu servidor</string>
     <string name="library_home_offline_note">Aún puedes leer los libros guardados en este dispositivo.</string>
     <string name="library_home_saved_here">Guardados en este dispositivo</string>
@@ -169,7 +169,7 @@
     <string name="library_book_fact_pages">Páginas</string>
     <string name="library_book_fact_words">Palabras</string>
     <string name="library_book_words_thousands">%1$d mil</string>
-    <string name="library_book_cant_read">Tu cuenta de la biblioteca no puede abrir libros para leer. Pide al propietario que permita las descargas.</string>
+    <string name="library_book_cant_read">Tu cuenta de la biblioteca no puede abrir libros para leer. Pide al administrador que permita las descargas.</string>
     <string name="library_language_en">Inglés</string>
     <string name="library_language_fr">Francés</string>
     <string name="library_language_de">Alemán</string>
@@ -402,7 +402,7 @@
     <string name="library_series_no_order">Tu biblioteca no dice cuál va primero.</string>
     <string name="library_volume_absent">El libro %1$s no está en tu estante.</string>
     <string name="library_volume">Libro %1$s</string>
-    <string name="library_volume_resume">Seguir con el libro %1$s</string>
+    <string name="library_volume_resume">Reanudar el libro %1$s</string>
     <string name="library_volume_start">Empezar el libro %1$s</string>
     <string name="library_volume_continue">Continuar con el libro %1$s</string>
     <string name="library_read_title">Leer %1$s</string>
@@ -464,10 +464,10 @@
     <string name="library_season_it_is_spring">Es primavera</string>
     <string name="library_season_it_is_summer">Es verano</string>
     <string name="library_season_it_is_autumn">Es otoño</string>
-    <string name="library_season_pinned">Lo eligió el propietario de tu servidor</string>
+    <string name="library_season_pinned">Lo eligió el administrador de tu servidor</string>
     <string name="library_reconnect">Vuelve a conectar tu biblioteca</string>
     <string name="library_reconnect_note">Tu sesión en WordPerch sigue abierta. Actualiza la clave de tu biblioteca para volver a ver tus libros.</string>
-    <string name="library_reconnect_note_tv">Actualiza la conexión de tu biblioteca en el teléfono y vuelve a intentarlo.</string>
+    <string name="library_reconnect_note_tv">Actualiza la conexión de tu biblioteca en el teléfono e inténtalo de nuevo.</string>
     <string name="library_your_libraries">Tus bibliotecas</string>
     <string name="library_choose_picture">Elegir una imagen</string>
     <string name="library_use_found_picture">Usar la imagen encontrada</string>

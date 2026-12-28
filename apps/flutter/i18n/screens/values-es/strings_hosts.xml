@@ -3,7 +3,7 @@
 <resources>
     <!-- The page a browser shows before the app has started, or when it can’t -->
     <string name="host_open_failed">No se pudo abrir WordPerch</string>
-    <string name="host_open_failed_help">Comprueba tu conexión y vuelve a intentarlo. Si sigue pasando, cierra otras pestañas y abre WordPerch de nuevo.</string>
+    <string name="host_open_failed_help">Comprueba tu conexión e inténtalo de nuevo. Si sigue pasando, cierra otras pestañas y abre WordPerch de nuevo.</string>
     <string name="host_try_again">Reintentar</string>
     <string name="host_browser_old">Este navegador es demasiado antiguo para WordPerch. Actualízalo o abre WordPerch en otro dispositivo.</string>
     <string name="host_slow">La carga está tardando más de lo normal. Puedes esperar o reintentar.</string>

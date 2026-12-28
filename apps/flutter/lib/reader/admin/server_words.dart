@@ -37,7 +37,10 @@ ServerSaid matterSaid(
   ),
   NeedMatter(need: ServerNeed.setup) => (
     title: w.serverFinishSetup,
-    note: partsLeft.map((part) => _part(w, part)).join(', '),
+    note: [
+      for (final (n, part) in partsLeft.indexed)
+        n == 0 ? _part(w, part) : w.midway(_part(w, part)),
+    ].join(', '),
     action: w.setupContinueSetup,
     later: w.clientIMDone,
   ),

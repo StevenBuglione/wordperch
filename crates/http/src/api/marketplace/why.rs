@@ -86,7 +86,7 @@ impl Why {
             }
             Self::NotPrepared => language.pick(
                 "The program couldn't be prepared on this server. Try again, and check that the disk isn't full.",
-                "El programa no se pudo preparar en este servidor. Vuelve a intentarlo y comprueba que el disco no \
+                "El programa no se pudo preparar en este servidor. Inténtalo de nuevo y comprueba que el disco no \
                  esté lleno.",
             ),
             Self::NotSound => language.pick(
@@ -95,7 +95,7 @@ impl Why {
             ),
             Self::Interrupted => language.pick(
                 "It stopped before it finished. Try again.",
-                "Se detuvo antes de terminar. Vuelve a intentarlo.",
+                "Se detuvo antes de terminar. Inténtalo de nuevo.",
             ),
             Self::Unready => language.pick(
                 "Its program has to be prepared again before it can answer.",
@@ -119,7 +119,7 @@ fn not_as_published(vendor: Option<&str>, language: Language) -> String {
         Language::Spanish => {
             let vendor = vendor.map_or_else(|| "del proveedor".to_owned(), |vendor| format!("de {vendor}"));
             format!(
-                "El archivo {vendor} no era el que WordPerch esperaba, así que se descartó. Vuelve a intentarlo más \
+                "El archivo {vendor} no era el que WordPerch esperaba, así que se descartó. Inténtalo de nuevo más \
                  tarde."
             )
         }
@@ -137,7 +137,7 @@ fn not_downloaded(vendor: Option<&str>, language: Language) -> String {
         Language::Spanish => {
             let vendor = vendor.map_or_else(|| "del proveedor".to_owned(), |vendor| format!("de {vendor}"));
             format!(
-                "La descarga {vendor} no terminó. Revisa la conexión a internet de este servidor y vuelve a intentarlo."
+                "La descarga {vendor} no terminó. Revisa la conexión a internet de este servidor e inténtalo de nuevo."
             )
         }
     }
@@ -164,7 +164,7 @@ mod tests {
         );
         assert_eq!(
             Why::read(&kept, Language::Spanish),
-            "La descarga de OpenAI no terminó. Revisa la conexión a internet de este servidor y vuelve a intentarlo."
+            "La descarga de OpenAI no terminó. Revisa la conexión a internet de este servidor e inténtalo de nuevo."
         );
     }
 

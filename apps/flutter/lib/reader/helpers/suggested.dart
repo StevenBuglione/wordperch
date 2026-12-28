@@ -106,7 +106,7 @@ mixin KeepsSuggestion<T extends StatefulWidget> on State<T> {
       SuggestionState.kept => SuggestedNote(
         next == null
             ? words.helpersKept
-            : '${words.helpersKept}. ${words.helpersNext(next)}',
+            : '${words.helpersKept}. ${words.helpersNext(words.midway(next))}',
         done: true,
       ),
       SuggestionState.moved => SuggestedNote(words.helpersMoved),

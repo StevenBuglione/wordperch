@@ -113,7 +113,7 @@ class CouchAnswer extends StatelessWidget {
       );
     }
     return CouchRow(
-      line == null || source.kind == SourceKind.web ? name : '“$line”',
+      line == null || source.kind == SourceKind.web ? name : words.quoted(line),
       go,
       detail: source.kind == SourceKind.web
           ? words.tvHandSource

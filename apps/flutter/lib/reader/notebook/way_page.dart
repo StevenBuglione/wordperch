@@ -84,10 +84,17 @@ class _WayPageState extends State<WayPage> {
 
   NotesWay _way(KeptWay way, ReaderStrings w) {
     final page = way.page, trial = keeping.trial, rule = way.rule(trial?.rule);
-    final now = page == null ? null : pageSheet(page, place: w.placeOf);
+    final now = page == null
+        ? null
+        : pageSheet(page, place: w.placeOf, language: w.language);
     final after = page == null || trial == null
         ? null
-        : pageSheet(page, blocks: trial.blocks, place: w.placeOf);
+        : pageSheet(
+            page,
+            blocks: trial.blocks,
+            place: w.placeOf,
+            language: w.language,
+          );
     final own = now != null && now.points.length > 1;
     final fresh = keeping.fresh;
     return NotesWay(

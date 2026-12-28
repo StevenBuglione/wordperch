@@ -132,7 +132,7 @@
         <item quantity="other">%1$d tarjetas repasadas. Tus próximos repasos están programados.</item>
     </plurals>
     <string name="study_all_caught_up">Todo al día</string>
-    <string name="study_review_unsaved">El repaso no se guardó. Revisa el almacenamiento del dispositivo y vuelve a intentarlo.</string>
+    <string name="study_review_unsaved">El repaso no se guardó. Revisa el almacenamiento del dispositivo e inténtalo de nuevo.</string>
     <string name="study_again_10_min">Otra vez  ·  10 min</string>
     <plurals name="study_got_it_days">
         <item quantity="one">Lo sabía  ·  %1$d día</item>
@@ -250,7 +250,7 @@
     <!-- What a model wrote that no passage supports is left out, and only counted. -->
     <string name="study_compare_still">%1$s Tu original sigue aquí.</string>
     <string name="study_compare_spend">Comparar superaría tu límite de gasto. Tu original sigue aquí.</string>
-    <string name="study_compare_pays_owner">Lo ofrece el propietario de tu servidor, así que no te cuesta nada.</string>
+    <string name="study_compare_pays_owner">Lo ofrece el administrador de tu servidor, así que no te cuesta nada.</string>
     <string name="study_compare_detail_shared">Envía los mismos pasajes a %1$s. %2$s Tu primera respuesta no se vuelve a pedir.</string>
     <string name="study_since_last_read_chapters">Desde la última vez que leíste · Capítulos %1$s–%2$s</string>
     <string name="study_lens_context_label">Explicar lo que pasó antes</string>

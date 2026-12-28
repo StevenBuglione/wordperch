@@ -34,6 +34,7 @@ import 'chapter_style.dart';
 import 'chapters_near.dart';
 import 'focus/playback.dart';
 import 'focus/turn_stage.dart';
+import 'i18n/language.dart';
 import 'music/desk.dart' show MusicChapter;
 import 'music/reading_music.dart';
 import 'music/scored_book.dart';
@@ -266,7 +267,8 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
         href: href,
         title: switch (sections.where((s) => s['href'] == href).firstOrNull) {
           final section =>
-            section?['title'] as String? ?? firstWordsOf(section),
+            section?['title'] as String? ??
+                firstWordsOf(section, shownWords.language),
         },
       ),
   ];

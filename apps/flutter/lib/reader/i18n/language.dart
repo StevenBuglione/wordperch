@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../domain/figures.dart';
+import '../../domain/quotation.dart';
 
 part 'messages.g.dart';
 
@@ -36,6 +37,12 @@ typedef Retold = String? Function(ReaderStrings w);
 
 extension SourceLanguage on ReaderStrings {
   bool get asWritten => _language == 'en';
+  String get language => _language;
+  String midway(String said) => _language == 'es' && said.isNotEmpty
+      ? '${said[0].toLowerCase()}${said.substring(1)}'
+      : said;
+  String quoted(String said) => quotedIn(_language, said);
+  String quotedOnce(String said) => opensWithQuote(said) ? said : quoted(said);
   String figures(String written) => figuresIn(_language, written);
   String _counted(Object? number) =>
       number is int ? figures(groupedCount(number)) : '$number';

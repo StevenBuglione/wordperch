@@ -169,7 +169,7 @@
     <string name="settings_sending_text">Envío de tu texto</string>
     <string name="settings_checking">Comprobando…</string>
     <string name="settings_manage_elsewhere">Adminístralas desde tu teléfono o la web.</string>
-    <string name="settings_vault_note">Tu servidor las guarda cifradas y nunca vuelve a mostrarlas, ni a ti ni a su propietario.</string>
+    <string name="settings_vault_note">Tu servidor las guarda cifradas y nunca vuelve a mostrarlas, ni a ti ni a su administrador.</string>
     <string name="settings_on_your_server">En tu servidor</string>
     <string name="settings_link">Vincular</string>
     <string name="settings_credential_rejected">%1$s dejó de aceptar esto. Reemplázalo para seguir usándolo.</string>
@@ -377,7 +377,7 @@
     <string name="settings_add_automation">Añadir automatización</string>
     <string name="settings_automation_bad_url">Usa una dirección https://.</string>
     <string name="settings_automation_bad_folder">Usa un nombre de carpeta con letras, números, espacios y guiones.</string>
-    <string name="settings_automation_bad_other">Revisa los detalles y vuelve a intentarlo.</string>
+    <string name="settings_automation_bad_other">Revisa los detalles e inténtalo de nuevo.</string>
     <string name="settings_automation_limit">Tienes 20 automatizaciones. Elimina primero una que ya no uses.</string>
     <string name="settings_paused">En pausa</string>
     <string name="settings_send_test">Enviar una prueba</string>
@@ -496,7 +496,7 @@
     <string name="problem_file_size">Ese archivo es demasiado grande.</string>
     <string name="problem_library_key">La biblioteca rechazó esta clave. Revisa la cuenta o introduce una clave nueva.</string>
     <string name="problem_library_version">Esta versión de la biblioteca no es compatible.</string>
-    <string name="problem_library_plugin">El complemento que necesita esta biblioteca está desactivado o no está instalado. Quien administra tu servidor puede activarlo en Complementos.</string>
+    <string name="problem_library_plugin">El complemento que necesita esta biblioteca está desactivado o no está instalado. El administrador de tu servidor puede activarlo en Complementos.</string>
     <string name="problem_library_offline">La biblioteca no está disponible. Inténtalo de nuevo en un momento.</string>
     <string name="problem_admin_account">Esta es la cuenta del administrador. Cambia su contraseña en Ajustes.</string>
     <string name="problem_admin_code">Esta es la cuenta del administrador. Consigue primero un código en el ordenador del servidor.</string>
@@ -545,11 +545,11 @@
     <string name="connect_result_not_linked">Esa cuenta de %1$s aún no está vinculada a ningún lector de aquí. Inicia sesión con tu cuenta de WordPerch y vincúlala en Ajustes.</string>
     <string name="connect_result_account_needed">Completa primero tu cuenta de WordPerch. Si no tienes la sesión iniciada, pide al administrador un código de acceso.</string>
     <string name="connect_result_in_use">Esa cuenta de %1$s ya está vinculada a otro lector.</string>
-    <string name="connect_result_denied">Tu cuenta de %1$s no tiene permiso para usar este servidor. Pregunta a su propietario.</string>
+    <string name="connect_result_denied">Tu cuenta de %1$s no tiene permiso para usar este servidor. Pregunta a su administrador.</string>
     <string name="connect_result_cancelled">Se canceló el inicio de sesión con %1$s.</string>
     <string name="connect_result_elsewhere">Ese inicio de sesión caducó o se empezó en otro lugar. Inténtalo de nuevo.</string>
     <string name="connect_result_paused">Tu cuenta de lector está en pausa. Pregunta al administrador.</string>
-    <string name="connect_result_no_answer">%1$s no responde como se esperaba. Inténtalo de nuevo o avisa al propietario.</string>
+    <string name="connect_result_no_answer">%1$s no responde como se esperaba. Inténtalo de nuevo o avisa al administrador.</string>
     <string name="connect_result_sign_in_first">Inicia sesión primero y luego vincula tu cuenta de %1$s.</string>
     <string name="connect_result_unfinished">El inicio de sesión con %1$s no terminó. Inténtalo de nuevo.</string>
     <string name="connect_provider_unnamed">tu proveedor de identidad</string>
@@ -580,9 +580,9 @@
     <string name="connect_once">Solo se muestra una vez. Cópialo ahora y no lo compartas.</string>
     <string name="connect_once_signing">Solo se muestra una vez. Tu receptor lo usa para comprobar cada X-WordPerch-Signature.</string>
     <string name="connect_kavita_purpose">WordPerch lo usa para abrir tu biblioteca de Kavita.</string>
-    <string name="connect_vault_note_ai">Tu servidor las guarda cifradas y no vuelve a mostrarlas, ni a ti ni a su propietario. Las cuentas de IA tienen su propia página en Ajustes.</string>
+    <string name="connect_vault_note_ai">Tu servidor las guarda cifradas y no vuelve a mostrarlas, ni a ti ni a su administrador. Las cuentas de IA tienen su propia página en Ajustes.</string>
     <string name="connect_remove_note">WordPerch deja de usarla al momento. Quitarla aquí no la cancela en %1$s.</string>
-    <string name="connect_may_folders">Leer archivos en las carpetas que eligió el propietario</string>
+    <string name="connect_may_folders">Leer archivos en las carpetas que eligió el administrador</string>
     <string name="connect_may_text">Leer pasajes solo hasta donde has leído</string>
     <string name="settings_credential_account">Cuenta de %1$s</string>
     <string name="settings_credential_library">Cuenta de la biblioteca</string>

@@ -176,6 +176,7 @@ class _TiesPictureState extends State<TiesPicture>
                 ring: widget.ring,
                 look: scope.look,
                 scaler: scaler,
+                language: Localizations.localeOf(context).languageCode,
               );
         _remember(layout.scene);
         for (final node in widget.nodes) {
