@@ -9,6 +9,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
+import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
@@ -17,6 +18,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends FlutterActivity {
     private DictationBridge dictation;
@@ -26,6 +29,7 @@ public class MainActivity extends FlutterActivity {
     private ParagraphBridge paragraphs;
     private FilmBridge film;
     private WatchBridge watch;
+    private final ExecutorService settings = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -175,7 +179,7 @@ public class MainActivity extends FlutterActivity {
             result.success(requested);
         });
         biometrics = new BiometricsBridge(this, engine.getDartExecutor().getBinaryMessenger());
-        lock = new LockBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        lock = new LockBridge(this, engine.getDartExecutor().getBinaryMessenger(), settings);
         network = new NetworkBridge(this, engine.getDartExecutor().getBinaryMessenger());
         downloads = new DownloadBridge(this, engine.getDartExecutor().getBinaryMessenger());
         reach = new ReachBridge(this, engine.getDartExecutor().getBinaryMessenger());
@@ -187,90 +191,108 @@ public class MainActivity extends FlutterActivity {
         music = new MusicBridge(this, engine.getDartExecutor().getBinaryMessenger());
         film = new FilmBridge(this, engine.getDartExecutor().getBinaryMessenger());
         watch = new WatchBridge(this, engine.getDartExecutor().getBinaryMessenger(), film);
-        SharedPreferences prefs = getSharedPreferences("wordperch", MODE_PRIVATE);
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/installation")
             .setMethodCallHandler((call, result) -> {
-                switch (call.method) {
-                    case "shareText":
-                        if (!(call.arguments instanceof String)) {
-                            result.success(false);
-                            return;
-                        }
-                        Intent share = new Intent(Intent.ACTION_SEND)
-                            .setType("text/plain")
-                            .putExtra(Intent.EXTRA_TEXT, (String) call.arguments);
-                        try {
-                            startActivity(Intent.createChooser(share, null));
-                            result.success(true);
-                        } catch (RuntimeException unavailable) {
-                            result.success(false);
-                        }
-                        return;
-                    case "readDisplay":
-                        Map<String, String> values = new HashMap<>();
-                        for (Object key : (java.util.List<?>) call.arguments) {
-                            if (!displayKey(key)) {
-                                result.error("invalid_key", null, null);
-                                return;
-                            }
-                            String value = prefs.getString((String) key, null);
-                            if (value != null) values.put((String) key, value);
-                        }
-                        result.success(values);
-                        break;
-                    case "writeDisplay":
-                        SharedPreferences.Editor editor = prefs.edit();
-                        boolean queue = false;
-                        for (Map.Entry<?, ?> change : ((Map<?, ?>) call.arguments).entrySet()) {
-                            if (!displayKey(change.getKey())) {
-                                result.error("invalid_key", null, null);
-                                return;
-                            }
-                            String key = (String) change.getKey();
-                            queue |= key.startsWith("notes.waiting") || key.startsWith("cards.waiting.")
-                                || key.startsWith("places.left.")
-                                || key.startsWith("reader.waiting.");
-                            editor.putString(key, (String) change.getValue());
-                        }
-                        if (queue) {
-                            if (!editor.commit()) {
-                                result.error("queue_write_failed", null, null);
-                                return;
-                            }
-                        } else {
-                            editor.apply();
-                        }
-                        result.success(null);
-                        break;
-                    case "installation":
-                        Map<String, Object> state = new HashMap<>();
-                        state.put("server", prefs.getString("server", null));
-                        state.put("cookies", prefs.getString("session.cookies", null));
-                        state.put("transferred", prefs.getBoolean("wordperch.transferred", false));
-                        state.put("kept", prefs.getString("tv.server", null));
-                        state.put("tv", getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK));
-                        result.success(state);
-                        break;
-                    case "keepServer":
-                        prefs.edit().putString("tv.server", (String) call.arguments).apply();
-                        result.success(null);
-                        break;
-                    case "renewSecrets":
-                        renewSecrets();
-                        result.success(null);
-                        break;
-                    case "finishImport":
-                        if (!Objects.equals(prefs.getString("server", null), call.argument("server"))
-                            || !Objects.equals(prefs.getString("session.cookies", null), call.argument("cookies"))) {
-                            result.success(false);
-                            return;
-                        }
-                        result.success(prefs.edit().putString("session.cookies", "[]")
-                            .putBoolean("wordperch.transferred", true).commit());
-                        break;
-                    default:
-                        result.notImplemented();
+                if (call.method.equals("shareText")) {
+                    result.success(share(call.arguments));
+                    return;
                 }
+                settings.execute(() -> {
+                    try {
+                        answer(call, result);
+                    } catch (RuntimeException unavailable) {
+                        result.error("unavailable", null, null);
+                    }
+                });
             });
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        settings.shutdown();
+    }
+
+    private boolean share(Object text) {
+        if (!(text instanceof String)) return false;
+        Intent share = new Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, (String) text);
+        try {
+            startActivity(Intent.createChooser(share, null));
+            return true;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    private void answer(MethodCall call, MethodChannel.Result result) {
+        SharedPreferences prefs = getSharedPreferences("wordperch", MODE_PRIVATE);
+        switch (call.method) {
+            case "readDisplay":
+                Map<String, String> values = new HashMap<>();
+                for (Object key : (java.util.List<?>) call.arguments) {
+                    if (!displayKey(key)) {
+                        result.error("invalid_key", null, null);
+                        return;
+                    }
+                    String value = prefs.getString((String) key, null);
+                    if (value != null) values.put((String) key, value);
+                }
+                result.success(values);
+                break;
+            case "writeDisplay":
+                SharedPreferences.Editor editor = prefs.edit();
+                boolean queue = false;
+                for (Map.Entry<?, ?> change : ((Map<?, ?>) call.arguments).entrySet()) {
+                    if (!displayKey(change.getKey())) {
+                        result.error("invalid_key", null, null);
+                        return;
+                    }
+                    String key = (String) change.getKey();
+                    queue |= key.startsWith("notes.waiting") || key.startsWith("cards.waiting.")
+                        || key.startsWith("places.left.")
+                        || key.startsWith("reader.waiting.");
+                    editor.putString(key, (String) change.getValue());
+                }
+                if (queue) {
+                    if (!editor.commit()) {
+                        result.error("queue_write_failed", null, null);
+                        return;
+                    }
+                } else {
+                    editor.apply();
+                }
+                result.success(null);
+                break;
+            case "installation":
+                Map<String, Object> state = new HashMap<>();
+                state.put("server", prefs.getString("server", null));
+                state.put("cookies", prefs.getString("session.cookies", null));
+                state.put("transferred", prefs.getBoolean("wordperch.transferred", false));
+                state.put("kept", prefs.getString("tv.server", null));
+                state.put("tv", getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK));
+                result.success(state);
+                break;
+            case "keepServer":
+                prefs.edit().putString("tv.server", (String) call.arguments).apply();
+                result.success(null);
+                break;
+            case "renewSecrets":
+                renewSecrets();
+                result.success(null);
+                break;
+            case "finishImport":
+                if (!Objects.equals(prefs.getString("server", null), call.argument("server"))
+                    || !Objects.equals(prefs.getString("session.cookies", null), call.argument("cookies"))) {
+                    result.success(false);
+                    return;
+                }
+                result.success(prefs.edit().putString("session.cookies", "[]")
+                    .putBoolean("wordperch.transferred", true).commit());
+                break;
+            default:
+                result.notImplemented();
+        }
     }
 }

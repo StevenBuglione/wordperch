@@ -11,11 +11,12 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.security.GeneralSecurityException
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-class LockBridge(private val activity: Activity, messenger: BinaryMessenger) {
+class LockBridge(private val activity: Activity, messenger: BinaryMessenger, private val storing: Executor) {
     private val channel = MethodChannel(messenger, "wordperch/lock")
     private val work = Executors.newSingleThreadExecutor()
     private val settings = activity.getSharedPreferences("wordperch", Context.MODE_PRIVATE)
@@ -60,8 +61,10 @@ class LockBridge(private val activity: Activity, messenger: BinaryMessenger) {
                 activity.moveTaskToBack(true)
                 reply.success(null)
             }
-            "unsent" -> reply.success(settings.all.filter { (key, value) -> UNSENT.matches(key) && value is String })
-            "erase" -> {
+            "unsent" -> storing.execute {
+                reply.success(settings.all.filter { (key, value) -> UNSENT.matches(key) && value is String })
+            }
+            "erase" -> storing.execute {
                 val editor = settings.edit()
                 settings.all.keys.filter { PERSONAL.containsMatchIn(it) }.forEach(editor::remove)
                 if (editor.commit()) reply.success(null) else reply.error("unavailable", null, null)
