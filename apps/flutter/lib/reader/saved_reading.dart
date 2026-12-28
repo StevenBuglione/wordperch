@@ -219,7 +219,8 @@ class SavedReading {
     } on ApiFailure catch (e) {
       if (waiting != null && e.unavailable) return true;
       if (storage == null || !e.unavailable && !holdsForAll(e)) rethrow;
-      if (!await _keepUnsent(storage, place) || !e.unavailable) rethrow;
+      final kept = await _keepUnsent(storage, place);
+      if (!kept || !e.unavailable && !e.libraryRejected) rethrow;
       return true;
     }
     if (ok) await _arrived(storage, place, before, begins: begins);

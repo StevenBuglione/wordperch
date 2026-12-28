@@ -39,7 +39,9 @@ fn said<T>(opened: &Result<T, Stop>) -> Option<&'static str> {
 fn person(ada: &Linked) -> String {
     ada.house
         .db
-        .query_row("SELECT principal_id FROM reader_account ORDER BY rowid", [], |row| row.get(0))
+        .query_row("SELECT principal_id FROM reader_account ORDER BY rowid", [], |row| {
+            row.get(0)
+        })
         .unwrap()
 }
 

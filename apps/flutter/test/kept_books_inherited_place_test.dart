@@ -194,7 +194,13 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1));
       }
       expect((opened!.href, opened!.offset), ('b', 90));
+      opened!
+        ..seek(400)
+        ..changed = true;
+      expect(await opened!.save(), isTrue);
+      expect(opened!.changed, isFalse);
       expect(await _waits(books), isTrue);
+      expect((await books.open('harbor'))?.place?.offset, 400);
       opened!.dispose();
       await tester.pump(const Duration(seconds: 1));
     }),
