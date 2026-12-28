@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use wordperch_library_provider_api::LibrarySection;
@@ -22,6 +23,8 @@ struct Kept<P> {
 pub(in crate::api) struct Cache<P> {
     kept: Mutex<Kept<P>>,
     listing: tokio::sync::Mutex<()>,
+    namesakes_due: AtomicBool,
+    unfinished: AtomicBool,
 }
 
 impl<P> Default for Cache<P> {
@@ -32,6 +35,8 @@ impl<P> Default for Cache<P> {
                 entries: Vec::new(),
             }),
             listing: tokio::sync::Mutex::default(),
+            namesakes_due: AtomicBool::new(true),
+            unfinished: AtomicBool::new(false),
         }
     }
 }
@@ -57,6 +62,22 @@ impl<P> Cache<P> {
 
     pub(super) async fn one_at_a_time(&self) -> tokio::sync::MutexGuard<'_, ()> {
         self.listing.lock().await
+    }
+
+    pub(super) fn namesakes_due(&self) -> bool {
+        self.namesakes_due.load(Ordering::Relaxed)
+    }
+
+    pub(super) fn set_namesakes_due(&self, due: bool) {
+        self.namesakes_due.store(due, Ordering::Relaxed);
+    }
+
+    pub(super) fn unfinished(&self) -> bool {
+        self.unfinished.load(Ordering::Relaxed)
+    }
+
+    pub(super) fn set_unfinished(&self, unfinished: bool) {
+        self.unfinished.store(unfinished, Ordering::Relaxed);
     }
 
     #[cfg(test)]

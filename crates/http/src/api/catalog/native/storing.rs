@@ -33,7 +33,9 @@ pub(super) async fn store<S: Services>(
         tokio::time::sleep(OTHERS_TURN).await;
     }
     changed.sort_unstable();
-    let any = !changed.is_empty();
+    if !changed.is_empty() {
+        api.folders.set_namesakes_due(true);
+    }
     let mut left: Vec<usize> = (0..listed.len())
         .filter(|&at| listed.get(at).is_some_and(|row| changed.binary_search(&row.id).is_ok()))
         .rev()
@@ -62,9 +64,10 @@ pub(super) async fn store<S: Services>(
         })
     })
     .await?;
-    if any {
+    if total > 0 && api.folders.namesakes_due() {
         api.db(|store| store.write(|tx| crate::api::tidy::join_namesakes::<S>(tx, now())))
             .await?;
+        api.folders.set_namesakes_due(false);
     }
     Ok(())
 }
