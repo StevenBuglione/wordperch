@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/admin/fixed_sheet.dart';
+import 'package:wordperch_playground/reader/intelligence/connect_sheet.dart';
 
 import 'support/phone_tour.dart';
 import 'support/plugin_pages.dart';
@@ -207,4 +209,32 @@ void main() {
     await tour.tap('Remove');
     await photograph('24-update-remove');
   }, replies: () => {'GET admin/marketplace': pluginUpdate});
+
+  testWidgets('a sign-in that is open when the app goes away stops asking', (
+    tester,
+  ) async {
+    final asked = <String>[];
+    await PhoneTour.run(
+      tester,
+      (tour) async {
+        await tour.visit(['admin', 'plugins']);
+        await tour.tap('ChatGPT');
+        await _show(tour, 'Sign in');
+        await tour.tap('Sign in');
+        expect(find.byType(ConnectSheet), findsOneWidget);
+        await tour.settle(60);
+        expect(asked, isNotEmpty);
+      },
+      screen: const Size(402, 874),
+      replies: {
+        '*': (http.BaseRequest request) {
+          if (request.url.path.contains('/sign-in/')) asked.add(request.method);
+          return null;
+        },
+      },
+    );
+    final before = asked.length;
+    await tester.pump(const Duration(seconds: 30));
+    expect(asked, hasLength(before));
+  });
 }
