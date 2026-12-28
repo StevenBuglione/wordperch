@@ -183,17 +183,10 @@ class _ShelfEditor extends State<ShelfEditor> {
         ),
       ]),
       if (widget.smart)
-        SmartRules(
-          draft,
-          () => setState(preview),
-          widget.session.browse,
-          {
-            for (final l in items(data, 'libraries'))
-              l['id'] as String: l['name'] as String,
-          },
-          wpm,
-          count,
-        ),
+        SmartRules(draft, () => setState(preview), widget.session.browse, {
+          for (final l in items(data, 'libraries'))
+            l['id'] as String: l['name'] as String,
+        }, count),
       PhoneGroup([
         PhoneChoice<String>(
           w.settingsSortBy,

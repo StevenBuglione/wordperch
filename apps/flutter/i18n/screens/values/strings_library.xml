@@ -520,7 +520,9 @@
     <string name="library_reading_list_empty">No books in this list.</string>
     <string name="library_no_books_yet">No books yet.</string>
     <string name="library_shelf_limit_reached">You’ve reached the shelf limit.</string>
-    <string name="library_rule_length_at">Length in hours at %1$s wpm</string>
+    <string name="library_rule_length">Length in hours</string>
+    <string name="library_rule_length_note">At your reading speed.</string>
+    <string name="library_arrange_move">Move %1$s</string>
     <string name="library_rule_shortest">Shortest</string>
     <string name="library_rule_longest">Longest</string>
     <string name="library_place_unsent">Your place here hasn’t reached your server yet. It stays until it’s sent.</string>

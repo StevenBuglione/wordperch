@@ -17,7 +17,6 @@ class SmartRules extends StatelessWidget {
     this.changed,
     this.browse,
     this.libraries,
-    this.wpm,
     this.count, {
     super.key,
   });
@@ -25,7 +24,6 @@ class SmartRules extends StatelessWidget {
   final VoidCallback changed;
   final Browse browse;
   final Map<String, String> libraries;
-  final int wpm;
   final int? count;
 
   Widget _rule(BuildContext context, String title, String field, Widget page) {
@@ -124,7 +122,8 @@ class SmartRules extends StatelessWidget {
               changed();
             }),
           ],
-          title: w.libraryRuleLengthAt(wpm),
+          title: w.libraryRuleLength,
+          footer: w.libraryRuleLengthNote,
           after: 0,
         ),
         _Found(draft.ruleError, count),
