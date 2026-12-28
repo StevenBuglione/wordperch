@@ -4,7 +4,16 @@ import '../domain/study_page.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
-({int? number, int? counted, String name}) _chapter(
+String? sectionName(ReaderStrings words, Json? section) {
+  final title = section?['title'] as String?;
+  return namedChapter(words, saidNumber(title), title) ??
+      sectionBeginning(words, section);
+}
+
+String? sectionBeginning(ReaderStrings words, Json? section) =>
+    section?['picture'] == true ? words.libraryPicture : firstWordsOf(section);
+
+({int? number, int? counted, String name, bool picture}) _chapter(
   ReadingSession r, [
   (int section, int offset)? place,
 ]) {
@@ -15,6 +24,7 @@ import 'reading_session.dart';
       number: printed.number,
       counted: printed.number,
       name: printed.title,
+      picture: false,
     );
   }
   final chapters = r.edition.chapters;
@@ -24,12 +34,22 @@ import 'reading_session.dart';
   final facts = r.sections
       .where((part) => part['href'] == chapters[section])
       .firstOrNull;
-  final said = facts?['title'];
-  final name = at < 0 ? (said is String ? said.trim() : '') : rows[at].title;
+  final own = (facts?['title'] as String?)?.trim() ?? '';
+  final nameless = rows.isEmpty && own.isEmpty;
+  final name = at >= 0
+      ? rows[at].title
+      : nameless
+      ? firstWordsOf(facts) ?? ''
+      : own;
   final printed = at < 0 ? null : numberSaidBy(rows[at]);
   final counted = facts?['chapter'] as int?;
   final filed = printed ?? (r.printed == null ? counted : null);
-  return (number: saidNumber(filed, name), counted: filed, name: name);
+  return (
+    number: saidNumber(name),
+    counted: filed,
+    name: name,
+    picture: nameless && facts?['picture'] == true,
+  );
 }
 
 int? chapterNumber(ReadingSession r, [(int section, int offset)? place]) =>
@@ -39,7 +59,7 @@ int? chapterCounted(ReadingSession r) =>
     r.printed == null ? r.chapter(r.href) : chapterNumber(r);
 
 int? chapterHeard(ReadingSession r, (int section, int offset) place) {
-  final (:number, :name, counted: _) = _chapter(r, place);
+  final (:number, :name, counted: _, picture: _) = _chapter(r, place);
   return chapterHeading(name)?.number ?? number;
 }
 
@@ -50,8 +70,8 @@ String? chapterShort(
   ReadingSession r, [
   (int section, int offset)? place,
 ]) {
-  final (:number, :name, counted: _) = _chapter(r, place);
-  return shortChapter(words, number, name);
+  final (:number, :name, counted: _, :picture) = _chapter(r, place);
+  return picture ? words.libraryPicture : shortChapter(words, number, name);
 }
 
 String? shortChapter(ReaderStrings words, int? number, String? title) {
@@ -94,7 +114,7 @@ String chapterOfStudy(ReaderStrings words, StudyPage page, int chapter) =>
 
 bool countsDown(ReadingSession r) {
   if (r.edition.chapters.length == 1) return true;
-  final (:number, :name, counted: _) = _chapter(r);
+  final (:number, :name, counted: _, picture: _) = _chapter(r);
   return number != null || name.isNotEmpty;
 }
 
@@ -114,11 +134,13 @@ bool countsDown(ReadingSession r) {
           final from? => (from.section, from.offset),
           null => null,
         };
-  if (place == null) return (number: number, name: null);
+  if (place == null) {
+    return (number: printed == null ? null : number, name: null);
+  }
   final name = chapterTitleOf(r, place), heard = chapterHeard(r, place);
-  return heard == null && name.isNotEmpty
-      ? (number: null, name: name)
-      : (number: heard ?? number, name: null);
+  return heard == null
+      ? (number: null, name: name.isEmpty ? null : name)
+      : (number: heard, name: null);
 }
 
 String? chapterLine(
@@ -126,8 +148,8 @@ String? chapterLine(
   ReadingSession r, [
   (int section, int offset)? place,
 ]) {
-  final (:number, :name, counted: _) = _chapter(r, place);
-  return namedChapter(words, number, name);
+  final (:number, :name, counted: _, :picture) = _chapter(r, place);
+  return picture ? words.libraryPicture : namedChapter(words, number, name);
 }
 
 String chapterTitleOf(ReadingSession r, [(int section, int offset)? place]) =>

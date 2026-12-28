@@ -62,10 +62,7 @@ class _Passage extends State<Passage> {
               row['bookTitle'],
               ?namedChapter(
                 context.words,
-                saidNumber(
-                  row['chapter'] as int?,
-                  row['chapterTitle'] as String?,
-                ),
+                saidNumber(row['chapterTitle'] as String?),
                 row['chapterTitle'] as String?,
               ),
               date,

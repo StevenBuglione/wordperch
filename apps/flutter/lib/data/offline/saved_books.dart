@@ -303,6 +303,9 @@ class SavedBooks {
     final before = copy?.data['detail'] as Json?;
     if (copy == null ||
         namesChapters(before) && !namesChapters(detail) ||
+        beginsSections(before) &&
+            !beginsSections(detail) &&
+            !namesChapters(detail) ||
         jsonEncode(chapterNames(before)) == jsonEncode(chapterNames(detail))) {
       return false;
     }

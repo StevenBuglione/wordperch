@@ -128,6 +128,8 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
         .await?;
     if let Some(contents) = named {
         names::name_sections(&contents, &mut opened.sections);
+        let edition = opened.edition_id.clone();
+        names::say_openings(api, &edition, &mut opened.sections).await;
     }
     Ok(opened)
 }

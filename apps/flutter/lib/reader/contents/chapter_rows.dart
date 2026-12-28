@@ -39,7 +39,7 @@ List<ChapterListing> chapterListings(ReaderStrings words, ReadingSession r) {
       (
         title: switch (facts[href]?['title']) {
           final String title when title.trim().isNotEmpty => title.trim(),
-          _ => names[href] ?? words.libraryChapter(i + 1),
+          _ => names[href] ?? words.readerPagePlace(i + 1, files.length),
         },
         section: i,
         offset: 0,

@@ -33,7 +33,7 @@ class BookNames {
       (part) => part['href'] == r.edition.chapters[section],
     );
     return at < 0
-        ? words.libraryChapter(section + 1)
+        ? words.readerPagePlace(section + 1, r.edition.chapters.length)
         : BookParts.named(words, r.sections)[at];
   }
 

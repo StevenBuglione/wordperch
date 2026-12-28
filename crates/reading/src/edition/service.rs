@@ -35,6 +35,11 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
+    fn resource_beginnings(db: &Connection, edition: &str) -> Result<Vec<(String, String)>> {
+        super::resource_beginnings(db, edition)
+    }
+
+    #[inline]
     fn resource(db: &Connection, edition: &str, href: &str) -> Result<Option<(String, String)>> {
         super::resource(db, edition, href)
     }

@@ -6,6 +6,7 @@ import '../../data/reading_settings.dart' show ReadingWay;
 import '../../domain/book_outline.dart';
 import '../../domain/focus_turn.dart';
 import '../../domain/reading_pace.dart';
+import '../chapter_name.dart';
 import '../chapter_reading.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -41,13 +42,15 @@ FocusTurn turnToNext(
   final printed = r.printed, begins = printed?.at(to.section, to.offset);
   final heading = begins?.title, said = chapterHeading(heading ?? '');
   final chapter = switch (begins) {
-    null => saidNumber(facts?['chapter'] as int?, facts?['title'] as String?),
+    null => saidNumber(facts?['title'] as String?),
     final begins => begins.number,
   };
   final named =
       said?.name ?? heading ?? (facts?['title'] as String?)?.trim() ?? '';
   final count = chapter == null ? null : words.libraryChapter(chapter);
-  final title = named.isEmpty ? count ?? words.readerChapterNext : named;
+  final title = named.isEmpty
+      ? count ?? sectionBeginning(words, facts) ?? words.readerChapterNext
+      : named;
   return FocusTurn(
     section: to.section,
     lengths: _lengths(r),

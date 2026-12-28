@@ -27,7 +27,7 @@ class ReadingSpot {
   final ({String href, int offset})? left;
   final bool here;
   final String? chapterTitle;
-  int? get chapterSaid => saidNumber(chapter, chapterTitle);
+  int? get chapterSaid => saidNumber(chapterTitle);
   int? get share => here ? percent : book.share;
 
   factory ReadingSpot.saved(CatalogBook book, ReadingSession r) {

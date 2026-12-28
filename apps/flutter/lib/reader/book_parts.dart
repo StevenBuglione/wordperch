@@ -21,20 +21,12 @@ class BookParts {
     for (final section in sections) section['href'] as String,
   ];
 
-  static String? _own(ReaderStrings words, Json section) => namedChapter(
-    words,
-    saidNumber(section['chapter'] as int?, section['title'] as String?),
-    section['title'] as String?,
-  );
-
   static List<String> named(ReaderStrings words, List<Json> sections) {
-    final counted = sections.any((section) => section['chapter'] is int);
-    final parts = BookParts(sections, const []);
+    final rows = BookParts(sections, const []).rows(words, _files(sections));
+    final silent = sections.every((one) => sectionName(words, one) == null);
     return [
-      for (final (i, row) in parts.rows(words, _files(sections)).indexed)
-        counted || _own(words, sections[i]) != null
-            ? row.name
-            : words.libraryChapter(i + 1),
+      for (final (i, row) in rows.indexed)
+        silent ? words.readerPagePlace(i + 1, rows.length) : row.name,
     ];
   }
 
@@ -50,7 +42,13 @@ class BookParts {
     final known = _files(sections);
     String? last;
     final rows = <BookPart>[];
-    void add(String? name, String href, int from, [int? to]) {
+    void add(
+      String? name,
+      String href,
+      int from, {
+      int? to,
+      bool goesOn = true,
+    }) {
       rows.add((
         name:
             name ??
@@ -61,7 +59,7 @@ class BookParts {
         from: from,
         to: to,
       ));
-      last = name ?? last;
+      if (goesOn) last = name ?? last;
     }
 
     for (final href in files) {
@@ -73,22 +71,23 @@ class BookParts {
           at < 0
               ? null
               : only == null
-              ? _own(words, sections[at])
+              ? sectionName(words, sections[at])
               : namedChapter(words, null, only),
           href,
           0,
+          goesOn: at < 0 || sections[at]['picture'] != true,
         );
         continue;
       }
       if (inside.first.offset >= _heading) {
-        add(null, href, 0, inside.first.offset);
+        add(null, href, 0, to: inside.first.offset);
       }
       for (final (i, entry) in inside.indexed) {
         add(
           entry.title,
           href,
           entry.offset < _heading ? 0 : entry.offset,
-          inside.elementAtOrNull(i + 1)?.offset,
+          to: inside.elementAtOrNull(i + 1)?.offset,
         );
       }
     }
@@ -121,6 +120,6 @@ class BookParts {
       final place = outlineAt(_outline, at, note['start'] as int? ?? 0);
       if (place >= 0 && _inside(at).length > 1) return _outline[place].title;
     }
-    return _own(words, section)!;
+    return sectionName(words, section) ?? words.studyPassage;
   }
 }

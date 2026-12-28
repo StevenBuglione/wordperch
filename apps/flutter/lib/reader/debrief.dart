@@ -101,7 +101,7 @@ class _Debrief extends State<Debrief> {
             ? quote.substring(0, quote.length - 1)
             : quote,
         'body': '',
-        'chapter': ?widget.chapter.number,
+        'chapter': ?widget.chapter.asked,
       });
       saved.add(key);
       if (mounted && !displayOf(context).mobile) {
