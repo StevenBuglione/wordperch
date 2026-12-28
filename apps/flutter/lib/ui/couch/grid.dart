@@ -31,6 +31,7 @@ class CouchGrid extends StatefulWidget {
     required this.cell,
     required this.open,
     this.hold,
+    this.id,
     this.reached,
     this.handle,
     this.space = 44,
@@ -50,6 +51,7 @@ class CouchGrid extends StatefulWidget {
   final CouchCell cell;
   final ValueChanged<int> open;
   final CouchHold? hold;
+  final Object? Function(int index)? id;
   final ValueChanged<int>? reached;
   final CouchGridHandle? handle;
   final bool first, stays;
@@ -81,6 +83,9 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
   bool get holds => widget.hold != null;
   @override
   int get pace => 104;
+  @override
+  Object? idAt(CouchGrid lane, int index) =>
+      index < lane.count ? lane.id?.call(index) : null;
   @override
   void open(int index) => widget.open(index);
   @override
@@ -160,6 +165,9 @@ class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
 
   @override
   void left() => _run?.release();
+
+  @override
+  void shifted() => _column = null;
 
   @override
   KeyEventResult key(FocusNode node, KeyEvent event) {

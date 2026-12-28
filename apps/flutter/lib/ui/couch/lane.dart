@@ -38,6 +38,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   Object get memory;
   bool get first;
   bool get holds;
+  Object? idAt(T lane, int index) => null;
   void open(int index);
   void hold(BuildContext cell, int index);
   void moved(int from, {required bool quick});
@@ -64,7 +65,20 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   @override
   void didUpdateWidget(T oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final chosen = node.hasFocus || node.enclosingScope?.focusedChild == node;
+    final id = chosen ? idAt(oldWidget, at) : null;
     if (at >= count) at = math.max(0, count - 1);
+    if (id == null || idAt(widget, at) == id) return;
+    final next = Iterable<int>.generate(
+      count,
+    ).where((i) => idAt(widget, i) == id).firstOrNull;
+    if (next == null) return;
+    at = next;
+    shifted();
+    bands?.remember(memory, next);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) moved(next, quick: false);
+    });
   }
 
   @override
@@ -95,6 +109,8 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   }
 
   void left() {}
+
+  void shifted() {}
 
   void after(VoidCallback run) => WidgetsBinding.instance
     ..addPostFrameCallback((_) {
@@ -317,21 +333,8 @@ class _CouchShelfState extends LaneState<CouchShelf> {
   double get _pitch => widget.width + widget.space;
 
   @override
-  void didUpdateWidget(CouchShelf oldWidget) {
-    final chosen = node.hasFocus || node.enclosingScope?.focusedChild == node;
-    final id = chosen && at < oldWidget.count ? oldWidget.id?.call(at) : null;
-    super.didUpdateWidget(oldWidget);
-    if (id == null) return;
-    final next = Iterable<int>.generate(
-      count,
-    ).where((i) => widget.id?.call(i) == id).firstOrNull;
-    if (next == null || next == at) return;
-    at = next;
-    bands?.remember(memory, next);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) moved(next, quick: false);
-    });
-  }
+  Object? idAt(CouchShelf lane, int index) =>
+      index < lane.count ? lane.id?.call(index) : null;
 
   @override
   void didChangeDependencies() {

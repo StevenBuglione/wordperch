@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/faded_glass.dart';
+import '../../ui/follow_focused.dart';
 import '../../ui/scroll_value.dart';
 import '../../ui/text_ruler.dart';
 import '../page_top.dart';
@@ -27,6 +28,7 @@ class LetteredList<T> extends StatefulWidget {
     required this.heading,
     required this.lead,
     required this.rows,
+    required this.id,
     required this.row,
     required this.extent,
     super.key,
@@ -34,6 +36,7 @@ class LetteredList<T> extends StatefulWidget {
   final Widget heading;
   final List<Widget> lead;
   final List<LetteredRow<T>> rows;
+  final Object Function(T item) id;
   final Widget Function(T item, {required bool last}) row;
   final double Function(TextRuler ruler, T item, double width) extent;
 
@@ -46,6 +49,8 @@ class LetteredList<T> extends StatefulWidget {
 class _LetteredListState<T> extends State<LetteredList<T>> {
   final _scroll = ScrollController(), _sliver = GlobalKey();
   final _starts = <String, int>{};
+  final _places = <Key, int>{};
+  final _paired = <Object, GlobalKey>{};
   List<(String?, List<T>)> _entries = const [];
   int _across = 1;
   List<double> _extents = const [];
@@ -65,6 +70,7 @@ class _LetteredListState<T> extends State<LetteredList<T>> {
     if (look == _measured) return;
     _measured = look;
     _starts.clear();
+    _places.clear();
     final ruler = TextRuler(context);
     final entries = <(String?, List<T>)>[], extents = <double>[];
     final header = _Letter.extent(ruler);
@@ -80,6 +86,7 @@ class _LetteredListState<T> extends State<LetteredList<T>> {
       if (_lettered && row.letter != at) {
         at = row.letter;
         _starts.putIfAbsent(at!, () => entries.length);
+        _places[_letterKey(at)] = entries.length;
         entries.add((at, const []));
         extents.add(header);
       }
@@ -92,10 +99,35 @@ class _LetteredListState<T> extends State<LetteredList<T>> {
         entries.add((null, [row.item]));
         extents.add(extent);
       }
+      _places[_keyOf(row.item)] = entries.length - 1;
     }
     ruler.dispose();
     _entries = entries;
     _extents = extents;
+  }
+
+  static Key _letterKey(String letter) => ValueKey(('letter', letter));
+
+  Key _keyOf(T item) {
+    final id = widget.id(item);
+    return _across == 1 ? ValueKey(id) : _paired[id] ??= GlobalKey();
+  }
+
+  double _startIn(List<double> extents, int index) =>
+      extents.take(index).fold(0, (all, one) => all + one);
+
+  @override
+  void didUpdateWidget(LetteredList<T> old) {
+    super.didUpdateWidget(old);
+    if (_measured == null || identical(widget.rows, old.rows)) return;
+    final before = _extents;
+    _measure(context);
+    followFocused(
+      context,
+      (key) => _places[key],
+      (i) => _startIn(_extents, i),
+      startedAt: (i) => _startIn(before, i),
+    );
   }
 
   void _jump(String letter) {
@@ -108,10 +140,9 @@ class _LetteredListState<T> extends State<LetteredList<T>> {
       (one) => railLetters.indexOf(one) >= from,
       orElse: () => present.last,
     );
-    var offset = sliver.constraints.precedingScrollExtent;
-    for (final extent in _extents.take(_starts[target]!)) {
-      offset += extent;
-    }
+    final offset =
+        sliver.constraints.precedingScrollExtent +
+        _startIn(_extents, _starts[target]!);
     final top = PhoneChrome.statusOf(context) + 46;
     final position = _scroll.position;
     _scroll.jumpTo((offset - top).clamp(0.0, position.maxScrollExtent));
@@ -129,7 +160,10 @@ class _LetteredListState<T> extends State<LetteredList<T>> {
   Widget _line(BuildContext context, int index) {
     final items = _entries[index].$2, last = _last(index);
     if (_across == 1) {
-      return PassingRow(widget.row(items.single, last: last));
+      return PassingRow(
+        widget.row(items.single, last: last),
+        key: _keyOf(items.single),
+      );
     }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -137,7 +171,12 @@ class _LetteredListState<T> extends State<LetteredList<T>> {
         for (var i = 0; i < _across; i++)
           Expanded(
             child: i < items.length
-                ? Measured(PassingRow(widget.row(items[i], last: last)))
+                ? Measured(
+                    PassingRow(
+                      widget.row(items[i], last: last),
+                      key: _keyOf(items[i]),
+                    ),
+                  )
                 : const SizedBox.shrink(),
           ),
       ],
@@ -159,9 +198,10 @@ class _LetteredListState<T> extends State<LetteredList<T>> {
       itemCount: _entries.length,
       itemExtentBuilder: (index, _) =>
           index < _extents.length ? _extents[index] : null,
+      findChildIndexCallback: (key) => _places[key],
       itemBuilder: (context, index) =>
           switch (_entries.elementAtOrNull(index)) {
-            (final letter?, _) => _Letter(letter),
+            (final letter?, _) => _Letter(letter, key: _letterKey(letter)),
             (_, _) => _line(context, index),
             null => null,
           },
@@ -243,7 +283,7 @@ class _Rail extends StatelessWidget {
 }
 
 class _Letter extends StatelessWidget {
-  const _Letter(this.letter);
+  const _Letter(this.letter, {super.key});
   final String letter;
 
   static double extent(TextRuler ruler) =>
