@@ -140,6 +140,22 @@ void main() {
     });
   });
 
+  testWidgets('A next chapter that hangs keeps nobody from the one before', (
+    tester,
+  ) async {
+    final never = Completer<http.Response?>();
+    await read(tester, 'b', chapters: {'block2': () => never.future}, (
+      tour,
+      r,
+    ) async {
+      await tour.settle(120);
+      await pullDown(tester, tour);
+      expect(find.byType(BookScroll), findsOneWidget);
+      expect(r.section, 0);
+      never.complete(null);
+    });
+  });
+
   testWidgets('A pull at the start of the book closes it', (tester) async {
     await read(tester, 'a', (tour, r) async {
       await pullDown(tester, tour);

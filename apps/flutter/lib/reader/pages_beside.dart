@@ -32,23 +32,31 @@ class PagesBeside extends ChangeNotifier {
       ..removeWhere((at, _) => (at - section).abs() > 1)
       ..[section] = here;
     bool current() => !_closed && turn == _turn;
-    for (final at in [section + 1, section - 1]) {
-      if (at < 0 || at >= r.edition.chapters.length) continue;
-      final held = _ready[at];
-      if (held != null && (at > section || _whole(held, flowing))) continue;
-      try {
-        final layout = held ?? await pages.layoutOf(at);
-        if (layout == null || !current()) return;
-        if (at < section &&
-            !await pages.finish(layout, current, lines: flowing)) {
-          return;
-        }
-        _ready[at] = layout;
-        notifyListeners();
-      } on Object {
-        if (!current()) return;
-        _missing.add(at);
+    await Future.wait([
+      for (final at in [section + 1, section - 1])
+        if (at >= 0 && at < r.edition.chapters.length)
+          _prepare(at, current, before: at < section, flowing: flowing),
+    ]);
+  }
+
+  Future<void> _prepare(
+    int at,
+    bool Function() current, {
+    required bool before,
+    required bool flowing,
+  }) async {
+    final held = _ready[at];
+    if (held != null && (!before || _whole(held, flowing))) return;
+    try {
+      final layout = held ?? await pages.layoutOf(at);
+      if (layout == null || !current()) return;
+      if (before && !await pages.finish(layout, current, lines: flowing)) {
+        return;
       }
+      _ready[at] = layout;
+      notifyListeners();
+    } on Object {
+      if (current()) _missing.add(at);
     }
   }
 
