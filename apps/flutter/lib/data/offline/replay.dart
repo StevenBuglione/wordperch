@@ -64,6 +64,12 @@ abstract class Replay {
     }
   }
 
+  Future<void> wake() {
+    _wait?.cancel();
+    _delay = 2;
+    return reload();
+  }
+
   void sync() {
     if (!active || !pending) return;
     _retry?.cancel();

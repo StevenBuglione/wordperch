@@ -4,10 +4,13 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/offline/notes.dart';
 import 'package:wordperch_playground/reader/front/link_again.dart';
 import 'package:wordperch_playground/reader/linked_libraries.dart';
 import 'package:wordperch_playground/studio/library.dart';
 
+import 'queue_fixture.dart';
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
 
@@ -102,6 +105,62 @@ void main() {
       );
     });
   }
+
+  testWidgets('a new key sends what waited for it at once', (tester) async {
+    var linked = false;
+    final server = FrontServer(const [], home: _unlinked), tried = <bool>[];
+    final queue = NoteQueue(MemoryStore(), 'noor', () async => true, (
+      note,
+    ) async {
+      tried.add(linked);
+      if (linked) return {...note, 'revision': 1};
+      throw const ApiFailure(
+        401,
+        'upstream_key_rejected',
+        wait: Duration(minutes: 15),
+      );
+    });
+    addTearDown(queue.dispose);
+    await queue.add('harbor', const {
+      'id': 'n',
+      'href': 'a',
+      'start': 1,
+      'end': 5,
+      'quote': 'lamp',
+      'body': 'Who left it burning?',
+    });
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 874),
+      replies: {
+        'GET me/libraries': () =>
+            _json(_libraries(linked ? 'linked' : 'needs_relink')),
+        'PUT me/libraries/north': () {
+          linked = true;
+          server.home = _found;
+          return _json(_libraries('linked'));
+        },
+        'GET me/credentials': () =>
+            _json({'credentials': <Object>[], 'slots': <Object>[]}),
+        '*': server.call,
+      },
+      (tour) async {
+        tour.session.notes.queue = queue..sync();
+        await tour.settle();
+        expect(tried, [false]);
+        await tester.tap(find.text('Reconnect').hitTestable());
+        await tour.settle();
+        await tester.tap(find.text('Reconnect this library').hitTestable());
+        await tour.settle();
+        await tester.enterText(find.byType(TextField), 'a new library key');
+        await tour.settle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Connect'));
+        await tour.settle();
+        expect(tried, [false, true]);
+        expect(queue.waiting, isEmpty);
+      },
+    );
+  });
 
   testWidgets('the TV sends the reader to their phone and keeps its books', (
     tester,
