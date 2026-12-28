@@ -21,7 +21,7 @@ struct Kept<P> {
 #[derive(Debug)]
 pub(in crate::api) struct Cache<P> {
     kept: Mutex<Kept<P>>,
-    listing: Mutex<()>,
+    listing: tokio::sync::Mutex<()>,
 }
 
 impl<P> Default for Cache<P> {
@@ -31,7 +31,7 @@ impl<P> Default for Cache<P> {
                 round: 0,
                 entries: Vec::new(),
             }),
-            listing: Mutex::default(),
+            listing: tokio::sync::Mutex::default(),
         }
     }
 }
@@ -55,8 +55,8 @@ impl<P> Cache<P> {
         self.kept().entries.retain(|entry| !entry.outdated);
     }
 
-    pub(super) fn one_at_a_time(&self) -> MutexGuard<'_, ()> {
-        self.listing.lock().unwrap_or_else(PoisonError::into_inner)
+    pub(super) async fn one_at_a_time(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.listing.lock().await
     }
 
     #[cfg(test)]

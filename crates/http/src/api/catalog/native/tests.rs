@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
 use serde_json::Value;
+use wordperch_testkit::book;
 
-use super::{Cache, arrived};
 use crate::api::catalog::scheduled::tests::Shelves;
 use crate::api::signed_in::tests::From;
+
+use super::{Cache, arrived};
 
 const PHONE: From<'static> = From::App("phone", "Phone");
 fn arrive(shelves: &Shelves, books: usize) {
@@ -67,6 +69,57 @@ async fn the_list_so_far_is_shown_while_new_books_are_stored() {
     shelves.house.db.execute_batch("ROLLBACK").unwrap();
     storing.await.unwrap();
     assert_eq!(listed(&shelves, &ada).await, 41);
+}
+
+#[tokio::test]
+async fn the_scan_an_owner_asks_for_answers_before_its_books_are_stored() {
+    let shelves = Shelves::new();
+    let attic = shelves.library("Attic", "A Fennel Morning", None);
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    assert_eq!(listed(&shelves, &ada).await, 1);
+    let folder = shelves.house.server.library_files().root.join("Attic");
+    let about = "<dc:title>Harbour Lights</dc:title><dc:creator>Mara Ellison</dc:creator>";
+    std::fs::write(folder.join("new.epub"), book::epub(about, "The lamp is lit.")).unwrap();
+    let turn = shelves.house.server.folders.one_at_a_time().await;
+    let scan = format!("admin/libraries/{attic}/scan");
+    let report = shelves
+        .house
+        .call("POST", &scan, &shelves.house.owner, Value::Null)
+        .await;
+    assert_eq!(
+        (report.status, &report.body["indexed"]),
+        (200, &1.into()),
+        "{}",
+        report.body
+    );
+    let asking = listed(&shelves, &ada);
+    drop(turn);
+    assert_eq!(asking.await, 2, "a reader waits for the new book rather than miss it");
+}
+
+#[tokio::test]
+async fn a_place_is_saved_between_the_parts_of_a_long_store() {
+    let shelves = Shelves::new();
+    shelves.library("Attic", "A Fennel Morning", None);
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    assert_eq!(listed(&shelves, &ada).await, 1);
+    arrive(&shelves, 1500);
+    let server = Arc::clone(&shelves.house.server);
+    let storing = tokio::spawn(async move { arrived(&server).await });
+    let mut between = 0;
+    while !storing.is_finished() {
+        let writes = shelves.house.server.db(|store| {
+            store.write(|tx| Ok(tx.query_row("SELECT count(*) FROM catalog_book", [], |row| row.get::<_, i64>(0))?))
+        });
+        let stored = writes.await.unwrap();
+        between += i32::from((2..1500).contains(&stored));
+    }
+    storing.await.unwrap();
+    assert!(
+        between > 1,
+        "another write got its turn {between} times while the books were stored"
+    );
+    assert_eq!(listed(&shelves, &ada).await, 1501);
 }
 
 #[test]
