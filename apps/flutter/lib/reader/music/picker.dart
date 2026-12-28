@@ -22,6 +22,7 @@ import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import '../settings/phone_switch.dart';
 import '../settings/route.dart';
+import '../wide/library.dart';
 import 'album.dart';
 import 'chapters.dart';
 import 'cover.dart';
@@ -315,17 +316,13 @@ class _MusicPickerState extends State<MusicPicker> {
     );
   }
 
-  Widget contents(MusicSource source) {
-    final list = shown;
-    if (list == null) return const SliverToBoxAdapter(child: SizedBox.shrink());
-    final items = list.items;
-    if (items.isEmpty) return SliverToBoxAdapter(child: nothing(list));
-    final albums =
-        found == null &&
-        items.every((item) => item.kind == MusicItemKind.album);
-    if (albums) {
-      final across = stacksRows(context) ? 1 : 2;
-      return SliverList.builder(
+  int coversAcross(BuildContext context, double width) {
+    if (displayOf(context).roomy) return WideLibrary.across(context, width);
+    return stacksRows(context) ? 1 : 2;
+  }
+
+  Widget covers(MusicSource source, List<MusicItem> items, int across) =>
+      SliverList.builder(
         itemCount: (items.length / across).ceil(),
         itemBuilder: (_, row) => Padding(
           padding: const EdgeInsets.only(bottom: 20),
@@ -350,6 +347,20 @@ class _MusicPickerState extends State<MusicPicker> {
             ],
           ),
         ),
+      );
+
+  Widget contents(MusicSource source) {
+    final list = shown;
+    if (list == null) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    final items = list.items;
+    if (items.isEmpty) return SliverToBoxAdapter(child: nothing(list));
+    final albums =
+        found == null &&
+        items.every((item) => item.kind == MusicItemKind.album);
+    if (albums) {
+      return SliverLayoutBuilder(
+        builder: (context, box) =>
+            covers(source, items, coversAcross(context, box.crossAxisExtent)),
       );
     }
     return SliverList.builder(

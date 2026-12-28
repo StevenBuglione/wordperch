@@ -7,6 +7,7 @@ import '../../data/catalog.dart';
 import '../../data/helpers.dart';
 import '../../domain/helper_words.dart';
 import '../../kit.dart';
+import '../../ui/button_width.dart';
 import '../../ui/haptics.dart';
 import '../components.dart';
 import '../front/group_light.dart';
@@ -212,10 +213,12 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
         color: quietOnTint(context),
       ),
       gap(18),
-      HelperButton(
-        context.words.helpersKeep,
-        () => unawaited(_keep(preview)),
-        busy: _keeping,
+      ButtonWidth(
+        HelperButton(
+          context.words.helpersKeep,
+          () => unawaited(_keep(preview)),
+          busy: _keeping,
+        ),
       ),
       gap(12),
       text(
