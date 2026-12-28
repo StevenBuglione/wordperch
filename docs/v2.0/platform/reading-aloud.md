@@ -76,12 +76,36 @@ paired TV has it under `/api/v2/display`. It answers `multipart/mixed`, and each
 A reading that stops early has no closing boundary. A word can be missing, so keep the sentence marked until the next word
 comes. `wordTimes` in the list of speakers says whether to expect any. Listen asks for the times and reads without them from an older server.
 
+## What was sent
+
+Before a passage goes to a speech service or a plugin with a destination, the server writes it down. If it can't, it
+sends nothing. The reader finds it under **Settings → AI activity → Requests and costs**, among the AI requests. Someone
+who may not use AI finds the same list under **Settings → AI & voice**. A paired TV shows none, but what it plays is in
+its reader's list.
+
+- **One entry for each stretch of listening:** the same reader, book, voice service and address, with no pause longer
+  than 30 minutes. It has the book, the service's name and address, when it began and ended, the number of characters and
+  who pays. It never has the text, the chapter or the voice.
+- **Everything sent counts,** also a passage the service then refused, one that was sent twice and one fetched ahead but
+  not played. A passage WordPerch refuses, because the reader hasn't agreed or the book is private, isn't sent and has no
+  entry.
+- **The price is unknown** when the owner or the reader pays, because no speech service reports it with the audio.
+- **It isn't an AI request.** It doesn't count toward a reader's daily or monthly limit, nor in the owner's totals.
+- **Kept for 30 days,** the newest 20 in the list and all of them in the reader's [export](../../../crates/reading/src/export/intelligence.rs).
+  Clearing the AI history, forgetting the book and deleting the reader remove them.
+- **A plugin that names no destination** makes the voice on this server. Nothing leaves, so there is no entry.
+
+The rows are in `speech_receipt` ([`receipts.rs`](../../../crates/speech/src/receipts.rs)), and `GET /api/v2/me/intelligence/usage`
+lists them with the task `read_aloud`.
+
 ## Verification
 
 - `reading_aloud_contract!` in the SDK runs on every plugin. `crates/speech/tests/contract.rs` runs the server's version.
 - `speech_times_contract!` runs the sample as a real plugin and shows that times arrive before the service has finished, and
   that a word past the end of the sound is left out. The sample built for API 2.2 still reads, without word times.
 - The conformance suite connects a stand-in service, checks consent, private books and each refusal, and plays a passage.
+  It compares the characters in the receipt with what the stand-in received.
+- `speech_receipts_contract!` checks what makes one entry, that entries are each reader's own, and the 30 days.
 - `apps/flutter/test/server_speech_test.dart` covers the owner's form, the voice list, playback and the fallback.
 
 **Not verified:** a real speech service, and playback on a real iPhone, Android phone or TV. The Android bridge compiles.

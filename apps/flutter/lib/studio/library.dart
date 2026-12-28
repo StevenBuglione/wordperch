@@ -658,12 +658,12 @@ class StudioLibrary {
       return result == null ? http.Response('{}', 409) : jsonReply(result);
     }
     if (path == 'me/intelligence/usage' && r.method == 'GET') {
-      if (tv || _signedOut || state == 'restricted') {
-        return http.Response('{}', 403);
-      }
-      return jsonReply(
-        state == 'activity' ? SampleActivity.receipts : <Json>[],
-      );
+      if (tv || _signedOut) return http.Response('{}', 403);
+      return jsonReply(switch (state) {
+        'activity' => SampleActivity.receipts,
+        'restricted' => SampleActivity.readings,
+        _ => <Json>[],
+      });
     }
     if (path == 'me/intelligence') {
       if (state == 'restricted' || _signedOut) return http.Response('{}', 403);

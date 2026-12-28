@@ -73,6 +73,11 @@ class SampleActivity {
     };
   }
 
+  static List<Json> get readings => [
+    for (final receipt in receipts)
+      if (receipt['aloud'] != null) receipt,
+  ];
+
   static List<Json> get receipts {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     return [
@@ -87,6 +92,21 @@ class SampleActivity {
         'charge': 'allowance',
         'inputTokens': 5210,
         'outputTokens': 340,
+      },
+      {
+        'id': 'aloud',
+        'task': 'read_aloud',
+        'model': 'Sample Voices',
+        'destination': 'voices.example.org',
+        'state': 'completed',
+        'time': now - 64000,
+        'charge': 'unknown',
+        'aloud': {
+          'book': 'The River Gate',
+          'characters': 38200,
+          'until': now - 61500,
+          'paidBy': 'OWNER',
+        },
       },
       {
         'id': 'explain',

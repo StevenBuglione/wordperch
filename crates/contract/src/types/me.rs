@@ -34,7 +34,7 @@ pub use ai_connections::{
 pub use ai_models::{
     AiModel, AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, ConsentChange, ConsentTerms,
     IntelligenceChange, IntelligencePreferences, IntelligenceState, ModelReceipt, ModelReceiptCharge, ModelReview,
-    ReceiptResolution, SpendBounds, SpendConsent,
+    ReadAloudReceipt, ReceiptResolution, SpendBounds, SpendConsent,
 };
 pub use ai_projects::{
     AiMovedChats, AiProject, AiProjectBook, AiProjectChange, AiProjectSpace, AiProjects, NewAiProject,

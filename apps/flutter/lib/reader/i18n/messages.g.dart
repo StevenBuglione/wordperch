@@ -3608,6 +3608,9 @@ class ReaderStrings {
   String get optionsProcessingLocal => _language == 'es' ? "En este servidor" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ţĥîš šéŕʋéŕ ŏñé⟧" : "On this server";
   String get optionsProcessingPlan => _language == 'es' ? "Plan de ChatGPT" : kDebugMode && _language == 'en-XA' ? "⟦ÇĥåţĜÞŢ þļåñ ŏñé⟧" : "ChatGPT plan";
   String get optionsProcessingPractice => _language == 'es' ? "Práctica" : kDebugMode && _language == 'en-XA' ? "⟦Þŕåçţîçé ŏñ⟧" : "Practice";
+  String optionsReadAloudCharacters(Object? v1) => _language == 'es' ? "$v1 caracteres" : kDebugMode && _language == 'en-XA' ? "⟦$v1 çĥåŕåçţéŕš ŏñé⟧" : "$v1 characters";
+  String get optionsReadAloudPaidOwner => _language == 'es' ? "Lo paga el propietario del servidor" : kDebugMode && _language == 'en-XA' ? "⟦Þåîđ ƀý ýöûŕ šéŕʋéŕ’š öŵñéŕ ŏñé ţŵŏ⟧" : "Paid by your server’s owner";
+  String get optionsReadAloudPaidYou => _language == 'es' ? "Lo pagas tú" : kDebugMode && _language == 'en-XA' ? "⟦Þåîđ ƀý ýöû ŏñé⟧" : "Paid by you";
   String get optionsReceiptMarkNotCharged => _language == 'es' ? "Marcar como no cobrada" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåŕķ åš ñöţ çĥåŕĝéđ ŏñé ţŵ⟧" : "Mark as not charged";
   String get optionsReceiptUndo => _language == 'es' ? "Deshacer" : kDebugMode && _language == 'en-XA' ? "⟦Ûñđö ŏ⟧" : "Undo";
   String get optionsScopeDefault => _language == 'es' ? "Predeterminado" : kDebugMode && _language == 'en-XA' ? "⟦Đéƒåûļţ ŏñ⟧" : "Default";
@@ -3620,6 +3623,7 @@ class ReaderStrings {
   String get optionsTaskConversation => _language == 'es' ? "Conversación por voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé çöñʋéŕšåţîöñ ŏñé ţ⟧" : "Voice conversation";
   String get optionsTaskExplain => _language == 'es' ? "Explicar" : kDebugMode && _language == 'en-XA' ? "⟦Éхþļåîñ ŏñ⟧" : "Explain";
   String get optionsTaskQuiz => _language == 'es' ? "Cuestionarios" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîžžéš ŏñ⟧" : "Quizzes";
+  String get optionsTaskReadAloud => _language == 'es' ? "Lectura en voz alta" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ åļöûđ ŏñé⟧" : "Reading aloud";
   String get optionsTaskReading => _language == 'es' ? "Lectura" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ ŏñ⟧" : "Reading";
   String get optionsTaskRecap => _language == 'es' ? "Resúmenes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçåþš ŏñ⟧" : "Recaps";
   String get optionsTaskStudyPrompt => _language == 'es' ? "Pregunta de estudio" : kDebugMode && _language == 'en-XA' ? "⟦Šţûđý ǫûéšţîöñ ŏñé⟧" : "Study question";
@@ -3972,12 +3976,13 @@ class ReaderStrings {
   String get phonePasskeys => _language == 'es' ? "Llaves de acceso" : kDebugMode && _language == 'en-XA' ? "⟦Þåššķéýš ŏñ⟧" : "Passkeys";
   String get phonePluginAccess => _language == 'es' ? "Acceso de los complementos" : kDebugMode && _language == 'en-XA' ? "⟦Þļûĝîñ åççéšš ŏñé⟧" : "Plugin access";
   String get phoneQuietNote => _language == 'es' ? "Las configuraste antes. Desactívalas para que decida tu teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû šéţ ţĥéšé ƀéƒöŕé. Ţûŕñ ţĥéɱ öƒƒ ţö ļéţ ýöûŕ þĥöñé đéçîđé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "You set these before. Turn them off to let your phone decide.";
+  String get phoneReadAloudSent => _language == 'es' ? "Lo que te leyó un servicio de voz" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ å ʋöîçé šéŕʋîçé ŕéåđ ţö ýöû ŏñé ţŵŏ ţĥ⟧" : "What a voice service read to you";
   String get phoneReadHighlights => _language == 'es' ? "Leer en voz alta las palabras resaltadas" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ öûţ ĥîĝĥļîĝĥţéđ ŵöŕđš ŏñé ţŵŏ⟧" : "Read out highlighted words";
   String get phoneReadingApps => _language == 'es' ? "Otras apps de lectura" : kDebugMode && _language == 'en-XA' ? "⟦Öţĥéŕ ŕéåđîñĝ åþþš ŏñé ţ⟧" : "Other reading apps";
   String get phoneReminder => _language == 'es' ? "Recordatorio diario de lectura" : kDebugMode && _language == 'en-XA' ? "⟦Đåîļý ŕéåđîñĝ ŕéɱîñđéŕ ŏñé ţŵŏ⟧" : "Daily reading reminder";
   String get phoneReminderElsewhere => _language == 'es' ? "Llega desde la app de tu teléfono o tableta, si allí están activadas las alertas." : kDebugMode && _language == 'en-XA' ? "⟦Çöɱéš ƒŕöɱ ţĥé åþþ öñ ýöûŕ þĥöñé öŕ ţåƀļéţ, îƒ åļéŕţš åŕé öñ ţĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Comes from the app on your phone or tablet, if alerts are on there.";
   String get phoneRequestUncertain => _language == 'es' ? "No pudimos confirmar si se cobró." : kDebugMode && _language == 'en-XA' ? "⟦Ŵé çöûļđñ’ţ çöñƒîŕɱ ŵĥéţĥéŕ ţĥîš ŵåš çĥåŕĝéđ. ŏñé ţŵŏ ţĥŕéé⟧" : "We couldn’t confirm whether this was charged.";
-  String get phoneRequestsNote => _language == 'es' ? "Las últimas 20 solicitudes de los últimos 30 días. Aquí no se guardan el texto de los libros ni las respuestas." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ļåšţ 20 ŕéǫûéšţš ƒŕöɱ ţĥé þåšţ 30 đåýš. Ɓööķ ţéхţ åñđ åñšŵéŕš åŕéñ’ţ ķéþţ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "The last 20 requests from the past 30 days. Book text and answers aren’t kept here.";
+  String get phoneRequestsNote => _language == 'es' ? "Las últimas 20 solicitudes y 20 lecturas en voz alta de los últimos 30 días. Aquí no se guardan el texto de los libros ni las respuestas." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ļåšţ 20 ŕéǫûéšţš åñđ 20 ŕéåđîñĝš åļöûđ ƒŕöɱ ţĥé þåšţ 30 đåýš. Ɓööķ ţéхţ åñđ åñšŵéŕš åŕéñ’ţ ķéþţ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧" : "The last 20 requests and 20 readings aloud from the past 30 days. Book text and answers aren’t kept here.";
   String get phoneRunServer => _language == 'es' ? "Yo administro este servidor" : kDebugMode && _language == 'en-XA' ? "⟦Î ŕûñ ţĥîš šéŕʋéŕ ŏñé ţ⟧" : "I run this server";
   String get phoneRunServerNote => _language == 'es' ? "Necesita un código de un solo uso del equipo donde funciona." : kDebugMode && _language == 'en-XA' ? "⟦Ţåķéš å öñé-ţîɱé çöđé ƒŕöɱ ţĥé çöɱþûţéŕ ţĥåţ ŕûñš îţ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Takes a one-time code from the computer that runs it.";
   String get phoneSignOutAsk => _language == 'es' ? "¿Cerrar sesión en WordPerch?" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ öûţ öƒ ŴöŕđÞéŕçĥ? ŏñé ţŵŏ⟧" : "Sign out of WordPerch?";
@@ -4969,7 +4974,7 @@ class ReaderStrings {
   String settingsStoppedAgo(Object? v1) => _language == 'es' ? "Detenido $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþþéđ $v1 ŏñ⟧" : "Stopped $v1";
   String settingsStreakSummary(Object? v1) => _language == 'es' ? "Racha de $v1 días" : kDebugMode && _language == 'en-XA' ? "⟦$v1-đåý šţŕéåķ ŏñé⟧" : "$v1-day streak";
   String get settingsStudyRequests => _language == 'es' ? "Solicitudes de estudio" : kDebugMode && _language == 'en-XA' ? "⟦Šţûđý ŕéǫûéšţš ŏñé⟧" : "Study requests";
-  String get settingsStudyRequestsNote => _language == 'es' ? "Hasta 20 solicitudes de los últimos 30 días. Se omiten el texto de los libros y las respuestas." : kDebugMode && _language == 'en-XA' ? "⟦Ûþ ţö 20 ŕéǫûéšţš ƒŕöɱ ţĥé ļåšţ 30 đåýš. Ɓööķ ţéхţ åñđ åñšŵéŕš åŕé öɱîţţéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "Up to 20 requests from the last 30 days. Book text and answers are omitted.";
+  String get settingsStudyRequestsNote => _language == 'es' ? "Hasta 20 solicitudes y 20 lecturas en voz alta de los últimos 30 días. Se omiten el texto de los libros y las respuestas." : kDebugMode && _language == 'en-XA' ? "⟦Ûþ ţö 20 ŕéǫûéšţš åñđ 20 ŕéåđîñĝš åļöûđ ƒŕöɱ ţĥé ļåšţ 30 đåýš. Ɓööķ ţéхţ åñđ åñšŵéŕš åŕé öɱîţţéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧" : "Up to 20 requests and 20 readings aloud from the last 30 days. Book text and answers are omitted.";
   String get settingsTargetMarkdown => _language == 'es' ? "Carpeta de Markdown" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåŕķđöŵñ ƒöļđéŕ ŏñé⟧" : "Markdown folder";
   String get settingsTargetMarkdownNote => _language == 'es' ? "Un archivo por libro, con sus resaltados y notas, en una carpeta de este servidor." : kDebugMode && _language == 'en-XA' ? "⟦Å ƒîļé ƒöŕ éåçĥ ƀööķ, ŵîţĥ îţš ĥîĝĥļîĝĥţš åñđ ñöţéš, îñ å ƒöļđéŕ öñ ţĥîš šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "A file for each book, with its highlights and notes, in a folder on this server.";
   String get settingsTargetPlugin => _language == 'es' ? "Complemento" : kDebugMode && _language == 'en-XA' ? "⟦Þļûĝîñ ŏñ⟧" : "Plugin";

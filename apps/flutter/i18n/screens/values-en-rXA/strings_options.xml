@@ -99,6 +99,10 @@
     <string name="options_task_chapter_summary">⟦Çĥåþţéŕ šûɱɱåŕý ŏñé⟧</string>
     <string name="options_task_study_prompt">⟦Šţûđý ǫûéšţîöñ ŏñé⟧</string>
     <string name="options_task_conversation">⟦Ṽöîçé çöñʋéŕšåţîöñ ŏñé ţ⟧</string>
+    <string name="options_task_read_aloud">⟦Ŕéåđîñĝ åļöûđ ŏñé⟧</string>
+    <string name="options_read_aloud_characters">⟦%1$s çĥåŕåçţéŕš ŏñé⟧</string>
+    <string name="options_read_aloud_paid_owner">⟦Þåîđ ƀý ýöûŕ šéŕʋéŕ’š öŵñéŕ ŏñé ţŵŏ⟧</string>
+    <string name="options_read_aloud_paid_you">⟦Þåîđ ƀý ýöû ŏñé⟧</string>
     <string name="options_task_reading">⟦Ŕéåđîñĝ ŏñ⟧</string>
     <string name="options_sources_only">⟦Šöûŕçéš öñļý ŏñé⟧</string>
     <string name="options_automatic">⟦Åûţöɱåţîç ŏñé⟧</string>

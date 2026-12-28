@@ -240,7 +240,7 @@
     <string name="settings_chatgpt_plan_unconfirmed">Plan de ChatGPT · Sin confirmar</string>
     <string name="settings_chatgpt_plan_note">WordPerch no lo reintentará automáticamente. Las últimas 20 solicitudes sin confirmar se quedan aquí hasta 30 días.</string>
     <string name="settings_study_requests">Solicitudes de estudio</string>
-    <string name="settings_study_requests_note">Hasta 20 solicitudes de los últimos 30 días. Se omiten el texto de los libros y las respuestas.</string>
+    <string name="settings_study_requests_note">Hasta 20 solicitudes y 20 lecturas en voz alta de los últimos 30 días. Se omiten el texto de los libros y las respuestas.</string>
     <string name="settings_no_recent_requests">No hay solicitudes recientes</string>
     <string name="settings_list_and">%1$s y %2$s</string>
     <string name="settings_model">Modelo</string>

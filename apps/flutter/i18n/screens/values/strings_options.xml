@@ -111,6 +111,11 @@
     <string name="options_task_chapter_summary">Chapter summary</string>
     <string name="options_task_study_prompt">Study question</string>
     <string name="options_task_conversation">Voice conversation</string>
+    <string name="options_task_read_aloud">Reading aloud</string>
+    <!-- %1$s is a number of characters, already written for the language. -->
+    <string name="options_read_aloud_characters">%1$s characters</string>
+    <string name="options_read_aloud_paid_owner">Paid by your server’s owner</string>
+    <string name="options_read_aloud_paid_you">Paid by you</string>
     <string name="options_task_reading">Reading</string>
     <string name="options_sources_only">Sources only</string>
     <string name="options_automatic">Automatic</string>

@@ -2,6 +2,7 @@ use workspace_hack as _;
 
 mod choices;
 mod endpoint;
+mod receipts;
 
 pub use endpoint::{Endpoint, MODEL};
 

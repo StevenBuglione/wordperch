@@ -240,7 +240,7 @@
     <string name="settings_chatgpt_plan_unconfirmed">ChatGPT plan · Unconfirmed</string>
     <string name="settings_chatgpt_plan_note">WordPerch won’t retry automatically. The last 20 unconfirmed requests stay here for up to 30 days.</string>
     <string name="settings_study_requests">Study requests</string>
-    <string name="settings_study_requests_note">Up to 20 requests from the last 30 days. Book text and answers are omitted.</string>
+    <string name="settings_study_requests_note">Up to 20 requests and 20 readings aloud from the last 30 days. Book text and answers are omitted.</string>
     <string name="settings_no_recent_requests">No recent requests</string>
     <string name="settings_list_and">%1$s and %2$s</string>
     <string name="settings_model">Model</string>

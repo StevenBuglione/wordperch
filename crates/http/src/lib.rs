@@ -289,6 +289,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         + wordperch_video_api::Watching<wordperch_store::Sqlite>;
     type Notebook: wordperch_notebook_api::Notebook<wordperch_store::Sqlite>;
     type SpeechChoices: wordperch_speech_api::Choices<wordperch_store::Sqlite>;
+    type SpeechReceipts: wordperch_speech_api::Receipts<wordperch_store::Sqlite>;
     type SpeechConnect: wordperch_speech_api::Connect;
     type VoiceChoices: wordperch_voice_api::Choices<wordperch_store::Sqlite>;
     type VoiceConnect: wordperch_voice_api::Connect;
@@ -474,6 +475,7 @@ impl Services for Tested {
     type Video = wordperch_video::Video;
     type Notebook = wordperch_notebook::Notebook;
     type SpeechChoices = wordperch_speech::Speech;
+    type SpeechReceipts = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;
     type VoiceChoices = wordperch_intelligence::Intelligence;
     type VoiceConnect = wordperch_providers::Providers;
