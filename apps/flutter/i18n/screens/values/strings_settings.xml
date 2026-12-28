@@ -147,7 +147,6 @@
     <string name="settings_keep_forever">Until I clear it</string>
     <string name="settings_section_reading">Reading</string>
     <string name="settings_section_personalize">Personalize</string>
-    <string name="settings_section_intelligence">Intelligence</string>
     <string name="settings_section_devices">Devices</string>
     <string name="settings_section_notifications">Notifications</string>
     <string name="settings_section_accessibility">Accessibility</string>
@@ -223,7 +222,7 @@
     <string name="settings_default_model">Default model</string>
     <string name="settings_model_overrides">Model overrides</string>
     <string name="settings_available_tv">Available on this TV</string>
-    <string name="settings_available_tv_note">Change defaults in Intelligence on your phone or computer. Accounts and activity stay private.</string>
+    <string name="settings_available_tv_note">Change the default model on your phone or computer, in Settings, under AI &amp; voice. Accounts and activity stay private.</string>
     <string name="settings_unavailable">Unavailable</string>
     <string name="settings_ready">Ready</string>
     <string name="settings_sources_only">Sources only</string>

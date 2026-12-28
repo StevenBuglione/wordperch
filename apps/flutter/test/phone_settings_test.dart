@@ -95,16 +95,20 @@ const advancedFiles = [
   '$admin/agent_downloads.dart',
   '$admin/agent_program.dart',
   '$admin/plugin_registry.dart',
+  '$admin/runtime.dart',
   'lib/reader/connections/activity.dart',
   'lib/reader/connections/destinations.dart',
 ];
 
 const commandsToType = '$admin/code_commands.dart';
 
+const onlyForScriptsUnderAdvanced = 'settingsApiAddressNote';
+
 final jargon = RegExp(
   r'registr(?:y|ies)\b|recipe|receta|harness|container|contenedor|'
   r'docker|podman|\bnix\b|'
-  r'operator|operador|opencode|kavita key|clave de kavita|oidc|webhook',
+  r'operator|operador|opencode|kavita key|clave de kavita|oidc|webhook|'
+  r'metadata|metadatos|sandbox|rootless|webassembly|bearer',
   caseSensitive: false,
 );
 
@@ -372,7 +376,9 @@ void main() {
     final found = [
       for (final path in files)
         for (final text in shownText(path).entries)
-          if (jargon.hasMatch(text.value)) '$path: ${text.key}',
+          if (jargon.hasMatch(text.value) &&
+              text.key != onlyForScriptsUnderAdvanced)
+            '$path: ${text.key}',
     ];
     expect(found, isEmpty);
     for (final technical in ['plugin_registry', 'update_steps']) {
@@ -386,6 +392,27 @@ void main() {
       shownText('$settings/phone_ai.dart').keys,
       containsAll(['phoneAiVoice', 'phoneSpoilersNote']),
     );
+  });
+
+  test('a text that points into Settings names a page that is there', () {
+    final way = {
+      'en': RegExp(r'\bin Settings, (?:under|open) ([^.,]+)'),
+      'es': RegExp(r'\ben Ajustes, (?:en|abre) (?!tu )([^.,]+)'),
+    };
+    for (final MapEntry(key: language, value: pointing) in way.entries) {
+      final words = ReaderStrings(language);
+      final pages = {
+        for (final row in SettingsRow.values) row.title(words),
+        words.phoneAiAccounts,
+      };
+      final named = {
+        for (final path in readerSources())
+          for (final said in shownText(path).values)
+            for (final way in pointing.allMatches(said)) way[1]!,
+      };
+      expect(named, contains(words.phoneAiAccounts));
+      expect(named.difference(pages), isEmpty, reason: language);
+    }
   });
 
   test('a hidden layout choice still applies until it is put back', () async {

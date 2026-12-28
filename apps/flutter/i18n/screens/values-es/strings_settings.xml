@@ -147,7 +147,6 @@
     <string name="settings_keep_forever">Hasta que lo borre</string>
     <string name="settings_section_reading">Lectura</string>
     <string name="settings_section_personalize">Personalizar</string>
-    <string name="settings_section_intelligence">Inteligencia</string>
     <string name="settings_section_devices">Dispositivos</string>
     <string name="settings_section_notifications">Notificaciones</string>
     <string name="settings_section_accessibility">Accesibilidad</string>
@@ -223,7 +222,7 @@
     <string name="settings_default_model">Modelo predeterminado</string>
     <string name="settings_model_overrides">Modelos por función</string>
     <string name="settings_available_tv">Disponible en este televisor</string>
-    <string name="settings_available_tv_note">Cambia los valores predeterminados en Inteligencia desde tu teléfono o ordenador. Las cuentas y la actividad son privadas.</string>
+    <string name="settings_available_tv_note">Cambia el modelo predeterminado en tu teléfono u ordenador, en Ajustes, en IA y voz. Las cuentas y la actividad son privadas.</string>
     <string name="settings_unavailable">No disponible</string>
     <string name="settings_ready">Listo</string>
     <string name="settings_sources_only">Solo fuentes</string>

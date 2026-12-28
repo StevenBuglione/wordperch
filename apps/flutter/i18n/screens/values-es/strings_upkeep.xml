@@ -199,7 +199,7 @@
     <string name="address_approve_note">Tu cuenta de Tailscale pide aprobar los dispositivos nuevos. Aprueba este servidor allí y vuelve aquí.</string>
     <string name="address_approve_public">Permite que tu familia se conecte</string>
     <string name="address_approve_public_note">Tailscale pregunta una vez si se puede llegar a este servidor desde internet. Permítelo allí y vuelve aquí.</string>
-    <string name="address_certificate">Obteniendo el certificado</string>
+    <string name="address_certificate">Protegiendo la conexión</string>
     <string name="address_certificate_note">Puede tardar un minuto o dos.</string>
     <string name="address_checking">Comprobando la dirección</string>
     <string name="address_checking_note">Una dirección nueva puede tardar unos minutos en funcionar en todas partes.</string>
