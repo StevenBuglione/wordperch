@@ -54,7 +54,7 @@ class PendingNotes extends StatelessWidget {
                 ),
               ]),
             if (queue.waiting.isNotEmpty)
-              PhoneGroup([
+              PhoneGroup(key: const ValueKey('waiting'), [
                 PhoneRow(w.settingsWaitingToSend, value: waiting),
                 SettingsItem(
                   w.settingsSendNow,
@@ -79,6 +79,7 @@ class PendingNotes extends StatelessWidget {
             ),
           if (queue.waiting.isNotEmpty)
             ListTile(
+              key: const ValueKey('waiting'),
               leading: const WpGlyph(Icons.cloud_upload_outlined),
               title: Text(context.words.settingsWaitingToSend),
               subtitle: Text(waiting),
