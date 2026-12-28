@@ -159,7 +159,9 @@ func tidied(told, prompt string, say speaker) error {
 		return one.Scraps == scraps && strings.Contains(prompt, "Title: "+one.Title+"\n")
 	})
 	if at < 0 {
-		return fmt.Errorf("no written answer fits these %d scraps", scraps)
+		why := fmt.Errorf("no written answer fits these %d scraps", scraps)
+		say.think(prompt + "\n\n" + why.Error())
+		return why
 	}
 	numbers := map[string]string{}
 	for _, lines := range []*regexp.Regexp{pageLine, questionLine} {
@@ -247,6 +249,10 @@ func caughtUp(prompt string, say speaker) error {
 	return nil
 }
 
+var aunt = object{"picture": "web", "kind": "ties", "focus": "Teo Marsh",
+	"nodes": []any{object{"name": "Teo Marsh"}, object{"name": "Marguerite"}},
+	"links": []any{object{"from": "Teo Marsh", "to": "Marguerite", "label": "his aunt"}}}
+
 func chat(question string, say speaker) error {
 	switch question {
 	case earlier:
@@ -278,12 +284,14 @@ func chat(question string, say speaker) error {
 		say.think("They ask for a reason.")
 		say.use("search_book", object{"query": "white bird"})
 		say.finish("The book doesn't explain that, at least not up to where you are.")
-	case ties, joined:
+	case ties:
+		say.think("Their own note says it, and a picture says it faster.")
+		say.use("show", aunt)
+		say.finish("Marguerite is Teo's aunt [n1].\n\n[p1]")
+	case joined:
 		say.think("A picture says this faster.")
 		say.use("xray", object{})
-		say.use("show", object{"picture": "web", "kind": "ties", "focus": "Teo Marsh",
-			"nodes": []any{object{"name": "Teo Marsh"}, object{"name": "Marguerite"}},
-			"links": []any{object{"from": "Teo Marsh", "to": "Marguerite", "label": "his aunt"}}})
+		say.use("show", aunt)
 		say.finish("Marguerite is Teo's aunt.\n\n[p1]\n\nHe hides from her what he does with the compass.")
 	case last:
 		say.think("The last chapter they read is the third.")
