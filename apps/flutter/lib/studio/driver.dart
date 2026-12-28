@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -38,6 +39,7 @@ import '../reader/phone_print_frame.dart';
 import '../reader/player_pull.dart';
 import '../reader/printed_reader.dart';
 import '../reader/resume_strip.dart';
+import '../reader/server/settings_list.dart';
 import '../reader/settings/phone_rows.dart';
 import '../reader/settings/phone_switch.dart';
 import '../reader/shelves.dart';
@@ -157,6 +159,7 @@ class Driver {
       if (w is PhoneRow && w.onTap != null) {
         found['row:${w.title}'] = e;
       }
+      if (w is SettingsLine && w.open != null) found['row:${w.title}'] = e;
       if (w is Text && w.data != null) {
         found.putIfAbsent('text:${w.data}', () => e);
       }
@@ -244,7 +247,10 @@ class Driver {
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    throw StateError('Could not find $name on ${display()}');
+    final shown = controls.keys.where((key) => !key.startsWith('text:'));
+    throw StateError(
+      'Could not find $name on ${display()} among ${shown.join('; ')}',
+    );
   }
 
   Future<void> _tap(String label) async {
@@ -298,6 +304,22 @@ class Driver {
     final binding = WidgetsBinding.instance;
     binding.hitTestInView(hit, point, View.of(element).viewId);
     return hit.path.any((entry) => entry.target == render) ? point : null;
+  }
+
+  Future<void> _scrollTo(String name) async {
+    await _settled();
+    for (var i = 0; i < 24 && !controls.containsKey(name); i++) {
+      final view = _tree()
+          .whereType<StatefulElement>()
+          .map((element) => element.state)
+          .whereType<ScrollableState>()
+          .map((state) => state.position)
+          .where((at) => at.axis == Axis.vertical && at.extentAfter > 0)
+          .lastOrNull;
+      if (view == null) return;
+      view.jumpTo(math.min(view.pixels + 300, view.maxScrollExtent));
+      await WidgetsBinding.instance.endOfFrame;
+    }
   }
 
   bool get _asking => controls.containsKey('@questionComposer');
@@ -777,7 +799,7 @@ class Driver {
       case '@scrollSeries':
         final row = await _wait(
           action == '@scrollSeries'
-              ? 'Book 3, Signal Fire, 4 min left'
+              ? 'Book 3, Signal Fire, 3 min left'
               : 'Chapter 1',
         );
         if (!row.mounted) throw StateError('Scroll target moved');
@@ -880,7 +902,11 @@ class Driver {
         }
       case '@center'
           when controls.containsKey('@bars') && controls.containsKey(expect):
-        break;
+        if (_recording != null) {
+          await _tap('@focus|@page');
+          await _settled();
+          await _tap('@focus|@page');
+        }
       case '@center':
         await _tap('@focus|@page');
       case '@note' when !tv:
@@ -1129,6 +1155,7 @@ class Driver {
         }
         final steps = serverReview;
         final step = steps.singleWhere((s) => s.id == parts.last);
+        await _scrollTo(step.target);
         await perform(step.target, step.expected);
       case 'accountMenu':
         if (!preset(display()).mobile) {
@@ -1255,6 +1282,12 @@ class Driver {
       'controls': c.keys
           .where((k) => !k.startsWith('text:') && !k.startsWith('row:'))
           .toList(),
+      'front': [
+        for (final MapEntry(:key, :value) in c.entries)
+          if (!key.startsWith('text:') &&
+              ModalRoute.of(value)?.isCurrent != false)
+            key,
+      ],
       'href': page?.reader.href ?? stage?.r.href ?? listening?.href,
       if (page?.reader.citedRange case final range?)
         'citation': [range.start, range.end],
