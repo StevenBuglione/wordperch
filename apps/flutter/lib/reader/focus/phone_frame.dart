@@ -25,6 +25,8 @@ class PhoneFocusFrame extends StatefulWidget {
 }
 
 class _PhoneFocusFrameState extends State<PhoneFocusFrame> {
+  double _overOpenSpeed(BuildContext context) =>
+      28 + MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 2).scale(36);
   final _preview = ValueNotifier<double?>(null);
 
   @override
@@ -81,7 +83,10 @@ class _PhoneFocusFrameState extends State<PhoneFocusFrame> {
         Positioned(
           left: 20,
           right: 20,
-          bottom: room.bottom - safe.bottom + 24,
+          bottom:
+              room.bottom -
+              safe.bottom +
+              (room.screen.shortestSide < 600 ? 24 : _overOpenSpeed(context)),
           child: FirstTime(r),
         ),
         if (widget.busy && !r.turns.active)
