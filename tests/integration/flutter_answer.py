@@ -18,9 +18,8 @@ import re
 from statistics import median
 
 from browser import expect, sync_playwright
-from flutter_home import SIZES
 from flutter_motion import filled
-from flutter_reader import accessible, button, find_all_books, reading_server
+from flutter_reader import SIZES, accessible, button, find_all_books, reading_server
 from wording import WORDS
 
 RENDERER = """() => {
