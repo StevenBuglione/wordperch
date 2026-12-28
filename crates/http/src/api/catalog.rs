@@ -1,4 +1,3 @@
-use wordperch_library_api::offline::Offline as _;
 mod arriving;
 mod components;
 pub(super) mod native;
@@ -45,6 +44,7 @@ use zeroize::Zeroizing;
 
 use super::access::{Asking, Token, granted};
 use super::account::{Call, Private, Stop, early, finish, ok, token};
+use super::catalog_sync::reject_link;
 use super::{Api, browse, changes, lists};
 use crate::Services;
 
@@ -306,19 +306,8 @@ pub(super) fn format_checked<S: Services>(api: &Api<S>, connection: &str, princi
 
 pub(super) async fn library_failed<S: Services>(api: &Arc<Api<S>>, reader: &Reader, code: &'static str) -> Stop {
     if code == KEY_REJECTED && reader.connection.starts_with("member-") {
-        let (link, source) = (reader.linked.clone(), reader.connection.clone());
-        if let Err(e) = api
-            .db(move |store| {
-                store.write(|tx| {
-                    S::LibraryOffline::forget_reader(tx, &link.id)?;
-                    S::AccountsUpstream::reject_member(tx, &source, &link, now())
-                })
-            })
-            .await
-        {
-            return e.into();
-        }
-        return Stop::Library(code);
+        let refused = reject_link(api, reader.connection.clone(), reader.linked.clone()).await;
+        return refused.map_or_else(Stop::from, |()| Stop::Library(code));
     }
     if code == KEY_REJECTED {
         let l = reader.linked.clone();

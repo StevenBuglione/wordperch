@@ -17,6 +17,7 @@ use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
 use super::catalog::unanswered;
+use super::changes::Change;
 use super::{Api, diagnostics};
 use crate::Services;
 use crate::api::access::granted;
@@ -296,18 +297,30 @@ pub(super) async fn with_upstream<S: Services>(
     }
 }
 
-async fn reject_link<S: Services>(api: &Arc<Api<S>>, source: String, link: Linked) -> wordperch_store::Result<()> {
-    api.db(move |store| {
-        store.write(|tx| {
-            S::LibraryOffline::forget_reader(tx, &link.id)?;
-            if source.starts_with("member-") {
-                S::AccountsUpstream::reject_member(tx, &source, &link, now())
-            } else {
-                S::AccountsUpstream::key_rejected(tx, &link, now())
-            }
+pub(super) async fn reject_link<S: Services>(
+    api: &Arc<Api<S>>,
+    source: String,
+    link: Linked,
+) -> wordperch_store::Result<()> {
+    let reader = link.id.clone();
+    let newly = api
+        .db(move |store| {
+            store.write(|tx| {
+                let newly = S::AccountsUpstream::still_current(tx, &link, &source)?;
+                S::LibraryOffline::forget_reader(tx, &link.id)?;
+                if source.starts_with("member-") {
+                    S::AccountsUpstream::reject_member(tx, &source, &link, now())?;
+                } else {
+                    S::AccountsUpstream::key_rejected(tx, &link, now())?;
+                }
+                Ok(newly)
+            })
         })
-    })
-    .await
+        .await?;
+    if newly {
+        let _nobody_waits = api.live.changed(&reader, Change::Shelf);
+    }
+    Ok(())
 }
 
 async fn reach<S: Services>(
