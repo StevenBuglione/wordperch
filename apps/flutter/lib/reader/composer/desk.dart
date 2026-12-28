@@ -474,8 +474,10 @@ class ChatDesk extends ChangeNotifier {
     _publish();
   }
 
+  bool get full => attachments.length >= ChatAttachment.most;
+
   void attach(ChatAttachment item) {
-    if (attachments.length >= ChatAttachment.most) return;
+    if (full) return;
     attachments = [...attachments, item];
     writing.value = true;
     _wrote();
