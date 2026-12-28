@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::Value;
 use wordperch_testkit::book;
@@ -6,7 +7,7 @@ use wordperch_testkit::book;
 use crate::api::catalog::scheduled::tests::Shelves;
 use crate::api::signed_in::tests::From;
 
-use super::{Cache, arrived};
+use super::{Cache, arrived, go_on, scan};
 
 const PHONE: From<'static> = From::App("phone", "Phone");
 fn arrive(shelves: &Shelves, books: usize) {
@@ -120,6 +121,103 @@ async fn a_place_is_saved_between_the_parts_of_a_long_store() {
         "another write got its turn {between} times while the books were stored"
     );
     assert_eq!(listed(&shelves, &ada).await, 1501);
+}
+
+fn pages_allowed(shelves: &Shelves, more: Option<i64>) {
+    let store = shelves.house.server.store().unwrap();
+    store
+        .write(|tx| {
+            let used: i64 = tx.query_row("PRAGMA page_count", [], |row| row.get(0))?;
+            let limit = more.map_or(1_000_000_000, |more| used + more);
+            tx.query_row(&format!("PRAGMA max_page_count={limit}"), [], |_| Ok(()))?;
+            Ok::<_, wordperch_store::Error>(())
+        })
+        .unwrap();
+}
+
+fn stored(shelves: &Shelves) -> (i64, i64) {
+    let count = |sql: &str| shelves.house.db.query_row(sql, [], |row| row.get(0)).unwrap();
+    (
+        count("SELECT count(*) FROM catalog_book"),
+        count(
+            "SELECT count(*) FROM catalog_series s WHERE s.detail_changed_at IS NOT NULL
+             AND s.book_count<>(SELECT count(*) FROM catalog_book b
+                 WHERE b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id)",
+        ),
+    )
+}
+
+#[tokio::test]
+async fn a_store_that_runs_out_of_room_goes_on_by_itself_later() {
+    let shelves = Shelves::new();
+    shelves.library("Attic", "A Fennel Morning", None);
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    assert_eq!(listed(&shelves, &ada).await, 1);
+    arrive(&shelves, 1500);
+    pages_allowed(&shelves, Some(700));
+    let storing = arrived(&shelves.house.server);
+    tokio::time::timeout(Duration::from_secs(60), storing).await.unwrap();
+    let (part, wrong) = stored(&shelves);
+    assert!((2..1501).contains(&part), "{part} books fitted");
+    assert_eq!(wrong, 0, "what is stored is whole");
+    let asking = shelves.house.call("GET", "books?sort=title", &ada, Value::Null);
+    let refused = tokio::time::timeout(Duration::from_secs(60), asking).await.unwrap();
+    assert!(refused.status >= 500, "{} {}", refused.status, refused.body);
+    pages_allowed(&shelves, None);
+    go_on(&shelves.house.server).await;
+    assert_eq!(stored(&shelves), (1501, 0));
+    shelves.house.db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    assert_eq!(listed(&shelves, &ada).await, 1501, "nothing is left to store");
+    shelves.house.db.execute_batch("ROLLBACK").unwrap();
+}
+
+#[tokio::test]
+async fn a_reader_who_asks_after_a_failed_store_gets_every_book() {
+    let shelves = Shelves::new();
+    shelves.library("Attic", "A Fennel Morning", None);
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    arrive(&shelves, 1500);
+    pages_allowed(&shelves, Some(700));
+    arrived(&shelves.house.server).await;
+    pages_allowed(&shelves, None);
+    assert_eq!(listed(&shelves, &ada).await, 1501);
+    assert_eq!(stored(&shelves), (1501, 0));
+}
+
+#[tokio::test]
+async fn a_store_waits_only_so_long_for_a_locked_database() {
+    let shelves = Shelves::new();
+    shelves.library("Attic", "A Fennel Morning", None);
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    assert_eq!(listed(&shelves, &ada).await, 1);
+    arrive(&shelves, 40);
+    shelves.house.db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let storing = arrived(&shelves.house.server);
+    tokio::time::timeout(Duration::from_secs(60), storing).await.unwrap();
+    assert!(!shelves.house.server.folders.is_listing(), "nobody is kept waiting");
+    shelves.house.db.execute_batch("ROLLBACK").unwrap();
+    go_on(&shelves.house.server).await;
+    assert_eq!(stored(&shelves), (41, 0));
+}
+
+#[tokio::test]
+async fn the_next_scan_stores_what_the_one_before_could_not() {
+    let shelves = Shelves::new();
+    shelves.library("Attic", "A Fennel Morning", None);
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    assert_eq!(listed(&shelves, &ada).await, 1);
+    let folder = shelves.house.server.library_files().root.join("Attic");
+    let about = "<dc:title>Harbour Lights</dc:title><dc:creator>Mara Ellison</dc:creator>";
+    std::fs::write(folder.join("new.epub"), book::epub(about, "The lamp is lit.")).unwrap();
+    let database = &shelves.house.db;
+    database
+        .execute_batch("CREATE TRIGGER refuse BEFORE INSERT ON catalog_book BEGIN SELECT RAISE(ABORT, 'no room'); END")
+        .unwrap();
+    scan(&shelves.house.server).await;
+    assert_eq!(stored(&shelves), (1, 0));
+    database.execute_batch("DROP TRIGGER refuse").unwrap();
+    scan(&shelves.house.server).await;
+    assert_eq!(stored(&shelves), (2, 0));
 }
 
 #[test]

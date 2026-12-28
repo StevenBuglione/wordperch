@@ -278,6 +278,44 @@ fn a_sync_stores_series_books_and_its_end() {
         .unwrap();
 }
 
+#[test]
+fn a_series_listed_for_another_reader_stays_due_until_its_books_are_stored() {
+    const NOTHING: [&str; 0] = [];
+    let (_dir, store) = store();
+    let listed = [
+        series("1", "Dune", "2024-03-01"),
+        series("2", "The Hobbit", "2024-03-02"),
+    ];
+    let books = [book("10", Some(1.0), "Frank"), book("11", Some(2.0), "Frank")];
+    store
+        .write(|tx| -> wordperch_store::Result<()> {
+            tx.execute_batch(
+                "INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active)
+                 VALUES('ben','c1',2,'Ben',x'01',1);",
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let due = |who: &str| -> Vec<String> {
+        store
+            .write(|tx| sync::store_listed(tx, who, "c1", &listed, 1_000))
+            .unwrap()
+    };
+    let keep = |who: &str, row: &SeriesListing, books: &[BookListing]| {
+        store
+            .write(|tx| sync::store_books(tx, who, "c1", row, books, 101))
+            .unwrap();
+    };
+    assert_eq!(due("ann"), ["1", "2"]);
+    keep("ann", &listed[0], &books);
+    keep("ann", &listed[1], &[book("20", Some(1.0), "Tolkien")]);
+    assert_eq!(due("ann"), NOTHING);
+    assert_eq!(due("ben"), ["1"]);
+    assert_eq!(due("ben"), ["1"], "the attempt before stopped here");
+    keep("ben", &listed[0], &books);
+    assert_eq!(due("ben"), NOTHING);
+}
+
 fn written(id: &str, number: Option<f64>, writers: &[(&str, &str)]) -> BookListing {
     BookListing {
         writers: writers

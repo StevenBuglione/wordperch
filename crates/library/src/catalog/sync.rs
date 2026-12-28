@@ -139,6 +139,14 @@ fn series_name(raw: &str) -> String {
     if utf16::is_blank(&title) { raw.to_owned() } else { title }
 }
 
+fn pages_read(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<HashMap<String, i64>> {
+    db.prepare_cached(
+        "SELECT upstream_series, pages_read FROM catalog_progress WHERE principal_id=? AND connection_id=? AND upstream_chapter='0'",
+    )?
+    .query_map([principal, connection], |row| Ok((row.get(0)?, row.get(1)?)))?
+    .collect()
+}
+
 pub fn store_listed(
     db: &Connection,
     principal: &str,
@@ -156,16 +164,7 @@ pub fn store_listed(
         let (id, detail, books) = row?;
         previous.insert(id, (detail, books.unwrap_or(0)));
     }
-    let mut old_progress: HashMap<String, i64> = HashMap::new();
-    let mut query = db.prepare_cached(
-        "SELECT upstream_series, pages_read FROM catalog_progress WHERE principal_id=? AND connection_id=? AND upstream_chapter='0'",
-    )?;
-    for row in query.query_map(params![principal, connection], |r| {
-        Ok((r.get::<_, String>(0)?, r.get(1)?))
-    })? {
-        let (id, pages) = row?;
-        old_progress.insert(id, pages);
-    }
+    let old_progress = pages_read(db, principal, connection)?;
     let mut ids = Vec::with_capacity(listed.len());
     let mut upsert = db.prepare_cached(
         "INSERT INTO catalog_series(connection_id, upstream_id, library_id, name, sort_name, added_at, changed_at, word_count, seen)
@@ -205,6 +204,8 @@ pub fn store_listed(
              anchor=CASE WHEN pages_read=excluded.pages_read THEN anchor END,
              pages_read=excluded.pages_read, last_read_at=excluded.last_read_at",
     )?;
+    let mut books_due =
+        db.prepare_cached("UPDATE catalog_series SET detail_changed_at=NULL WHERE connection_id=? AND upstream_id=?")?;
     let mut stale = Vec::new();
     for (row, id) in listed.iter().zip(&ids) {
         progress.execute(params![
@@ -218,6 +219,9 @@ pub fn store_listed(
         let moved = before.is_some_and(|b| b.1 > 1) && old_progress.get(id) != Some(&i64::from(row.pages_read));
         let current = format!("{FORMAT}:{}", row.revision);
         if before.is_none_or(|b| b.0.as_deref() != Some(current.as_str())) || moved {
+            if moved {
+                books_due.execute([connection, id])?;
+            }
             stale.push(id.clone());
         }
     }

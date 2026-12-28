@@ -160,15 +160,19 @@ pub(in crate::api) fn arrives_behind<S: Services>(api: &Arc<Api<S>>) {
 
 pub(in crate::api) async fn arrived<S: Services>(api: &Arc<Api<S>>) {
     api.folders.outdate();
+    let mut unfinished = false;
     let readers = api.db(|store| store.read(readers::<S>)).await.unwrap_or_else(|error| {
         tracing::warn!(%error, "the readers of the folder libraries could not be found");
+        unfinished = true;
         Vec::new()
     });
     for reader in readers {
         if let Err(error) = list(api, &reader).await {
             tracing::warn!(%error, "new books could not be listed ahead of time");
+            unfinished = true;
         }
     }
+    api.folders.set_unfinished(unfinished);
     api.folders.forget_outdated();
     api.home.libraries_changed();
 }
@@ -235,7 +239,14 @@ async fn scan<S: Services>(api: &Arc<Api<S>>) -> Duration {
             }
         }
     }
+    go_on(api).await;
     delay
+}
+
+async fn go_on<S: Services>(api: &Arc<Api<S>>) {
+    if api.folders.unfinished() {
+        arrived(api).await;
+    }
 }
 
 pub(in crate::api) fn link(grant: &super::Grant) -> super::Linked {
