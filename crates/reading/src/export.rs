@@ -301,7 +301,7 @@ fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
     };
     let mut statement = db.prepare_cached("SELECT book_id, quote, body, created_at, id, href, start_offset, end_offset, author, edition_id FROM reader_note
          WHERE principal_id=? ORDER BY book_id, href, start_offset")?;
-    let mut called = Called::new(db);
+    let called = Called::new(db);
     let mut rows = statement.query([principal])?;
     let mut current: Option<String> = None;
     while let Some(r) = rows.next()? {
@@ -437,7 +437,7 @@ fn recordings_csv(archive: &archive::Archive) -> String {
 
 fn chapters_csv(db: &Connection, archive: &archive::Archive, language: Language) -> Result<String> {
     let mut csv = String::from("book,chapter_file,completed,how,chapter\n");
-    let mut called = Called::new(db);
+    let called = Called::new(db);
     for c in &archive.chapters {
         let how = match c.mode.as_str() {
             "page" => language.pick("Complete chapter", "Capítulo completo"),

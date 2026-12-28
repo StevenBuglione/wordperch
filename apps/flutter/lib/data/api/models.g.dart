@@ -21567,6 +21567,7 @@ final class RecapScopes {
     this.current,
     this.since,
     this.people,
+    this.numbered,
   });
 
   factory RecapScopes.fromJson(Json json) => RecapScopes(
@@ -21574,18 +21575,21 @@ final class RecapScopes {
     current: switch (json['current']) { null => null, final v => RecapBoundary.fromJson(v as Json) },
     since: switch (json['since']) { null => null, final v => RecapBoundary.fromJson(v as Json) },
     people: switch (json['people']) { null => null, final v => [for (final e in v as List) e as String] },
+    numbered: switch (json['numbered']) { null => null, final v => v as bool },
   );
 
   final int? upTo;
   final RecapBoundary? current;
   final RecapBoundary? since;
   final List<String>? people;
+  final bool? numbered;
 
   Json toJson() => {
     if (upTo != null) 'upTo': upTo!,
     if (current != null) 'current': current!.toJson(),
     if (since != null) 'since': since!.toJson(),
     if (people != null) 'people': people!,
+    if (numbered != null) 'numbered': numbered!,
   };
 }
 
@@ -25612,6 +25616,7 @@ final class StudyPage {
     this.from,
     this.person,
     this.withheld = 0,
+    this.numbered,
   });
 
   factory StudyPage.fromJson(Json json) => StudyPage(
@@ -25632,6 +25637,7 @@ final class StudyPage {
     from: switch (json['from']) { null => null, final v => (v as num).toInt() },
     person: switch (json['person']) { null => null, final v => v as String },
     withheld: switch (json['withheld']) { null => 0, final v => (v as num).toInt() },
+    numbered: switch (json['numbered']) { null => null, final v => v as bool },
   );
 
   final String mode;
@@ -25651,6 +25657,7 @@ final class StudyPage {
   final int? from;
   final String? person;
   final int withheld;
+  final bool? numbered;
 
   Json toJson() => {
     'mode': mode,
@@ -25670,6 +25677,7 @@ final class StudyPage {
     if (from != null) 'from': from!,
     if (person != null) 'person': person!,
     'withheld': withheld,
+    if (numbered != null) 'numbered': numbered!,
   };
 }
 
@@ -25893,6 +25901,7 @@ final class StudySource {
     required this.quote,
     this.names,
     this.highlighted,
+    this.chapterTitle,
   });
 
   factory StudySource.fromJson(Json json) => StudySource(
@@ -25903,6 +25912,7 @@ final class StudySource {
     quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
     names: switch (json['names']) { null => null, final v => [for (final e in v as List) e as String] },
     highlighted: switch (json['highlighted']) { null => null, final v => v as bool },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
   );
 
   final int chapter;
@@ -25912,6 +25922,7 @@ final class StudySource {
   final String quote;
   final List<String>? names;
   final bool? highlighted;
+  final String? chapterTitle;
 
   Json toJson() => {
     'chapter': chapter,
@@ -25921,6 +25932,7 @@ final class StudySource {
     'quote': quote,
     if (names != null) 'names': names!,
     if (highlighted != null) 'highlighted': highlighted!,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
   };
 }
 
@@ -29673,6 +29685,7 @@ final class XrayIndex {
     this.chapter,
     this.entries,
     this.behind,
+    this.numbered,
   });
 
   factory XrayIndex.fromJson(Json json) => XrayIndex(
@@ -29681,6 +29694,7 @@ final class XrayIndex {
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
     entries: switch (json['entries']) { null => null, final v => [for (final e in v as List) XrayEntry.fromJson(e as Json)] },
     behind: switch (json['behind']) { null => null, final v => v as bool },
+    numbered: switch (json['numbered']) { null => null, final v => v as bool },
   );
 
   final int? upTo;
@@ -29688,6 +29702,7 @@ final class XrayIndex {
   final int? chapter;
   final List<XrayEntry>? entries;
   final bool? behind;
+  final bool? numbered;
 
   Json toJson() => {
     if (upTo != null) 'upTo': upTo!,
@@ -29695,6 +29710,7 @@ final class XrayIndex {
     if (chapter != null) 'chapter': chapter!,
     if (entries != null) 'entries': [for (final e in entries!) e.toJson()],
     if (behind != null) 'behind': behind!,
+    if (numbered != null) 'numbered': numbered!,
   };
 }
 

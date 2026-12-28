@@ -11,6 +11,7 @@ import '../../domain/text_anchor.dart';
 import '../../kit.dart';
 import '../../ui/spoken_barrier.dart';
 import '../../ui/wp_glyph.dart';
+import '../chapter_name.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../intelligence/connect_here.dart';
@@ -257,9 +258,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
             : w.studyFromYourReading;
         final serif = block['ai'] != true || !displayOf(context).mobile;
         final mark = audio.word;
-        final scope = inBook
-            ? _scope(w, request, page.upTo, compact: true)
-            : '';
+        final scope = inBook ? _scope(w, request, compact: true) : '';
         final origin = scope.isEmpty
             ? label
             : detail || block['ai'] == true
@@ -361,7 +360,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       ),
                       Flexible(
                         child: text(
-                          _scope(w, request, page.upTo),
+                          _scope(w, request),
                           15,
                           color: muted,
                           lines: 1,
@@ -370,11 +369,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                     ],
                   )
                 else ...[
-                  text(
-                    _scope(w, request, page.upTo),
-                    tv ? 22 : 15,
-                    color: muted,
-                  ),
+                  text(_scope(w, request), tv ? 22 : 15, color: muted),
                   gap(6),
                   text(
                     widget.title,
@@ -604,8 +599,9 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
     );
   }
 
-  String _scope(ReaderStrings w, Json r, int? end, {bool compact = false}) {
-    final chapter = r['chapter'],
+  String _scope(ReaderStrings w, Json r, {bool compact = false}) {
+    final end = page.printed(page.upTo),
+        chapter = r['chapter'] as int?,
         person = r['person'],
         from = r['from'] as int?;
     return [
@@ -614,7 +610,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
             ? w.studySinceLastReadChapters(from, end)
             : w.libraryHomeSinceLastRead
       else if (chapter != null)
-        w.studyChapter(chapter)
+        chapterOfStudy(w, page, chapter)
       else if (compact && end != null)
         w.tvReaderUpToChapter(end)
       else if (!compact && person == null)

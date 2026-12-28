@@ -404,7 +404,7 @@ fn drafts<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(n
     let drafts = L::note_drafts(news.db, news.principal)?;
     let books: Vec<String> = drafts.iter().map(|d| d.book_id.clone()).collect();
     let visible = (news.visible)(&books)?;
-    let mut called = Called::in_language(news.db, news.language);
+    let called = Called::in_language(news.db, news.language);
     for d in drafts {
         if !visible.contains(&d.book_id) {
             continue;

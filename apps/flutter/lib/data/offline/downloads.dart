@@ -384,6 +384,7 @@ class Downloads {
     bool current() =>
         _active && window == _window && !_saving.contains(book.id);
     try {
+      await _nameChapters(book, edition, details);
       final entries = await books.list();
       if (!current() ||
           entries.any(
@@ -450,6 +451,17 @@ class Downloads {
         previous: SavedCopy(seed, books.files),
       );
     } on Object catch (_) {}
+  }
+
+  Future<void> _nameChapters(
+    CatalogBook book,
+    Edition edition,
+    Future<Json?>? opened,
+  ) async {
+    final detail = await opened, entry = detail?['book'];
+    if (detail == null || entry is! Json || !_active) return;
+    if (entry['id'] != book.id || entry['loan'] != null) return;
+    await books.renameChapters(book.id, edition.id, detail);
   }
 
   String? _verifiedText(SavedCopy copy, Block block) {
