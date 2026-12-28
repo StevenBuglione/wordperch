@@ -183,9 +183,8 @@ mod tests {
                 let english = explain(Language::English);
                 let spanish = explain(Language::Spanish);
                 assert_ne!(english, spanish, "{} {reason}", kind.id);
-                for language in [Language::English, Language::Spanish] {
-                    assert_ne!(explain(language), advice(reason, language), "{} {reason}", kind.id);
-                }
+                assert_ne!(english, advice(reason, Language::English));
+                assert_ne!(spanish, advice(reason, Language::Spanish));
             }
         }
     }
