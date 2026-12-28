@@ -1,9 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/ask.dart';
+import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/composer/hub.dart';
+import 'package:wordperch_playground/reader/composer/quote_block.dart';
 import 'package:wordperch_playground/reader/live/stage.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
@@ -159,6 +161,38 @@ void main() {
       });
     });
   }
+
+  testWidgets('words held on the page become a chip in the chat', (
+    tester,
+  ) async {
+    await reading(tester, (tour, reader) async {
+      final page = tester.getRect(find.byType(PageBody));
+      await tester.longPressAt(page.centerLeft + const Offset(60, -40));
+      await tour.settle(20);
+      await tester.tap(find.text('Ask').last);
+      await tour.settle(30);
+      final desk = tester.widget<Composer>(find.byType(Composer)).desk;
+      final picked = desk.attachments.single.body!.trim();
+      expect(picked, matches(RegExp(r'^\w{3,}')));
+      expect(reader.text, contains(picked));
+      final chip = find.descendant(
+        of: find.byType(Composer),
+        matching: find.byType(QuoteBlock),
+      );
+      expect(chip.hitTestable(), findsOneWidget);
+      expect(
+        find.descendant(of: chip, matching: find.textContaining(picked)),
+        findsWidgets,
+      );
+      await photograph(tour, 'picked');
+      await tester.tap(
+        find.descendant(of: chip, matching: find.byIcon(Icons.close_rounded)),
+      );
+      await tour.settle();
+      expect(desk.attachments, isEmpty);
+      expect(chip, findsNothing);
+    });
+  });
 
   testWidgets('X-Ray and Focus ask in the same place', (tester) async {
     await reading(tester, (tour, reader) async {
