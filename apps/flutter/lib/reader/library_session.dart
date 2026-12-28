@@ -525,7 +525,7 @@ class LibrarySession extends ChangeNotifier {
         } else if (!hasOpenedBook) {
           final book = _next(result);
           if (book != null && _holds(book)) return result;
-          if (book != null && book.percent < 100) {
+          if (book != null && !book.finished) {
             final settings = ReadingSettings.open(book.id, reader: reader.id);
             _ways.putIfAbsent(book.id, () => settings.then((s) => s.way));
             unawaited(

@@ -46,7 +46,7 @@ class _LongShelfState extends State<LongShelf> {
   List<CatalogBook> _arranged() {
     int byTitle(CatalogBook a, CatalogBook b) =>
         filedTitle(a.title).compareTo(filedTitle(b.title));
-    int done(CatalogBook book) => book.status == 'finished' ? 1 : 0;
+    int done(CatalogBook book) => book.finished ? 1 : 0;
     return [...widget.books]..sort(
       (a, b) => switch (order) {
         ShelfOrder.title => byTitle(a, b),
@@ -64,7 +64,7 @@ class _LongShelfState extends State<LongShelf> {
     if (widget.books.length <= _sorted) return null;
     final ways = {
       ShelfOrder.title: words.librarySortTitle,
-      if (widget.books.any((b) => b.status == 'finished'))
+      if (widget.books.any((b) => b.finished))
         ShelfOrder.unread: words.libraryUnreadFirst,
       if (widget.books.every((b) => _length(b) > 0))
         ShelfOrder.short: words.libraryShortestFirst,

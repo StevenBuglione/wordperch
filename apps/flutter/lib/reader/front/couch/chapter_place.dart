@@ -11,7 +11,7 @@ class ChapterPlace {
 
   static ChapterPlace? of(Details details, ReadingSpot? spot) {
     final book = details.book, chapters = details.chapters;
-    if (chapters.isEmpty || book.percent >= 100) return null;
+    if (chapters.isEmpty || book.finished) return null;
     if (details.printed case final printed?) {
       return _printed(details, printed, spot);
     }
