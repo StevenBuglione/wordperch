@@ -2,6 +2,7 @@ use http_body_util::BodyExt as _;
 
 use super::*;
 
+#[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod numbers;
 
