@@ -987,8 +987,6 @@ const unopened = <String, String>{
       'Shown before a server is chosen. perch_server_test.dart opens it',
   'ReadingSettingsPage': _wide,
   'SavedSettings': _device,
-  '_ArrangeTabs': _wide,
-  'CollectionPage': _wide,
   '_Detail': _wide,
   'WideBook': _wide,
   'WideLibrary': _wide,
