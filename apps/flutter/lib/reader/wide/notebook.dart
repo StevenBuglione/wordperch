@@ -7,6 +7,7 @@ import '../../domain/notebook/journal.dart';
 import '../../domain/notebook/note_page.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../collection_chrome.dart';
 import '../components.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
@@ -184,7 +185,10 @@ class WideNotebook extends StatelessWidget {
           run: () => unawaited(
             showPage<void>(
               context,
-              WayPage(doors, book: (id: chosen.book, title: chosen.title)),
+              CollectionDock.beside(
+                context,
+                WayPage(doors, book: (id: chosen.book, title: chosen.title)),
+              ),
               allowSnapshotting: false,
             ),
           ),

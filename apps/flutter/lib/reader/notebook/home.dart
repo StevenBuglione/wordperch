@@ -10,6 +10,7 @@ import '../../ui/riding_title.dart';
 import '../../ui/spoken_turn.dart';
 import '../../ui/title_search.dart';
 import '../chapter_name.dart' show chapterSpoken;
+import '../collection_chrome.dart';
 import '../components.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
@@ -274,11 +275,14 @@ class _NotesHomeState extends State<NotesHome> {
                   run: () => unawaited(
                     showPage<void>(
                       context,
-                      WayPage(
-                        widget.doors,
-                        book: book == null
-                            ? null
-                            : (id: book.book, title: book.title),
+                      CollectionDock.beside(
+                        context,
+                        WayPage(
+                          widget.doors,
+                          book: book == null
+                              ? null
+                              : (id: book.book, title: book.title),
+                        ),
                       ),
                       allowSnapshotting: false,
                     ),

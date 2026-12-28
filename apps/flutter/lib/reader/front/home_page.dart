@@ -11,6 +11,7 @@ import '../../domain/home_rows.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../activity_page.dart';
+import '../collection_chrome.dart';
 import '../collections/arrange.dart';
 import '../collections/shelf_index.dart';
 import '../components.dart';
@@ -227,7 +228,13 @@ class _FrontHomeState extends State<FrontHome> {
         WeekOfReading(
           days,
           () => unawaited(
-            showPage<void>(context, ActivityPage(session, widget.details)),
+            showPage<void>(
+              context,
+              CollectionDock.beside(
+                context,
+                ActivityPage(session, widget.details),
+              ),
+            ),
           ),
           headed: displayOf(context).abreast,
         ),
@@ -278,7 +285,7 @@ class _FrontHomeState extends State<FrontHome> {
   void _arrange() => unawaited(
     showPage<void>(
       context,
-      Arrange(session, upNext: true),
+      CollectionDock.beside(context, Arrange(session, upNext: true)),
       location: const ReaderLocation(['shelf', 'upnext']),
     ),
   );

@@ -6,8 +6,10 @@ import '../../ui/reader_segments.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../wide/column.dart';
 import 'form_sheet.dart';
 import 'heading.dart';
+import 'pane.dart';
 import 'phone_rows.dart';
 
 class PhoneFeedback extends StatefulWidget {
@@ -47,6 +49,11 @@ class _PhoneFeedbackState extends State<PhoneFeedback> {
     if (discard && mounted) leavePage(context);
   }
 
+  double _spare(BuildContext context) =>
+      displayOf(context).roomy && SettingsPane.of(context) == null
+      ? WideColumn.side(context, most: WideColumn.words) - 16
+      : 0;
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
@@ -63,7 +70,10 @@ class _PhoneFeedbackState extends State<PhoneFeedback> {
         widget.report ? w.clientReportABookIssue : w.settingsFeedback,
         (context) => ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: accountInsets(context) + HeadingRoom.inset(context),
+          padding:
+              accountInsets(context) +
+              HeadingRoom.inset(context) +
+              EdgeInsets.symmetric(horizontal: _spare(context)),
           children: [
             if (!widget.report) ...[
               AbsorbPointer(

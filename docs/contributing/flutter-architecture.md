@@ -214,6 +214,8 @@ Each tab keeps the pages opened above it, on phones, tablets and in browsers. Op
 
 Open a page above a tab with `showPage`, or wrap it in `StayingPage` in a route of your own. A page opened any other way is closed when the reader picks another tab. A page that waits is laid out but not drawn, its animations stop, and `ModalRoute.isCurrent` is false, as under any other page. `test/tab_places_test.dart` checks this at five sizes, and `tests/integration/flutter_history.py` checks it in Chromium and WebKit.
 
+On a tablet or in a wide window, a form, list or page above a tab keeps the menu beside it. `openPreference` does this itself. With `showPage`, wrap the page in `CollectionDock.beside`, or in `CollectionDock.browse` if a phone should show its tabs there too. Reading, Listen, films, flashcards and the page for a finished book take the whole window. `test/pages_keep_the_menu_test.dart` opens the pages the way a reader does.
+
 ## Sizes, corners and springs
 
 The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dart`, and the glass in `lib/ui/glass_look.dart`. On a phone every page uses this one short list:
