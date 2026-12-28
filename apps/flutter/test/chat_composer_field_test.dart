@@ -11,6 +11,7 @@ import 'package:wordperch_playground/reader/composer/desk.dart';
 import 'package:wordperch_playground/reader/composer/panels.dart';
 import 'package:wordperch_playground/reader/composer/quote_block.dart';
 import 'package:wordperch_playground/speech/speech_input.dart';
+import 'package:wordperch_playground/ui/selectable_words.dart';
 
 import 'support/phone_tour.dart';
 
@@ -205,6 +206,34 @@ void main() {
       }
       final chips = find.byType(QuoteBlock, skipOffstage: false);
       expect(chips, findsNWidgets(10));
+    });
+  });
+
+  testWidgets('words picked out of an answer become a chip', (tester) async {
+    await visit(tester, (tour, desk) async {
+      await tester.enterText(field, _question);
+      unawaited(desk.send());
+      for (var i = 0; i < 200 && (i == 0 || desk.answering); i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await tour.settle(40);
+      final prose = find
+          .descendant(
+            of: find.byType(SelectableWords),
+            matching: find.byType(RichText),
+          )
+          .hitTestable()
+          .first;
+      final said = tester.widget<RichText>(prose).text.toPlainText();
+      await tester.longPressAt(tester.getTopLeft(prose) + const Offset(30, 12));
+      await tour.settle();
+      await tester.tap(find.text('Ask about this'));
+      await tour.settle();
+      expect(desk.attachments, hasLength(1));
+      final picked = desk.attachments.single.body!;
+      expect(picked, isNotEmpty);
+      expect(said, contains(picked));
+      expect(find.byType(QuoteBlock), findsOneWidget);
     });
   });
 

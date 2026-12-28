@@ -1,16 +1,15 @@
-import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:material_ui/material_ui.dart';
 
 class SelectableWords extends StatefulWidget {
   const SelectableWords({
     required this.child,
-    this.onSelectionChanged,
-    this.contextMenuBuilder,
+    required this.askLabel,
+    required this.ask,
     super.key,
   });
   final Widget child;
-  final ValueChanged<SelectedContent?>? onSelectionChanged;
-  final SelectableRegionContextMenuBuilder? contextMenuBuilder;
+  final String askLabel;
+  final ValueChanged<String> ask;
 
   @override
   State<SelectableWords> createState() => _SelectableWordsState();
@@ -21,6 +20,7 @@ class _SelectableWordsState extends State<SelectableWords> {
     debugLabel: 'SelectableWords',
     skipTraversal: true,
   );
+  var _picked = '';
 
   @override
   void dispose() {
@@ -28,11 +28,28 @@ class _SelectableWordsState extends State<SelectableWords> {
     super.dispose();
   }
 
+  void _ask(SelectableRegionState region) {
+    final picked = _picked;
+    ContextMenuController.removeAny();
+    region.clearSelection();
+    widget.ask(picked);
+  }
+
   @override
   Widget build(BuildContext context) => SelectionArea(
     focusNode: _passedByTab,
-    onSelectionChanged: widget.onSelectionChanged,
-    contextMenuBuilder: widget.contextMenuBuilder,
+    onSelectionChanged: (value) => _picked = value?.plainText ?? '',
+    contextMenuBuilder: (context, region) =>
+        AdaptiveTextSelectionToolbar.buttonItems(
+          anchors: region.contextMenuAnchors,
+          buttonItems: [
+            ContextMenuButtonItem(
+              label: widget.askLabel,
+              onPressed: () => _ask(region),
+            ),
+            ...region.contextMenuButtonItems,
+          ],
+        ),
     child: widget.child,
   );
 }
