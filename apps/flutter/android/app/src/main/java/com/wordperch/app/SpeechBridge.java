@@ -218,12 +218,12 @@ final class SpeechBridge extends UtteranceProgressListener {
         Object asked = Arrays.asList(name, local, words, Locale.getDefault());
         if (words && asked.equals(chosen)) return true;
         chosen = null;
-        if (!settle(name, local, words)) return false;
+        if (!settle(name, local)) return false;
         chosen = asked;
         return true;
     }
 
-    private boolean settle(String name, boolean local, boolean words) {
+    private boolean settle(String name, boolean local) {
         if (name != null || local) {
             for (Voice v : available()) {
                 if (name != null && !name.equals(v.getName())) continue;
@@ -233,12 +233,10 @@ final class SpeechBridge extends UtteranceProgressListener {
             if (local) return false;
         }
         engine.setLanguage(Locale.getDefault());
-        Voice usual = words ? engine.getVoice() : null;
-        if (usual != null && usual.isNetworkConnectionRequired()) {
-            List<Voice> own = available();
-            if (!own.isEmpty()) engine.setVoice(own.get(0));
-        }
-        return true;
+        Voice usual = engine.getVoice();
+        if (usual == null || !usual.isNetworkConnectionRequired()) return true;
+        List<Voice> own = available();
+        return !own.isEmpty() && engine.setVoice(own.get(0)) == TextToSpeech.SUCCESS;
     }
 
     private void begin() {

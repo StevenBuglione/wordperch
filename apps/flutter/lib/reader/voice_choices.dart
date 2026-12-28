@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/server_speech.dart';
 import '../domain/server_voice.dart';
 import '../kit.dart';
+import '../speech/online.dart';
 import '../speech/retired_voices.dart';
 import '../speech/speaker.dart';
 import '../ui/menu_look.dart';
@@ -115,7 +116,14 @@ class _VoicesState extends State<VoiceChoices> {
     final name = option?.name ?? w.listenVoicesDefault;
     final key = id ?? '';
     final active = speaking == key;
-    void select() {
+    final online = p.readsOnline(id);
+    final about = [
+      if (option != null && option.language.isNotEmpty) option.language,
+      if (online) w.onlineMark,
+    ].join(' · ');
+    Future<void> select() async {
+      if (online && await OnlineSpeech.voice() != OnlineAnswer.yes) return;
+      if (!mounted) return;
       example++;
       p.chooseVoice(id);
       Navigator.pop(context);
@@ -137,8 +145,19 @@ class _VoicesState extends State<VoiceChoices> {
         });
         bool ok = false;
         try {
+          final answer = online ? await p.r.mayReadOnline() : OnlineAnswer.yes;
+          if (answer != OnlineAnswer.yes) {
+            if (!mounted || turn != example) return;
+            return setState(() {
+              speaking = null;
+              if (answer == OnlineAnswer.private) {
+                messageSaid = (w) => w.listenServerPrivate;
+              }
+            });
+          }
           final chosen = ServerVoice.parse(id);
           p.silence();
+          p.forgetOnline();
           ok = chosen != null
               ? await p.sample(chosen)
               : await p.speaker.speak(
@@ -151,7 +170,8 @@ class _VoicesState extends State<VoiceChoices> {
         if (mounted && turn == example) {
           setState(() {
             speaking = null;
-            messageSaid = (w) => ok ? null : w.listenVoicesFailed;
+            messageSaid = (w) =>
+                ok || p.declinedOnline ? null : w.listenVoicesFailed;
           });
         }
       },
@@ -198,9 +218,9 @@ class _VoicesState extends State<VoiceChoices> {
                             phone ? MenuLook.words : 26,
                             tracking: phone ? -.25 : 0,
                           ),
-                          if (option != null && option.language.isNotEmpty)
+                          if (about.isNotEmpty)
                             text(
-                              option.language,
+                              about,
                               phone ? MenuLook.small : 22,
                               color: muted,
                             ),
