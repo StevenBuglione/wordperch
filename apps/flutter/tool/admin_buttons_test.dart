@@ -26,6 +26,7 @@ const _quiet = {
   'API keys': {'Continue': _empty},
   'Add a library': {'Add library': _empty},
   'Invite someone': {'Create invitation': _empty},
+  'Type in the film of a book': {'Film': _alreadyChosen},
   'Tidy up: which name': {
     'Mae Linden, 5 books, such as The Far Bank, Low Water, Night Boats':
         _alreadyChosen,
