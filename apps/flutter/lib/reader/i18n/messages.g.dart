@@ -4498,7 +4498,7 @@ class ReaderStrings {
   String get serverNoAccount => _language == 'es' ? "Aún no tiene cuenta de WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ŴöŕđÞéŕçĥ åççöûñţ ýéţ ŏñé ţŵŏ⟧" : "No WordPerch account yet";
   String get serverNoBooks => _language == 'es' ? "Aún no hay libros" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƀööķš ýéţ ŏñé⟧" : "No books yet";
   String get serverNoProblems => _language == 'es' ? "Ninguno" : kDebugMode && _language == 'en-XA' ? "⟦Ñöñé ŏ⟧" : "None";
-  String get serverNoneYet => _language == 'es' ? "Aún ninguno" : kDebugMode && _language == 'en-XA' ? "⟦Ñöñé ýéţ ŏñ⟧" : "None yet";
+  String get serverNoneYet => _language == 'es' ? "Aún nada" : kDebugMode && _language == 'en-XA' ? "⟦Ñöñé ýéţ ŏñ⟧" : "None yet";
   String get serverOpenNow => _language == 'es' ? "Sin resolver" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ñöŵ ŏñ⟧" : "Open now";
   String get serverPeople => _language == 'es' ? "Personas" : kDebugMode && _language == 'en-XA' ? "⟦Þéöþļé ŏñ⟧" : "People";
   String serverPeopleCount(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 persona" : "$v1 personas") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 þéŕšöñ ŏñ⟧" : "⟦$v1 þéöþļé ŏñ⟧") : (count == 1 ? "$v1 person" : "$v1 people");
