@@ -205,7 +205,8 @@ void main() {
     );
     String said(CatalogBook book) =>
         HomeOpening.standing(context, book, null).first;
-    expect(said(book(7)), 'Chapter 7');
+    expect(said(book(7)), isNot(contains('7')));
+    expect(said(book(7, 'Chapter 7')), 'Chapter 7');
     expect(said(book(7, 'The Tern')), 'The Tern');
     expect(said(book(24, 'CHAPTER XXIV.')), 'Chapter 24');
     expect(said(book(null, 'Prologue')), 'Prologue');

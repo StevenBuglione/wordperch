@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/music_shelf.dart';
+import '../../domain/book_outline.dart' show firstWordsOf;
 import '../../domain/music.dart';
 import '../../kit.dart';
 import '../../ui/glass_menu.dart';
@@ -99,7 +100,8 @@ class _ChaptersPageState extends State<ChaptersPage> {
           final details = await widget.session.catalog.details(choices.book);
           for (final part
               in (details['sections'] as List? ?? []).cast<Json>()) {
-            if (part['title'] case final String title) {
+            if (part['title'] as String? ?? firstWordsOf(part)
+                case final title?) {
               titles[part['href'] as String] = title;
             }
           }
@@ -300,7 +302,7 @@ class _ChaptersPageState extends State<ChaptersPage> {
                   child: _Chapter(
                     desk,
                     i + 1,
-                    chapter.title ?? w.libraryChapter(i + 1),
+                    chapter.title ?? w.readerPagePlace(i + 1, count),
                     own(i),
                     selected: selecting ? chosen.contains(i) : null,
                     last: i == count - 1,

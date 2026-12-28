@@ -168,8 +168,7 @@ class Details {
   late final List<Json> chapters = switch (printed) {
     null => [
       for (final one in sections)
-        if (one['chapter'] case final int counted)
-          {...one, 'chapter': saidNumber(counted, one['title'] as String?)},
+        if (one['chapter'] is int) {...one, 'chapter': _said(one)},
     ],
     final printed => [
       for (final chapter in printed.all) _row(printed, chapter),
@@ -187,6 +186,13 @@ class Details {
       _ => printed.all.indexWhere((one) => one.holds(_reached(printed))),
     },
   };
+
+  int? _said(Json section) {
+    final title = (section['title'] as String?)?.trim() ?? '';
+    return title.isEmpty && book.recorded
+        ? section['chapter'] as int
+        : saidNumber(title);
+  }
 
   int get _filed {
     final here = sections

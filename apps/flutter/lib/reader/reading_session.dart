@@ -15,6 +15,7 @@ import '../data/reader_lookup.dart';
 import '../data/reading_journal.dart';
 import '../data/reading_settings.dart';
 import '../data/waiting_places.dart';
+import '../domain/book_outline.dart' show firstWordsOf;
 import '../domain/focus_line.dart';
 import '../domain/focus_turn.dart';
 import '../domain/note_facts.dart';
@@ -261,9 +262,10 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
     for (final href in edition.chapters)
       (
         href: href,
-        title:
-            sections.where((s) => s['href'] == href).firstOrNull?['title']
-                as String?,
+        title: switch (sections.where((s) => s['href'] == href).firstOrNull) {
+          final section =>
+            section?['title'] as String? ?? firstWordsOf(section),
+        },
       ),
   ];
   VoidCallback? stopVoice;

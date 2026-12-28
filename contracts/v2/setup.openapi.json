@@ -20655,6 +20655,15 @@
             "description": "How deep the name is in the book's table of contents, 0 at the top.",
             "minimum": 0,
             "maximum": 2
+          },
+          "opening": {
+            "type": "string",
+            "description": "The first words of a section that the book gives neither a name nor a printed number, shortened at a word. They are the book's own text, not a title. Absent for every other section.",
+            "maxLength": 60
+          },
+          "picture": {
+            "type": "boolean",
+            "description": "True for a section without a name that holds a picture and no words. Absent otherwise."
           }
         }
       },
@@ -25607,6 +25616,15 @@
             "description": "How deep the name is in the book's table of contents, 0 at the top.",
             "minimum": 0,
             "maximum": 2
+          },
+          "opening": {
+            "type": "string",
+            "description": "The first words of a section that the book gives neither a name nor a printed number, shortened at a word. They are the book's own text, not a title. Absent for every other section.",
+            "maxLength": 60
+          },
+          "picture": {
+            "type": "boolean",
+            "description": "True for a section without a name that holds a picture and no words. Absent otherwise."
           }
         }
       },

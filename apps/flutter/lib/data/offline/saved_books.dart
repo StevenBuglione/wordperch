@@ -294,29 +294,30 @@ class SavedBooks {
     return true;
   });
 
-  Future<bool> renameChapters(String id, String edition, Json detail) =>
-      _run((entries) async {
-        final index = entries.indexWhere(
-          (e) => e.id == id && e.edition == edition,
-        );
-        if (index < 0) return false;
-        final copy = await _read(entries[index]);
-        final before = copy?.data['detail'] as Json?;
-        if (copy == null ||
-            namesChapters(before) && !namesChapters(detail) ||
-            jsonEncode(chapterNames(before)) ==
-                jsonEncode(chapterNames(detail))) {
-          return false;
-        }
-        final source = jsonEncode({...copy.data, 'detail': detail});
-        final grown = source.length - jsonEncode(copy.data).length;
-        entries[index] = SavedEntry({
-          ...entries[index].data,
-          'bytes': max(0, (entries[index].data['bytes'] as int) + grown),
-        });
-        await _replace(id, source, entries);
-        return true;
-      });
+  Future<bool> renameChapters(String id, String edition, Json detail) => _run((
+    entries,
+  ) async {
+    final index = entries.indexWhere((e) => e.id == id && e.edition == edition);
+    if (index < 0) return false;
+    final copy = await _read(entries[index]);
+    final before = copy?.data['detail'] as Json?;
+    if (copy == null ||
+        namesChapters(before) && !namesChapters(detail) ||
+        beginsSections(before) &&
+            !beginsSections(detail) &&
+            !namesChapters(detail) ||
+        jsonEncode(chapterNames(before)) == jsonEncode(chapterNames(detail))) {
+      return false;
+    }
+    final source = jsonEncode({...copy.data, 'detail': detail});
+    final grown = source.length - jsonEncode(copy.data).length;
+    entries[index] = SavedEntry({
+      ...entries[index].data,
+      'bytes': max(0, (entries[index].data['bytes'] as int) + grown),
+    });
+    await _replace(id, source, entries);
+    return true;
+  });
 
   Future<bool> keep(
     Json data, {

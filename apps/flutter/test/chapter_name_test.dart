@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/api.dart' show Json;
 import 'package:wordperch_playground/domain/book_outline.dart';
 import 'package:wordperch_playground/domain/note_facts.dart';
 import 'package:wordperch_playground/reader/chapter_name.dart';
@@ -75,18 +76,37 @@ void main() {
     expect(chaptersShareFiles([row('Tern'), row('Ropes', depth: 1)]), isFalse);
   });
 
-  test('A counted file is a chapter’s number only when it has no name', () {
-    for (final (counted, title, said) in [
-      (7, null, 7),
-      (7, '  ', 7),
-      (7, 'The Tern', null),
-      (15, 'CHAPTER XIII. MUTUAL AFFINITIES', 13),
-      (3, '1. The Tern', 1),
-      (3, 'Part One', null),
-      (null, 'Chapter 2', 2),
+  test('A chapter’s number is only the one its name says', () {
+    for (final (title, said) in [
+      (null, null),
+      ('  ', null),
+      ('The Tern', null),
+      ('CHAPTER XIII. MUTUAL AFFINITIES', 13),
+      ('1. The Tern', 1),
+      ('Part One', null),
+      ('Chapter 2', 2),
     ]) {
-      expect(saidNumber(counted, title), said, reason: '$counted $title');
+      expect(saidNumber(title), said, reason: title);
     }
+  });
+
+  testWidgets('A section without a name is told by its own first words', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      final words = tour.context.words;
+      for (final (section, said) in <(Json, String?)>[
+        ({'chapter': 3}, null),
+        ({'chapter': 3, 'opening': 'The tide was out'}, '“The tide was out”'),
+        ({'opening': '“Well?” she said'}, '“‘Well?’ she said”'),
+        ({'opening': '1984 was a cold year…'}, '“1984 was a cold year…”'),
+        ({'picture': true}, 'Picture'),
+        ({'title': 'Low Water', 'opening': 'The tide'}, 'Low Water'),
+        ({'title': 'Chapter 4', 'chapter': 9}, 'Chapter 4'),
+      ]) {
+        expect(sectionName(words, section), said, reason: '$section');
+      }
+    });
   });
 
   testWidgets('A printed heading is said the way the app says chapters', (

@@ -10805,6 +10805,8 @@ final class DisplaySectionInfo {
     this.completed,
     this.title,
     this.depth,
+    this.opening,
+    this.picture,
   });
 
   factory DisplaySectionInfo.fromJson(Json json) => DisplaySectionInfo(
@@ -10818,6 +10820,8 @@ final class DisplaySectionInfo {
     completed: switch (json['completed']) { null => null, final v => v as bool },
     title: switch (json['title']) { null => null, final v => v as String },
     depth: switch (json['depth']) { null => null, final v => (v as num).toInt() },
+    opening: switch (json['opening']) { null => null, final v => v as String },
+    picture: switch (json['picture']) { null => null, final v => v as bool },
   );
 
   final String href;
@@ -10830,6 +10834,8 @@ final class DisplaySectionInfo {
   final bool? completed;
   final String? title;
   final int? depth;
+  final String? opening;
+  final bool? picture;
 
   Json toJson() => {
     'href': href,
@@ -10842,6 +10848,8 @@ final class DisplaySectionInfo {
     if (completed != null) 'completed': completed!,
     if (title != null) 'title': title!,
     if (depth != null) 'depth': depth!,
+    if (opening != null) 'opening': opening!,
+    if (picture != null) 'picture': picture!,
   };
 }
 
@@ -22446,6 +22454,8 @@ final class SectionInfo {
     this.completed,
     this.title,
     this.depth,
+    this.opening,
+    this.picture,
   });
 
   factory SectionInfo.fromJson(Json json) => SectionInfo(
@@ -22459,6 +22469,8 @@ final class SectionInfo {
     completed: switch (json['completed']) { null => null, final v => v as bool },
     title: switch (json['title']) { null => null, final v => v as String },
     depth: switch (json['depth']) { null => null, final v => (v as num).toInt() },
+    opening: switch (json['opening']) { null => null, final v => v as String },
+    picture: switch (json['picture']) { null => null, final v => v as bool },
   );
 
   final String href;
@@ -22471,6 +22483,8 @@ final class SectionInfo {
   final bool? completed;
   final String? title;
   final int? depth;
+  final String? opening;
+  final bool? picture;
 
   Json toJson() => {
     'href': href,
@@ -22483,6 +22497,8 @@ final class SectionInfo {
     if (completed != null) 'completed': completed!,
     if (title != null) 'title': title!,
     if (depth != null) 'depth': depth!,
+    if (opening != null) 'opening': opening!,
+    if (picture != null) 'picture': picture!,
   };
 }
 

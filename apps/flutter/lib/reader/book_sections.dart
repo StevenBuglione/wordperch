@@ -7,9 +7,9 @@ import '../data/discovery.dart';
 import '../domain/book_outline.dart';
 import '../domain/chapter_list.dart';
 import '../kit.dart';
-
 import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'front/parts.dart' show readingGold;
@@ -455,8 +455,13 @@ class _Chapter extends StatelessWidget {
     final wraps = phone && n == null;
     final selected = detail.current == at;
     final done = section['completed'] == true;
-    final own = (section['title'] as String?)?.trim();
-    final name = n == null ? own! : w.libraryChapter(n);
+    final own = switch ((section['title'] as String?)?.trim()) {
+      final said? when said.isNotEmpty => said,
+      _ => sectionBeginning(w, section),
+    };
+    final name = n == null
+        ? own ?? w.readerPagePlace(at + 1, detail.chapters.length)
+        : w.libraryChapter(n);
     final title = n != null && own != null && onlyItsNumber(own, n)
         ? name
         : own;

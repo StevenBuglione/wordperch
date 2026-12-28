@@ -221,7 +221,7 @@ class CatalogBook {
   final List<BookWriter> writers;
   final int percent;
   final String? startedIn, chapterTitle;
-  int? get chapterSaid => saidNumber(chapter, chapterTitle);
+  int? get chapterSaid => saidNumber(chapterTitle);
   final bool estimate, unavailable;
   int? get share => startedIn == null && percent > 0 ? percent : null;
 }

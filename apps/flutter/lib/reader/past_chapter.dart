@@ -12,8 +12,10 @@ class PastChapter {
   final String title;
   final (String href, int offset)? at;
 
+  int? get asked => at == null ? filed : number;
+
   String name(ReaderStrings words) =>
-      shortChapter(words, saidNumber(number, title), title) ??
+      shortChapter(words, title.isEmpty ? number : saidNumber(title), title) ??
       words.studyRecapScopeChapter;
 
   ReaderLocation location(String book, ReaderStrings words) {
@@ -31,7 +33,7 @@ class PastChapter {
     if (filed == null || filed <= 0) return null;
     final place = parts.elementAtOrNull(3) ?? '', cut = place.lastIndexOf('#');
     final offset = cut < 1 ? null : int.tryParse(place.substring(cut + 1));
-    if (offset == null) return PastChapter(filed, number: filed);
+    if (offset == null) return PastChapter(filed);
     return PastChapter(
       filed,
       title: parts.elementAtOrNull(4) ?? '',
@@ -53,7 +55,12 @@ extension PastChapters on ReadingSession {
     final printed = this.printed?.at(section, offset);
     if (filed == null) return null;
     if (this.printed == null) {
-      return PastChapter(filed, number: asked((section, offset)));
+      final place = (section, offset);
+      return PastChapter(
+        filed,
+        number: chapterHeard(this, place),
+        title: chapterTitleOf(this, place),
+      );
     }
     if (chapters.told == null || printed == null || printed.title.isEmpty) {
       return null;
