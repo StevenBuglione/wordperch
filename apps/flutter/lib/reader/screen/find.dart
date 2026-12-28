@@ -18,16 +18,27 @@ Future<void> findFilm(
   BuildContext context,
   BookFilms films, {
   required String title,
+  required String? linked,
   required String? series,
   required ScreenLinkAbout about,
   required Future<bool> Function(FilmChoice choice) take,
-}) => smallSheet<void>(context, _FindFilm(films, title, series, about, take));
+}) => smallSheet<void>(
+  context,
+  _FindFilm(films, title, linked, series, about, take),
+);
 
 class _FindFilm extends StatefulWidget {
-  const _FindFilm(this.films, this.title, this.series, this.about, this.take);
+  const _FindFilm(
+    this.films,
+    this.title,
+    this.linked,
+    this.series,
+    this.about,
+    this.take,
+  );
   final BookFilms films;
   final String title;
-  final String? series;
+  final String? linked, series;
   final ScreenLinkAbout about;
   final Future<bool> Function(FilmChoice choice) take;
 
@@ -65,12 +76,14 @@ class _FindFilmState extends State<_FindFilm> {
     final current = ++request;
     try {
       var after = await widget.films.search(title.text);
-      final widen = orAll && after.films.isEmpty;
-      if (widen) after = await widget.films.search('');
+      final none = orAll && after.films.isEmpty;
+      if (orAll && after.films.every((film) => film.id == widget.linked)) {
+        after = await widget.films.search('');
+      }
       if (!mounted || current != request) return;
       setState(() {
         found = after;
-        everything = widen;
+        everything = none;
         problem = null;
       });
     } on Object catch (error) {

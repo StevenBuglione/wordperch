@@ -43,7 +43,9 @@ class _ConnectSheetState extends State<ConnectSheet> {
   @override
   void dispose() {
     closing?.cancel();
-    flow.removeListener(update);
+    flow
+      ..removeListener(update)
+      ..dispose();
     field.dispose();
     super.dispose();
   }

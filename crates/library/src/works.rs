@@ -9,7 +9,7 @@ use wordperch_store::CachedReads as _;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_store::{Error, Result};
 
-use crate::matching::{self, Entry, utf16_cmp};
+use crate::matching::{self, Entry, Pair, utf16_cmp};
 pub use wordperch_library_api::works::{AutoLink, Decision, MatchBook, Matches, Suggestion};
 
 struct Row {
@@ -114,7 +114,7 @@ pub fn matches(db: &Connection, names: &[(String, String)], gone: &str) -> rusql
             writers: r.writers.clone(),
         })
         .collect();
-    let suggestions = matching::pairs(&entries, &settled, &same_file)
+    let suggestions = still_open(db, matching::pairs(&entries, &settled, &same_file), &settled)?
         .into_iter()
         .map(|p| {
             let (a, b) = (libraries.get(p.a.as_str()), libraries.get(p.b.as_str()));
@@ -134,6 +134,30 @@ pub fn matches(db: &Connection, names: &[(String, String)], gone: &str) -> rusql
         links,
         decisions,
     })
+}
+
+fn still_open(db: &Connection, pairs: Vec<Pair>, settled: &HashSet<(String, String)>) -> rusqlite::Result<Vec<Pair>> {
+    let books = |a: &str, b: &str| -> rusqlite::Result<(String, String)> {
+        let (a, b) = (canonical(db, a)?, canonical(db, b)?);
+        Ok(if utf16_cmp(&a, &b) == Ordering::Less {
+            (a, b)
+        } else {
+            (b, a)
+        })
+    };
+    let mut answered = settled
+        .iter()
+        .map(|(a, b)| books(a, b))
+        .collect::<rusqlite::Result<HashSet<_>>>()?;
+    let mut open = Vec::new();
+    for pair in pairs {
+        let (a, b) = books(&pair.a, &pair.b)?;
+        if a == b || !answered.insert((a.clone(), b.clone())) || group::refused(db, &a, &b)? {
+            continue;
+        }
+        open.push(Pair { a, b, ..pair });
+    }
+    Ok(open)
 }
 
 fn with_text(rows: &[Row]) -> HashSet<&str> {

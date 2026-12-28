@@ -91,6 +91,7 @@ class _BookFilmPageState extends State<BookFilmPage> {
     context,
     films,
     title: link?.film.title ?? widget.book.title,
+    linked: link?.film.id,
     series: linked?.series,
     about: link?.about ?? ScreenLinkAbout.book,
     take: (choice) => _run(
