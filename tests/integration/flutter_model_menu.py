@@ -1,4 +1,5 @@
 """Exercise the real consent state on a temporary account. No provider or generation."""
+from answers import answered
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, open_reader, reading_server
 from wording import WORDS
@@ -15,7 +16,7 @@ def verify(engine, width, height):
 
         def visit():
             page.goto("about:blank")
-            with page.expect_response(lambda r: r.url == state and r.request.method == "GET") as read:
+            with answered(page, lambda r: r.url == state and r.request.method == "GET") as read:
                 page.goto(terms)
                 accessible(page)
             assert read.value.ok

@@ -68,6 +68,12 @@ pub struct Home {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub silent_for_a_while: Option<bool>,
+    #[wire(
+        description = "The libraries that refused this reader's key, by name, while others still answer. Their books are missing until the reader links them again."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub link_again: Option<Vec<String>>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub featured: Option<HomeBook>,

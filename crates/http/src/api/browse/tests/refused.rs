@@ -6,14 +6,17 @@ use axum::http::header;
 use rusqlite::{Connection, Transaction};
 use serde_json::{Value, json};
 use wordperch_store::{Error, Store, uuid};
-use wordperch_testkit::library::data::{Account, OWNER};
+use wordperch_testkit::library::data::{Account, OWNER, RESTRICTED};
 
 use super::linked::{LIBRARY, Linked, bind, sync};
 use crate::api::access::Token;
 use crate::api::account::Stop;
-use crate::api::catalog::{Reader, combined, current, linked, linked_sources, reader, with_upstream};
+use crate::api::catalog::{
+    Reader, combined, current, for_agent, linked, linked_sources, reader, scheduled, with_upstream,
+};
 use crate::api::prepare::require_current;
-use crate::api::signed_in::tests::{ORIGIN, Reply};
+use crate::api::signed_in::tests::{From, ORIGIN, Reply};
+use crate::api::tv::phone;
 use crate::{Services, Tested};
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::{Binding, Linked as Link, Upstream as _};
@@ -190,28 +193,50 @@ async fn a_key_refused_while_a_request_is_admitted_never_says_signed_out() {
     assert_eq!(admitted_while(&ada, signed_out).await, Some("sign_in_required"));
 }
 
-const SECOND: &str = "member-south";
-
-fn link_the_second(db: &mut Connection, aead: &Aead, reader: &str) {
-    let id = OWNER.id.to_string();
-    let theirs = Binding {
-        source: SECOND,
-        upstream: &id,
-        name: OWNER.name,
-        created: OWNER.created,
-        secret: OWNER.secret,
-        label: None,
-    };
-    let tx = db.transaction().unwrap();
-    <Tested as Services>::AccountsUpstream::bind(&tx, aead, reader, theirs, wordperch_store::now()).unwrap();
-    tx.commit().unwrap();
-}
-
 #[tokio::test]
-async fn a_second_library_refused_at_any_moment_is_left_out_and_asks_to_be_linked_again() {
+async fn a_refused_key_is_the_reason_as_long_as_the_refused_link_is_there() {
     let ada = Linked::new().await;
     let id = person(&ada);
-    let db = &ada.house.db;
+    let session = admitted(&ada).await.grant.digest.to_vec();
+    let server = &ada.house.server;
+    bind(&ada.house, &id, &REFUSED);
+    let refused = (401, Some("upstream_key_rejected".to_owned()));
+    for path in [
+        "books",
+        "books",
+        "home",
+        "me/shelves",
+        "authors",
+        "me/lists",
+        "books/one/notes",
+    ] {
+        assert_eq!(answer(&ada, path).await, refused, "{path}");
+    }
+    let reasons = [
+        said(&phone(server, session.clone()).await),
+        said(&scheduled(server, &id).await),
+        said(&for_agent(server, &id).await),
+    ];
+    assert_eq!(reasons, [Some("upstream_key_rejected"); 3]);
+
+    ada.house.db.execute("DELETE FROM reader_credential", []).unwrap();
+    assert_eq!(answer(&ada, "books").await, (409, Some("no_library".to_owned())));
+    let reasons = [
+        said(&phone(server, session.clone()).await),
+        said(&scheduled(server, &id).await),
+    ];
+    assert_eq!(reasons, [Some("no_library"); 2]);
+
+    bind(&ada.house, &id, &OWNER);
+    assert_eq!(answer(&ada, "books").await.0, 200);
+    assert_eq!(said(&phone(server, session.clone()).await), None);
+    ada.house.db.execute("DELETE FROM reader_session", []).unwrap();
+    assert_eq!(said(&phone(server, session).await), Some("sign_in_required"));
+}
+
+const SECOND: &str = "member-south";
+
+fn add_the_second(db: &Connection) {
     db.execute(
         "INSERT INTO library_connection(id,base_url) SELECT ?,base_url FROM library_connection WHERE id=?",
         [SECOND, LIBRARY],
@@ -223,12 +248,34 @@ async fn a_second_library_refused_at_any_moment_is_left_out_and_asks_to_be_linke
         [SECOND],
     )
     .unwrap();
-    let path = std::path::PathBuf::from(db.path().unwrap());
+}
+
+fn link_the_second(db: &mut Connection, aead: &Aead, reader: &str, theirs: &Account) {
+    let id = theirs.id.to_string();
+    let theirs = Binding {
+        source: SECOND,
+        upstream: &id,
+        name: theirs.name,
+        created: theirs.created,
+        secret: theirs.secret,
+        label: None,
+    };
+    let tx = db.transaction().unwrap();
+    <Tested as Services>::AccountsUpstream::bind(&tx, aead, reader, theirs, wordperch_store::now()).unwrap();
+    tx.commit().unwrap();
+}
+
+#[tokio::test]
+async fn a_second_library_refused_at_any_moment_is_left_out_and_asks_to_be_linked_again() {
+    let ada = Linked::new().await;
+    let id = person(&ada);
+    add_the_second(&ada.house.db);
+    let path = std::path::PathBuf::from(ada.house.db.path().unwrap());
     let aead = ada.house.server.aead().unwrap();
     let mut again = Connection::open(&path).unwrap();
     let mut landings = 0;
     loop {
-        link_the_second(&mut again, &aead, &id);
+        link_the_second(&mut again, &aead, &id, &OWNER);
         let under_way = admitted(&ada).await;
         let reader = id.clone();
         let refused = move |db: &mut Connection| {
@@ -249,6 +296,52 @@ async fn a_second_library_refused_at_any_moment_is_left_out_and_asks_to_be_linke
         landings += 1;
     }
     assert!(landings > 1, "{landings}");
+}
+
+#[tokio::test]
+async fn home_names_the_library_to_link_again_beside_the_books_of_the_others() {
+    let ada = Linked::new().await;
+    sync(&ada.house, &[&ada.cookie]).await;
+    let id = person(&ada);
+    add_the_second(&ada.house.db);
+    let aead = ada.house.server.aead().unwrap();
+    let mut again = Connection::open(ada.house.db.path().unwrap()).unwrap();
+    let bea = ada.house.enroll("bea", From::App("tablet", "Tablet")).await;
+    let hers: String = again
+        .query_row(
+            "SELECT principal_id FROM reader_account WHERE principal_id<>?",
+            [&id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    bind(&ada.house, &hers, &RESTRICTED);
+    let home = async |cookie: &str| {
+        let reply = ada.house.call("GET", "home", cookie, Value::Null).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        (
+            reply.body["books"].as_array().unwrap().len(),
+            reply.body["linkAgain"].clone(),
+        )
+    };
+    let (books, named) = home(&ada.cookie).await;
+    assert!(books > 0);
+    assert_eq!(named, Value::Null);
+
+    link_the_second(&mut again, &aead, &id, &REFUSED);
+    for _ in 0..2 {
+        assert_eq!(home(&ada.cookie).await, (books, json!(["South"])));
+    }
+    assert_eq!(home(&bea).await.1, Value::Null, "only the reader whose link it is");
+
+    link_the_second(&mut again, &aead, &id, &OWNER);
+    assert_eq!(home(&ada.cookie).await.1, Value::Null);
+
+    link_the_second(&mut again, &aead, &id, &REFUSED);
+    assert_eq!(home(&ada.cookie).await.1, json!(["South"]));
+    again
+        .execute("UPDATE library_member SET enabled=0 WHERE connection_id=?", [SECOND])
+        .unwrap();
+    assert_eq!(home(&ada.cookie).await, (books, Value::Null));
 }
 
 async fn sent_from_the_queue(ada: &Linked, book: &str, key: Option<&Account>) -> [(u16, Option<String>); 3] {
@@ -320,8 +413,6 @@ async fn home_never_blames_the_server_for_a_refused_key() {
             later(&ada, "me/shelves", 300),
             later(&ada, "authors", 600),
         );
-        let known = [(401, "upstream_key_rejected"), (409, "no_library")];
-        let code = code.unwrap_or_default();
-        assert!(known.contains(&(status, code.as_str())), "{status} {code}");
+        assert_eq!((status, code.as_deref()), (401, Some("upstream_key_rejected")));
     }
 }

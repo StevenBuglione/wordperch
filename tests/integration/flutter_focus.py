@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from zipfile import ZipFile
 
+from answers import answers
 from browser import expect, sync_playwright
 
 from flutter_markup import BOOKS
@@ -68,10 +69,8 @@ def verify(engine):
                 if urlsplit(request.url).path.endswith("/chapters/complete"):
                     completions.append(request.post_data_json)
 
-            replies = []
             page.on("request", record)
-            page.on("response", lambda response: replies.append(response)
-                    if urlsplit(response.url).path.endswith("/chapters/complete") else None)
+            replies = answers(page, lambda r: urlsplit(r.url).path.endswith("/chapters/complete"))
             reading_modes(page)
             click(page, WORDS.readerChromeModeFocus)
             speed(page, 350)

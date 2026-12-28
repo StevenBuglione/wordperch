@@ -26,6 +26,7 @@ import '../home_page.dart' show OpenPassage;
 import '../home_sections.dart';
 import '../home_words.dart';
 import '../late_row.dart';
+import '../link_again.dart';
 import 'covers.dart';
 import 'evening_desk.dart';
 import 'helper_row.dart';
@@ -306,7 +307,10 @@ class _CouchHomeState extends State<CouchHome> {
 
   @override
   Widget build(BuildContext context) {
-    if (!home.hasBooks) return HomeStatus(session, home: home);
+    final unlinked = session.offline ? const <String>[] : home.linkAgain;
+    if (!home.hasBooks) {
+      return HomeStatus(session, home: home, reconnect: unlinked.isNotEmpty);
+    }
     final first = _first;
     final words = context.words;
     return CouchScroll(memory: 'tv-home', [
@@ -321,6 +325,11 @@ class _CouchHomeState extends State<CouchHome> {
                   words.clientLibraryOffline,
                   icon: Icons.cloud_off,
                 ),
+              )
+            else if (unlinked.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 136),
+                child: CouchLinkAgain(unlinked),
               ),
             HomeHero(
               session,

@@ -32,7 +32,7 @@ config=${XDG_CONFIG_HOME:-$HOME/.config}/wordperch/rust.env
 [[ -f $config ]] && . "$config"
 root=${RUST_BUILD_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/wordperch/rust}
 # One folder per worktree, binaries included: gates in two worktrees at once must not replace each other's server
-# mid-run. The claim keeps tools/dev/rust-prune, which runs here at most once an hour, away from the folder in use.
+# mid-run. The claim keeps tools/dev/rust-prune, which every build starts, away from the folder in use.
 gate=$root/build/gate-${WORDPERCH_RUST_GATE_KEY:-$(pwd | sha256sum | cut -c1-12)}
 # shellcheck source=tools/dev/rust-claim
 . tools/dev/rust-claim
@@ -46,7 +46,7 @@ export CARGO_INCREMENTAL=${WORDPERCH_RUST_INCREMENTAL:-0}
 # features, flags and compiler, so it reuses only the ones that fit. WordPerch's own crates always compile here: their
 # folders are named the same in every worktree, whatever their sources say.
 seed() {
-  local profile from ours name profiles=(debug gate)
+  local profile from folder ours name profiles=(debug gate)
   [[ ${1:-} != coverage ]] || profiles=(llvm-cov-target/debug)
   for profile in "${profiles[@]}"; do
     [[ -d $gate/$profile ]] && continue
@@ -61,13 +61,14 @@ seed() {
     done)
     rm -rf "$gate/.seed-$profile"
     mkdir -p "$gate/.seed-$profile/build"
-    # Never from a folder that is being built right now.
+    folder=${from#"$root/build/"} folder=$root/build/${folder%%/*}
+    # Never from a folder that is being built right now, and rust-prune leaves it alone meanwhile.
     if (
-      flock --shared --nonblock 8 || exit 1
+      flock --shared --nonblock 8 && flock --shared --wait 5 6 || exit 1
       cd "${from%/*}/build" || exit 1
       for name in *; do grep -qxF -- "$name" <<<"$ours" || printf '%s\0' "$name"; done |
         xargs -0 -r cp -a --reflink=auto -t "$gate/.seed-$profile/build" --
-    ) 8<"$from"; then
+    ) 8<"$from" 6<"$folder/.in-use"; then
       mkdir -p "$(dirname "$gate/$profile")"
       mv "$gate/.seed-$profile" "$gate/$profile"
       echo "rust-gate: started $profile from the libraries in ${from%/*}"
