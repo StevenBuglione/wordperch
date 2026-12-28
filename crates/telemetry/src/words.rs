@@ -324,6 +324,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_background_failure_names_the_operation_in_spanish() {
+        for (job, name) in [
+            ("backup_copy", "Enviar una copia a tu almacenamiento"),
+            ("backup_fetch", "Traer una copia de tu almacenamiento"),
+            ("restore", "Restaurar una copia"),
+            ("catalog_sync", "Buscar cambios en tu biblioteca"),
+            ("prepare_book", "Preparar un libro"),
+            ("sign_in_provider", "Comprobar el servicio de inicio de sesión"),
+            ("home_edition", "Preparar Inicio"),
+            ("push", "Enviar notificaciones"),
+            ("study_sweep", "Ordenar las tarjetas de estudio"),
+            ("automations", "Ejecutar automatizaciones"),
+            ("unknown", "Una tarea en segundo plano"),
+        ] {
+            assert_eq!(work(job).1, name);
+        }
+    }
+
+    #[test]
     fn a_problem_reads_as_a_sentence_in_both_languages() {
         let told = |kind, what, reason| {
             let say = |language| told((kind, "error"), Some(what), Some(reason), language);

@@ -166,3 +166,42 @@ impl Registered {
             .map_or_else(|| advice(reason, language), |k| k.advice(reason, language))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registered_jobs_explain_each_known_failure_in_both_languages() {
+        let jobs = Registered {
+            library: true,
+            catalog_syncs: true,
+        };
+        for kind in KINDS {
+            for &(reason, _) in kind.reasons {
+                let explain = |language| jobs.advice(kind.id, reason, language);
+                let english = explain(Language::English);
+                let spanish = explain(Language::Spanish);
+                assert_ne!(english, spanish, "{} {reason}", kind.id);
+                for language in [Language::English, Language::Spanish] {
+                    assert_ne!(explain(language), advice(reason, language), "{} {reason}", kind.id);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_unregistered_job_only_offers_general_recovery_steps() {
+        let jobs = Registered {
+            library: false,
+            catalog_syncs: false,
+        };
+        for language in [Language::English, Language::Spanish] {
+            let explain = |reason| jobs.advice("catalog_sync", reason, language);
+            let generic = explain("unknown");
+            assert_eq!(explain("reader_signed_out"), generic);
+            assert_ne!(explain("unexpected_error"), generic);
+            assert!(explain("interrupted_repeatedly").contains('5'));
+        }
+    }
+}
