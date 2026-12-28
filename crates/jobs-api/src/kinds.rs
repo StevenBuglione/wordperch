@@ -30,7 +30,7 @@ pub fn advice(reason: &str, language: Language) -> &'static str {
             language.pick("The server stopped during this job 5 times. Check the server's log and free disk space, then try again.", "El servidor se detuvo 5 veces durante esta tarea. Mira el registro del servidor y el espacio libre en disco e inténtalo de nuevo.")
         }
         "unexpected_error" => {
-            language.pick("Something unexpected stopped it. The server's log has the details; try again, and report it if it fails again.", "Algo inesperado la detuvo. El registro del servidor tiene los detalles; vuelve a intentarlo y avisa si falla de nuevo.")
+            language.pick("Something unexpected stopped it. The server's log has the details; try again, and report it if it fails again.", "Algo inesperado la detuvo. El registro del servidor tiene los detalles; inténtalo de nuevo y avisa si vuelve a fallar.")
         }
         _ => language.pick("Try again. If it fails again, the server's log has the details.", "Inténtalo de nuevo. Si falla de nuevo, el registro del servidor tiene los detalles."),
     }
@@ -108,7 +108,7 @@ pub const BACKUP: Kind = Kind {
             language.pick("The server couldn't write the backup. Check that the backup folder has free space and the server may write to it, then try again.", "El servidor no pudo escribir la copia de seguridad. Comprueba que la carpeta de copias tenga espacio libre y que el servidor pueda escribir en ella e inténtalo de nuevo.")
         }),
         ("backup_check_failed", |language| {
-            language.pick("The backup didn't match what it copied, so it was thrown away. A book's original may be missing or changing; try again, and check the server's log if it fails again.", "La copia de seguridad no coincidía con lo que copió, así que se descartó. Puede que falte el original de un libro o que esté cambiando; vuelve a intentarlo y, si falla de nuevo, mira el registro del servidor.")
+            language.pick("The backup didn't match what it copied, so it was thrown away. A book's original may be missing or changing; try again, and check the server's log if it fails again.", "La copia de seguridad no coincidía con lo que copió, así que se descartó. Puede que falte el original de un libro o que esté cambiando; inténtalo de nuevo y, si vuelve a fallar, mira el registro del servidor.")
         }),
     ],
 };
