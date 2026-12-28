@@ -4,8 +4,8 @@
     <string name="helpers_title">Ayudantes</string>
     <string name="helpers_more">Otros para probar</string>
     <string name="helpers_keep">Conservar</string>
-    <string name="helpers_keep_note">No pasa nada hasta que te lo quedes</string>
-    <string name="helpers_preview_changed">Algo cambió en tu biblioteca. Míralo otra vez y quédatelo.</string>
+    <string name="helpers_keep_note">No pasa nada hasta que lo conserves</string>
+    <string name="helpers_preview_changed">Algo cambió en tu biblioteca. Míralo otra vez y consérvalo.</string>
     <string name="helpers_read">Leer</string>
     <string name="helpers_on">Activado</string>
     <string name="helpers_on_tv">Mostrarlo en el televisor</string>
@@ -89,7 +89,7 @@
     </plurals>
     <string name="helpers_keep_change">Guardar este cambio</string>
     <string name="helpers_not_now">Ahora no</string>
-    <string name="helpers_kept">Guardado</string>
+    <string name="helpers_kept">Conservado</string>
     <string name="helpers_now">Ahora</string>
     <string name="helpers_then">Con este cambio</string>
     <string name="helpers_moved">Este ayudante ha cambiado desde entonces. Pídelo otra vez si aún lo quieres.</string>

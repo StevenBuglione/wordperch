@@ -2238,9 +2238,9 @@ class ReaderStrings {
   String get helpersInUse => _language == 'es' ? "En uso ahora" : kDebugMode && _language == 'en-XA' ? "⟦Îñ ûšé ñöŵ ŏñé⟧" : "In use now";
   String get helpersKeep => _language == 'es' ? "Conservar" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ŏ⟧" : "Keep";
   String get helpersKeepChange => _language == 'es' ? "Guardar este cambio" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ţĥîš çĥåñĝé ŏñé ţ⟧" : "Keep this change";
-  String get helpersKeepNote => _language == 'es' ? "No pasa nada hasta que te lo quedes" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ĥåþþéñš ûñţîļ ýöû ķééþ îţ ŏñé ţŵŏ ţĥ⟧" : "Nothing happens until you keep it";
+  String get helpersKeepNote => _language == 'es' ? "No pasa nada hasta que lo conserves" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ĥåþþéñš ûñţîļ ýöû ķééþ îţ ŏñé ţŵŏ ţĥ⟧" : "Nothing happens until you keep it";
   String get helpersKeepOnPhone => _language == 'es' ? "Los cambios se guardan en el teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝéš åŕé ķéþţ öñ ýöûŕ þĥöñé. ŏñé ţŵŏ ţ⟧" : "Changes are kept on your phone.";
-  String get helpersKept => _language == 'es' ? "Guardado" : kDebugMode && _language == 'en-XA' ? "⟦Ķéþţ ŏ⟧" : "Kept";
+  String get helpersKept => _language == 'es' ? "Conservado" : kDebugMode && _language == 'en-XA' ? "⟦Ķéþţ ŏ⟧" : "Kept";
   String get helpersMessages => _language == 'es' ? "Mensajes al día" : kDebugMode && _language == 'en-XA' ? "⟦Ṁéššåĝéš å đåý ŏñé⟧" : "Messages a day";
   String helpersMessagesMost(Object? v1) => _language == 'es' ? "Como mucho ${_counted(v1)}" : kDebugMode && _language == 'en-XA' ? "⟦Åţ ɱöšţ ${_counted(v1)} ŏñ⟧" : "At most ${_counted(v1)}";
   String helpersMinutes(int count, Object? v1) => _language == 'es' ? (count == 1 ? "${_counted(v1)} minuto" : "${_counted(v1)} minutos") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦${_counted(v1)} ɱîñûţé ŏñ⟧" : "⟦${_counted(v1)} ɱîñûţéš ŏñ⟧") : (count == 1 ? "${_counted(v1)} minute" : "${_counted(v1)} minutes");
@@ -2259,7 +2259,7 @@ class ReaderStrings {
   String helpersPauseOne(Object? v1) => _language == 'es' ? "Poner en pausa $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšé $v1 ŏñ⟧" : "Pause $v1";
   String get helpersPaused => _language == 'es' ? "En pausa" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšéđ ŏñ⟧" : "Paused";
   String helpersPausedOne(Object? v1) => _language == 'es' ? "$v1 está en pausa" : kDebugMode && _language == 'en-XA' ? "⟦$v1 îš þåûšéđ ŏñé⟧" : "$v1 is paused";
-  String get helpersPreviewChanged => _language == 'es' ? "Algo cambió en tu biblioteca. Míralo otra vez y quédatelo." : kDebugMode && _language == 'en-XA' ? "⟦Šöɱéţĥîñĝ çĥåñĝéđ îñ ýöûŕ ļîƀŕåŕý. Ļööķ åĝåîñ, ţĥéñ ķééþ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Something changed in your library. Look again, then keep it.";
+  String get helpersPreviewChanged => _language == 'es' ? "Algo cambió en tu biblioteca. Míralo otra vez y consérvalo." : kDebugMode && _language == 'en-XA' ? "⟦Šöɱéţĥîñĝ çĥåñĝéđ îñ ýöûŕ ļîƀŕåŕý. Ļööķ åĝåîñ, ţĥéñ ķééþ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Something changed in your library. Look again, then keep it.";
   String get helpersRead => _language == 'es' ? "Leer" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ŏ⟧" : "Read";
   String get helpersRemove => _language == 'es' ? "Eliminar" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé ŏñ⟧" : "Remove";
   String helpersRemoveAsk(Object? v1) => _language == 'es' ? "¿Eliminar $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé $v1? ŏñ⟧" : "Remove $v1?";
@@ -5684,8 +5684,8 @@ class ReaderStrings {
   String get tvSearchAuthors => _language == 'es' ? "Autores" : kDebugMode && _language == 'en-XA' ? "⟦Åûţĥöŕš ŏñ⟧" : "Authors";
   String tvSearchBookCount(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 libro" : "$v1 libros") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ƀööķ ŏñ⟧" : "⟦$v1 ƀööķš ŏñ⟧") : (count == 1 ? "$v1 book" : "$v1 books");
   String get tvSearchBooks => _language == 'es' ? "Libros" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš ŏñ⟧" : "Books";
-  String get tvSearchClear => _language == 'es' ? "Borrar todo" : kDebugMode && _language == 'en-XA' ? "⟦Çļéåŕ ŏñ⟧" : "Clear";
-  String get tvSearchDelete => _language == 'es' ? "Borrar" : kDebugMode && _language == 'en-XA' ? "⟦Đéļéţé ŏñ⟧" : "Delete";
+  String get tvSearchClear => _language == 'es' ? "Borrar" : kDebugMode && _language == 'en-XA' ? "⟦Çļéåŕ ŏñ⟧" : "Clear";
+  String get tvSearchDelete => _language == 'es' ? "Borrar una letra" : kDebugMode && _language == 'en-XA' ? "⟦Đéļéţé ŏñ⟧" : "Delete";
   String tvSearchDidYouMean(Object? v1) => _language == 'es' ? "¿Quisiste decir «$v1»?" : kDebugMode && _language == 'en-XA' ? "⟦Đîđ ýöû ɱéåñ “$v1”? ŏñé ţ⟧" : "Did you mean “$v1”?";
   String get tvSearchHint => _language == 'es' ? "Libros, autores y notas" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš, åûţĥöŕš åñđ ñöţéš ŏñé ţŵŏ⟧" : "Books, authors and notes";
   String tvSearchNoMatches(Object? v1) => _language == 'es' ? "No hay resultados para «$v1»" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ɱåţçĥéš ƒöŕ “$v1” ŏñé ţ⟧" : "No matches for “$v1”";

@@ -152,8 +152,8 @@
     <string name="tv_note_back">Atrás cierra sin guardar.</string>
     <string name="tv_search_hint">Libros, autores y notas</string>
     <string name="tv_search_space">Espacio</string>
-    <string name="tv_search_delete">Borrar</string>
-    <string name="tv_search_clear">Borrar todo</string>
+    <string name="tv_search_delete">Borrar una letra</string>
+    <string name="tv_search_clear">Borrar</string>
     <string name="tv_search_top">Mejores resultados</string>
     <string name="tv_search_books">Libros</string>
     <string name="tv_search_people">Personas</string>
