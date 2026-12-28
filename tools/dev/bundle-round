@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Keep the bundles of a round in the Nix store, and let go of the ones they replace.
+#
+#   tools/dev/bundle-round ROUND PATH...    # the round's number, and what `nix build` printed for its bundle
+#
+# The three rounds kept last stay. A newer bundle of the same round takes the older one's place. tools/dev/rust-prune
+# deletes every bundle no round keeps, half a day after it was built.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+config=${XDG_CONFIG_HOME:-$HOME/.config}/wordperch/rust.env
+# shellcheck disable=SC1090
+[[ -f $config ]] && . "$config"
+root=${RUST_BUILD_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/wordperch/rust}
+round=${1:-}
+[[ $round =~ ^[0-9]+$ && $# -ge 2 ]] || { sed -n '2,7s/^# \?//p' "$0" >&2; exit 2; }
+shift
+named='^[0-9a-z]{32}-(wordperch-bundle-(tree|programs)-(x86_64|aarch64))(-[0-9.]+)?$'
+for path in "$@"; do
+  [[ ${path##*/} =~ $named ]] || { echo "bundle-round: $path isn't a bundle's tree or programs" >&2; exit 2; }
+done
+mkdir -p "$root/bundles/$round"
+for path in "$@"; do
+  [[ ${path##*/} =~ $named ]]
+  nix-store --add-root "$root/bundles/$round/${BASH_REMATCH[1]}" --realise "$path" >/dev/null
+done
+touch "$root/bundles/$round"
+find "$root/bundles" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' | sort -rn | tail -n +4 | while read -r _ old; do
+  find "$root/bundles/$old" -mindepth 1 -maxdepth 1 -type l -delete
+  rmdir "$root/bundles/$old"
+  echo "bundle-round: let go of round $old"
+done
+RUST_BUILD_MAX_GB=${RUST_BUILD_MAX_GB:-} RUST_BUILD_IDLE_HOURS=${RUST_BUILD_IDLE_HOURS:-} \
+  RUST_BUNDLE_IDLE_HOURS=${RUST_BUNDLE_IDLE_HOURS:-} "$here/rust-prune" "$root"
