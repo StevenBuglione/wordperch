@@ -16,6 +16,7 @@ import 'adding/desk.dart';
 import 'components.dart';
 import 'connections/credentials.dart';
 import 'finish_account.dart';
+import 'first_library.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'linked_libraries.dart';
@@ -40,6 +41,7 @@ class EmptyLibrary extends StatefulWidget {
 
 class _EmptyLibraryState extends State<EmptyLibrary> {
   late final session = LibrarySession(widget.access, widget.reader);
+  late final FirstLibrary _first;
   bool _entering = false;
 
   @override
@@ -49,15 +51,29 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
       ..addListener(_changed)
       ..openAddedBooks();
     session.adding?.addListener(_changed);
+    _first = FirstLibrary(
+      session.tvs,
+      ask: Accounts(widget.access.api).me,
+      busy: () => _sending || ModalRoute.isCurrentOf(context) == false,
+      enter: _enter,
+    );
   }
+
+  bool get _sending =>
+      widget.access.browser &&
+      (session.adding?.arrivals.any((one) => one.unfinished) ?? false);
 
   void _changed() {
     final added = session.adding?.arrivals ?? const [];
-    final sending = widget.access.browser && added.any((one) => one.unfinished);
-    if (_entering || sending || !added.any((one) => one.readable)) return;
+    if (_sending || !added.any((one) => one.readable)) return;
+    _enter();
+  }
+
+  void _enter([ReaderIdentity? reader]) {
+    if (_entering) return;
     _entering = true;
     scheduleMicrotask(() {
-      if (mounted) SessionHost.finish(context);
+      if (mounted) SessionHost.finish(context, reader);
     });
   }
 
@@ -115,6 +131,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
 
   @override
   void dispose() {
+    _first.close();
     session.adding?.removeListener(_changed);
     session.removeListener(_changed);
     session.dispose();
