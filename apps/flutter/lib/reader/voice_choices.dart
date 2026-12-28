@@ -6,6 +6,7 @@ import '../kit.dart';
 import '../speech/online.dart';
 import '../speech/retired_voices.dart';
 import '../speech/speaker.dart';
+import '../ui/leave_page.dart';
 import '../ui/menu_look.dart';
 import '../ui/menu_mark.dart';
 import '../ui/menu_note.dart';
@@ -126,7 +127,7 @@ class _VoicesState extends State<VoiceChoices> {
       if (!mounted) return;
       example++;
       p.chooseVoice(id);
-      Navigator.pop(context);
+      leavePage(context);
     }
 
     final preview = circle(

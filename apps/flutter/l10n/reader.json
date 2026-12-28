@@ -4363,10 +4363,6 @@
     "en": "Searched the book",
     "es": "Buscó en el libro"
   },
-  "thinkingNamedBook": {
-    "en": "“%1$s”",
-    "es": "«%1$s»"
-  },
   "thinkingSearchForDoing": {
     "en": "Searching the book for “%1$s”",
     "es": "Buscando «%1$s» en el libro"
@@ -10042,5 +10038,9 @@
   "notesDraftChangedElsewhere": {
     "en": "Your unsaved text is back. The note has changed elsewhere since. Save to compare both.",
     "es": "Tu texto sin guardar está de vuelta. La nota ha cambiado en otro lugar desde entonces. Guarda para comparar los dos."
+  },
+  "thinkingNamedBook": {
+    "en": "“%1$s”",
+    "es": "«%1$s»"
   }
 }
