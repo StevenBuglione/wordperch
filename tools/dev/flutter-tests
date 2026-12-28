@@ -20,6 +20,7 @@ checks its own part and says how many of all files that is. The part with the fi
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+import gzip
 import json
 import os
 from pathlib import Path
@@ -34,6 +35,7 @@ APP = "apps/flutter"
 TIMES = "tools/dev/flutter-test-times.json"
 TAG = "@Tags(['impeller'])"
 SHADERS = "shaders"
+REPORTS = f"{APP}/build/test-reports"   # each group's report of its last run, which tools/dev/main-gate keeps
 ELSEWHERE = re.compile(r"^@TestOn\((?!'vm'\))", re.MULTILINE)
 # Seconds on the gate's builder while the gate runs. A file that isn't in the list of long ones takes about the first.
 USUAL = 10.0
@@ -120,6 +122,8 @@ def run(root, name, files, options, jobs):
         code = subprocess.run(["flutter", "test", "--no-pub", f"--concurrency={jobs}", f"--file-reporter=json:{report}",
                                *options, *files], cwd=app, stdin=subprocess.DEVNULL, stdout=out,
                               stderr=subprocess.STDOUT).returncode
+    if report.is_file():
+        (root / REPORTS / f"{name}.json.gz").write_bytes(gzip.compress(report.read_bytes()))
     return name, files, code, time.monotonic() - started, log, *heard(report, app)
 
 
@@ -165,6 +169,8 @@ def main():
     if shaders and 1 in part:
         work.append((SHADERS, shaders, ["--enable-impeller", "--run-skipped", "--tags", "impeller"]))
     problems, spent, times_run, total = [], {}, Counter(), 0
+    shutil.rmtree(ROOT / REPORTS, ignore_errors=True)
+    (ROOT / REPORTS).mkdir(parents=True)
     with ThreadPoolExecutor(len(work)) as pool:
         done = list(pool.map(lambda group: run(ROOT, *group, jobs), work))
     for name, files, code, seconds, log, seen, ran, passed_over, failed in done:

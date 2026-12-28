@@ -40,6 +40,12 @@ if [[ ${3:-} == --first ]]; then
   echo "$2" >>../first
   set -- "${@:1:2}" "${@:4}"
 fi
+# "--bring": what these runs make is already here.
+kept=()
+while [[ $# -gt 0 && $1 != -- ]]; do
+  if [[ $1 == --bring ]]; then echo "$2" >>../brought; shift 2; else kept+=("$1"); shift; fi
+done
+set -- "${kept[@]}" "$@"
 if [[ "$*" == 'run '*' -- tools/dev/flutter-review tests '* ]]; then
   echo "$2 ${*:6}" >>../halves
   if [[ $2 == second ]]; then
@@ -97,6 +103,11 @@ if [[ ${SIMULATE:-} == "$name" ]]; then exit 1; fi
         for stage, output in (("review", ""), ("reader", "reader/main.dart.js"), ("native", "native/android/reader.apk")):
             self.write("tools/dev/flutter-" + stage, f"""#!/usr/bin/env bash
 set -eu
+if [[ '{stage}' == review && ${{SIMULATE:-}} != no-reports ]]; then
+  mkdir -p apps/flutter/build/test-reports
+  if [[ $1 == tests ]]; then name=7; else name=1; fi
+  git rev-parse HEAD >"apps/flutter/build/test-reports/$name.json.gz"
+fi
 if [[ '{stage}' == review && $1 == tests ]]; then
   echo "flutter-review: the app's tests, here: ${{*:2}}"
   if [[ ${{SECOND:-}} == broken ]]; then
@@ -195,6 +206,26 @@ fi
                       "rust-conformance-run", "rust-perf-run", "rust-large-run", "rust-server-run", "rust-pages-run", "files",
                       "files--app-browser", "files--reader", "files--clone"])
         self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
+
+    def reports(self):
+        return {path.name[len("main-gate-"):-len(".reports")]: {each.name: each.read_text().strip() for each in path.iterdir()}
+                for path in self.home.glob("main-gate-*.reports")}
+
+    def test_the_last_ten_runs_keep_the_reports_of_the_apps_tests(self):
+        self.env["MAIN_GATE_HELPER"] = "second"
+        self.verify("review", "FAIL")
+        first = self.git(self.source, "rev-parse", "HEAD")
+        self.assertEqual({first[:8]: {name: first for name in ("1.json.gz", "7.json.gz")}}, self.reports())
+        self.verify("no-reports")
+        self.assertEqual([first[:8]], list(self.reports()), "a run without reports keeps no older one as its own")
+        for age in range(1, 11):
+            older = self.home / f"main-gate-older{age:03}.reports"
+            older.mkdir()
+            os.utime(older, (10**9 - age, 10**9 - age))
+        self.verify()
+        second = self.git(self.source, "rev-parse", "HEAD")
+        self.assertEqual({first[:8], second[:8], *(f"older{age:03}" for age in range(1, 9))}, set(self.reports()))
+        self.assertEqual({"apps/flutter/build/test-reports"}, set((self.home / "brought").read_text().split()))
 
     def test_a_commit_is_checked_before_it_becomes_main_and_not_again_afterwards(self):
         self.commit()

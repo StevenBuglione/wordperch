@@ -461,6 +461,9 @@ def send(arg, m, target, where, far, over, files):
         if stopped_by := bring_back(["rsync", "-a", *over, f"{far}{where}/{path}/", str(REPO / path) + "/"]):
             print(f"remote: couldn't copy {path} back: {stopped_by}", file=sys.stderr)
             code = code or 1
+    for path in arg.bring:
+        if stopped_by := bring_back(["rsync", "-a", *over, f"{far}{where}/{path}/", str(REPO / path) + "/"]):
+            print(f"remote: {path} stays there: {stopped_by}", file=sys.stderr)
     sys.exit(code)
 
 
@@ -482,6 +485,7 @@ def main():
     r.add_argument("machine")
     r.add_argument("--role", default="build", help="Role the machine must have (default build; \"\" for none, to try a new builder)")
     r.add_argument("--back", action="append", default=[], help="Path to copy back afterwards; repeatable")
+    r.add_argument("--bring", action="append", default=[], help="As --back, but the run is no failure without it")
     r.add_argument("--with", dest="sent", action="append", default=[], help="Ignored folder to send as well; repeatable")
     r.add_argument("--no-wait", action="store_true",
                    help="Exit with 75 when every place on the machine is taken, so a caller can try another one")

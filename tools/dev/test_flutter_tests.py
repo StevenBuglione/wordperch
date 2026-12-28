@@ -3,6 +3,7 @@ import pathlib
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+import gzip
 import json
 import os
 from pathlib import Path
@@ -101,6 +102,17 @@ class FlutterTests(unittest.TestCase):
         self.assertIn("the compiler stopped", output)
         self.assertRegex(errors, r"group \d: flutter test ended with 1")
         self.assertRegex(errors, r"group \d: test/d_test.dart didn't run", "an earlier run's report was believed")
+
+    def test_the_reports_of_the_last_run_are_kept_for_the_gate(self):
+        def kept():
+            return {path.name: gzip.decompress(path.read_bytes()).decode()
+                    for path in (self.root / "apps/flutter/build/test-reports").iterdir()}
+        self.start("--groups", "3")
+        self.assertEqual({"1.json.gz", "2.json.gz", "3.json.gz", "shaders.json.gz"}, set(kept()))
+        for name in FILES:
+            self.assertIn(f"test/{name}", "".join(kept().values()))
+        self.start("--groups", "3", "--part", "2")
+        self.assertEqual({"2.json.gz"}, set(kept()))
 
     def test_a_file_that_is_passed_over_fails(self):
         code, _, errors = self.start("--groups", "2", MISSING="test/domain/c_test.dart")

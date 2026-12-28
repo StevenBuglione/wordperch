@@ -439,16 +439,19 @@ class Refusals(unittest.TestCase):
             fake.chmod(0o755)
             start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
                      "main.__globals__['execute'] = lambda *a, **k: {}; sys.argv = sys.argv[1:]; main()")
-            for why, told, ended, code in (("No space left on device (28)", "no space on this computer", 0, 1),
-                                           ("Input/output error (5)", "rsync ended with 11", 0, 1),
-                                           ("No space left on device (28)", "no space on this computer", 7, 7)):
-                done = subprocess.run([sys.executable, "-c", start.format(ended), str(ROOT / "tools/dev/remote"), "run", "here", "--back", "out",
+            for option, why, told, ended, code in (
+                    ("--back", "No space left on device (28)", "couldn't copy out back: no space on this computer", 0, 1),
+                    ("--back", "Input/output error (5)", "couldn't copy out back: rsync ended with 11", 0, 1),
+                    ("--back", "No space left on device (28)", "couldn't copy out back: no space on this computer", 7, 7),
+                    ("--bring", "Input/output error (5)", "out stays there: rsync ended with 11", 0, 0),
+                    ("--bring", "Input/output error (5)", "out stays there: rsync ended with 11", 7, 7)):
+                done = subprocess.run([sys.executable, "-c", start.format(ended), str(ROOT / "tools/dev/remote"), "run", "here", option, "out",
                                        "--", "true"], cwd=repo, text=True, capture_output=True, timeout=60,
                                       env={**os.environ, "WORDPERCH_MACHINES": str(inventory), "WHY": why,
                                            "PATH": f"{tools}:{os.environ['PATH']}"})
                 self.assertEqual(done.returncode, code, done.stderr)
                 self.assertIn(why, done.stderr)
-                self.assertEqual(done.stderr.splitlines()[-1], f"remote: couldn't copy out back: {told}")
+                self.assertEqual(done.stderr.splitlines()[-1], f"remote: {told}")
 
     def test_this_computer_needs_a_folder_outside_the_checkout(self):
         for folder in ("", "builds", str(ROOT / "builds")):

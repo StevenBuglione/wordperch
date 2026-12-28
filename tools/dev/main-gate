@@ -17,7 +17,8 @@
 #
 # One line per checked commit goes to ~/.cache/wordperch/main-gate.log:
 #   PASS|FAIL <commit> <time> <minutes>m <subject> | <failed lanes>
-# and the full output to main-gate-<commit>.out beside it. Once a day the commit's coverage floors are checked too
+# and the full output to main-gate-<commit>.out beside it. main-gate-<commit>.reports there holds how long each of the app's
+# tests took and how it ended, for the last ten runs. Once a day the commit's coverage floors are checked too
 # (tools/dev/rust-gate coverage), and a drop fails that commit and each one after it until the floors hold again.
 # The page checks that are too slow for every commit run once a day too (tools/dev/rust-gate pages-daily), on a commit that
 # passed everything else. A failure there never holds up a push, but it is never quiet either: the commit's line ends with
@@ -28,7 +29,7 @@
 # The gate's checkout is ~/.cache/wordperch/main-gate.
 # It checks nothing while this computer has less than 5 GB free there (MAIN_GATE_MIN_FREE_GB).
 set -uo pipefail
-usage() { sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; }
 once= wanted= again=
 [[ ${1:-} != --again ]] || { again=1; shift; }
 case ${1:-} in
@@ -176,11 +177,22 @@ check_pages() {
 }
 # A commit from before tools/dev/remote knew --first is checked without it.
 goes_first() { ! grep -q -- '--first' "$gate/tools/dev/remote" || echo --first; }
+reports=apps/flutter/build/test-reports
+brings() { ! grep -q -- '"--bring"' "$gate/tools/dev/remote" || echo "--bring $reports"; }
+keep_reports() {
+  local kept=${out%.out}.reports
+  [[ -n $(ls -A "$gate/$reports" 2>/dev/null) ]] || return 0
+  rm -rf -- "$kept"
+  mv -- "$gate/$reports" "$kept"
+  touch "$kept"
+  find "$home" -maxdepth 1 -type d -name 'main-gate-*.reports' -printf '%T@ %p\n' | sort -rn | tail -n +11 | cut -d ' ' -f 2- |
+    xargs -r -d '\n' rm -rf --
+}
 # The second machine's part of the app's tests. Its place there may be taken, so it starts when it can.
 start_helper() {
   : >"$helped"
   [[ -n $helper && -z $again ]] && grep -q -- '--part' "$gate/tools/dev/flutter-tests" "$gate/tools/dev/flutter-gate" || return 1
-  (cd "$gate" && exec tools/dev/remote run "$helper" $(goes_first) -- "${share[@]}") \
+  (cd "$gate" && exec tools/dev/remote run "$helper" $(goes_first) $(brings) -- "${share[@]}") \
     >"$helped" 2>&1 &
   helping=$!
 }
@@ -197,7 +209,7 @@ end_helper() {
     sed "s/^/$helper: /" "$helped"
     echo "main-gate: $machine runs the part of the app's tests that $helper didn't finish"
     ran_on=$machine
-    (cd "$gate" && tools/dev/remote run "$machine" $(goes_first) -- "${share[@]}") \
+    (cd "$gate" && tools/dev/remote run "$machine" $(goes_first) $(brings) -- "${share[@]}") \
       >"$helped" 2>&1
     helping=$?
   fi
@@ -252,7 +264,7 @@ check_commit() {
     rm -rf -- "${gate:?}/$reader"
     mkdir -p "$gate/$reader"
     ! start_helper || part=(--part "$ours/$groups")
-    (cd "$gate" && tools/dev/remote run "$machine" $(goes_first) --back "$reader" -- tools/dev/flutter-gate \
+    (cd "$gate" && tools/dev/remote run "$machine" $(goes_first) --back "$reader" $(brings) -- tools/dev/flutter-gate \
       "${part[@]}" ${again:+--only "${lanes[@]}"}) || status=1
     if [[ -n $helping ]]; then
       end_helper || status=1
@@ -298,11 +310,13 @@ while :; do
       runs builder || receipt=
     fi
     start=$SECONDS
+    rm -rf -- "${gate:?}/$reports"
     if check_commit >"$out" 2>&1 && { [[ -z $receipt ]] || grep -q "$receipt" "$out"; }; then
       result=PASS
     else
       result=FAIL
     fi
+    keep_reports
     failed=$(sed -n 's/^flutter-gate: failed lanes: //p' "$out" | tail -n 1)
     [[ " $failed " == *" flutter "* ]] || ! grep -Eq "^main-gate: the app's tests (failed in groups|ran in) " "$out" ||
       failed="${failed:+$failed }flutter"
