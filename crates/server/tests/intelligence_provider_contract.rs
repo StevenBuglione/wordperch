@@ -17,6 +17,7 @@ mod contract {
 mod qualification {
     mod programs;
     mod run;
+    mod tools;
     mod vendor;
     mod watched;
 }

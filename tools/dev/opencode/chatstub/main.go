@@ -16,12 +16,10 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -29,6 +27,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"wordperch.dev/opencodelab/toolserver"
 )
 
 var version = "9.9.9"
@@ -53,44 +53,10 @@ const (
 
 type object = map[string]any
 
-type tools struct{ url, token string }
-
-func (t tools) post(method string, params object) (int, object) {
-	data, _ := json.Marshal(object{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
-	request, err := http.NewRequest(http.MethodPost, t.url, bytes.NewReader(data))
-	if err != nil {
-		return 0, nil
-	}
-	request.Header.Set("Authorization", "Bearer "+t.token)
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Accept", "application/json, text/event-stream")
-	client := http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: 20 * time.Second}
-	response, err := client.Do(request)
-	if err != nil {
-		return 0, nil
-	}
-	defer response.Body.Close()
-	var reply object
-	_ = json.NewDecoder(io.LimitReader(response.Body, 4<<20)).Decode(&reply)
-	return response.StatusCode, reply
-}
-
-func (t tools) names() []string {
-	_, reply := t.post("tools/list", object{})
-	result, _ := reply["result"].(object)
-	listed, _ := result["tools"].([]any)
-	var names []string
-	for _, one := range listed {
-		tool, _ := one.(object)
-		if name, ok := tool["name"].(string); ok {
-			names = append(names, name)
-		}
-	}
-	return names
-}
+type tools struct{ toolserver.Server }
 
 func (t tools) call(name string, arguments object) (object, bool) {
-	_, reply := t.post("tools/call", object{"name": name, "arguments": arguments})
+	_, reply := t.Post("tools/call", object{"name": name, "arguments": arguments})
 	result, _ := reply["result"].(object)
 	failed, _ := result["isError"].(bool)
 	return result, failed || result == nil
@@ -403,29 +369,16 @@ func claude(args []string, in *bufio.Reader, out io.Writer) error {
 	case after(args, "--input-format") != "text":
 		return fmt.Errorf("the stand-in lists no models")
 	}
-	var config struct {
-		Servers map[string]struct {
-			URL     string            `json:"url"`
-			Headers map[string]string `json:"headers"`
-		} `json:"mcpServers"`
-	}
-	if err := json.Unmarshal([]byte(after(args, "--mcp-config")), &config); err != nil {
-		return err
-	}
-	server := config.Servers["wordperch"]
 	prompt, _ := io.ReadAll(io.LimitReader(in, 4<<20))
 	time.Sleep(400 * time.Millisecond)
-	say := &claudeSpeaker{out: json.NewEncoder(out), model: "claude-" + after(args, "--model") + "-standin",
-		tools: tools{server.URL, strings.TrimPrefix(server.Headers["Authorization"], "Bearer ")}}
-	offered := []string{"StructuredOutput"}
-	for _, name := range say.tools.names() {
-		offered = append(offered, "mcp__wordperch__"+name)
-	}
+	servers, listed, server := toolserver.Claude(after(args, "--mcp-config"))
+	say := &claudeSpeaker{out: json.NewEncoder(out), model: "claude-" + after(args, "--model") + "-standin", tools: tools{server}}
+	offered := append([]string{"StructuredOutput"}, listed...)
 	cwd, _ := os.Getwd()
 	say.write(object{"type": "system", "subtype": "ui_invalidate", "event": "standin", "uuid": "u-standin",
 		"written_at": "2026-12-23T00:00:00Z"})
 	say.write(object{"type": "system", "subtype": "init", "cwd": cwd, "tools": offered,
-		"mcp_servers": []any{object{"name": "wordperch", "status": "connected"}}, "model": say.model,
+		"mcp_servers": servers, "model": say.model,
 		"permissionMode": "dontAsk", "slash_commands": []any{}, "skills": []any{}, "apiKeySource": "none",
 		"claude_code_version": version, "plugins": []any{}})
 	if notes != "" && scrapLine.Match(prompt) {
@@ -483,11 +436,6 @@ func (c *codexSpeaker) finish(answer string) {
 	_ = c.out.Encode(object{"type": "turn.completed", "usage": object{"input_tokens": 2700, "cached_input_tokens": 0, "output_tokens": 120}})
 }
 
-var (
-	toolsURL    = regexp.MustCompile(`^mcp_servers\.wordperch\.url="([^"]+)"$`)
-	toolsBearer = regexp.MustCompile(`Bearer (wpt_[A-Za-z0-9_-]+)`)
-)
-
 func codexSignIn() error {
 	part := func(value object) string {
 		data, _ := json.Marshal(value)
@@ -509,14 +457,9 @@ func codex(args []string, in *bufio.Reader, out io.Writer) error {
 	if len(args) == 0 || args[0] != "exec" {
 		return fmt.Errorf("the stand-in lists no models")
 	}
-	say := &codexSpeaker{out: json.NewEncoder(out)}
-	for _, arg := range args {
-		if url := toolsURL.FindStringSubmatch(arg); url != nil {
-			say.tools.url = url[1]
-		}
-		if bearer := toolsBearer.FindStringSubmatch(arg); bearer != nil {
-			say.tools.token = bearer[1]
-		}
+	say := &codexSpeaker{out: json.NewEncoder(out), tools: tools{toolserver.Codex(args)}}
+	if _, answered := say.tools.Names(); !answered {
+		return fmt.Errorf("a required tool server didn't answer")
 	}
 	prompt, _ := io.ReadAll(io.LimitReader(in, 4<<20))
 	time.Sleep(400 * time.Millisecond)
@@ -537,7 +480,7 @@ func probe(args []string, in *bufio.Reader, out io.Writer) error {
 		return fmt.Errorf("probe ADDRESS, with the token on standard input")
 	}
 	token, _ := in.ReadString('\n')
-	status, _ := tools{args[0], strings.TrimSpace(token)}.post("tools/list", object{})
+	status, _ := toolserver.Server{URL: args[0], Token: strings.TrimSpace(token)}.Post("tools/list", object{})
 	_, err := fmt.Fprintln(out, status)
 	return err
 }

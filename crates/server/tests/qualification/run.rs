@@ -15,12 +15,14 @@ use wordperch_agents::recipes::programs::{Program, program, provider_of};
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
+use wordperch_providers::desk::Desk;
 use wordperch_providers::hosting::Hosting;
 use wordperch_providers_api::task::{Draft, TaskRequest};
 use wordperch_providers_api::{AccountProvider, AccountStatus};
 use wordperch_testkit::registry::{Artifact, Registry, Serving, Signing};
 
 use super::programs::{self, Connected, NEW_READER, READER};
+use super::tools::Tools;
 use super::vendor::Vendor;
 use super::watched;
 use crate::contract::common::{EVIDENCE, MEANING, PASSAGE};
@@ -41,6 +43,7 @@ pub(crate) struct Bench {
     canary: String,
     pub(crate) runtime: AgentRuntime,
     pub(crate) vendor: Vendor,
+    tools: Arc<Tools>,
 }
 
 pub(crate) fn text(error: &Error) -> String {
@@ -148,10 +151,7 @@ fn hosting(bench: &Bench, facts: ImageFacts) -> Hosting {
     let runtime = bench.runtime.clone();
     let limited = runtime.limited(Arc::new(move |asked| limits.filter(|_| asked == image)));
     Hosting {
-        desk: wordperch_providers::desk::Desk::at(
-            wordperch_testkit::turns::ADDRESS,
-            wordperch_testkit::turns::OneTurn::shared(),
-        ),
+        desk: Desk::new(Some(bench.runtime.clone()), Arc::<Tools>::clone(&bench.tools)),
         runtime: Some(limited),
         verified: Arc::new(move |_| {
             let facts = facts.clone();
@@ -222,11 +222,13 @@ async fn answers(bench: &Bench, provider: &dyn AccountProvider) -> (Checked, Che
         Ok(_) | Err(_) => Ok(format!("{count} requests and no canary")),
     });
     let contract = answer.and_then(|(meaning, evidence)| {
-        if meaning == MEANING && evidence == EVIDENCE {
-            Ok("The answer came back unchanged".to_owned())
-        } else {
-            Err("The program changed the model's answer".to_owned())
+        if meaning != MEANING || evidence != EVIDENCE {
+            return Err("The program changed the model's answer".to_owned());
         }
+        if !bench.tools.listed() {
+            return Err("The program never asked for WordPerch's tools".to_owned());
+        }
+        Ok("The answer came back unchanged, and the program asked for WordPerch's tools".to_owned())
     });
     (contract, canary, others(bench, &lines))
 }
@@ -339,6 +341,7 @@ async fn a_candidate_recipe_and_its_program_pass_every_check() {
         canary,
         runtime,
         vendor,
+        tools: Arc::default(),
     };
     let checked = check(&bench, &bytes).await;
     drop(bench.runtime.sweep().await);
