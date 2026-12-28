@@ -16,7 +16,6 @@ import java.io.File;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -194,33 +193,23 @@ final class SpeechBridge extends UtteranceProgressListener {
         }
     }
 
+    private Map<VoiceChoice.Offer, Voice> offers() {
+        Map<VoiceChoice.Offer, Voice> offers = new HashMap<>();
+        Set<Voice> all = ready ? engine.getVoices() : null;
+        if (all != null) for (Voice v : all) offers.put(offer(v), v);
+        return offers;
+    }
+
+    private static VoiceChoice.Offer offer(Voice v) {
+        return new VoiceChoice.Offer(v.getName(), v.getLocale(), v.getQuality(), v.isNetworkConnectionRequired(),
+            v.getFeatures() != null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
+    }
+
     private List<Voice> available() {
-        String language = Locale.getDefault().getLanguage();
-        List<Voice> list = installed();
-        list.removeIf(v -> !v.getLocale().getLanguage().equals(language));
-        return list;
-    }
-
-    private List<Voice> installed() {
+        Map<VoiceChoice.Offer, Voice> offers = offers();
         List<Voice> list = new ArrayList<>();
-        if (!ready) return list;
-        Locale locale = Locale.getDefault();
-        Set<Voice> all = engine.getVoices();
-        if (all != null) for (Voice v : all) if (onDevice(v)) list.add(v);
-        list.sort(Comparator.<Voice>comparingInt(v -> distance(v.getLocale(), locale))
-            .thenComparingInt(v -> -v.getQuality()).thenComparing(Voice::getName));
+        for (VoiceChoice.Offer offer : VoiceChoice.listed(offers.keySet(), Locale.getDefault())) list.add(offers.get(offer));
         return list;
-    }
-
-    private static boolean onDevice(Voice v) {
-        return !v.isNetworkConnectionRequired()
-            && (v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
-    }
-
-    private static int distance(Locale voice, Locale reader) {
-        if (voice.equals(reader)) return 0;
-        if (voice.getLanguage().equals(reader.getLanguage())) return 1;
-        return voice.getLanguage().equals("en") ? 2 : 3;
     }
 
     private void flush() {
@@ -273,9 +262,10 @@ final class SpeechBridge extends UtteranceProgressListener {
         }
         engine.setLanguage(Locale.getDefault());
         Voice usual = engine.getVoice();
-        if (usual != null && onDevice(usual)) return true;
-        List<Voice> own = installed();
-        return !own.isEmpty() && engine.setVoice(own.get(0)) == TextToSpeech.SUCCESS;
+        VoiceChoice.Offer own = usual == null ? null : offer(usual);
+        Map<VoiceChoice.Offer, Voice> offers = offers();
+        VoiceChoice.Offer pick = VoiceChoice.instead(own, offers.keySet(), Locale.getDefault());
+        return pick != null && (pick == own || engine.setVoice(offers.get(pick)) == TextToSpeech.SUCCESS);
     }
 
     private void begin() {

@@ -46,7 +46,7 @@ Listen, Focus and the voice samples read with a voice that speaks on the device.
 - A browser says itself which voices are its own. WordPerch can't check that.
 - Dictation in a browser asks once in the same way before the microphone opens: "Your browser's maker turns your words into text. What you say is sent there."
 
-`lib/speech/online.dart` holds the rule and `WebSpeaker` refuses an online voice unless it gets a yes, so a new caller is covered without doing anything. `test/online_voice_test.dart`, `test/focus_silent_test.dart` and `test/browser/online_voice_test.dart` check it with made-up voices. No service is used.
+`lib/speech/online.dart` holds the rule and `WebSpeaker` refuses an online voice unless it gets a yes, so a new caller is covered without doing anything. `test/online_voice_test.dart`, `test/focus_silent_test.dart` and `test/browser/online_voice_test.dart` check it with made-up voices. On Android, `VoiceChoice` picks the voice, and `VoiceChoiceTest.java` checks it. No service is used.
 
 ## What a reader agrees to
 

@@ -1,7 +1,7 @@
 # What runs each test file. tools/dev/test-files reads this and fails when a test file is missing from it.
 # See docs/contributing/parallel-work.md.
 #
-# A new test_*.py, *.test.mjs or Go test needs no entry: tools/dev/test-files finds and runs it.
+# A new test_*.py, *.test.mjs, Go test or *Test.java of the Android app needs no entry: tools/dev/test-files finds and runs it.
 
 # Python tests that run where the gate's Git clone is, beside the builder. A builder has only a copy of the files.
 clone = [

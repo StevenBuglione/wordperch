@@ -517,6 +517,7 @@ class ListenController extends ChangeNotifier
         }
         reported = range.end;
         r.spoken(reported);
+        _notify();
       }
       if (!current(turn)) return;
       _still();

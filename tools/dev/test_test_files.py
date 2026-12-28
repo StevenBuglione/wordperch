@@ -50,6 +50,22 @@ class TestFilesTests(unittest.TestCase):
         self.assertEqual(0, code, output)
         self.assertIn("2 of 2 passed", output)
 
+    def test_a_java_test_of_the_android_app_is_compiled_and_started(self):
+        name = "apps/flutter/android/app/src/test/java/com/wordperch/app/RuleTest.java"
+        self.write(name, "")
+        for tool, code in (("javac", 0), ("java", 3)):
+            self.write(f"bin/{tool}", f'#!/bin/sh\necho "{tool} $*"\nexit {code}\n')
+            (self.root / "bin" / tool).chmod(0o755)
+        with mock.patch.dict(os.environ, PATH=f"{self.root / 'bin'}:{os.environ['PATH']}"):
+            self.assertEqual(0, self.call("check")[0])
+            code, output = self.call("run")
+            self.assertEqual(1, code, output)
+            self.assertIn(f"-sourcepath apps/flutter/android/app/src/main/java {name}", output)
+            self.assertRegex(output, r"java -cp \S+ com\.wordperch\.app\.RuleTest\n")
+            self.assertIn(f"failed: {name}", output)
+            self.write("bin/java", "#!/bin/sh\nexit 0\n")
+            self.assertEqual(0, self.call("run")[0])
+
     def test_a_test_file_nothing_runs_is_refused(self):
         for name in ("tests/integration/reader_check.py", "apps/flutter/tool/spare_test.dart", "crates/new/src/tests.rs",
                      "apps/flutter/ios/NewTests/Checks.swift", "apps/flutter/android/app/src/test/BridgeTest.kt"):
