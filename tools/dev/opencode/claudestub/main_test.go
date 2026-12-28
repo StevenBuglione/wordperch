@@ -96,3 +96,17 @@ func TestASignInCanBeRefreshedOnRequest(t *testing.T) {
 		t.Fatal("signing out kept the sign-in")
 	}
 }
+
+func TestAToolServerNobodyAnswersForIsntConnected(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	t.Setenv("HTTPS_PROXY", "http://10.0.0.2:3128")
+	if err := os.WriteFile(dir+"/signed-in", nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	config := `{"mcpServers":{"wordperch":{"type":"http","url":"http://127.0.0.1:9/mcp","headers":{"Authorization":"Bearer wpt_x"}}}}`
+	_, out, _ := call(t, "text", "--print", "--mcp-config", config)
+	if !strings.Contains(out, `"mcp_servers":[{"name":"wordperch","status":"failed"}]`) {
+		t.Fatalf("started with %q", out)
+	}
+}

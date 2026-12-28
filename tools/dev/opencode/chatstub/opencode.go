@@ -140,9 +140,9 @@ func opencode(args []string, in *bufio.Reader, out io.Writer) error {
 			say.write(object{"id": message.ID, "result": object{"protocolVersion": 1}})
 		case "session/new":
 			for _, server := range message.Params.McpServers {
-				say.tools.url = server.URL
+				say.tools.URL = server.URL
 				for _, header := range server.Headers {
-					say.tools.token = strings.TrimPrefix(header.Value, "Bearer ")
+					say.tools.Token = strings.TrimPrefix(header.Value, "Bearer ")
 				}
 			}
 			say.write(object{"id": message.ID, "result": object{"sessionId": "ses_standin", "configOptions": []any{object{
