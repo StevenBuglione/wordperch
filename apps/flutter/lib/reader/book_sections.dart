@@ -299,7 +299,7 @@ class ChapterWindow {
   int get tucked => chaptersTuckedAway(
     current: detail.current,
     count: visible.length,
-    finished: detail.book.percent >= 100,
+    finished: detail.book.finished,
   );
 
   double get fraction {

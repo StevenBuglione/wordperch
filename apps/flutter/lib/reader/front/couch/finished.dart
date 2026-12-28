@@ -49,8 +49,7 @@ List<NextBook> nextBooks(
 
 const _most = 10;
 
-bool _unread(CatalogBook book) =>
-    book.status != 'finished' && book.percent < 100;
+bool _unread(CatalogBook book) => !book.finished;
 
 class CouchFinished extends StatefulWidget {
   const CouchFinished(

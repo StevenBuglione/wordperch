@@ -155,8 +155,7 @@ class _CouchHomeState extends State<CouchHome> {
     ),
   );
 
-  static bool _started(CatalogBook book) =>
-      book.percent > 0 && book.percent < 100;
+  static bool _started(CatalogBook book) => book.begun;
 
   static const _apart = {'catchup', 'highlight', 'week', 'also', 'personal'};
   static const _least = 5, _heroes = 6;

@@ -136,7 +136,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
           for (final row in home.groups['also'] ?? const <BookRow>[])
             ...row.books,
         ])
-          if (book.percent > 0 && book.percent < 100 && seen.add(book.id)) book,
+          if (book.begun && seen.add(book.id)) book,
       ].take(_most).toList();
     });
   }

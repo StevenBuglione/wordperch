@@ -28,7 +28,7 @@ class HereTime {
     ReadingPace? told,
   }) {
     final done = percent ?? book.percent;
-    if (done <= 0 || done >= 100) return null;
+    if (!book.begunAt(done)) return null;
     final pace = told ?? StyleScope.pace(context);
     final minutes = book.heard != null
         ? minutesLeft(context, book)

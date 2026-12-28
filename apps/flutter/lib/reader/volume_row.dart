@@ -45,7 +45,7 @@ class VolumeRow extends StatelessWidget {
         portrait
             ? context.words.libraryVolumeNumber(number)
             : context.words.readerVolumeShort(number),
-      if (book.status == 'finished')
+      if (book.finished)
         context.words.libraryStatusFinished
       else if (book.status == 'reading')
         soFar(context, book)
