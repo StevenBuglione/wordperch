@@ -6,7 +6,6 @@
     <string name="admin_place_plugins">Plugins</string>
 
     <!-- The frame around every page -->
-    <string name="admin_back_to_reading">Back to reading</string>
     <string name="admin_refresh">Refresh</string>
 
     <!-- How long the server has run -->

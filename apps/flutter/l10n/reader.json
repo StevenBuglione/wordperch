@@ -91,14 +91,6 @@
     "en": "Approve and update",
     "es": "Aprobar y actualizar"
   },
-  "clientAudioOffTextOnly": {
-    "en": "Audio: Off, text only",
-    "es": "Audio desactivado, solo texto"
-  },
-  "clientAudioThisDeviceSSpeaker": {
-    "en": "Audio: This device's speaker",
-    "es": "Audio del altavoz de este dispositivo"
-  },
   "clientBackChannelLogoutURI": {
     "en": "Back-channel logout URI",
     "es": "URI de cierre de sesión por canal posterior"
@@ -327,14 +319,6 @@
     "en": "Fill in both parts before saving.",
     "es": "Completa los dos campos antes de guardar."
   },
-  "clientFindATitle": {
-    "en": "Find a title",
-    "es": "Buscar un título"
-  },
-  "clientFindByName": {
-    "en": "Find by name",
-    "es": "Buscar por nombre"
-  },
   "clientFindInBook": {
     "en": "Find in book",
     "es": "Buscar en el libro"
@@ -535,10 +519,6 @@
     "en": "No feedback yet.",
     "es": "Aún no hay comentarios."
   },
-  "clientNoMatches": {
-    "en": "No matches.",
-    "es": "Sin coincidencias."
-  },
   "clientNoMatchingLanguages": {
     "en": "No matching languages",
     "es": "No hay idiomas que coincidan"
@@ -582,10 +562,6 @@
   "clientNoTVIsWaitingWithThatCode": {
     "en": "No TV is waiting with that code. Check the code on your TV.",
     "es": "No hay ningún televisor esperando con ese código. Comprueba el código en tu televisor."
-  },
-  "clientNoTitlesFound": {
-    "en": "No titles found.",
-    "es": "No se encontraron títulos."
   },
   "clientNoUnfinishedNotesFromYourTV": {
     "en": "No unfinished notes from your TV.",
@@ -787,21 +763,9 @@
     "en": "Scanned pages support bookmarks only.",
     "es": "Las páginas escaneadas solo admiten marcadores."
   },
-  "clientScopeThisBookOnly": {
-    "en": "Scope: This book only",
-    "es": "Solo este libro"
-  },
   "clientScriptsUsingThisKeyWillLoseAccess": {
     "en": "Scripts using this key will lose access.",
     "es": "Los scripts que usan esta clave perderán el acceso."
-  },
-  "clientScrollLeft": {
-    "en": "Scroll left",
-    "es": "Desplazar a la izquierda"
-  },
-  "clientScrollRight": {
-    "en": "Scroll right",
-    "es": "Desplazar a la derecha"
   },
   "clientSearchNotes": {
     "en": "Search notes",
@@ -919,10 +883,6 @@
     "en": "There are no additional libraries to connect.",
     "es": "No hay más bibliotecas que conectar."
   },
-  "clientThereAreNoMatchesInThisLibrary": {
-    "en": "There are no matches in this library yet.",
-    "es": "Aún no hay coincidencias en esta biblioteca."
-  },
   "clientThereSNoOneElseInYour": {
     "en": "There’s no one else in your household to lend it to.",
     "es": "No hay nadie más en tu hogar a quien prestárselo."
@@ -966,14 +926,6 @@
   "clientThisRemovesAFinishFromYourReading": {
     "en": "This removes a finish from your reading history.",
     "es": "Se eliminará una fecha de finalización de tu historial de lectura."
-  },
-  "clientThisTVDoesnTAlertNewsWaits": {
-    "en": "This TV doesn't alert. News waits in your Inbox.",
-    "es": "Este televisor no envía avisos. Consulta las novedades en tu bandeja de entrada."
-  },
-  "clientThisTVWillBeAbleToShow": {
-    "en": "This TV will be able to show your library and reading position.",
-    "es": "Este televisor podrá mostrar tu biblioteca y tu posición de lectura."
   },
   "clientThisTVWillNeedANewCode": {
     "en": "This TV will need a new code to connect again.",
@@ -1087,10 +1039,6 @@
     "en": "Your current note will remain in version history.",
     "es": "La nota actual seguirá en el historial de versiones."
   },
-  "clientYourLibrary": {
-    "en": "Your library",
-    "es": "Tu biblioteca"
-  },
   "clientYourPlaceChanged": {
     "en": "Your place changed",
     "es": "Tu posición ha cambiado"
@@ -1139,18 +1087,6 @@
     "en": "Restore version %1$d",
     "es": "Restaurar versión %1$d"
   },
-  "phoneVoicePrivacy": {
-    "en": "Tap the mic to speak.\nEnding clears this chat.",
-    "es": "Toca el micrófono para hablar.\nAl terminar, el chat se borra."
-  },
-  "voiceLivePrivacy": {
-    "en": "The mic stays on until you mute or end.\nWhat you both say is saved in this chat. The audio isn’t.",
-    "es": "El micrófono sigue activo hasta que lo silencies o termines.\nTodo lo que se diga se guarda en este chat. El audio, no."
-  },
-  "voiceSavedHere": {
-    "en": "What you both say is saved in this chat.",
-    "es": "Todo lo que se diga se guarda en este chat."
-  },
   "voiceAnsweringLive": {
     "en": "Answering. Talk to interrupt.",
     "es": "Respondiendo. Habla para interrumpir."
@@ -1158,30 +1094,6 @@
   "voiceMuted": {
     "en": "You're muted. Unmute to talk.",
     "es": "Tu micrófono está silenciado. Actívalo para hablar."
-  },
-  "voiceUnmute": {
-    "en": "Unmute",
-    "es": "Activar micrófono"
-  },
-  "phoneVoiceType": {
-    "en": "Type a question",
-    "es": "Escribe una pregunta"
-  },
-  "phoneVoiceReply": {
-    "en": "Ask a follow-up",
-    "es": "Haz otra pregunta"
-  },
-  "phoneVoiceClear": {
-    "en": "Ending the conversation clears it.",
-    "es": "Al terminar, la conversación se borra."
-  },
-  "voiceSamplePrivacy": {
-    "en": "Your microphone stays off in this demo.\nEnding clears this chat.",
-    "es": "El micrófono está apagado en esta demo.\nAl terminar, el chat se borra."
-  },
-  "voiceSampleListening": {
-    "en": "Simulated speech",
-    "es": "Voz simulada"
   },
   "accessNoLibrary": {
     "en": "No library access",
@@ -1435,10 +1347,6 @@
     "en": "The service didn’t answer. Check that it’s running and that this server can reach it.",
     "es": "El servicio no respondió. Comprueba que esté en marcha y que este servidor pueda acceder a él."
   },
-  "voiceGoes": {
-    "en": "Your voice and this passage go to %1$s.",
-    "es": "Tu voz y este pasaje se envían a %1$s."
-  },
   "voiceKept": {
     "en": "What is kept: %1$s",
     "es": "Qué se conserva: %1$s"
@@ -1450,14 +1358,6 @@
   "voiceNeverKept": {
     "en": "What you both say is saved in your chat. The voice also gets that chat’s earlier messages. When you talk about a book, it also gets parts of your other chats about that book. WordPerch never keeps the audio, and private books are never sent.",
     "es": "Todo lo que se diga se guarda en tu chat. La voz también recibe los mensajes anteriores de ese chat. Cuando hablas de un libro, también recibe partes de tus otros chats sobre ese libro. WordPerch nunca guarda el audio y los libros privados nunca se envían."
-  },
-  "voiceAllow": {
-    "en": "Allow and talk",
-    "es": "Permitir y hablar"
-  },
-  "voiceUse": {
-    "en": "Talk with %1$s",
-    "es": "Hablar con %1$s"
   },
   "voiceStopSending": {
     "en": "Stop sending to %1$s",
@@ -1474,10 +1374,6 @@
   "talkOff": {
     "en": "Talk is off. Books no longer show the Talk button.",
     "es": "Hablar está desactivado. Los libros ya no muestran el botón Hablar."
-  },
-  "talkAgent": {
-    "en": "Voice agent",
-    "es": "Agente de voz"
   },
   "talkChoose": {
     "en": "Choose",
@@ -1534,10 +1430,6 @@
   "adminVoiceAgents": {
     "en": "Voice agents on this server",
     "es": "Agentes de voz de este servidor"
-  },
-  "voiceOptions": {
-    "en": "Voice options",
-    "es": "Opciones de voz"
   },
   "voiceBookmarks": {
     "en": "It can add a bookmark here when you ask.",
@@ -2263,10 +2155,6 @@
     "en": "You’ve reached your AI limit for now, so new voices can’t be played.",
     "es": "Has llegado a tu límite de IA por ahora, así que no se pueden reproducir voces nuevas."
   },
-  "voicePickAllowOnly": {
-    "en": "Allow and hear the voices",
-    "es": "Permitir y escuchar las voces"
-  },
   "ownerCodeAbout": {
     "en": "Administration is for the server’s owner. Run a command on the computer that runs your server, then enter the one-time code it prints.",
     "es": "La administración es para el propietario del servidor. Ejecuta un comando en el equipo donde está tu servidor y escribe el código de un solo uso que aparece."
@@ -2334,14 +2222,6 @@
   "ownerCodeHint": {
     "en": "Enter code",
     "es": "Escribe el código"
-  },
-  "readerChatReadFurther": {
-    "en": "Some pages before your saved place aren’t marked as read, so answers stop there to avoid spoilers.",
-    "es": "Algunas páginas anteriores a tu posición guardada no están marcadas como leídas, así que las respuestas se detienen ahí para evitar spoilers."
-  },
-  "readerChatCountToPlace": {
-    "en": "I’ve read up to my place",
-    "es": "He leído hasta mi posición"
   },
   "composerAdd": {
     "en": "Add to your question",
@@ -7458,10 +7338,6 @@
   "tvHoldForMore": {
     "en": "Hold OK for more",
     "es": "Mantén pulsado OK para ver más"
-  },
-  "remoteOnNamed": {
-    "en": "On %1$s",
-    "es": "En %1$s"
   },
   "remoteTypeOnTv": {
     "en": "Type on your TV",

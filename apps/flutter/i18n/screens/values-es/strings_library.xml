@@ -82,7 +82,6 @@
     <!-- Where the reader is in a book -->
     <string name="library_about_left">quedan aprox. %1$s</string>
     <string name="library_chapter">Capítulo %1$d</string>
-    <string name="library_chapter_and_time">Capítulo %1$d, %2$s</string>
     <string name="library_percent_read">%1$d % leído</string>
 
     <!-- The main button for a book, in the way the reader chose to read it -->
@@ -101,14 +100,11 @@
     <!-- Home -->
     <string name="library_home_recap">Resumen</string>
     <string name="library_home_cast">Quién es quién</string>
-    <string name="library_home_about_book">Acerca del libro</string>
     <string name="library_home_check_connection">Revisa la conexión de este dispositivo y vuelve a intentarlo.</string>
     <string name="library_home_cant_reach">No se puede conectar con tu servidor</string>
     <string name="library_home_offline_note">Aún puedes leer los libros guardados en este dispositivo.</string>
     <string name="library_home_saved_here">Guardados en este dispositivo</string>
     <string name="library_home_edit">Editar</string>
-    <string name="library_home_where_left_off">Donde lo dejaste</string>
-    <string name="library_home_where_left_off_chapter">Donde lo dejaste en el capítulo %1$d</string>
     <string name="library_home_since_last_read">Desde tu última lectura</string>
     <string name="library_home_see_all">Ver todo</string>
 
@@ -277,14 +273,8 @@
     <string name="library_inbox_finish_note">Terminar la nota</string>
     <!-- A book's menu (#135) -->
     <string name="library_menu_add_to_collection">Añadir a una colección</string>
-    <!-- A series' volumes (#136). %1$s is how many the reader has, %2$s how many the series has. -->
-    <string name="library_series_owned_of">Tienes %1$s de %2$s</string>
-    <!-- %1$s is library_series_owned_of or library_book_count, %2$s how many the reader finished. -->
-    <string name="library_series_owned_read">%1$s · %2$s leídos</string>
-    <!-- %1$s is the volume's own number, such as 4 or 2.5. -->
     <string name="library_volume_read">Leído</string>
     <string name="library_volume_unread">Sin leer</string>
-    <string name="library_volume_number">Libro %1$d</string>
     <string name="library_filter_shelves">Estantes</string>
     <!-- Collections and smart shelves (#135) -->
     <string name="library_shelf_not_rated">Sin valorar</string>
@@ -521,8 +511,6 @@
     <string name="library_rule_longest">Más largo</string>
     <string name="library_place_unsent">Tu posición aquí aún no ha llegado a tu servidor. Se queda hasta que se envíe.</string>
     <string name="library_admin_sees_book">Tu administrador verá tu nombre, tu mensaje y este libro. No incluyas contraseñas ni claves.</string>
-    <string name="library_details_for">Detalles de %1$s</string>
-    <string name="library_missing_list">Faltan en tu biblioteca · %1$s</string>
     <string name="library_open_notebook">Abrir el cuaderno</string>
     <string name="library_check_access">Comprobar el acceso a la biblioteca</string>
     <string name="library_export_too_large">Elige una exportación de hasta 32 MB.</string>

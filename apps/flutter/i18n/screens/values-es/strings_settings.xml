@@ -40,21 +40,10 @@
     <string name="settings_library">Biblioteca</string>
     <string name="settings_notes">Notas</string>
     <string name="settings_navigation">Navegación</string>
-    <string name="settings_open_on">Abrir en</string>
-    <string name="settings_show_labels">Mostrar etiquetas</string>
-    <string name="settings_arrange_tabs">Organizar pestañas</string>
-    <string name="settings_series_authors_tabs">Series y Autores</string>
-    <string name="settings_ask_shortcut">Acceso directo al chat</string>
-    <string name="settings_ambient_colors">Colores ambientales de la portada</string>
     <string name="settings_sort_by">Ordenar por</string>
     <string name="settings_on_this_device">En este dispositivo</string>
     <string name="settings_intelligence_summary">Modelos y privacidad</string>
     <string name="settings_listen">Escuchar</string>
-    <string name="settings_listen_note_ask">Elige una voz en Escuchar. Siempre puedes escribir una pregunta en Chats.</string>
-    <string name="settings_listen_note">Elige una voz en Escuchar.</string>
-    <string name="settings_speech_unavailable">Voz no disponible</string>
-    <string name="settings_speech_unavailable_note">Comprueba que haya una voz instalada en este dispositivo.</string>
-    <string name="settings_voice_sample">Muestra de voz</string>
     <string name="settings_stop">Detener</string>
     <string name="settings_play">Reproducir</string>
     <string name="settings_voice_sample_text">La hora tranquila antes de que nadie más despertara era el mejor momento para leer.</string>
@@ -146,7 +135,6 @@
     <string name="settings_keep_year">Un año</string>
     <string name="settings_keep_forever">Hasta que lo borre</string>
     <string name="settings_section_reading">Lectura</string>
-    <string name="settings_section_personalize">Personalizar</string>
     <string name="settings_section_devices">Dispositivos</string>
     <string name="settings_section_notifications">Notificaciones</string>
     <string name="settings_section_accessibility">Accesibilidad</string>
@@ -199,7 +187,6 @@
     <string name="settings_not_offered">%1$s · Tu servidor no lo ofrece</string>
     <string name="settings_no_longer_offered">Tu servidor ya no ofrece %1$s, así que nada usa esto. Quítalo si no lo necesitas.</string>
     <!-- An account chosen elsewhere, such as from the chat, that the server stopped offering. -->
-    <string name="settings_none_available">Ninguna disponible</string>
     <string name="settings_disconnect_title">¿Desconectar %1$s?</string>
     <string name="settings_by_feature">Por función</string>
     <string name="settings_credential_summary">%1$s · %2$s</string>
@@ -207,17 +194,9 @@
     <string name="settings_not_used_yet">Aún sin usar</string>
     <string name="settings_who_pays">Quién paga</string>
     <string name="settings_what_it_receives">Qué recibe</string>
-    <string name="settings_usage_plan_unknown">Una solicitud sin confirmar puede haber usado tu plan. Revisa el uso antes de volver a intentarlo.</string>
-    <string name="settings_usage_limited">El propietario de tu servidor establece estos límites. Una solicitud cuenta cuando se envía a un modelo.</string>
-    <string name="settings_usage_note">Solicitudes enviadas a un modelo. Las preguntas, los pasajes y las respuestas no se guardan aquí.</string>
     <string name="settings_usage">Uso</string>
     <string name="settings_last_24_hours">Últimas 24 horas</string>
     <string name="settings_last_30_days">Últimos 30 días</string>
-    <string name="settings_reported_cost_note">Últimos 30 días, según lo informaron tus proveedores. Las solicitudes del plan usan en cambio la asignación de tu plan.</string>
-    <string name="settings_cost_unknown_note">El proveedor no informó un costo. Puede que aun así se hayan cobrado.</string>
-    <string name="settings_recent_activity">Actividad reciente</string>
-    <string name="settings_review_usage">Revisar el uso</string>
-    <string name="settings_to_check">%1$d por comprobar</string>
     <string name="settings_models_unavailable">Modelos no disponibles</string>
     <string name="settings_default_model">Modelo predeterminado</string>
     <string name="settings_model_overrides">Modelos por función</string>
@@ -245,7 +224,6 @@
     <string name="settings_model">Modelo</string>
     <string name="settings_choose_model">Elige un modelo</string>
     <string name="settings_waiting">En espera</string>
-    <string name="settings_try_sample">Probar la muestra</string>
     <string name="settings_saved_books">Libros guardados</string>
     <string name="settings_downloads_dropped">Se quitaron algunas descargas. Vuelve a descargarlas para tenerlas aquí.</string>
     <string name="settings_download_paused">En pausa, %1$s %</string>
@@ -429,11 +407,6 @@
     <string name="settings_event_chapters">Capítulos completados</string>
     <string name="settings_event_quizzes">Cuestionarios terminados</string>
     <string name="settings_event_added">Libros nuevos en tu biblioteca</string>
-    <string name="settings_move_tab_left">Mover %1$s a la izquierda</string>
-    <string name="settings_move_tab_right">Mover %1$s a la derecha</string>
-    <string name="settings_restore_tab_order">Restablecer el orden de las pestañas</string>
-    <string name="settings_streak_summary">Racha de %1$d días</string>
-    <string name="settings_this_week_summary">%1$s esta semana</string>
     <string name="settings_books_a_year">Libros al año</string>
     <string name="settings_no_goal">Sin objetivo</string>
     <string name="settings_minutes_a_day">Minutos al día</string>
@@ -466,7 +439,6 @@
     <string name="settings_your_libraries">Tus bibliotecas</string>
     <!-- What another library calls the key a reader links, when it doesn't name it. -->
     <string name="settings_key_connected">Conectada</string>
-    <string name="settings_open_named">Abrir %1$s</string>
     <string name="settings_free_terms_title">Modelos gratuitos en OpenRouter</string>
     <string name="settings_key">Clave</string>
     <string name="settings_free_models_only">Solo modelos gratuitos</string>
@@ -592,8 +564,6 @@
     <string name="connect_setup_no_books">No se encontraron libros. Comprueba las bibliotecas disponibles para esta cuenta.</string>
     <string name="connect_setup_pick">Elige un libro de tu biblioteca.</string>
     <string name="connect_setup_skipped">Puedes volver a los pasos que te hayas saltado.</string>
-    <string name="connect_approve">Aprobar</string>
-    <string name="connect_approve_named">¿Aprobar %1$s?</string>
     <string name="connect_catalog_note">Añade este catálogo a tu app de lectura e inicia sesión con el nombre de usuario y la contraseña que crees abajo. Otras apps no sincronizan tu posición con WordPerch.</string>
     <string name="connect_mcp_note">En tu app de IA, añade un servidor MCP con esta dirección. Cuando la app pida un token, pega el que crees abajo.</string>
     <string name="connect_ending">Termina en %1$s</string>

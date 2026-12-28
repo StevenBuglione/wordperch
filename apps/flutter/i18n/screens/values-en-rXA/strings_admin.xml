@@ -3,7 +3,6 @@
 <resources>
     <string name="admin_place_libraries">⟦Ļîƀŕåŕîéš ŏñé⟧</string>
     <string name="admin_place_plugins">⟦Þļûĝîñš ŏñ⟧</string>
-    <string name="admin_back_to_reading">⟦Ɓåçķ ţö ŕéåđîñĝ ŏñé⟧</string>
     <string name="admin_refresh">⟦Ŕéƒŕéšĥ ŏñ⟧</string>
     <plurals name="admin_uptime_days">
         <item quantity="one">⟦%1$d đåý ŏ⟧</item>

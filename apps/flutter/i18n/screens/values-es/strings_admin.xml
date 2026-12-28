@@ -4,7 +4,6 @@
     <string name="admin_place_libraries">Bibliotecas</string>
     <string name="admin_place_plugins">Complementos</string>
 
-    <string name="admin_back_to_reading">Volver a leer</string>
     <string name="admin_refresh">Actualizar</string>
 
     <plurals name="admin_uptime_days">

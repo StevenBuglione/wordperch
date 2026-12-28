@@ -56,7 +56,6 @@
     <string name="app_tab_top">⟦%1$s, ţöþ ŏñ⟧</string>
     <string name="app_tab_inbox">⟦Îñƀöх ŏñ⟧</string>
     <string name="app_back">⟦Ɓåçķ ŏ⟧</string>
-    <string name="app_back_notebook">⟦Ñöţéƀööķ ŏñ⟧</string>
     <string name="setup_connect_title">⟦Çöññéçţ ţö ýöûŕ šéŕʋéŕ ŏñé ţŵŏ⟧</string>
     <string name="setup_connect_body">⟦ŴöŕđÞéŕçĥ ŕéåđš ƒŕöɱ ýöûŕ öŵñ šéŕʋéŕ, ţĥé öñé ýöû šéţ ûþ. Éñţéŕ ţĥé åđđŕéšš ýöû ûšé îñ ţĥé ƀŕöŵšéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šé⟧</string>
     <string name="setup_connecting">⟦Çöññéçţîñĝ… ŏñé⟧</string>
@@ -130,8 +129,6 @@
     <string name="tv_remote_not_reading">⟦%1$s îšñ'ţ ŕéåđîñĝ ŕîĝĥţ ñöŵ. ŏñé ţŵŏ⟧</string>
     <string name="tv_remote_ask">⟦Åšķ åƀöûţ ţĥîš ŏñé⟧</string>
     <string name="tv_remote_save_note">⟦Šåʋé å ñöţé ŏñé⟧</string>
-    <string name="tv_remote_read_on_tablet">⟦Ŕéåđ öñ ţĥîš ţåƀļéţ ŏñé ţŵ⟧</string>
-    <string name="tv_remote_read_on_device">⟦Ŕéåđ öñ ţĥîš đéʋîçé ŏñé ţŵ⟧</string>
     <string name="tv_remote_on_tv_now">⟦Öñ ţĥé ŢṼ ñöŵ ŏñé⟧</string>
     <string name="tv_remote_previous_page">⟦Þŕéʋîöûš þåĝé ŏñé⟧</string>
     <string name="tv_remote_next_page">⟦Ñéхţ þåĝé ŏñé⟧</string>
@@ -153,13 +150,10 @@
     <string name="tv_note_closing">⟦Çļöšéš öñçé ýöûŕ šéŕʋéŕ ĥåš îţ. ŏñé ţŵŏ ţ⟧</string>
     <string name="tv_note_sending">⟦Šéñđîñĝ ţö ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ⟧</string>
     <string name="tv_note_back">⟦Ɓåçķ çļöšéš ŵîţĥöûţ šåʋîñĝ. ŏñé ţŵŏ⟧</string>
-    <string name="tv_search_title">⟦Šéåŕçĥ ýöûŕ ļîƀŕåŕý ŏñé ţŵ⟧</string>
-    <string name="tv_search_body">⟦Ţýþé å ţîţļé, å šéŕîéš, åñ åûţĥöŕ, öŕ å ŵöŕđ ƒŕöɱ ýöûŕ ñöţéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="tv_search_hint">⟦Ɓööķš, åûţĥöŕš åñđ ñöţéš ŏñé ţŵŏ⟧</string>
     <string name="tv_search_space">⟦Šþåçé ŏñ⟧</string>
     <string name="tv_search_delete">⟦Đéļéţé ŏñ⟧</string>
     <string name="tv_search_clear">⟦Çļéåŕ ŏñ⟧</string>
-    <string name="tv_search_voice">⟦Ṽöîçé ŏñ⟧</string>
     <string name="tv_search_top">⟦Ţöþ ŕéšûļţš ŏñé⟧</string>
     <string name="tv_search_books">⟦Ɓööķš ŏñ⟧</string>
     <string name="tv_search_people">⟦Þéöþļé ŏñ⟧</string>
@@ -213,7 +207,6 @@
     <string name="web_title">⟦%1$s · ŴöŕđÞéŕçĥ ŏñé⟧</string>
     <string name="web_title_chats">⟦Çĥåţš ŏñ⟧</string>
     <string name="app_tab_chats">⟦Çĥåţš ŏñ⟧</string>
-    <string name="app_explain_passage">⟦Éхþļåîñ ţĥîš þåššåĝé ŏñé ţŵ⟧</string>
     <string name="setup_phone_about">⟦%1$s îš ýöûŕš ţö šéţ ûþ. Ýöû çåñ šţöþ åţ åñý þöîñţ åñđ þîçķ ûþ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="setup_phone_later">⟦Ƒîñîšĥ ļåţéŕ ŏñé⟧</string>
     <string name="setup_phone_optional">⟦Öþţîöñåļ ŏñ⟧</string>
