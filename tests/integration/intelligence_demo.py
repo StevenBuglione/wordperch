@@ -29,6 +29,7 @@ from xml.sax.saxutils import escape
 from zipfile import ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from answers import answered  # noqa: E402
 from kavita_contract import WordPerch
 from servers import rust_server, server_kind
 
@@ -42,6 +43,10 @@ NEEDS_ACCOUNT = "Recaps, quizzes and answers need an AI account."
 PATIENCE = 60_000
 STORY = ("Mara left the old iron key with Jory by the river. "
          "Jory promised Mara he would keep the lantern lit until morning.")
+
+
+def notebook_asked(r):
+    return r.url.endswith("/api/v2/notebook")
 
 
 def sample_publication(paragraphs=(STORY,)):
@@ -750,7 +755,7 @@ def check_tabs(wp, reader, context, state, errors, *, web_locks):
     sent = []
     b.on("response", lambda r: sent.append(r.request) if r.url.endswith("/notebook/review") else None)
     switch(second)
-    with b.expect_response("**/api/v2/notebook") as other:
+    with answered(b, notebook_asked) as other:
         b.goto(notebook)
     assert other.value.json()["notes"] == []
     b.wait_for_timeout(1600)
@@ -815,7 +820,7 @@ def check_edits(wp, reader, context, book, errors, output):
         page.wait_for_timeout(600)
         page.screenshot(path=str(output / ("edit-" + name + ".png")))
 
-    with page.expect_response("**/api/v2/notebook") as seen:
+    with answered(page, notebook_asked) as seen:
         page.goto(wp.origin + "/reader/#/notebook")
     assert seen.value.json()["notes"][0]["id"] == note
     turn_on(page)
@@ -916,7 +921,7 @@ def check_edit_tabs(wp, reader, context, errors, output):
         tab.set_default_timeout(PATIENCE)
         tab.on("pageerror", lambda err: errors.append(err.name))
         tab.set_viewport_size(dict(width=402, height=874))
-        with tab.expect_response("**/api/v2/notebook") as notebook:
+        with answered(tab, notebook_asked) as notebook:
             tab.goto(wp.origin + "/reader/#/notebook")
         assert notebook.value.json()["notes"][0]["revision"] == base["revision"]
         turn_on(tab)
@@ -1038,7 +1043,7 @@ def check_browser(wp, reader, output, book, database):
         # Disconnect only the review endpoint. Restart the Wasm app before the pending
         # self-grade can be delivered. No book content should be staged for synchronization.
         page.set_viewport_size(dict(width=402, height=874))
-        with page.expect_response(lambda r: r.url.endswith("/api/v2/notebook")) as notebook:
+        with answered(page, notebook_asked) as notebook:
             page.goto(wp.origin + "/reader/#/notebook")
         card = notebook.value.json()["notes"][0]["review"]
         assert card["due"] and card["revision"] == 0

@@ -2,6 +2,7 @@
 import re
 from urllib.parse import urlsplit
 
+from answers import answered
 from browser import expect, sync_playwright
 from flutter_reader import NOTE, accessible, button, click, focus_field, older_notes, open_reader, reading_server
 from wording import WORDS
@@ -70,7 +71,7 @@ def verify(engine, width, height):
             focus_field(page, field)
             expect(field).to_have_value(text)
             assert not any(path.endswith(("/notes", "/progress")) for path in writes), writes
-            with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as saved:
+            with answered(page, lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as saved:
                 click(page, WORDS.commonSave)
             assert saved.value.ok, saved.value.status
             payload, first = saved.value.request.post_data_json, saved.value.json()["id"]
@@ -102,7 +103,7 @@ def verify(engine, width, height):
             choice.click()
             expect(button(page, "Apply 1 change")).to_be_visible()
             assert not writes, writes
-            with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as created:
+            with answered(page, lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as created:
                 click(page, "Apply 1 change")
             card = created.value.json()
             assert created.value.ok and card["body"].endswith("\n\n#flashcard")

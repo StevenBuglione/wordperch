@@ -169,6 +169,7 @@ files = [
   "tests/integration/FlutterPushKeys.java",
   "tests/integration/android_call.py",
   "tests/integration/android_emulator.py",
+  "tests/integration/answers.py",
   "tests/integration/app_versions.py",
   "tests/integration/browser.py",
   "tests/integration/contract_reader.py",
