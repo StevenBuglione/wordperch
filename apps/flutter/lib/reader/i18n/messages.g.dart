@@ -2008,6 +2008,7 @@ class ReaderStrings {
   String get currentPassword => _language == 'es' ? "Contraseña actual" : kDebugMode && _language == 'en-XA' ? "⟦Çûŕŕéñţ þåššŵöŕđ ŏñé ţ⟧" : "Current password";
   String get devicesActiveNow => _language == 'es' ? "Activo ahora" : kDebugMode && _language == 'en-XA' ? "⟦Åçţîʋé ñöŵ ŏñé⟧" : "Active now";
   String get devicesBrowser => _language == 'es' ? "Navegador" : kDebugMode && _language == 'en-XA' ? "⟦Ɓŕöŵšéŕ ŏñ⟧" : "Browser";
+  String devicesBrowserOn(Object? v1, Object? v2) => _language == 'es' ? "$v1 en $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öñ $v2 ŏ⟧" : "$v1 on $v2";
   String get devicesBrowsers => _language == 'es' ? "Navegadores" : kDebugMode && _language == 'en-XA' ? "⟦Ɓŕöŵšéŕš ŏñ⟧" : "Browsers";
   String get devicesConnect => _language == 'es' ? "Conectar" : kDebugMode && _language == 'en-XA' ? "⟦Çöññéçţ ŏñ⟧" : "Connect";
   String devicesConnectNamed(Object? v1) => _language == 'es' ? "¿Conectar $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Çöññéçţ $v1? ŏñé⟧" : "Connect $v1?";

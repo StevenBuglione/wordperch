@@ -3475,6 +3475,10 @@
     "en": "Browser",
     "es": "Navegador"
   },
+  "devicesBrowserOn": {
+    "en": "%1$s on %2$s",
+    "es": "%1$s en %2$s"
+  },
   "devicesTv": {
     "en": "TV",
     "es": "Televisor"
