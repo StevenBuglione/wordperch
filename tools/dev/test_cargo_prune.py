@@ -89,6 +89,20 @@ class Prune(TestCase):
         self.prune("--now", RUST_BUILD_MAX_GB="0.0001")
         self.assertEqual({"recent"}, self.left())
 
+    def test_past_the_limit_the_main_gates_folder_goes_last(self):
+        gate = self.home / "main-gate"
+        gate.mkdir()
+        for name, hours, owner in (("gate-main", 11, gate), ("gate-task", 9, None), ("recent", 0.8, None), ("task", 3, None)):
+            self.folder(name, hours=hours, owner=owner, megabytes=4)
+        self.prune("--now", RUST_BUILD_MAX_GB=str(13 / 1024))
+        self.assertEqual({"gate-main", "recent", "task"}, self.left())
+        self.prune("--now", RUST_BUILD_MAX_GB="0.0001")
+        self.assertEqual({"gate-main", "recent"}, self.left())
+        for path in (self.root / "build/gate-main/.worktree", self.root / "build/gate-main"):
+            os.utime(path, (time.time() - 13 * HOUR,) * 2)
+        self.prune("--now", RUST_BUILD_MAX_GB="0.0001")
+        self.assertEqual({"recent"}, self.left())
+
     def test_a_folder_a_build_holds_stays_until_the_build_ends(self):
         folder = self.folder("held", hours=90)
         build = self.hold(folder)
