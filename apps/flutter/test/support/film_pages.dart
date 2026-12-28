@@ -109,5 +109,6 @@ final filmPages = [
     'Films and trailers on the server',
     (tour) => tour.visit(['admin', 'video']),
     replies: _linked,
+    admin: true,
   ),
 ];

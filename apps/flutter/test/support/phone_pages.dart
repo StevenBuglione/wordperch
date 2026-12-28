@@ -80,9 +80,10 @@ class PhonePage {
     this.flows = true,
     this.music = false,
     this.level = false,
+    this.admin = false,
   });
   final String name, state;
-  final bool signedOut, welcomed, flows, music, level;
+  final bool signedOut, welcomed, flows, music, level, admin;
   SampleMusic? get sampleMusic => music ? RecordedMusic(owner: true) : null;
   final List<String> path;
   final String? layout;
@@ -129,10 +130,15 @@ PhonePage _server(
   String path, [
   List<String> then = const [],
   Map<String, Object> replies = const {},
-]) => PhonePage(name, (tour) async {
-  await tour.visit(['admin', path]);
-  await tour.steps(then);
-}, replies: replies);
+]) => PhonePage(
+  name,
+  (tour) async {
+    await tour.visit(['admin', path]);
+    await tour.steps(then);
+  },
+  replies: replies,
+  admin: true,
+);
 
 PhonePage _settings(
   String name,
@@ -150,8 +156,11 @@ Future<void> _enterCode(PhoneTour t) async {
   await t.tap('Sign in as owner');
 }
 
-PhonePage _music(String name, Future<void> Function(PhoneTour tour) open) =>
-    PhonePage(name, open, music: true);
+PhonePage _music(
+  String name,
+  Future<void> Function(PhoneTour tour) open, {
+  bool admin = false,
+}) => PhonePage(name, open, music: true, admin: admin);
 
 Future<void> _chooseMusic(PhoneTour tour) async {
   final choices = tour.session.music.choices('test');
@@ -892,11 +901,16 @@ final phonePages = <PhonePage>[
   _server('No files waiting', 'libraries', [
     'Files waiting to be added',
   ], nothingWaiting),
-  PhonePage('Moving to another Kavita', (tour) async {
-    await tour.visit(['admin', 'libraries']);
-    await tour.tap('Move to another Kavita');
-    await reviewNewKavita(tour, 'Check the new Kavita');
-  }, replies: kavitaMoveReplies),
+  PhonePage(
+    'Moving to another Kavita',
+    (tour) async {
+      await tour.visit(['admin', 'libraries']);
+      await tour.tap('Move to another Kavita');
+      await reviewNewKavita(tour, 'Check the new Kavita');
+    },
+    replies: kavitaMoveReplies,
+    admin: true,
+  ),
   for (final one in [...authorScenarios, ...tidyScenarios])
     _server(one.name, 'libraries', one.inside, one.replies),
   _server('Invite someone', 'readers', ['Invite someone']),
@@ -906,7 +920,7 @@ final phonePages = <PhonePage>[
     await tour.steps(['Not now', '1 thing set aside']);
     PageMeasure(tour.tester).position!.jumpTo(0);
     await tour.settle(3);
-  }),
+  }, admin: true),
   _server('Server name', '', ['Server name']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   ...backupPages,
@@ -918,11 +932,15 @@ final phonePages = <PhonePage>[
   ...chapterPages,
   ...filmPages,
   _server('Messages', 'feedback'),
-  _music('Music on the server', (t) => t.visit(['admin', 'music'])),
+  _music(
+    'Music on the server',
+    (t) => t.visit(['admin', 'music']),
+    admin: true,
+  ),
   _music('Add a music folder', (t) async {
     await t.visit(['admin', 'music']);
     await t.tap('Add a folder');
-  }),
+  }, admin: true),
   _music('Music for a book', _chooseMusic),
   _music('An album', (t) async {
     await _chooseMusic(t);
@@ -935,6 +953,7 @@ final phonePages = <PhonePage>[
   PhonePage(
     'A person’s devices',
     (t) => t.prefer(HouseholdDevicesPage(t.api, 'user', 'A reader')),
+    admin: true,
   ),
   PhonePage(
     'Letting an agent in',
@@ -949,6 +968,7 @@ final phonePages = <PhonePage>[
         'BCDF2345',
       ),
     ),
+    admin: true,
   ),
   PhonePage(
     'Is it you at the TV',
@@ -967,10 +987,15 @@ final phonePages = <PhonePage>[
       ),
     ),
   ),
-  PhonePage('Trusted devices', (t) => t.prefer(TrustedDevicesPage(t.api))),
+  PhonePage(
+    'Trusted devices',
+    (t) => t.prefer(TrustedDevicesPage(t.api)),
+    admin: true,
+  ),
   PhonePage(
     'A person’s permissions',
     (t) => t.panel(ReaderPermissions(t.api, 'user', 'A reader')),
+    admin: true,
   ),
   PhonePage('Sign in', (_) async {}, signedOut: true),
   PhonePage('Help signing in', (t) => t.tap('Can’t sign in?'), signedOut: true),

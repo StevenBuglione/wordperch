@@ -67,6 +67,7 @@ final chapterPages = [
     'The chapters of a recording',
     (tour) => tour.prefer(CorrectChapters(tour.session, 'night-ferry')),
     replies: {'*': _long().answer},
+    admin: true,
   ),
 ];
 

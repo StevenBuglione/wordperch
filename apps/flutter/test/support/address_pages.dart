@@ -87,10 +87,15 @@ class FakeAddress {
 }
 
 PhonePage _page(String name, Json state, [List<String> steps = const []]) =>
-    PhonePage(name, (tour) async {
-      await tour.visit(['admin', 'address']);
-      await tour.steps(steps);
-    }, replies: {_path: state});
+    PhonePage(
+      name,
+      (tour) async {
+        await tour.visit(['admin', 'address']);
+        await tour.steps(steps);
+      },
+      replies: {_path: state},
+      admin: true,
+    );
 
 final addressPages = [
   _page('Secure address', addressOff),
