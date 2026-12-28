@@ -174,6 +174,7 @@ class _FrontHomeState extends State<FrontHome> {
           FrontHeading(title, open: all),
           for (final (i, book) in books.indexed)
             ShelfRow(
+              key: ValueKey(book.id),
               session,
               book,
               widget.details,

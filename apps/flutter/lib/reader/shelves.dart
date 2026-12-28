@@ -303,6 +303,13 @@ class _BookShelf extends State<BookShelf> {
     super.dispose();
   }
 
+  int? _placeOf(Key key) {
+    final place = widget.row.books.indexWhere(
+      (book) => ValueKey(book.id) == key,
+    );
+    return place < 0 ? null : place;
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), row = widget.row;
@@ -384,6 +391,7 @@ class _BookShelf extends State<BookShelf> {
           fromEdge: widget.fromEdge,
         );
         return Align(
+          key: ValueKey(book.id),
           alignment: AlignmentDirectional.topStart,
           widthFactor: 1,
           child: Semantics(
@@ -401,6 +409,7 @@ class _BookShelf extends State<BookShelf> {
         );
       }
       return CoverPress(
+        key: ValueKey(book.id),
         widget.session,
         book,
         book.title,
@@ -474,6 +483,7 @@ class _BookShelf extends State<BookShelf> {
                 mainAxisExtent: height * .675,
               ),
               itemCount: row.books.length,
+              findChildIndexCallback: _placeOf,
               itemBuilder: tile,
             )
           : ListView.separated(
@@ -482,6 +492,7 @@ class _BookShelf extends State<BookShelf> {
               controller: scroll,
               scrollDirection: Axis.horizontal,
               itemCount: row.books.length,
+              findItemIndexCallback: _placeOf,
               separatorBuilder: (_, _) => gap(gapWidth),
               itemBuilder: tile,
             ),

@@ -1,0 +1,55 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/reader/front/couch/library.dart';
+
+import 'support/couch.dart';
+import 'support/front_library.dart';
+
+http.Response? _display(FrontServer server, http.BaseRequest asked) =>
+    server.call(
+      http.Request(
+        asked.method,
+        Uri.parse('${asked.url}'.replaceFirst('/display/', '/')),
+      ),
+    );
+
+void main() {
+  for (final arriving in [1, 7, 40]) {
+    testWidgets('$arriving books arriving leave the light on its book', (
+      tester,
+    ) async {
+      final server = FrontServer(FrontServer.shelf(80));
+      await Couch.app(
+        tester,
+        replies: {'*': (http.BaseRequest asked) => _display(server, asked)},
+        (couch) async {
+          await couch.back();
+          await couch.along(LogicalKeyboardKey.arrowDown, 'Library');
+          await couch.press(LogicalKeyboardKey.select);
+          await couch.settle();
+          await couch.press(LogicalKeyboardKey.arrowRight, 2);
+          await couch.press(LogicalKeyboardKey.arrowDown, 2);
+          final book = couch.focused;
+          expect(book, startsWith('Tide '));
+
+          server.books = [
+            for (var i = 0; i < arriving; i++)
+              FrontServer.book(900 + i, title: 'Arrived $i'),
+            ...server.books,
+          ];
+          tester
+              .widget<CouchLibrary>(find.byType(CouchLibrary))
+              .session
+              .refresh();
+          await couch.settle(30);
+          expect(couch.focused, book);
+
+          await couch.press(LogicalKeyboardKey.arrowDown);
+          await couch.press(LogicalKeyboardKey.arrowUp);
+          expect(couch.focused, book);
+        },
+      );
+    });
+  }
+}
