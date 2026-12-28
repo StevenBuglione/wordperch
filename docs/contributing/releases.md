@@ -28,6 +28,8 @@ The [installer](../../tools/dev/setup-hooks) migrates the old local WordPerch ho
 
 Lefthook checks the subject on commit and every outgoing branch commit on push, including new branches. History through the Release Please bootstrap commit and Git-generated merge subjects on real merges are exempt. A rejected push lists the offending commit IDs. Correct unpublished subjects locally. If published history conflicts with these checks, coordinate with a maintainer before rewriting anything.
 
+A push that changes the app also runs two short app tests ([stored_keys.py](../../tools/git-hooks/stored_keys.py)). They make sure that Android and iPhone know every name the app keeps something under, because a phone refuses to save the others. Without Flutter the check says that it didn't run, and the gate does it.
+
 ### The address in your commits
 
 If your commits on `origin/main` use a noreply address, a push with another address is refused. A new clone often has the wrong one, because Git falls back to the computer's own. Merges count too, and so do commits that are already on another branch. The check never prints an address, and it doesn't affect someone without commits on `origin/main`. `tools/dev/task start` sets the right address in a clone that has none of its own.
