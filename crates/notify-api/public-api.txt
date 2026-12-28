@@ -1,7 +1,7 @@
 automations::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct Change { # [serde (default)] pub paused : Option < bool > , # [serde (default)] pub label : Option < String > , # [serde (default)] pub events : Option < Vec < String > > , }
 automations::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct Input { pub target : String , pub label : String , pub events : Vec < String > , # [serde (default)] pub url : Option < String > , # [serde (default)] pub folder : Option < String > , # [serde (default)] pub token : Option < String > , # [serde (default)] pub plugin : Option < String > , # [serde (default)] pub hook : Option < String > , }
 automations::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Target { pub target : String , pub label : String , pub events : Vec < String > , pub available : bool , pub reason : Option < String > , pub plugin : Option < String > , pub hook : Option < String > , }
-automations::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outcome { Delivered (Option < String >) , Skipped (String) , Retry (String , Option < i64 >) , Failed (String) , }
+automations::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outcome { Delivered (Option < String >) , Skipped (String) , Retry (String , Option < i64 >) , Waits (String) , Failed (String) , }
 automations::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Delivery { pub event : String , pub kind : String , pub book_id : String , pub happened_at : i64 , pub state : String , pub attempts : i64 , pub detail : Option < String > , pub finished_at : Option < i64 > , pub next_at : Option < i64 > , }
 automations::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct View { pub id : String , pub target : String , pub label : String , pub events : Vec < String > , pub paused : bool , pub created_at : i64 , pub url : Option < String > , pub folder : Option < String > , pub plugin : Option < String > , pub hook : Option < String > , pub last : Option < Last > , pub waiting : i64 , }
 automations::# [derive (Debug , Clone , Serialize)] pub struct Created { pub automation : View , pub secret : Option < String > , }
@@ -47,6 +47,7 @@ contract::automations::fn an_automation_is_refused_until_it_is_valid < D , N > (
 contract::automations::fn secrets_are_sealed_for_their_automation_and_the_push_key_is_kept < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , N : Automations < D > + Vapid < D > ,
 contract::deliveries::fn a_delivery_backs_off_in_order_then_gives_up < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , N : Automations < D > ,
 contract::deliveries::fn a_failed_delivery_is_retried_skipped_and_dropped_with_its_automation < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , N : Automations < D > ,
+contract::deliveries::fn a_waiting_delivery_never_gives_up_and_goes_before_later_ones_of_its_book < D , N > (db : & D :: Conn ,) -> Result < () , String > where D : Db , D :: Failure : Debug , N : Automations < D > ,
 contract::push::fn a_device_is_refused_until_it_is_valid < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , N : Push < D > ,
 contract::push::fn a_device_is_saved_listed_and_removed_by_its_reader < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , N : Push < D > ,
 contract::push::fn devices_keep_their_marks_until_they_fail_or_lose_their_sign_in < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , N : Push < D > ,
@@ -136,6 +137,7 @@ words::fn folder_gone (language : Language) -> & 'static str
 words::fn folder_works (language : Language) -> & 'static str
 words::fn highlights_only (language : Language) -> & 'static str
 words::fn keys_closed (language : Language) -> & 'static str
+words::fn library_unlinked (language : Language) -> & 'static str
 words::fn markdown_folder (language : Language) -> & 'static str
 words::fn no_folder (language : Language) -> & 'static str
 words::fn no_quote (language : Language) -> & 'static str
