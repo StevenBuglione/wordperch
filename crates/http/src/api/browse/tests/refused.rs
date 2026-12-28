@@ -525,6 +525,23 @@ async fn a_book_the_refused_link_never_showed_stays_not_found() {
     assert_eq!(ask(&ada.cookie, &books[0]).await, gone);
 }
 
+#[tokio::test]
+async fn a_refused_key_is_told_once_to_the_readers_other_open_pages() {
+    let (ada, bea, books, _) = with_two_libraries_and_one_refused().await;
+    let mark = async |cookie: &str| {
+        let now = ada.house.call("GET", "devices/now", cookie, Value::Null).await;
+        now.body["changed"].as_str().unwrap().to_owned()
+    };
+    let (before, theirs) = (mark(&ada.cookie).await, mark(&bea).await);
+    let path = format!("books/{}", books[0]);
+    answer(&ada, &path).await;
+    let told = mark(&ada.cookie).await;
+    assert_ne!(told, before);
+    answer(&ada, &path).await;
+    assert_eq!(mark(&ada.cookie).await, told);
+    assert_eq!(mark(&bea).await, theirs);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn home_never_blames_the_server_for_a_refused_key() {
     let ada = Linked::new().await;

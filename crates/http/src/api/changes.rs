@@ -7,8 +7,10 @@ use axum::response::Response;
 pub(super) const CHANGED: HeaderName = HeaderName::from_static("wordperch-changed");
 
 const QUIET: [&str; 6] = ["/preview", "/file", "/search", "/lookup", "/clock", "/offer"];
-const OWN: [&str; 12] = [
+const OWN: [&str; 14] = [
     "me/helpers",
+    "me/libraries/",
+    "me/credentials/",
     "me/shelves",
     "me/books/",
     "me/up-next",
@@ -105,6 +107,8 @@ mod tests {
             "me/books/b1/cover",
             "me/stats/finishes",
             "me/up-next",
+            "me/libraries/north",
+            "me/credentials/library-kavita",
             "me/helpers",
             "me/helpers/h1",
             "me/helpers/h1/press",

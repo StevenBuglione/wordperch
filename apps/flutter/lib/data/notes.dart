@@ -146,7 +146,7 @@ class Annotations {
       final closed = e.code == 'book_not_found';
       if (local == null || !closed && !retryNote(e)) rethrow;
       await local.add(bookId, input, attempted: true);
-      local.local();
+      local.local(e);
       return Annotation.fromJson({...input, 'bookId': bookId});
     }
   }
@@ -180,6 +180,7 @@ class Annotations {
   Future<Annotation> edit(Annotation original, String text) async {
     final local = queue;
     var conflict = false;
+    ApiFailure? refused;
     if (local == null || !local.contains(original.id)) {
       try {
         final note = await submit({
@@ -193,6 +194,7 @@ class Annotations {
       } on ApiFailure catch (e) {
         conflict = e.code == 'note_changed';
         if (local == null || (!conflict && !retryNote(e))) rethrow;
+        refused = e;
       }
     }
     await local.change(
@@ -203,7 +205,7 @@ class Annotations {
       original.body,
       conflict: conflict,
     );
-    if (!conflict) local.local();
+    if (!conflict) local.local(refused);
     final edited = Annotation.fromJson({
       'id': original.id,
       'bookId': original.bookId,
@@ -222,6 +224,7 @@ class Annotations {
 
   Future<void> remove(Annotation original) async {
     final local = queue;
+    ApiFailure? refused;
     if (local == null || !local.contains(original.id)) {
       try {
         await submit({'kind': 'delete', 'id': original.id});
@@ -229,10 +232,11 @@ class Annotations {
         return;
       } on ApiFailure catch (e) {
         if (local == null || !retryNote(e)) rethrow;
+        refused = e;
       }
     }
     await local.delete(original.bookId, original.id, original.body);
-    local.local();
+    local.local(refused);
     onChange?.call(original.id, null);
   }
 

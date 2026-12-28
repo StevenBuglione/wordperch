@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/data/offline/notes.dart';
+import 'package:wordperch_playground/data/offline/replay.dart';
 
 import 'queue_fixture.dart';
 
@@ -19,10 +20,10 @@ const _note = <String, dynamic>{
 };
 
 void main() {
-  for (final (status, code) in [
-    (401, 'upstream_key_rejected'),
-    (503, 'reader_unavailable'),
-    (404, 'book_not_found'),
+  for (final (status, code, said) in [
+    (401, 'upstream_key_rejected', QueueTrouble.libraryNeeded),
+    (503, 'reader_unavailable', QueueTrouble.noteWaiting),
+    (404, 'book_not_found', QueueTrouble.noteWaiting),
   ]) {
     test('a new note answered with $code waits on the device and goes '
         'once', () async {
@@ -50,11 +51,14 @@ void main() {
         notes.submit,
       );
       notes.queue = queue;
+      final told = <QueueTrouble>[];
+      queue.notice = (notice) => told.add(notice.trouble);
       addTearDown(queue.dispose);
 
       final written = await notes.add('b', _note);
       await pumpEventQueue();
       expect(written.body, _note['body']);
+      expect(told.first, said);
       expect(queue.waiting.single['id'], 'n');
       expect(stored, isEmpty);
 
