@@ -14,7 +14,8 @@ def verify(engine):
     with reading_server() as (wp, _), engine.launch() as browser:
         page = open_reader(browser, wp.origin, 1194, 834, errors)
         try:
-            passages = page.get_by_text(re.compile("The lantern by the quay"))
+            # The app names a chapter without a title by its first words, in curly quotes. Only the page itself counts.
+            passages = page.get_by_text(re.compile("^[^“]*The lantern by the quay"))
 
             def pages():
                 return [int(n) for n in PAGE.match(page.get_by_role("button", name=PAGE).first.inner_text()).groups()]
