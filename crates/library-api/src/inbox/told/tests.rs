@@ -198,3 +198,18 @@ fn facts_a_newer_server_kept_are_left_unread() {
     assert_eq!(Told::read(r#"{"somethingNew":{"title":"Oil"}}"#), None);
     assert_eq!(Told::read("not facts"), None);
 }
+
+#[test]
+fn a_browser_named_by_the_server_is_named_in_the_readers_language() {
+    let body = |name: &str, language| {
+        let told = Told::SignedIn {
+            machine: Machine::Browser,
+            name: Some(name.to_owned()),
+        };
+        told.words(language).body
+    };
+    assert!(body("Chrome on Linux", Language::English).starts_with("Chrome on Linux just"));
+    assert!(body("Chrome on Linux", Language::Spanish).contains("en Chrome en Linux. Si"));
+    assert!(body("Safari on iPhone", Language::Spanish).contains("en Safari en iPhone. Si"));
+    assert!(body("Ada on tour", Language::Spanish).contains("en Ada on tour. Si"));
+}

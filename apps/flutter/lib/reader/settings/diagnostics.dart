@@ -13,6 +13,7 @@ import '../admin/decision.dart';
 import '../admin/decision_sheet.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../i18n/moments.dart';
 import 'item.dart';
 import 'phone_rows.dart';
 
@@ -136,9 +137,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
     if (until == null) return null;
     final at = DateTime.fromMillisecondsSinceEpoch(until);
     final now = DateTime.now();
-    final time = MaterialLocalizations.of(
-      context,
-    ).formatTimeOfDay(TimeOfDay.fromDateTime(at));
+    final time = clockTime(context, TimeOfDay.fromDateTime(at));
     if (DateUtils.isSameDay(at, now)) return w.diagnosticsUntilToday(time);
     return DateUtils.isSameDay(at, DateUtils.addDaysToDate(now, 1))
         ? w.diagnosticsUntilTomorrow(time)

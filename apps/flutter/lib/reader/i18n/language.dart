@@ -37,6 +37,8 @@ typedef Retold = String? Function(ReaderStrings w);
 extension SourceLanguage on ReaderStrings {
   bool get asWritten => _language == 'en';
   String figures(String written) => figuresIn(_language, written);
+  String _counted(Object? number) =>
+      number is int ? figures(groupedCount(number)) : '$number';
   String get keyboardLetters => _language == 'es'
       ? 'abcdefghijklmnñopqrstuvwxyz'
       : 'abcdefghijklmnopqrstuvwxyz';

@@ -223,9 +223,9 @@
     <string name="reader_comic_last_issue">⟦Ţĥåţ'š ţĥé ļåšţ îššûé îñ ýöûŕ ļîƀŕåŕý ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="reader_word_define_needs_account">⟦Đéƒîñîñĝ ŵöŕđš ñééđš åñ ÅÎ åççöûñţ. ŏñé ţŵŏ ţĥ⟧</string>
     <string name="reader_word_translate_needs_account">⟦Ţŕåñšļåţîñĝ ñééđš åñ ÅÎ åççöûñţ. ŏñé ţŵŏ ţĥ⟧</string>
-    <string name="reader_comic_skipped_one">⟦Îššûé %1$d îšñ'ţ îñ ýöûŕ ļîƀŕåŕý ŏñé ţŵŏ⟧</string>
-    <string name="reader_comic_skipped_run">⟦Îššûéš %1$d ţö %2$d åŕéñ'ţ îñ ýöûŕ ļîƀŕåŕý ŏñé ţŵŏ ţĥ⟧</string>
-    <string name="reader_comic_skipped_list">⟦Îššûéš %1$s åñđ %2$d åŕéñ'ţ îñ ýöûŕ ļîƀŕåŕý ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="reader_comic_skipped_one">⟦Îššûé %1$s îšñ'ţ îñ ýöûŕ ļîƀŕåŕý ŏñé ţŵŏ⟧</string>
+    <string name="reader_comic_skipped_run">⟦Îššûéš %1$s ţö %2$s åŕéñ'ţ îñ ýöûŕ ļîƀŕåŕý ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="reader_comic_skipped_list">⟦Îššûéš %1$s åñđ %2$s åŕéñ'ţ îñ ýöûŕ ļîƀŕåŕý ŏñé ţŵŏ ţĥ⟧</string>
     <string name="reader_chapter_line">⟦Çĥåþţéŕ %1$d% ŏñé⟧</string>
     <string name="reader_chapter_line_minutes_left">⟦Çĥåþţéŕ %1$d% · %2$d ɱîñ ļéƒţ ŏñé ţŵ⟧</string>
     <string name="reader_chapter_brief_minutes_left">⟦%1$d% · %2$d ɱîñ ŏñ⟧</string>

@@ -1,9 +1,5 @@
 import '../data/api/models.g.dart' as wire;
-
-String groupedCount(int n) => n.toString().replaceAllMapped(
-  RegExp(r'(\d)(?=(\d{3})+$)'),
-  (m) => '${m[1]},',
-);
+import 'figures.dart';
 
 String _priced(String value, String unit) {
   final symbol = const {

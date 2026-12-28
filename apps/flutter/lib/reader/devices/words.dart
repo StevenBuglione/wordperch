@@ -9,7 +9,11 @@ import '../i18n/language.dart';
 String deviceTitle(ReaderStrings w, String? name, SignedInDeviceKind kind) =>
     switch (name) {
       final given? when isEmulatorName(given) => w.devicesEmulator,
-      final given? => given,
+      final given? => switch (browserAndSystem(given)) {
+        (final browser, final system) when kind == SignedInDeviceKind.browser =>
+          w.hostBrowserOn(browser, system),
+        _ => given,
+      },
       null => null,
     } ??
     switch (kind) {

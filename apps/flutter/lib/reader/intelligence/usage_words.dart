@@ -1,4 +1,5 @@
 import '../../data/api/models.g.dart' show UsageSummaryCostsItem;
+import '../../domain/figures.dart';
 import '../../domain/model_usage.dart';
 import '../../domain/spending.dart';
 import '../i18n/language.dart';

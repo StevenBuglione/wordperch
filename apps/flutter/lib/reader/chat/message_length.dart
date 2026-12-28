@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/ai_problems.dart';
-import '../../domain/model_usage.dart';
+import '../../domain/figures.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 

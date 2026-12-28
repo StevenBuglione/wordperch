@@ -124,8 +124,8 @@
     <string name="options_privacy_check">⟦Çĥéçķ þŕîʋåçý ŏñé⟧</string>
     <string name="options_privacy_checking">⟦Çĥéçķîñĝ þŕîʋåçý… ŏñé ţ⟧</string>
     <string name="options_version_development">⟦Å đéʋéļöþɱéñţ ƀûîļđ ŏñé ţŵ⟧</string>
-    <string name="options_version_up_to_date">⟦%1$d · Ûþ ţö đåţé ŏñé⟧</string>
-    <string name="options_version_newer">⟦Å ñéŵéŕ ʋéŕšîöñ îš öñ ýöûŕ šéŕʋéŕ (ƀûîļđ %1$d). %2$s ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="options_version_up_to_date">⟦%1$s · Ûþ ţö đåţé ŏñé⟧</string>
+    <string name="options_version_newer">⟦Å ñéŵéŕ ʋéŕšîöñ îš öñ ýöûŕ šéŕʋéŕ (ƀûîļđ %1$s). %2$s ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="options_update_web">⟦Ŕéļöåđ ţĥîš þåĝé ţö ĝéţ îţ. ŏñé ţŵŏ⟧</string>
     <string name="options_update_tv">⟦Åšķ ýöûŕ šéŕʋéŕ'š åđɱîñ ţö îñšţåļļ îţ öñ ţĥîš ŢṼ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="options_update_phone">⟦Åšķ ýöûŕ šéŕʋéŕ'š åđɱîñ ţö îñšţåļļ îţ öñ ţĥîš þĥöñé. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>

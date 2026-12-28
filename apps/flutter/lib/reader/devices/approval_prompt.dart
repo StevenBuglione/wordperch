@@ -9,6 +9,7 @@ import '../../ui/wp_glyph.dart';
 import '../admin/owner_form.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../i18n/moments.dart';
 import '../phone_sign_in.dart';
 import '../settings/form_sheet.dart';
 import '../settings/item.dart';
@@ -194,10 +195,7 @@ class _IsThisYou extends State<IsThisYou> {
                 value: deviceTitle(w, asking.device, asking.kind),
               ),
               PhoneRow(w.adminApprovalAccount, value: asking.account),
-              PhoneRow(
-                w.adminApprovalTime,
-                value: MaterialLocalizations.of(context).formatTimeOfDay(at),
-              ),
+              PhoneRow(w.adminApprovalTime, value: clockTime(context, at)),
             ], elevated: true),
             if (problem case final message?)
               Semantics(
