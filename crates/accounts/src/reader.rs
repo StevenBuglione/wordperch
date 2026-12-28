@@ -1,4 +1,6 @@
 mod service;
+#[cfg(test)]
+mod tests;
 
 use std::sync::LazyLock;
 
@@ -23,11 +25,7 @@ pub fn active_connection(db: &Connection) -> Result<Option<String>> {
 pub fn grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -> Result<Grant> {
     if let Some(key) = token.filter(|t| crate::keys::token_shaped(t)) {
         let grant = key_grant(db, key, now)?;
-        return if still_current(db, &grant, connection, now)? {
-            Ok(grant)
-        } else {
-            Err(Error::Failure("sign_in_required"))
-        };
+        return require_current(db, &grant, connection, now).map(|()| grant);
     }
     let Some(token) = token.filter(|t| token_shaped(t)) else {
         return Err(Error::Failure("sign_in_required"));
@@ -68,29 +66,38 @@ pub fn for_digest(db: &Connection, digest: &[u8], connection: &str, now: i64) ->
     };
     if connection == NATIVE || connection.starts_with("member-") {
         let grant = crate::local::by_digest(db, digest, now)?.ok_or(Error::Failure("sign_in_required"))?;
-        if !still_current(db, &grant, connection, now)? {
-            return Err(Error::Failure("sign_in_required"));
-        }
+        require_current(db, &grant, connection, now)?;
         return Ok(grant);
     }
-    db.query_row_cached(
-        &IN_CONNECTION,
-        params![now + SESSION_SECONDS - 86_400, digest.as_slice(), now, connection],
-        |row| {
-            Ok(Grant {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                digest,
-                renew: row.get(2)?,
-                fence: column_bytes(row.get_ref(3)?),
-                display: false,
-                key: false,
-                key_libraries: None,
-            })
-        },
-    )
-    .optional()?
-    .ok_or(Error::Failure("sign_in_required"))
+    if let Some(grant) = in_connection(db, digest, connection, now)? {
+        return Ok(grant);
+    }
+    at_one_moment(db, |db| {
+        let grant = crate::local::by_digest(db, digest, now)?.ok_or(Error::Failure("sign_in_required"))?;
+        require_current(db, &grant, connection, now)?;
+        Ok(grant)
+    })
+}
+
+fn in_connection(db: &Connection, digest: [u8; 32], connection: &str, now: i64) -> Result<Option<Grant>> {
+    Ok(db
+        .query_row_cached(
+            &IN_CONNECTION,
+            params![now + SESSION_SECONDS - 86_400, digest.as_slice(), now, connection],
+            |row| {
+                Ok(Grant {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    digest,
+                    renew: row.get(2)?,
+                    fence: column_bytes(row.get_ref(3)?),
+                    display: false,
+                    key: false,
+                    key_libraries: None,
+                })
+            },
+        )
+        .optional()?)
 }
 
 pub(crate) fn key_grant(db: &Connection, token: &str, now: i64) -> Result<Grant> {
@@ -246,15 +253,29 @@ pub fn source_for(db: &Connection, grant: &Grant, now: i64) -> Result<Option<Str
         .next())
 }
 
+pub(crate) fn at_one_moment<T>(db: &Connection, look: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+    if !db.is_autocommit() {
+        return look(db);
+    }
+    let moment = db.unchecked_transaction()?;
+    look(&moment)
+}
+
 fn first_source(db: &Connection, grant: &Grant, now: i64) -> Result<String> {
     if let Some(source) = source_for(db, grant, now)? {
         return Ok(source);
     }
-    Err(Error::Failure(if personal(db, grant, now)? {
-        "no_library"
-    } else {
-        "sign_in_required"
-    }))
+    at_one_moment(db, |db| {
+        let admitted = admitted_now(db, grant, now)?.ok_or(Error::Failure("sign_in_required"))?;
+        if let Some(source) = source_for(db, &admitted, now)? {
+            return Ok(source);
+        }
+        Err(Error::Failure(if personal(db, &admitted, now)? {
+            "no_library"
+        } else {
+            "sign_in_required"
+        }))
+    })
 }
 
 pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<bool> {
@@ -293,6 +314,13 @@ pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64)
 }
 
 pub fn require_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<()> {
+    if still_current(db, grant, connection, now)? {
+        return Ok(());
+    }
+    at_one_moment(db, |db| current_or_why(db, grant, connection, now))
+}
+
+fn current_or_why(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<()> {
     if still_current(db, grant, connection, now)? {
         return Ok(());
     }
@@ -338,6 +366,21 @@ pub fn signed_in(store: &Store, token: Option<&str>, display: bool, now: i64) ->
     reading(store, token, display, now, |_, _, _| Ok(())).map(|(grant, ())| grant)
 }
 
+fn admission(db: &Connection, token: Option<&str>, display: bool, now: i64) -> Result<(Grant, String)> {
+    let (grant, active) = if display {
+        (paired(db, token, now)?, None)
+    } else if let Some(session) = token.filter(|t| token_shaped(t)) {
+        crate::local::with_active_source(db, verifier(session), now)?.ok_or(Error::Failure("sign_in_required"))?
+    } else {
+        (crate::local::profile(db, token, now)?, None)
+    };
+    let source = match active.filter(|source| source != NATIVE && !source.starts_with("member-")) {
+        Some(source) => source,
+        None => first_source(db, &grant, now)?,
+    };
+    Ok((grant, source))
+}
+
 pub fn reading<T>(
     store: &Store,
     token: Option<&str>,
@@ -346,17 +389,7 @@ pub fn reading<T>(
     block: impl FnOnce(&Connection, &Grant, String) -> Result<T>,
 ) -> Result<(Grant, T)> {
     let (grant, found) = store.read(|db| {
-        let (grant, active) = if display {
-            (paired(db, token, now)?, None)
-        } else if let Some(session) = token.filter(|t| token_shaped(t)) {
-            crate::local::with_active_source(db, verifier(session), now)?.ok_or(Error::Failure("sign_in_required"))?
-        } else {
-            (crate::local::profile(db, token, now)?, None)
-        };
-        let source = match active.filter(|source| source != NATIVE && !source.starts_with("member-")) {
-            Some(source) => source,
-            None => first_source(db, &grant, now)?,
-        };
+        let (grant, source) = admission(db, token, display, now)?;
         let found = block(db, &grant, source);
         Ok::<_, Error>((grant, found))
     })?;

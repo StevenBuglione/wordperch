@@ -54,8 +54,8 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
     }
 
     #[inline]
-    fn of_grant(db: &Connection, grant: &crate::reader::Grant) -> Result<Linked> {
-        super::of_grant(db, grant)
+    fn link_for(db: &Connection, grant: &crate::reader::Grant, connection: &str, now: i64) -> Result<Linked> {
+        super::link_for(db, grant, connection, now)
     }
 
     #[inline]

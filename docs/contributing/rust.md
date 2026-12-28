@@ -220,6 +220,25 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 - **Load.** `--load` cycles a reader's read routes from several workers after one warm-up pass and reports each route's p50, p95 and p99, requests per second, start-up time, and the resident memory of the server's whole process tree (a server and its children count as one). The recorded baseline is in [rust-baseline.md](../v2.0/platform/rust-baseline.md).
 - **Contract coverage.** The contract is generated from the Rust wire types, and `cargo xtask contract --check` refuses a stale one. The conformance suite checks each reply against it, so a `null` the contract forbids fails.
 
+## An answer that takes several statements
+
+`Store::read` leases a connection and opens no transaction. Every statement in it sees the database as it is at that moment, so another request's write can land between two of them. An answer put together from several statements has to be right for each of those moments.
+
+Test that on purpose instead of with many rounds. `wordperch_testkit::between::change_before` (feature `between`) counts the statements of one answer and makes a change on a second connection right before the one you name:
+
+```rust
+for at in 0.. {
+    let home = a_fresh_copy();
+    let answer = change_before(at, &home.database, |db| refuse_the_key(db), |db| first_source(db, &grant, now))?;
+    let Some(answer) = answer else { break };
+    assert_ne!(code(answer), "sign_in_required", "before statement {at}");
+}
+```
+
+It returns `None` once the answer has fewer statements than that, so the loop covers every gap and goes on covering them when someone adds a statement. Give each round its own copy of the database, or undo the change before the next one. The function has to take a `&Connection`: the counter belongs to that connection. `crates/accounts/src/reader/tests.rs` tries four changes on seven functions this way.
+
+When a lookup finds nothing and the reason depends on more than one table, look again inside one short read transaction, as `at_one_moment` in `crates/accounts/src/reader.rs` does. The usual path then costs nothing more.
+
 ## Storage
 
 `crates/store` opens the installation's SQLite database. Its format is part of the compatibility promise: existing installations open unchanged.

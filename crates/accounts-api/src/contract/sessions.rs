@@ -56,7 +56,7 @@ where
         refused(
             "folders the server doesn't have",
             <A as Upstream<D>>::scheduled(db, reader, "native-folders"),
-            "sign_in_required",
+            if remains { "no_library" } else { "sign_in_required" },
         )?;
     }
     Ok(())
@@ -98,7 +98,7 @@ where
     refused(
         "grant on another connection",
         <A as Reader<D>>::grant(db, Some(&token), ELSEWHERE, NOW),
-        "sign_in_required",
+        "no_library",
     )?;
     refused(
         "grant without a token",
@@ -167,7 +167,7 @@ where
     refused(
         "key grant on another connection",
         <A as Reader<D>>::grant(db, Some(&created.secret), ELSEWHERE, NOW),
-        "sign_in_required",
+        "no_library",
     )?;
     held("revoke", <A as Keys<D>>::revoke(tx, Some(READER), &created.key.id, NOW))?;
     refused(

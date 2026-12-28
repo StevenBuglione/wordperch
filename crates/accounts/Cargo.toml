@@ -37,6 +37,7 @@ wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-permissions-api = { path = "../permissions-api" }
 
 [dev-dependencies]
+wordperch-testkit = { path = "../testkit", features = ["between"] }
 wordperch-accounts-api = { path = "../accounts-api", features = ["contract"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

@@ -89,7 +89,7 @@ class PhonePage {
   final Future<void> Function(PhoneTour tour) open;
 }
 
-Future<void> finishFocusChapter(PhoneTour tour) async {
+Future<void> reachFocusChapterEnd(PhoneTour tour) async {
   await tour.visit(['reader', 'test']);
   await tour.steps(['Reading mode', 'Focus']);
   final r = tour.focused;
@@ -99,6 +99,10 @@ Future<void> finishFocusChapter(PhoneTour tour) async {
     await tour.tester.pump(const Duration(milliseconds: 100));
   }
   await tour.tester.pump();
+}
+
+Future<void> finishFocusChapter(PhoneTour tour) async {
+  await reachFocusChapterEnd(tour);
   await tour.tester.pump(const Duration(milliseconds: 2100));
   await tour.tester.pump(const Duration(milliseconds: 50));
 }

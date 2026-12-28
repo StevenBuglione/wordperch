@@ -65,7 +65,7 @@ pub trait Upstream<D: Db> {
         connection: &str,
         now: i64,
     ) -> Result<Zeroizing<String>, KeyFailure>;
-    fn of_grant(db: &D::Conn, grant: &crate::reader::Grant) -> Result<Linked, D::Failure>;
+    fn link_for(db: &D::Conn, grant: &crate::reader::Grant, connection: &str, now: i64) -> Result<Linked, D::Failure>;
     fn keep_created(tx: &D::Tx<'_>, linked: &Linked, connection: &str, created: &str) -> Result<(), D::Failure>;
     fn keep_created_for(
         tx: &D::Tx<'_>,
