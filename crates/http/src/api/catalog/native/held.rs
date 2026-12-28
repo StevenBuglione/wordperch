@@ -5,12 +5,19 @@ use wordperch_library_provider_api::LibrarySection;
 
 const PEOPLE_HELD: usize = 16;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum State {
+    Current,
+    Outdated,
+    Unstored,
+}
+
 #[derive(Debug)]
 struct Entry<P> {
     principal: String,
     sections: Vec<LibrarySection>,
     snapshot: P,
-    outdated: bool,
+    state: State,
 }
 
 #[derive(Debug)]
@@ -52,12 +59,12 @@ impl<P> Cache<P> {
         let mut kept = self.kept();
         kept.round += 1;
         for entry in &mut kept.entries {
-            entry.outdated = true;
+            entry.state = State::Outdated;
         }
     }
 
     pub(super) fn forget_outdated(&self) {
-        self.kept().entries.retain(|entry| !entry.outdated);
+        self.kept().entries.retain(|entry| entry.state != State::Outdated);
     }
 
     pub(super) async fn one_at_a_time(&self) -> tokio::sync::MutexGuard<'_, ()> {
@@ -76,8 +83,8 @@ impl<P> Cache<P> {
         self.unfinished.load(Ordering::Relaxed)
     }
 
-    pub(super) fn set_unfinished(&self, unfinished: bool) {
-        self.unfinished.store(unfinished, Ordering::Relaxed);
+    pub(super) fn set_unfinished(&self, unfinished: bool) -> bool {
+        self.unfinished.swap(unfinished, Ordering::Relaxed)
     }
 
     #[cfg(test)]
@@ -89,7 +96,7 @@ impl<P> Cache<P> {
         self.kept().round
     }
 
-    pub(super) fn keep(&self, round: u64, principal: &str, sections: &[LibrarySection], snapshot: P) {
+    pub(super) fn keep(&self, round: u64, principal: &str, sections: &[LibrarySection], snapshot: P, state: State) {
         let mut kept = self.kept();
         if kept.round != round {
             return;
@@ -102,7 +109,7 @@ impl<P> Cache<P> {
             principal: principal.to_owned(),
             sections: sections.to_vec(),
             snapshot,
-            outdated: false,
+            state,
         });
     }
 
@@ -125,7 +132,9 @@ impl<P: Clone> Cache<P> {
             .entries
             .iter()
             .find(|entry| {
-                entry.principal == *principal && entry.sections == sections && (or_outdated || !entry.outdated)
+                entry.principal == *principal
+                    && entry.sections == sections
+                    && (or_outdated || entry.state == State::Current)
             })
             .map(|entry| entry.snapshot.clone())
     }

@@ -7,7 +7,7 @@ use wordperch_testkit::book;
 use crate::api::catalog::scheduled::tests::Shelves;
 use crate::api::signed_in::tests::From;
 
-use super::{Cache, arrived, go_on, scan};
+use super::{Cache, State, arrived, go_on, scan};
 
 const PHONE: From<'static> = From::App("phone", "Phone");
 fn arrive(shelves: &Shelves, books: usize) {
@@ -160,9 +160,7 @@ async fn a_store_that_runs_out_of_room_goes_on_by_itself_later() {
     let (part, wrong) = stored(&shelves);
     assert!((2..1501).contains(&part), "{part} books fitted");
     assert_eq!(wrong, 0, "what is stored is whole");
-    let asking = shelves.house.call("GET", "books?sort=title", &ada, Value::Null);
-    let refused = tokio::time::timeout(Duration::from_secs(60), asking).await.unwrap();
-    assert!(refused.status >= 500, "{} {}", refused.status, refused.body);
+    assert_eq!(listed(&shelves, &ada).await, part, "the list shows what is stored");
     pages_allowed(&shelves, None);
     go_on(&shelves.house.server).await;
     assert_eq!(stored(&shelves), (1501, 0));
@@ -172,16 +170,21 @@ async fn a_store_that_runs_out_of_room_goes_on_by_itself_later() {
 }
 
 #[tokio::test]
-async fn a_reader_who_asks_after_a_failed_store_gets_every_book() {
+async fn a_first_request_without_room_still_shows_books() {
     let shelves = Shelves::new();
     shelves.library("Attic", "A Fennel Morning", None);
     let ada = shelves.house.enroll("ada", PHONE).await;
     arrive(&shelves, 1500);
     pages_allowed(&shelves, Some(700));
-    arrived(&shelves.house.server).await;
+    for _ in 0..2 {
+        let reply = shelves.house.call("GET", "books?sort=title", &ada, Value::Null).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        assert!(reply.body["books"].as_array().unwrap().len() > 1, "{}", reply.body);
+    }
+    assert!(stored(&shelves).0 < 1501, "{:?} fitted", stored(&shelves));
     pages_allowed(&shelves, None);
+    go_on(&shelves.house.server).await;
     assert_eq!(listed(&shelves, &ada).await, 1501);
-    assert_eq!(stored(&shelves), (1501, 0));
 }
 
 #[tokio::test]
@@ -224,17 +227,25 @@ async fn the_next_scan_stores_what_the_one_before_could_not() {
 fn a_list_made_before_a_change_is_not_kept() {
     let held = Cache::default();
     let begun = held.round();
-    held.keep(begun, "ada", &[], "one");
+    held.keep(begun, "ada", &[], "one", State::Current);
     assert_eq!(held.current("ada", &[]), Some("one"));
     held.outdate();
     assert_eq!((held.current("ada", &[]), held.any("ada", &[])), (None, Some("one")));
-    held.keep(begun, "ada", &[], "late");
+    held.keep(begun, "ada", &[], "late", State::Current);
     assert_eq!(held.any("ada", &[]), Some("one"));
     held.forget_outdated();
     assert_eq!(held.any("ada", &[]), None, "nobody renewed it");
+    held.keep(held.round(), "ada", &[], "partly", State::Unstored);
+    assert_eq!((held.current("ada", &[]), held.any("ada", &[])), (None, Some("partly")));
+    held.forget_outdated();
+    assert_eq!(
+        held.any("ada", &[]),
+        Some("partly"),
+        "it is shown until the rest is stored"
+    );
     held.clear();
-    held.keep(begun, "ada", &[], "late");
+    held.keep(begun, "ada", &[], "late", State::Current);
     assert_eq!(held.any("ada", &[]), None);
-    held.keep(held.round(), "ada", &[], "two");
+    held.keep(held.round(), "ada", &[], "two", State::Current);
     assert_eq!(held.current("ada", &[]), Some("two"));
 }
