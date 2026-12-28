@@ -122,7 +122,7 @@ async fn check<S: Services>(
         Ok(item) if item.state == State::Added => {
             let audience = item.audience;
             settle(api, &person, seen, item).await;
-            api.tell_who_sees_it(&person, audience);
+            api.it_changed_by_itself(Some(&person), audience);
         }
         Ok(_) | Err(wordperch_store::Error::Failure("added_book_not_found")) => {}
         Err(error) => {

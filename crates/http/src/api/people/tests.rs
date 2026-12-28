@@ -281,3 +281,17 @@ async fn only_an_admin_changes_an_author_and_only_one_who_wrote_something() {
     let sent = shelf.admin("PUT", &format!("admin/authors/{id}/portrait"), words).await;
     assert_eq!(sent.0, 415);
 }
+
+#[tokio::test]
+async fn what_an_admin_changes_about_an_author_is_told_to_readers() {
+    let shelf = Shelf::new().await;
+    let path = format!("admin/authors/{}", shelf.id_of(AUTHORS[0].name).await);
+    let mark = async || shelf.ask("devices/now").await["changed"].clone();
+    let before = mark().await;
+    assert_eq!(shelf.admin("GET", &path, Value::Null).await.0, 200);
+    assert_eq!(mark().await, before, "looking changes nothing");
+    let words = json!({ "text": "Our own words." });
+    let written = shelf.admin("PUT", &format!("{path}/biography"), words).await;
+    assert_eq!(written.0, 200, "{}", written.1);
+    assert_ne!(mark().await, before);
+}

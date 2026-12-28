@@ -133,7 +133,7 @@ async fn change<S: Services>(
     let who = access::of(parts)?.clone();
     let places = api.places();
     let item = id.clone();
-    personal(api, parts, false, true, move |db, grant, now| {
+    let (reader, audience) = personal(api, parts, false, true, move |db, grant, now| {
         let own = own::<S>(db, at(&places, &grant.id, now), &who, &item)?;
         if !own.editable {
             return Err(Error::Failure("permission_denied"));
@@ -155,10 +155,11 @@ async fn change<S: Services>(
             fitting::lift::<S>(db, &own.entry, own.audience, fitting::edited(&field), now)?;
             looking::edited::<S>(db, &own.entry, &field)?;
         }
-        Ok(())
+        Ok((grant.id.clone(), own.audience))
     })
     .await?;
     api.added_changed();
+    api.tell_the_others(&reader, audience);
     api.adding.looking.nudge();
     shown::one(api, parts, id.clone()).await?;
     read(api, parts, id).await

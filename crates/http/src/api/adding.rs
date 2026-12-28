@@ -36,7 +36,7 @@ use wordperch_store::{Error, now};
 
 use super::access::{self, Admitted};
 use super::account::{Call, Private, Stop, finish, no_content, ok, personal, token, trusted, untrusted};
-use super::changes::Change;
+use super::changes::{self, Change};
 use super::support::{error, language, query};
 use super::{Api, catalog};
 use crate::Services;
@@ -138,12 +138,23 @@ impl<S: Services> Api<S> {
         self.home.libraries_changed();
     }
 
-    fn tell_who_sees_it(&self, owner: &str, audience: Audience) {
-        match audience {
-            Audience::Everyone => self.live.changed_for_all_but(None, Change::Shelf),
-            Audience::Private => {
-                let _nobody_waits = self.live.changed(owner, Change::Shelf);
-            }
+    pub(super) fn corrected(&self) {
+        self.home.catalog_changed();
+        self.live.changed_for_all_but(None, Change::Shelf);
+    }
+
+    pub(super) fn tell_the_others(&self, reader: &str, audience: Audience) {
+        changes::by(reader);
+        if audience == Audience::Everyone {
+            self.live.changed_for_all_but(Some(reader), Change::Shelf);
+        }
+    }
+
+    fn it_changed_by_itself(&self, owner: Option<&str>, audience: Audience) {
+        match (audience, owner) {
+            (Audience::Everyone, _) => self.live.shelves_change_by_themselves(),
+            (Audience::Private, Some(owner)) => self.live.shelf_changes_by_itself(owner),
+            (Audience::Private, None) => {}
         }
     }
 }

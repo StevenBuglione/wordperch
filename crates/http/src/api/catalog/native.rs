@@ -12,7 +12,6 @@ use zeroize::Zeroizing;
 use super::{Api, Reader, Services, Stop, Upstream};
 use crate::api::access::{Asking, granted};
 use crate::api::audiobooks::scanning;
-use crate::api::changes::Change;
 use crate::api::prepare::require_current;
 
 mod held;
@@ -177,7 +176,7 @@ pub(in crate::api) async fn arrived<S: Services>(api: &Arc<Api<S>>) {
     api.folders.forget_outdated();
     api.home.libraries_changed();
     for reader in &readers {
-        let _nobody_waits = api.live.changed(reader, Change::Shelf);
+        api.live.shelf_changes_by_itself(reader);
     }
 }
 

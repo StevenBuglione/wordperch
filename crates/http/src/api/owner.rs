@@ -139,7 +139,7 @@ async fn split<S: Services>(api: &Arc<Api<S>>, parts: &Parts, work: String, copy
     let split = api
         .db(move |store| store.write(|tx| S::LibraryWorks::split(tx, &work, &copy, now)))
         .await?;
-    api.home.catalog_changed();
+    api.corrected();
     Ok(ok(&WorkSplit { work: split }))
 }
 
@@ -170,7 +170,7 @@ async fn decide<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
         })
     })
     .await?;
-    api.home.catalog_changed();
+    api.corrected();
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -178,7 +178,7 @@ async fn reverse<S: Services>(api: &Arc<Api<S>>, parts: &Parts, a: String, b: St
     sent_from_here(api, parts)?;
     api.db(move |store| store.write(|tx| S::LibraryWorks::reverse(tx, &a, &b)))
         .await?;
-    api.home.catalog_changed();
+    api.corrected();
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 

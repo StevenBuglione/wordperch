@@ -6,7 +6,7 @@ use axum::response::Response;
 use rusqlite::Connection;
 use serde_json::Value;
 use wordperch_contract::types as t;
-use wordperch_folders_api::adding::{self as added, Adding as _, Audience};
+use wordperch_folders_api::adding::{self as added, Adding as _};
 use wordperch_library_api::own_covers::Seen;
 use wordperch_library_api::own_details::{Details, EDITABLE, Edit, OwnDetails as _, Place, Source};
 use wordperch_permissions_api::Permission;
@@ -127,11 +127,7 @@ fn change_added<S: Services>(
         None => S::Adding::take_back(db, entry, field, now)?,
     }
     if fitting::decides(field) {
-        let audience = if place.private {
-            Audience::Private
-        } else {
-            Audience::Everyone
-        };
+        let audience = own_cover::audience(place.private);
         fitting::lift::<S>(db, entry, audience, fitting::edited(field), now)?;
         looking::edited::<S>(db, entry, field)?;
     }
@@ -174,23 +170,22 @@ async fn change<S: Services>(
     let (principal, shown) = own_cover::place(api, parts, &book).await?;
     let who = access::of(parts)?.clone();
     let id = book.clone();
-    let added = personal(api, parts, false, true, move |db, grant, now| {
+    let (added, private) = personal(api, parts, false, true, move |db, grant, now| {
         let seen = Seen {
             principal: &grant.id,
             book: &id,
             copy: &shown.copy,
         };
         let places = S::LibraryOwnDetails::copies(db, seen)?;
-        if !places.first().is_some_and(|place| may::<S>(Some(&who), place, &shown)) {
-            return Err(Error::Failure("permission_denied"));
-        }
+        let first = places.first().filter(|place| may::<S>(Some(&who), place, &shown));
+        let private = first.ok_or(Error::Failure("permission_denied"))?.private;
         let change = Change {
             field: &field,
             value: value.as_ref(),
             by: &grant.id,
             now,
         };
-        change_all::<S>(db, &places, &change)
+        Ok((change_all::<S>(db, &places, &change)?, private))
     })
     .await?;
     if added {
@@ -199,6 +194,7 @@ async fn change<S: Services>(
         catalog::native::list(api, &principal).await?;
     }
     api.home.catalog_changed();
+    api.tell_the_others(&principal, own_cover::audience(private));
     read(api, parts, book).await
 }
 

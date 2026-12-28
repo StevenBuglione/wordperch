@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
+use tokio::time::Instant;
 use wordperch_accounts_api::display::Lent;
 use wordperch_contract::types::DisplayStateInput;
 use wordperch_reading_api::remote::Report;
@@ -15,6 +17,7 @@ use crate::api::changes::Change;
 const MOST_HELD: usize = 512;
 const HELD_BY_A_READER: usize = 12;
 const HELD_BY_A_TV: usize = 3;
+pub(in crate::api) const APART: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone)]
 pub struct Closing(Arc<watch::Sender<bool>>);
@@ -42,10 +45,17 @@ struct News {
     place: u64,
 }
 
+#[derive(Debug, Default)]
+struct Pace {
+    told: Option<Instant>,
+    owed: bool,
+}
+
 #[derive(Debug)]
 pub(in crate::api) struct Line {
     changed: watch::Sender<u64>,
     news: watch::Sender<News>,
+    pace: Mutex<Pace>,
     places: Arc<Semaphore>,
 }
 
@@ -56,6 +66,7 @@ impl Line {
         Self {
             changed: watch::Sender::new(version),
             news: watch::Sender::default(),
+            pace: Mutex::default(),
             places: Arc::new(Semaphore::new(places)),
         }
     }
@@ -67,6 +78,35 @@ impl Line {
     pub(super) async fn moved_from(&self, version: u64) {
         let mut told = self.changed.subscribe();
         drop(told.wait_for(|now| *now != version).await);
+    }
+
+    fn shelf_changes(&self) {
+        self.news.send_modify(|news| news.shelf += 1);
+    }
+
+    fn shelf_changes_again(self: &Arc<Self>) {
+        let mut pace = lock(&self.pace);
+        if pace.owed {
+            return;
+        }
+        let now = Instant::now();
+        let due = pace.told.map(|told| told + APART).filter(|due| *due > now);
+        pace.owed = due.is_some();
+        let Some(due) = due else {
+            pace.told = Some(now);
+            drop(pace);
+            return self.shelf_changes();
+        };
+        drop(pace);
+        let line = Arc::clone(self);
+        tokio::spawn(async move {
+            tokio::time::sleep_until(due).await;
+            *lock(&line.pace) = Pace {
+                told: Some(due),
+                owed: false,
+            };
+            line.shelf_changes();
+        });
     }
 }
 
@@ -169,14 +209,28 @@ impl Live {
     }
 
     pub(in crate::api) fn changed_for_all_but(&self, reader: Option<&str>, change: Change) {
-        let others: Vec<String> = lock(&self.readers)
-            .keys()
-            .filter(|id| Some(id.as_str()) != reader)
-            .cloned()
-            .collect();
-        for id in others {
-            let _nobody_waits = self.changed(&id, change);
+        for id in self.known() {
+            if Some(id.as_str()) != reader {
+                let _nobody_waits = self.changed(&id, change);
+            }
         }
+    }
+
+    pub(in crate::api) fn shelf_changes_by_itself(&self, reader: &str) {
+        let line = lock(&self.readers).get(reader).map(Arc::clone);
+        if let Some(line) = line {
+            line.shelf_changes_again();
+        }
+    }
+
+    pub(in crate::api) fn shelves_change_by_themselves(&self) {
+        for id in self.known() {
+            self.shelf_changes_by_itself(&id);
+        }
+    }
+
+    fn known(&self) -> Vec<String> {
+        lock(&self.readers).keys().cloned().collect()
     }
 
     fn next(&self) -> u64 {
