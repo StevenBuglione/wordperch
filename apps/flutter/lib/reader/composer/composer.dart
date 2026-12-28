@@ -673,7 +673,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
           inputFormatters: [
             TextInputFormatter.withFunction((before, after) {
               final words = pastedInto(before.text, after.text);
-              if (words == null) return after;
+              if (words == null || desk.full) return after;
               scheduleMicrotask(
                 () => desk.attach(ChatAttachment.pasted(words)),
               );
