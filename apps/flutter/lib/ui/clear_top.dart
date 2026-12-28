@@ -87,6 +87,15 @@ class ClearTop extends StatefulWidget {
     return view.padding.top / view.devicePixelRatio + SystemBlur.room(context);
   }
 
+  static EdgeInsets sides(BuildContext context) {
+    final view = View.of(context);
+    final taken = EdgeInsets.fromViewPadding(
+      view.viewPadding,
+      view.devicePixelRatio,
+    );
+    return EdgeInsets.only(left: taken.left, right: taken.right);
+  }
+
   @override
   State<ClearTop> createState() => _ClearTopState();
 }
@@ -128,6 +137,7 @@ class _ClearTopState extends State<ClearTop> {
             page: _page(context),
             ground: GroundSheet.of(context),
             status: ClearTop.status(context) - SystemBlur.room(context),
+            sides: ClearTop.sides(context),
             starts: FullSheet.holds(context),
             enabled: widget.enabled && ClearTop.status(context) > 0,
             blurred: !SystemBlur.of(context),
@@ -159,11 +169,13 @@ class _Fade extends SingleChildRenderObjectWidget {
     required this.alone,
     required this.dissolves,
     required this.status,
+    required this.sides,
     super.child,
   });
   final ValueNotifier<double> above;
   final Animation<double> shown;
   final double until, status;
+  final EdgeInsets sides;
   final bool solid, starts, enabled, blurred, alone, dissolves;
   final Tones tones;
   final Color page;
@@ -243,7 +255,9 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     var around = _around;
     if (!_style.starts &&
         box.top <= _style.status + 1 &&
-        (box.left - aside).abs() < 1) {
+        ((box.left - aside).abs() < 1 ||
+            (box.left - _style.sides.left).abs() < 1 &&
+                (aside - _style.sides.right).abs() < 1)) {
       around = EdgeInsets.fromLTRB(
         math.max(0, box.left),
         math.max(0, box.top),
