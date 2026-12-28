@@ -68,6 +68,17 @@ Each cell gives the median and the largest value, before → after.
 
 This is a desktop browser, not a phone, a tablet, a TV or Safari.
 
+### Start of reading, build 298
+
+Build 298 lays out a chapter in smaller steps. Measured before it joined, on the same computer in Chromium 156, with 20 openings per version and size at the start of a chapter. Each cell gives the median and the largest value.
+
+| Size | Words after the tap, build 296 | Words after the tap, with the change | Longest pause, both versions |
+| --- | --- | --- | --- |
+| Phone | 188, 217 ms | 176, 194 ms | median 67 ms |
+| Computer | 213, 245 ms | 206, 234 ms | median 83 ms |
+
+With the change no pause was longer than 83 ms. The first book opened after the page loads still misses 6 to 8 frames at 1440 × 900. That is the book page being built and laid out for the first time, not the reader.
+
 ## Device timing (open)
 
 A browser run can't see frame cost or input latency. M8 and missed frames need a capture at the device's refresh rate, from input to settled frame. Run it on these devices:
