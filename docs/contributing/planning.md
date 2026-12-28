@@ -1,5 +1,7 @@
 # Planning WordPerch work
 
+**0.1.0 is feature frozen as of December 28, 2026.** Follow the [release scope](../v2.0/release-readiness.md#scope-of-010) before picking up work from the board. A Ready issue can still be for a later release.
+
 Use [GitHub Issues](https://github.com/StevenBuglione/wordperch/issues) for the work itself. The [WordPerch project](https://github.com/users/StevenBuglione/projects/1) shows priority and progress. The [implementation plan](../v2.0/README.md) explains the design. The [verification record](../v2.0/IMPLEMENTATION_STATUS.md) describes what has actually passed.
 
 | What do you want to know? | View |
