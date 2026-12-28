@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +9,7 @@ import '../../data/cover_size.dart';
 import '../../kit.dart';
 import '../../ui/book_cloth.dart';
 import '../../ui/cover_colors.dart';
+import '../../ui/opened_picture.dart';
 import '../library_session.dart';
 
 class CoverFace {
@@ -75,11 +75,7 @@ class CoverFaces {
       return;
     }
     try {
-      final buffer = await ui.ImmutableBuffer.fromUint8List(cover.bytes);
-      final picture = await ui.ImageDescriptor.encoded(buffer);
-      final shape = picture.width / picture.height;
-      picture.dispose();
-      buffer.dispose();
+      final shape = await pictureShape(cover.bytes);
       face.value = CoverFace(shape: shape.clamp(.2, 5));
     } on Object catch (_) {
       face.value = const CoverFace(missing: true);
