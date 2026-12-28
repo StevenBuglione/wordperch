@@ -1,16 +1,24 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use wordperch_library_provider_api::LibrarySection;
 
 const PEOPLE_HELD: usize = 16;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum State {
+    Current,
+    Outdated,
+    Unstored,
+    BooksOnly,
+}
+
 #[derive(Debug)]
 struct Entry<P> {
     principal: String,
     sections: Vec<LibrarySection>,
     snapshot: P,
-    outdated: bool,
+    state: State,
 }
 
 #[derive(Debug)]
@@ -25,6 +33,8 @@ pub(in crate::api) struct Cache<P> {
     listing: tokio::sync::Mutex<()>,
     namesakes_due: AtomicBool,
     unfinished: AtomicBool,
+    rounds_waiting: AtomicU32,
+    rounds_begun: AtomicU64,
 }
 
 impl<P> Default for Cache<P> {
@@ -37,6 +47,8 @@ impl<P> Default for Cache<P> {
             listing: tokio::sync::Mutex::default(),
             namesakes_due: AtomicBool::new(true),
             unfinished: AtomicBool::new(false),
+            rounds_waiting: AtomicU32::new(0),
+            rounds_begun: AtomicU64::new(0),
         }
     }
 }
@@ -52,12 +64,24 @@ impl<P> Cache<P> {
         let mut kept = self.kept();
         kept.round += 1;
         for entry in &mut kept.entries {
-            entry.outdated = true;
+            if entry.state != State::BooksOnly {
+                entry.state = State::Outdated;
+            }
+        }
+    }
+
+    pub(super) fn keep_for_books_only(&self) {
+        let mut kept = self.kept();
+        kept.round += 1;
+        for entry in &mut kept.entries {
+            entry.state = State::BooksOnly;
         }
     }
 
     pub(super) fn forget_outdated(&self) {
-        self.kept().entries.retain(|entry| !entry.outdated);
+        self.kept()
+            .entries
+            .retain(|entry| matches!(entry.state, State::Current | State::Unstored));
     }
 
     pub(super) async fn one_at_a_time(&self) -> tokio::sync::MutexGuard<'_, ()> {
@@ -76,8 +100,28 @@ impl<P> Cache<P> {
         self.unfinished.load(Ordering::Relaxed)
     }
 
-    pub(super) fn set_unfinished(&self, unfinished: bool) {
-        self.unfinished.store(unfinished, Ordering::Relaxed);
+    pub(super) fn set_unfinished(&self, unfinished: bool) -> bool {
+        self.unfinished.swap(unfinished, Ordering::Relaxed)
+    }
+
+    pub(in crate::api) fn round_begins(&self) {
+        self.rounds_begun.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub(super) fn rounds_begun(&self) -> u64 {
+        self.rounds_begun.load(Ordering::Relaxed)
+    }
+
+    pub(super) fn round_waits(&self) -> u32 {
+        self.rounds_waiting.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    pub(super) fn rounds_waiting(&self) -> u32 {
+        self.rounds_waiting.load(Ordering::Relaxed)
+    }
+
+    pub(super) fn none_waits(&self) {
+        self.rounds_waiting.store(0, Ordering::Relaxed);
     }
 
     #[cfg(test)]
@@ -89,7 +133,7 @@ impl<P> Cache<P> {
         self.kept().round
     }
 
-    pub(super) fn keep(&self, round: u64, principal: &str, sections: &[LibrarySection], snapshot: P) {
+    pub(super) fn keep(&self, round: u64, principal: &str, sections: &[LibrarySection], snapshot: P, state: State) {
         let mut kept = self.kept();
         if kept.round != round {
             return;
@@ -102,7 +146,7 @@ impl<P> Cache<P> {
             principal: principal.to_owned(),
             sections: sections.to_vec(),
             snapshot,
-            outdated: false,
+            state,
         });
     }
 
@@ -113,20 +157,22 @@ impl<P> Cache<P> {
 
 impl<P: Clone> Cache<P> {
     pub(super) fn any(&self, principal: &str, sections: &[LibrarySection]) -> Option<P> {
-        self.found(principal, sections, true)
+        self.found(principal, sections, |state| state != State::BooksOnly)
     }
 
     pub(super) fn current(&self, principal: &str, sections: &[LibrarySection]) -> Option<P> {
-        self.found(principal, sections, false)
+        self.found(principal, sections, |state| state == State::Current)
     }
 
-    fn found(&self, principal: &str, sections: &[LibrarySection], or_outdated: bool) -> Option<P> {
+    pub(super) fn for_a_book(&self, principal: &str, sections: &[LibrarySection]) -> Option<P> {
+        self.found(principal, sections, |_| true)
+    }
+
+    fn found(&self, principal: &str, sections: &[LibrarySection], fits: impl Fn(State) -> bool) -> Option<P> {
         self.kept()
             .entries
             .iter()
-            .find(|entry| {
-                entry.principal == *principal && entry.sections == sections && (or_outdated || !entry.outdated)
-            })
+            .find(|entry| entry.principal == *principal && entry.sections == sections && fits(entry.state))
             .map(|entry| entry.snapshot.clone())
     }
 }

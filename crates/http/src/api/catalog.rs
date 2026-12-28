@@ -239,7 +239,7 @@ pub(super) async fn with_upstream<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
 ) -> Result<Upstream<S::KavitaClient>, Stop> {
-    with_upstream_and(api, reader, |_, _| std::future::ready(()))
+    with_upstream_and(api, reader, None, |_, _| std::future::ready(()))
         .await
         .map(|(upstream, ())| upstream)
 }
@@ -247,13 +247,14 @@ pub(super) async fn with_upstream<S: Services>(
 pub(super) async fn with_upstream_and<S: Services, T, F>(
     api: &Arc<Api<S>>,
     reader: &Reader,
+    book: Option<(&str, &str)>,
     also: impl FnOnce(S::KavitaClient, Zeroizing<String>) -> F,
 ) -> Result<(Upstream<S::KavitaClient>, T), Stop>
 where
     F: Future<Output = T>,
 {
     if reader.connection == wordperch_folders_api::NATIVE {
-        let upstream = native::open(api, reader).await?;
+        let upstream = native::open(api, reader, book).await?;
         let extra = also(upstream.kavita.clone(), upstream.key.clone()).await;
         return Ok((upstream, extra));
     }
