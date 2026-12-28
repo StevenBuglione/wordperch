@@ -58,6 +58,9 @@ List<PausePanel> heardPanels(
     );
   }
 
+  final fromStart = book.inPart(words)
+      ? words.listenPartFromStart
+      : words.tvPauseFromStart;
   return [
     PausePanel(
       BookPanel.info,
@@ -72,9 +75,9 @@ List<PausePanel> heardPanels(
       }),
       cards: [
         if (book.timeAt() != null)
-          tool(words.tvPauseFromStart, Icons.replay, () => book.seek(0))
+          tool(fromStart, Icons.replay, () => book.seek(0))
         else if (at >= 0)
-          tool(words.tvPauseFromStart, Icons.replay, () => go(at)),
+          tool(fromStart, Icons.replay, () => go(at)),
         if (about != null)
           tool(words.tvPauseBookPage, CornerIcons.about, about),
       ],

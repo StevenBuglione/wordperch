@@ -311,6 +311,10 @@
         <item quantity="one">%1$d min left in chapter</item>
         <item quantity="other">%1$d min left in chapter</item>
     </plurals>
+    <plurals name="reader_minutes_left_in_part">
+        <item quantity="one">%1$d min left in this part</item>
+        <item quantity="other">%1$d min left in this part</item>
+    </plurals>
     <plurals name="reader_listening_left">
         <item quantity="one">%1$d min of listening left</item>
         <item quantity="other">%1$d min of listening left</item>
