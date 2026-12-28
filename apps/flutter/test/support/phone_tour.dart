@@ -246,6 +246,16 @@ class PhoneTour {
 
   CatalogBook get book => CatalogBook.fromJson(library.books.first);
 
+  Future<void> becomes(Size screen, [FakeViewPadding? edges]) async {
+    tester.view.physicalSize = screen;
+    if (edges != null) {
+      tester.view
+        ..padding = edges
+        ..viewPadding = edges;
+    }
+    await settle();
+  }
+
   Future<void> settle([int frames = 14]) async {
     for (var i = 0; i < frames; i++) {
       await tester.pump(const Duration(milliseconds: 120));
