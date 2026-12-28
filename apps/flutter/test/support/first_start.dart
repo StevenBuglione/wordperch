@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show HandshakeException;
 
@@ -19,12 +20,16 @@ import 'package:wordperch_playground/studio/library.dart';
 
 class SampleVault implements CookieVault {
   final values = <String, String>{};
-  bool locked = false;
+  bool locked = false, silent = false;
   @override
-  Future<String?> read(String origin) async =>
-      locked ? throw StateError('locked') : values[origin];
+  Future<String?> read(String origin) async {
+    if (silent) await Completer<void>().future;
+    return locked ? throw StateError('locked') : values[origin];
+  }
+
   @override
   Future<void> write(String origin, String? value) async {
+    if (silent) await Completer<void>().future;
     if (locked) throw StateError('locked');
     if (value == null) {
       values.remove(origin);
@@ -89,6 +94,7 @@ class FirstStart {
     Uri? remembered,
     bool still = false,
     bool locked = false,
+    bool silent = false,
     SampleScanner? scanner,
     Size screen = const Size(393, 852),
   }) async {
@@ -117,7 +123,9 @@ class FirstStart {
         null,
       ),
     );
-    final vault = SampleVault()..locked = locked;
+    final vault = SampleVault()
+      ..locked = locked
+      ..silent = silent;
     if (remembered != null) vault.values['last-server'] = '$remembered';
     final storage = DeviceStorage({
       'ui.language': 'en',
