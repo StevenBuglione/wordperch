@@ -26,7 +26,7 @@ pub use genres::{genre_spellings, view_genres};
 pub use groups::{view_briefs, view_groups, view_ids, view_writers};
 use lettered::{Lettered, lettered};
 pub use lookup::{book, book_by_copy, book_of, series_of, view_book, writers_of};
-use order::{COPY, Direction, Part, Sql, key_read, order_of};
+use order::{COPY, Direction, Part, Sql, key_read, order_of, select};
 use placements::Placements;
 pub(crate) use placements::placements;
 pub use rules::rule_condition;
@@ -419,14 +419,9 @@ fn rank_of(query: &Query) -> Option<Part> {
     })
 }
 
-fn page_keys(
-    db: &Connection,
-    parts: &[Part],
-    condition: &Sql,
-    query: &Query,
-) -> rusqlite::Result<Vec<(i64, Vec<Key>)>> {
+fn page_of(parts: &[Part], condition: &Sql, query: &Query) -> Sql {
     let mut page = Sql::default();
-    page.text("SELECT b.rowid");
+    page.text(&select(query)).text(" b.rowid");
     for p in parts {
         page.text(", ").part(p);
     }
@@ -447,6 +442,16 @@ fn page_keys(
         }
     }
     page.add(&format!(" LIMIT {} OFFSET ?", query.limit), [Key::Int(query.offset)]);
+    page
+}
+
+fn page_keys(
+    db: &Connection,
+    parts: &[Part],
+    condition: &Sql,
+    query: &Query,
+) -> rusqlite::Result<Vec<(i64, Vec<Key>)>> {
+    let page = page_of(parts, condition, query);
     let mut statement = db.prepare_cached(&page.text)?;
     let mut rows = statement.query(rusqlite::params_from_iter(&page.args))?;
     let mut keys = Vec::new();

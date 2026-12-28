@@ -85,6 +85,60 @@ async fn a_given_sort_name_decides_where_an_author_is_filed() {
 }
 
 #[tokio::test]
+async fn books_by_author_follow_the_sort_name_the_surname_and_no_accents() {
+    let writers: [&[(i64, &str)]; 7] = [
+        &[(1, "Zoë Adler")],
+        &[(2, "Ann Zorn")],
+        &[(3, "Élodie Émile")],
+        &[(4, "Owen Eck")],
+        &[(5, "Bea Frost")],
+        &[(6, "Mara Quill"), (1, "Zoë Adler")],
+        &[(1, "Zoë Adler")],
+    ];
+    let titles = ["The Éclipse", "Lamps", "Rain", "Ash", "Snow", "Moss", "Echo"];
+    let ids = ["a", "b", "c", "d", "e", "f", "g"];
+    let volumes: Vec<Volume<'_>> = (1..)
+        .zip(ids)
+        .zip(writers)
+        .map(|((series, id), writers)| Volume {
+            id,
+            series: (series, id),
+            writers,
+            ..PLAIN
+        })
+        .collect();
+    let stocked = Stocked::with(&volumes).await;
+    for (id, title) in ids.into_iter().zip(titles) {
+        let sorted = title.trim_start_matches("The ").to_lowercase();
+        stocked.run(
+            "UPDATE catalog_book SET title=?, sort_title=? WHERE book_id=?",
+            [title, &sorted, id],
+        );
+    }
+    let give = |origin: &str, outcome: &str, name: Option<&str>| {
+        stocked.run(
+            "INSERT OR REPLACE INTO person_detail(connection_id,person_id,field,origin,outcome,text,checked_at)
+             SELECT DISTINCT connection_id,'6','sort_name',?,?,?,1 FROM catalog_writer",
+            [Some(origin), Some(outcome), name],
+        );
+    };
+    let order = async || -> Vec<String> {
+        let list = stocked.get("books?sort=author").await;
+        let books = list["books"].as_array().unwrap().iter();
+        books.map(|book| book["title"].as_str().unwrap().to_owned()).collect()
+    };
+    let by_surname = ["Echo", "The Éclipse", "Ash", "Rain", "Snow", "Moss", "Lamps"];
+    assert_eq!(order().await, by_surname);
+    give("source:made-up", "value", Some("Ámber, Mara"));
+    assert_eq!(
+        order().await,
+        ["Echo", "The Éclipse", "Moss", "Ash", "Rain", "Snow", "Lamps"]
+    );
+    give("admin", "removed", None);
+    assert_eq!(order().await, by_surname);
+}
+
+#[tokio::test]
 async fn series_are_filed_without_their_article_and_an_authors_other_books_by_title() {
     let volume = |id, series, number, year| Volume {
         id,
@@ -122,12 +176,12 @@ async fn series_are_filed_without_their_article_and_an_authors_other_books_by_ti
     assert_eq!(
         titles,
         [
-            "sevens-one",
-            "sevens-two",
             "elm-one",
             "elm-two",
             "zephyr-one",
             "zephyr-two",
+            "sevens-one",
+            "sevens-two",
             "moth",
             "an-orchard",
             "the-quay",

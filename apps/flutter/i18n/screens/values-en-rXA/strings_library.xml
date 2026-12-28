@@ -486,7 +486,9 @@
     <string name="library_reading_list_empty">⟦Ñö ƀööķš îñ ţĥîš ļîšţ. ŏñé ţŵŏ⟧</string>
     <string name="library_no_books_yet">⟦Ñö ƀööķš ýéţ. ŏñé⟧</string>
     <string name="library_shelf_limit_reached">⟦Ýöû’ʋé ŕéåçĥéđ ţĥé šĥéļƒ ļîɱîţ. ŏñé ţŵŏ ţ⟧</string>
-    <string name="library_rule_length_at">⟦Ļéñĝţĥ îñ ĥöûŕš åţ %1$s ŵþɱ ŏñé ţŵŏ⟧</string>
+    <string name="library_rule_length">⟦Ļéñĝţĥ îñ ĥöûŕš ŏñé⟧</string>
+    <string name="library_rule_length_note">⟦Åţ ýöûŕ ŕéåđîñĝ šþééđ. ŏñé ţŵŏ⟧</string>
+    <string name="library_arrange_move">⟦Ṁöʋé %1$s ŏñ⟧</string>
     <string name="library_rule_shortest">⟦Šĥöŕţéšţ ŏñ⟧</string>
     <string name="library_rule_longest">⟦Ļöñĝéšţ ŏñ⟧</string>
     <string name="library_place_unsent">⟦Ýöûŕ þļåçé ĥéŕé ĥåšñ’ţ ŕéåçĥéđ ýöûŕ šéŕʋéŕ ýéţ. Îţ šţåýš ûñţîļ îţ’š šéñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>

@@ -2347,6 +2347,7 @@ class ReaderStrings {
   String get libraryAlsoMatching => _language == 'es' ? "También coinciden" : kDebugMode && _language == 'en-XA' ? "⟦Åļšö ɱåţçĥîñĝ ŏñé⟧" : "Also matching";
   String get libraryAlsoOnShelf => _language == 'es' ? "También en tu estante" : kDebugMode && _language == 'en-XA' ? "⟦Åļšö öñ ýöûŕ šĥéļƒ ŏñé ţ⟧" : "Also on your shelf";
   String get libraryAlsoOpen => _language == 'es' ? "También abiertos" : kDebugMode && _language == 'en-XA' ? "⟦Åļšö öþéñ ŏñé⟧" : "Also open";
+  String libraryArrangeMove(Object? v1) => _language == 'es' ? "Mover $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöʋé $v1 ŏñ⟧" : "Move $v1";
   String get libraryAudiobook => _language == 'es' ? "Audiolibro" : kDebugMode && _language == 'en-XA' ? "⟦Åûđîöƀööķ ŏñé⟧" : "Audiobook";
   String libraryAuthorFinishedCount(Object? v1) => _language == 'es' ? "$v1 terminados" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ƒîñîšĥéđ ŏñé⟧" : "$v1 finished";
   String get libraryAuthorReadingNow => _language == 'es' ? "Leyendo ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ ñöŵ ŏñé⟧" : "Reading now";
@@ -2616,7 +2617,8 @@ class ReaderStrings {
   String get libraryRemovePicture => _language == 'es' ? "Quitar la imagen" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé þîçţûŕé ŏñé⟧" : "Remove picture";
   String get libraryRemoveRecording => _language == 'es' ? "Quitar la grabación" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé ţĥé ŕéçöŕđîñĝ ŏñé ţŵ⟧" : "Remove the recording";
   String get libraryResumeFocus => _language == 'es' ? "Reanudar Enfoque" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéšûɱé Ƒöçûš ŏñé⟧" : "Resume Focus";
-  String libraryRuleLengthAt(Object? v1) => _language == 'es' ? "Duración en horas a $v1 ppm" : kDebugMode && _language == 'en-XA' ? "⟦Ļéñĝţĥ îñ ĥöûŕš åţ $v1 ŵþɱ ŏñé ţŵŏ⟧" : "Length in hours at $v1 wpm";
+  String get libraryRuleLength => _language == 'es' ? "Duración en horas" : kDebugMode && _language == 'en-XA' ? "⟦Ļéñĝţĥ îñ ĥöûŕš ŏñé⟧" : "Length in hours";
+  String get libraryRuleLengthNote => _language == 'es' ? "A tu velocidad de lectura." : kDebugMode && _language == 'en-XA' ? "⟦Åţ ýöûŕ ŕéåđîñĝ šþééđ. ŏñé ţŵŏ⟧" : "At your reading speed.";
   String get libraryRuleLongest => _language == 'es' ? "Más largo" : kDebugMode && _language == 'en-XA' ? "⟦Ļöñĝéšţ ŏñ⟧" : "Longest";
   String get libraryRuleShortest => _language == 'es' ? "Más corto" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŕţéšţ ŏñ⟧" : "Shortest";
   String get librarySearchAnswersStop => _language == 'es' ? "Las respuestas llegan hasta tu página." : kDebugMode && _language == 'en-XA' ? "⟦Åñšŵéŕš šţöþ åţ ýöûŕ þåĝé. ŏñé ţŵŏ⟧" : "Answers stop at your page.";

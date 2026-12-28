@@ -1991,11 +1991,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   bool stepBack() {
     if (selected == Destination.ask && newChatOn(context)) {
-      if (!showingHistory && rooms.fromList) {
+      final beside = WideChats.fits(context);
+      if (!beside && !showingHistory && rooms.fromList) {
         showHistory(true);
         return true;
       }
-      if (showingHistory && rooms.room != null) {
+      if ((beside || showingHistory) && rooms.room != null) {
         rooms.leave();
         return true;
       }

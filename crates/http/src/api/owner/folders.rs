@@ -113,6 +113,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, actio
             Ok(ok(&Done { ok: true }))
         }
         Action::Scan(id) => {
+            api.folders.round_begins();
             let report = api
                 .db({
                     let id = id.clone();
@@ -120,9 +121,8 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, actio
                 })
                 .await?;
             let heard = crate::api::audiobooks::scanning::looked(api, id).await;
-            if heard.changed || report.indexed > 0 || report.removed > 0 || report.refused > 0 {
-                crate::api::catalog::native::arrives_behind(api);
-            }
+            let changed = heard.changed || report.indexed > 0 || report.removed > 0 || report.refused > 0;
+            crate::api::catalog::native::scanned(api, changed, report.remaining == 0).await;
             Ok(ok(&report))
         }
         Action::Correct(id, entry) => {

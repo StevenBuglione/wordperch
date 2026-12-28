@@ -101,3 +101,10 @@ class PersonName {
     return '${words.skip(from).join(' ')}, ${words.take(from).join(' ')}';
   }
 }
+
+int peopleInOrder(String a, String b) => filedInOrder(
+  plainName(PersonName.of(a).filed),
+  plainName(PersonName.of(b).filed),
+  a,
+  b,
+);

@@ -4,14 +4,15 @@ use wordperch_library_api::catalog::query::{Key, Query};
 pub(super) const COPY: &str = "b.copy_id";
 pub(super) const ON_AN_AUTHORS_PAGE: [&str; 7] = [
     "(s.book_count <= 1)",
-    "CASE WHEN s.book_count > 1 THEN s.sort_name ELSE '' END",
+    "CASE WHEN s.book_count > 1 THEN filed(s.sort_name) ELSE '' END",
     "(s.book_count > 1 AND b.number IS NULL)",
     "CASE WHEN s.book_count > 1 THEN COALESCE(b.number, 0) ELSE 0 END",
     "CASE WHEN s.book_count > 1 THEN b.position ELSE 0 END",
-    "b.sort_title",
+    TITLE,
     "b.book_id",
 ];
 const PLACE: &str = "b.position";
+pub(super) const TITLE: &str = "filed(b.sort_title)";
 const NOW_AT: &str = "COALESCE((SELECT l.position FROM catalog_book l WHERE l.copy_id=? AND l.connection_id=b.connection_id AND l.upstream_series=b.upstream_series), ?-1)";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,6 +108,27 @@ fn part(sql: &str) -> Part {
     }
 }
 
+const AUTHOR: &str = "COALESCE(CASE WHEN EXISTS (SELECT 1 FROM told) THEN
+    (SELECT min(t.filed) FROM told t WHERE t.author=b.connection_id||' '||b.author_key) END, filed_person(b.author_key), '')";
+
+pub(super) fn select(query: &Query) -> String {
+    if query.sort != "author" {
+        return "SELECT".to_owned();
+    }
+    format!(
+        "WITH told AS MATERIALIZED (
+            SELECT connection_id||' '||name AS author, filed(text) AS filed FROM (
+                SELECT d.connection_id, CASE d.outcome WHEN 'value' THEN d.text END AS text,
+                    (SELECT substr(lower(w.name), 1, 60) FROM catalog_writer w
+                     WHERE w.connection_id=d.connection_id AND w.person_id=d.person_id LIMIT 1) AS name,
+                    row_number() OVER (PARTITION BY d.connection_id, d.person_id ORDER BY {}) AS nth
+                FROM person_detail d WHERE d.field='sort_name' AND d.outcome<>'nothing')
+            WHERE nth=1 AND text IS NOT NULL)
+         SELECT",
+        crate::people::PREFERRED
+    )
+}
+
 fn down(sql: &str) -> Part {
     Part {
         direction: Direction::Down,
@@ -124,12 +146,12 @@ pub(super) fn order_of(query: &Query, rank: Option<Part>) -> Vec<Part> {
         ]
     };
     let parts = match query.sort.as_str() {
-        "title" => [vec![part("b.sort_title")], place()].concat(),
+        "title" => [vec![part(TITLE)], place()].concat(),
         "author" => [
             vec![
                 part("(b.author_key IS NULL)"),
-                part("COALESCE(b.author_key, '')"),
-                part("b.sort_title"),
+                part(AUTHOR),
+                part(TITLE),
             ],
             place(),
         ]
@@ -148,7 +170,7 @@ pub(super) fn order_of(query: &Query, rank: Option<Part>) -> Vec<Part> {
             part("b.upstream_series"),
         ],
         "length" => [
-            vec![part("(b.word_count <= 0)"), part("b.word_count"), part("b.sort_title")],
+            vec![part("(b.word_count <= 0)"), part("b.word_count"), part(TITLE)],
             place(),
         ]
         .concat(),
@@ -176,3 +198,6 @@ pub(super) fn order_of(query: &Query, rank: Option<Part>) -> Vec<Part> {
     };
     rank.into_iter().chain(parts).collect()
 }
+
+#[cfg(test)]
+mod tests;

@@ -42,16 +42,15 @@ List<LetteredRow<CollectionRef>> fileGroups(
     return [for (final group in groups) LetteredRow(group.letter, group)];
   }
   String filed(CollectionRef group) => switch ((sort, group.type)) {
-    (GroupSort.second, GroupType.author) => PersonName.of(
-      group.name,
-    ).shown.toLowerCase(),
-    (GroupSort.second, GroupType.series) => PersonName.of(
-      group.author ?? '',
-    ).filed.toLowerCase(),
-    (_, GroupType.author) => PersonName.of(
-      group.name,
-      sort: group.sortName,
-    ).filed.toLowerCase(),
+    (GroupSort.second, GroupType.author) => plainName(
+      PersonName.of(group.name).shown,
+    ),
+    (GroupSort.second, GroupType.series) => plainName(
+      PersonName.of(group.author ?? '').filed,
+    ),
+    (_, GroupType.author) => plainName(
+      PersonName.of(group.name, sort: group.sortName).filed,
+    ),
     (_, GroupType.series) => filedTitle(group.name),
   };
   final all =

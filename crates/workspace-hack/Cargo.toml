@@ -71,7 +71,6 @@ quote = { version = "1" }
 regex = { version = "1" }
 regex-automata = { version = "0.4" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "query", "rustls-no-provider", "stream"] }
-rusqlite = { version = "0.44", features = ["backup", "bundled", "functions"] }
 rustix = { version = "1", features = ["fs", "process", "system", "termios"] }
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
@@ -152,7 +151,6 @@ quote = { version = "1" }
 regex = { version = "1" }
 regex-automata = { version = "0.4" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "query", "rustls-no-provider", "stream"] }
-rusqlite = { version = "0.44", features = ["backup", "bundled", "functions"] }
 rustix = { version = "1", features = ["fs", "process", "system", "termios"] }
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }

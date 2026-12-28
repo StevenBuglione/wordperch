@@ -3,6 +3,7 @@ mod cached;
 mod common;
 pub mod compare;
 mod error;
+pub mod filing;
 mod history;
 mod look;
 mod migrate;

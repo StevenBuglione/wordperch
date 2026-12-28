@@ -4,7 +4,7 @@ use rusqlite::Connection;
 use wordperch_library_api::catalog::query::scoped;
 
 use super::credits::once;
-use super::order::{Direction, ON_AN_AUTHORS_PAGE, Sql, order_of};
+use super::order::{Direction, ON_AN_AUTHORS_PAGE, Sql, order_of, select};
 use super::{
     Added, Brief, Group, Grouping, JOINED, JOINED_BY_BOOK, Key, PREFERENCE, Placed, Query, View, Writers, added,
     added_for, marks, placements, view_condition, view_parsed, view_visible,
@@ -103,7 +103,7 @@ pub fn view_ids(this: &View, db: &Connection, query: &Query) -> rusqlite::Result
         return Ok(Vec::new());
     };
     let mut sql = Sql::default();
-    sql.text(&format!("SELECT b.book_id {JOINED} WHERE "));
+    sql.text(&format!("{} b.book_id {JOINED} WHERE ", select(query)));
     sql.text.push_str(&condition.text);
     sql.args.extend(condition.args);
     sql.text(" ORDER BY ");

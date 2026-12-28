@@ -517,15 +517,9 @@ pub(crate) const REPLANNED: &[Allowed] = &[allow(
 
 pub(crate) const UNPREPARED: &[Allowed] = &[
     piece(
-        "crates/library/src/catalog/query/groups.rs",
-        "view_ids",
-        "SELECT b.book_id FROM",
-        "the first piece of a statement the catalogue query builder completes",
-    ),
-    piece(
-        "crates/library/src/catalog/query.rs",
-        "page_keys",
-        "SELECT b.rowid",
+        "crates/library/src/catalog/query/order.rs",
+        "select",
+        "WITH told AS MATERIALIZED (",
         "the first piece of a statement the catalogue query builder completes",
     ),
     piece(

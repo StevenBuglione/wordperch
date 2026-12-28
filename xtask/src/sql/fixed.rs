@@ -6,6 +6,7 @@ use wordperch_store::rusqlite::{self, Connection, Statement, StatementStatus};
 pub(super) fn writable_copy(db: &Connection) -> rusqlite::Result<Connection> {
     let mut copy = Connection::open_in_memory()?;
     Backup::new(db, &mut copy)?.run_to_completion(1_000, Duration::ZERO, None)?;
+    wordperch_store::filing::register(&copy)?;
     Ok(copy)
 }
 

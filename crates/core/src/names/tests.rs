@@ -176,3 +176,64 @@ fn titles_are_filed_without_their_article() {
     assert_eq!(filed("A"), ('A', "a".to_owned()));
     assert_eq!(filed("1911"), (OTHER_LETTER, "1911".to_owned()));
 }
+
+#[test]
+fn a_sortable_name_orders_as_bytes_like_its_letter_and_key() {
+    let mut titles = [
+        "Яблоки",
+        "Zoo",
+        "Échos",
+        "Echo",
+        "éclair",
+        "Eclipse",
+        "1984",
+        "Echo Bay",
+        "Écho",
+        "Ångström",
+        "apple",
+    ];
+    titles.sort_by_cached_key(|title| filed_title(title).sortable());
+    assert_eq!(
+        titles,
+        [
+            "Ångström",
+            "apple",
+            "Echo",
+            "Écho",
+            "Echo Bay",
+            "Échos",
+            "éclair",
+            "Eclipse",
+            "Zoo",
+            "1984",
+            "Яблоки",
+        ]
+    );
+}
+
+#[test]
+fn plain_letters_fold_the_same_way_with_and_without_the_short_way() {
+    for name in [
+        "",
+        "  ",
+        " !!! ",
+        "'",
+        "O'Neil",
+        "--Mr. X--  and `Co`",
+        "a'",
+        " 1984: a novel ",
+        "Wren's Atlas, vol. 2",
+        "\u{b}x\u{1f}y",
+    ] {
+        assert_eq!(fold(name), fold_fully(name), "{name:?}");
+    }
+}
+
+#[test]
+fn a_sortable_name_stops_after_sixty_letters() {
+    assert_eq!(filed_as(fold(&"é".repeat(90))).sortable(), "e".repeat(60));
+    assert_eq!(
+        filed_as(fold(&"漢".repeat(90))).sortable(),
+        format!("~{}", "漢".repeat(60))
+    );
+}
