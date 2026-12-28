@@ -62,10 +62,11 @@ class _SheetState extends State<_PhoneSheet> {
           minChildSize: large ? .72 : .42,
           initialChildSize: large ? .98 : .68,
           maxChildSize: .98,
-          builder: (c, scroll) => Material(
+          builder: (c, scroll) => SheetFace(
             color: tone.raised,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-            clipBehavior: Clip.antiAlias,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+            ),
             child: SafeArea(
               top: false,
               bottom: false,

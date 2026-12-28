@@ -43,12 +43,13 @@ Future<ChatProject?> showProjectSheet(
       minChildSize: .72,
       initialChildSize: .98,
       maxChildSize: .98,
-      builder: (context, scroll) => Material(
+      builder: (context, scroll) => SheetFace(
         color: Tones.of(context).raised,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(UiCorner.sheet),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(UiCorner.sheet),
+          ),
         ),
-        clipBehavior: Clip.antiAlias,
         child: ProjectForm(
           session,
           save,

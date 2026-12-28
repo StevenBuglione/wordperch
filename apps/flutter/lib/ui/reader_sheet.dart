@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
 import 'form_card.dart';
+import 'ground.dart';
 import 'motion.dart';
 import 'sheet_pull.dart';
 import 'spoken_barrier.dart';
@@ -119,17 +120,45 @@ class _Face extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context), sheets = theme.bottomSheetTheme;
-    return Material(
-      color:
-          color ??
-          sheets.modalBackgroundColor ??
-          sheets.backgroundColor ??
-          theme.colorScheme.surfaceContainerLow,
+    final face =
+        color ??
+        sheets.modalBackgroundColor ??
+        sheets.backgroundColor ??
+        theme.colorScheme.surfaceContainerLow;
+    return SheetFace(
+      color: face,
       shape: shape ?? sheets.shape,
-      clipBehavior: clip,
+      clip: clip,
       child: child,
     );
   }
+}
+
+class SheetFace extends StatelessWidget {
+  const SheetFace({
+    required this.color,
+    required this.child,
+    this.shape,
+    this.clip = Clip.antiAlias,
+    super.key,
+  });
+  final Color color;
+  final ShapeBorder? shape;
+  final Clip clip;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: color,
+    shape: shape,
+    clipBehavior: clip,
+    child: color.a < 1
+        ? child
+        : AnnotatedRegion(
+            value: FootGround(color.computeLuminance()),
+            child: child,
+          ),
+  );
 }
 
 class SheetGrip extends StatelessWidget {
