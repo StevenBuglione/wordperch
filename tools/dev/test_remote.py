@@ -55,6 +55,16 @@ class Limits(unittest.TestCase):
         self.assertEqual(done.returncode, 98)
         self.assertIn("doesn't count as a pass", done.stderr)
 
+    def test_a_job_that_goes_first_has_most_of_a_busy_processor(self):
+        core = min(os.sched_getaffinity(0))
+        work = ("import os, sys, time; os.sched_setaffinity(0, {int(sys.argv[1])}); end = time.monotonic() + 4\n"
+                "while time.monotonic() < end: pass\nprint(time.process_time())")
+        busy = f"{sys.executable} -c {shlex.quote(work)} {core}"
+        jobs = [subprocess.Popen(["bash", "-c", limited({}, f"nice -n {nice} {busy}", first=first)], env=SESSION, text=True,
+                                 stdout=subprocess.PIPE) for nice, first in ((10, True), (0, False))]
+        first, other = (float(each.communicate(timeout=60)[0]) for each in jobs)
+        self.assertGreater(first, other * 3)
+
     def test_a_job_that_lost_a_process_keeps_its_own_failure(self):
         done = job(f"{sys.executable} -c {shlex.quote(EAT)}; exit 7", job_memory="200M")
         self.assertEqual(done.returncode, 7)
