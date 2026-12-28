@@ -33,6 +33,10 @@ abstract final class RecordedDetails {
             'href': hrefOf(i),
             'chapter': i + 1,
             'title': chapter.title,
+            if ((chapter.title ?? '').trim().isEmpty) ...{
+              'part': i + 1,
+              'parts': recording.chapters.length,
+            },
             'length': recording.lengthOf(i) ?? 0,
             if (recording.lengthOf(i) case final length?)
               'heard': minutes(length),

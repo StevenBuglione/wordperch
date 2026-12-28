@@ -14,7 +14,15 @@ String? beginningOf(Json? section) =>
     firstWordsOf(section, shownWords.language);
 
 String? sectionBeginning(ReaderStrings words, Json? section) =>
-    section?['picture'] == true ? words.libraryPicture : beginningOf(section);
+    switch (section?['part']) {
+      final int part => words.listenPart(part, section?['parts'] as int),
+      _ when section?['picture'] == true => words.libraryPicture,
+      _ => beginningOf(section),
+    };
+
+String recordedName(ReaderStrings words, String? title, int file, int files) =>
+    namedChapter(words, saidNumber(title), title) ??
+    words.listenPart(file + 1, files);
 
 ({int? number, int? counted, String name, bool picture}) _chapter(
   ReadingSession r, [

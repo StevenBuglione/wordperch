@@ -124,8 +124,8 @@ void main() {
   });
 
   for (final (named, whole, says) in const [
-    ('Open sea', false, 'Chapter 2, Open sea'),
-    (null, false, 'Chapter 2'),
+    ('Open sea', false, 'Open sea'),
+    (null, false, 'Part 2 of 2'),
     (null, true, '2 h left in the book'),
   ]) {
     testWidgets('the bar and the raised player both say $says', (tester) async {

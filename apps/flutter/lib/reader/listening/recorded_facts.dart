@@ -1,6 +1,7 @@
 import '../../data/api/models.g.dart';
 import '../../data/plays_here.dart';
 import '../../domain/recording.dart';
+import '../chapter_name.dart' show recordedName;
 import '../i18n/language.dart';
 import 'heard_book.dart';
 
@@ -26,8 +27,12 @@ mixin RecordedFacts on HeardBook {
   int? get year => book.year;
   @override
   String? chapterIn(ReaderStrings words) => switch (chapterHere) {
-    final index? =>
-      recording.chapters[index].title ?? words.libraryChapter(index + 1),
+    final index? => recordedName(
+      words,
+      recording.chapters[index].title,
+      index,
+      recording.chapters.length,
+    ),
     null => null,
   };
 

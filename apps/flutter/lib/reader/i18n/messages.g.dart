@@ -1752,6 +1752,7 @@ class ReaderStrings {
   String get composerTypeInstead => _language == 'es' ? "Escribe tu pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé îñšţéåđ ŏñé⟧" : "Type instead";
   String get composerUnmute => _language == 'es' ? "Activar" : kDebugMode && _language == 'en-XA' ? "⟦Ûñɱûţé ŏñ⟧" : "Unmute";
   String composerUpTo(Object? v1) => _language == 'es' ? "Hasta el capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ţö çĥåþţéŕ $v1 ŏñé⟧" : "To chapter $v1";
+  String get composerUpToHere => _language == 'es' ? "Hasta donde vas" : kDebugMode && _language == 'en-XA' ? "⟦Ûþ ţö ŵĥéŕé ýöû åŕé ŏñé ţŵ⟧" : "Up to where you are";
   String get composerVoiceOff => _language == 'es' ? "No disponible por ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ åʋåîļåƀļé ŕîĝĥţ ñöŵ ŏñé ţŵŏ⟧" : "Not available right now";
   String get composerWhatAbout => _language == 'es' ? "¿De qué trata?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îš îţ åƀöûţ? ŏñé ţ⟧" : "What is it about?";
   String get composerWithoutAccount => _language == 'es' ? "Tus notas, resaltados y tarjetas de repaso funcionan sin ella." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţéš, ĥîĝĥļîĝĥţš åñđ ŕéʋîéŵ çåŕđš ŵöŕķ ŵîţĥöûţ öñé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Your notes, highlights and review cards work without one.";
@@ -2804,6 +2805,7 @@ class ReaderStrings {
   String get listenLeftOutOne => _language == 'es' ? "Un archivo no se puede reproducir, así que se ha dejado fuera." : kDebugMode && _language == 'en-XA' ? "⟦Öñé ƒîļé çåñ’ţ ƀé þļåýéđ, šö îţ’š ļéƒţ öûţ. ŏñé ţŵŏ ţĥŕéé⟧" : "One file can’t be played, so it’s left out.";
   String listenLength(Object? v1) => _language == 'es' ? "Dura $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ļöñĝ ŏñ⟧" : "$v1 long";
   String get listenNextChapter => _language == 'es' ? "Capítulo siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ çĥåþţéŕ ŏñé⟧" : "Next chapter";
+  String listenPart(Object? v1, Object? v2) => _language == 'es' ? "Parte ${_counted(v1)} de ${_counted(v2)}" : kDebugMode && _language == 'en-XA' ? "⟦Þåŕţ ${_counted(v1)} öƒ ${_counted(v2)} ŏñé⟧" : "Part ${_counted(v1)} of ${_counted(v2)}";
   String get listenPausedForCall => _language == 'es' ? "La lectura en voz alta está en pausa" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñîñĝ îš þåûšéđ ŏñé ţŵ⟧" : "Listening is paused";
   String get listenPlayingNow => _language == 'es' ? "Sonando ahora" : kDebugMode && _language == 'en-XA' ? "⟦Þļåýîñĝ ñöŵ ŏñé⟧" : "Playing now";
   String get listenPreviousChapter => _language == 'es' ? "Capítulo anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš çĥåþţéŕ ŏñé ţ⟧" : "Previous chapter";
@@ -5450,6 +5452,7 @@ class ReaderStrings {
   String get thinkingChatsDoing => _language == 'es' ? "Buscando en tus otros chats" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķîñĝ ţĥŕöûĝĥ ýöûŕ öţĥéŕ çĥåţš ŏñé ţŵŏ ţĥ⟧" : "Looking through your other chats";
   String get thinkingChatsDone => _language == 'es' ? "Buscó en tus otros chats" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķéđ ţĥŕöûĝĥ ýöûŕ öţĥéŕ çĥåţš ŏñé ţŵŏ ţ⟧" : "Looked through your other chats";
   String thinkingClosed(Object? v1) => _language == 'es' ? "Dejó cerrado el capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ļéƒţ çĥåþţéŕ $v1 çļöšéđ ŏñé ţŵ⟧" : "Left chapter $v1 closed";
+  String get thinkingClosedStill => _language == 'es' ? "Seguirá cerrado hasta que llegues." : kDebugMode && _language == 'en-XA' ? "⟦Îţ šţåýš çļöšéđ ûñţîļ ýöû ĝéţ ţĥéŕé. ŏñé ţŵŏ ţĥŕ⟧" : "It stays closed until you get there.";
   String thinkingClosedWhy(Object? v1) => _language == 'es' ? "Vas por el capítulo $v1, así que seguirá cerrado hasta que llegues." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé öñ çĥåþţéŕ $v1, šö îţ šţåýš çļöšéđ ûñţîļ ýöû ĝéţ ţĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "You’re on chapter $v1, so it stays closed until you get there.";
   String get thinkingDidNotWork => _language == 'es' ? "No funcionó" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ đîđñ’ţ ŵöŕķ ŏñé ţ⟧" : "That didn’t work";
   String get thinkingDone => _language == 'es' ? "Lo pensó" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥöûĝĥţ åƀöûţ îţ ŏñé ţ⟧" : "Thought about it";

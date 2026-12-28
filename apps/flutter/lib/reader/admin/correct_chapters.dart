@@ -11,6 +11,7 @@ import '../../domain/narration.dart';
 import '../../domain/recording.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/leave_page.dart';
+import '../chapter_name.dart' show recordedName;
 import '../chats/ask_words.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -189,16 +190,19 @@ class _CorrectChaptersState extends State<CorrectChapters> {
     return now;
   });
 
-  String _name(int index) =>
-      _recording!.chapters[index].title ??
-      context.words.libraryChapter(index + 1);
+  String _name(int index) => recordedName(
+    context.words,
+    _recording!.chapters[index].title,
+    index,
+    _recording!.chapters.length,
+  );
 
   Future<void> _rename(int index) async {
     final words = context.words;
     final title = await askForWords(
       context,
       title: words.libraryChaptersName,
-      words: _name(index),
+      words: _recording!.chapters[index].title ?? '',
       limit: longest,
       replaces: false,
     );

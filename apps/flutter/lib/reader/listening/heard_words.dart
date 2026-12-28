@@ -1,4 +1,4 @@
-import '../../domain/book_outline.dart' show chapterHeading;
+import '../../domain/book_outline.dart' show chapterHeading, saidNumber;
 import '../chapter_name.dart';
 import '../devices/words.dart';
 import '../i18n/language.dart';
@@ -59,9 +59,9 @@ extension HeardWords on HeardBook {
     final who = deviceSaid(words, there.device) ?? words.tvPlaceAnother;
     final chapter = there.chapter, gone = there.gone;
     if (chapter != null && chapter != chapterHere && _has(chapter)) {
-      final (:number, :name, length: _) = chapters[chapter];
-      final said = chapterHeading(name ?? '')?.number ?? number;
-      return words.tvPlaceInChapter(who, said);
+      final name = chapters[chapter].name;
+      final said = chapterHeading(name ?? '')?.number ?? saidNumber(name);
+      if (said != null) return words.tvPlaceInChapter(who, said);
     }
     return chapter == null && gone != null
         ? words.tvPlaceAtTime(who, spelledTime(words, _minutes(gone)))
@@ -74,7 +74,7 @@ extension HeardWords on HeardBook {
     required DateTime now,
   }) => [
     if (there.chapter case final chapter? when _has(chapter))
-      ?chapters[chapter].name,
+      chapterNamed(words, chapter),
     if (there.at case final at?) placeAge(words, now.difference(at)),
   ];
 
@@ -91,8 +91,8 @@ extension HeardWords on HeardBook {
     final many => words.listenLeftOut(many),
   };
 
-  String chapterNamed(ReaderStrings words, HeardChapter chapter) =>
-      namedChapter(words, chapter.number, chapter.name)!;
+  String chapterNamed(ReaderStrings words, int index) =>
+      recordedName(words, chapters[index].name, index, chapters.length);
 }
 
 extension on String {

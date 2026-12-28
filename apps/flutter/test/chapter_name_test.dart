@@ -33,6 +33,25 @@ void main() {
     }
   });
 
+  test('An audiobook file without a title is a part of the recording', () {
+    String said(String? title, [String language = 'en']) =>
+        recordedName(ReaderStrings(language), title, 2, 12);
+    expect(said(null), 'Part 3 of 12');
+    expect(said('  ', 'es'), 'Parte 3 de 12');
+    expect(said('Opening credits'), 'Opening credits');
+    expect(said('Chapter 1'), 'Chapter 1');
+    expect(said('Capítulo 1', 'es'), 'Capítulo 1');
+    expect(
+      sectionName(const ReaderStrings('en'), {
+        'title': null,
+        'chapter': 3,
+        'part': 3,
+        'parts': 12,
+      }),
+      'Part 3 of 12',
+    );
+  });
+
   OutlineEntry row(String title, {int depth = 0, int section = 0}) =>
       (title: title, depth: depth, section: section, offset: 0);
 

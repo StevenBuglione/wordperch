@@ -29,10 +29,11 @@ List<PausePanel> heardPanels(
   void go(int chapter) => unawaited(book.goToChapter(chapter));
 
   PauseCard chapter(int i) {
-    final one = chapters[i], number = one.number, name = one.name?.trim() ?? '';
+    final one = chapters[i], name = one.name?.trim() ?? '';
+    final number = name.isEmpty ? one.number : saidNumber(name);
     return (
       name: [
-        book.chapterNamed(words, one),
+        book.chapterNamed(words, i),
         if (i == at) words.listenPlayingNow,
         if (i < at) words.libraryBookCompleted,
       ].join(', '),
@@ -40,7 +41,11 @@ List<PausePanel> heardPanels(
       face: (_, lit) => PauseChapterCard(
         (
           number: number,
-          name: name.isEmpty || onlyItsNumber(name, number)
+          name: name.isEmpty
+              ? book.chapterNamed(words, i)
+              : number == null
+              ? name
+              : onlyItsNumber(name, number)
               ? null
               : withoutItsNumber(name, number),
           time: book.lengthOf(words, one),

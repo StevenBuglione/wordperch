@@ -2611,6 +2611,10 @@
     "en": "To chapter %1$s",
     "es": "Hasta el capítulo %1$s"
   },
+  "composerUpToHere": {
+    "en": "Up to where you are",
+    "es": "Hasta donde vas"
+  },
   "composerRemove": {
     "en": "Remove %1$s",
     "es": "Quitar %1$s"
@@ -4318,6 +4322,10 @@
   "thinkingClosedWhy": {
     "en": "You’re on chapter %1$s, so it stays closed until you get there.",
     "es": "Vas por el capítulo %1$s, así que seguirá cerrado hasta que llegues."
+  },
+  "thinkingClosedStill": {
+    "en": "It stays closed until you get there.",
+    "es": "Seguirá cerrado hasta que llegues."
   },
   "thinkingNotRead": {
     "en": "You haven’t read that far yet",
@@ -8742,6 +8750,10 @@
   "listenUnreadable": {
     "en": "This audiobook can’t be played because its files can’t be read.",
     "es": "No se puede reproducir este audiolibro porque no se pueden leer sus archivos."
+  },
+  "listenPart": {
+    "en": "Part %1$d of %2$d",
+    "es": "Parte %1$d de %2$d"
   },
   "listenLeftOutOne": {
     "en": "One file can’t be played, so it’s left out.",
