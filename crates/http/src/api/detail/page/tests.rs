@@ -45,6 +45,10 @@ async fn a_book_prepared_earlier_lists_the_names_its_file_gives() {
             (None, None),
         ]
     );
+    let opened: Vec<usize> = (0..9)
+        .filter(|at| sent["sections"][at]["opening"].is_string())
+        .collect();
+    assert_eq!(opened, [6, 8], "the two long files that the book doesn't name");
     assert_eq!(sent["contents"].as_array().unwrap().len(), 9);
     assert_eq!(sent["contents"][4]["title"], "The Tern");
     assert_eq!(sent["contents"][4]["href"], "text/ch-2-3.xhtml");
@@ -55,9 +59,42 @@ async fn a_book_prepared_earlier_lists_the_names_its_file_gives() {
         let section = section.as_object_mut().unwrap();
         section.remove("title");
         section.remove("depth");
+        section.remove("opening");
     }
     assert_eq!(unnamed, plain, "only the names are new");
     let mut after = kept.everything().unwrap();
     after.retain(|row| !row.starts_with("reading_chapter"));
     assert_eq!(after, before);
+}
+
+#[tokio::test]
+async fn a_book_without_names_or_numbers_tells_how_each_section_begins() {
+    let kept = Prepared::earlier("plain.epub").unwrap();
+    let detail = |can_read| {
+        let mut book = cinema_book("book", "The Harbour Wall", "Books", None, String::new());
+        book.edition_id = Some(kept.edition.clone());
+        load_book_detail::<crate::Tested>(&kept.db, "ann", book, can_read).unwrap()
+    };
+    let mut open = detail(true);
+    names::name(&kept.server, &mut open).await;
+    let sent = serde_json::to_value(&open.sections).unwrap();
+    let sections = sent.as_array().unwrap();
+    assert_eq!(sections[0]["picture"], true);
+    assert!(sections[0].get("opening").is_none());
+    for section in &sections[1..] {
+        let words = section["opening"].as_str().unwrap();
+        assert!((3..=49).contains(&words.chars().count()), "{words}");
+        assert!(section.get("picture").is_none());
+        assert!(section.get("title").is_none());
+    }
+
+    std::fs::remove_dir_all(kept.server.prepare.dirs.originals()).unwrap();
+    let mut again = detail(true);
+    names::name(&kept.server, &mut again).await;
+    assert_eq!(serde_json::to_value(&again.sections).unwrap(), sent);
+
+    let mut shut = detail(false);
+    names::name(&kept.server, &mut shut).await;
+    let told = serde_json::to_value(&shut.sections).unwrap();
+    assert!(told.as_array().unwrap().iter().all(|s| s.get("opening").is_none()));
 }

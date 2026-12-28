@@ -27,7 +27,13 @@ Set<String> picturePaths(Iterable<Json> marks) => {
 
 List<Object?> chapterNames(Json? detail) => [
   for (final section in (detail?['sections'] as List? ?? const []).cast<Json>())
-    [section['href'], section['chapter'], section['title']],
+    [
+      section['href'],
+      section['chapter'],
+      section['title'],
+      section['opening'],
+      section['picture'],
+    ],
   detail?['contents'] ?? const [],
   detail?['printedChapters'] ?? const [],
 ];
@@ -36,6 +42,10 @@ bool namesChapters(Json? detail) => [
   ...?detail?['contents'] as List?,
   ...?detail?['printedChapters'] as List?,
 ].isNotEmpty;
+
+bool beginsSections(Json? detail) => (detail?['sections'] as List? ?? const [])
+    .cast<Json>()
+    .any((section) => section['opening'] != null || section['picture'] == true);
 
 class SavedEntry implements KeptItem {
   SavedEntry(this.data);

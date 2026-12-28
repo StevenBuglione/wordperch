@@ -5,7 +5,7 @@ use wordperch_content::contents::{Contents, Entry};
 use wordperch_reading_api::printed::{Stretch, whole_chapters};
 
 use super::super::Api;
-use super::super::prepare::contents::{self, Named, Place};
+use super::super::prepare::contents::{self, Begins, Named, Place};
 use super::page::{BookDetail, CinemaBook, PrintedStart, SectionInfo};
 use crate::Services;
 
@@ -15,6 +15,9 @@ pub(super) async fn name<S: Services>(api: &Arc<Api<S>>, detail: &mut BookDetail
     };
     if let Some(contents) = contents::of_edition(api, &edition).await {
         name_sections(&contents, &mut detail.sections);
+        if detail.can_read {
+            say_openings(api, &edition, &mut detail.sections).await;
+        }
         detail.contents = rows(&contents, &detail.sections);
         detail.book.chapter_title = detail.book.section_href.as_ref().and_then(|href| {
             let offset = usize::try_from(detail.book.offset).unwrap_or(0);
@@ -59,6 +62,22 @@ pub(super) fn name_sections(contents: &Contents, sections: &mut [SectionInfo]) {
         let named = contents.name_of(&section.href);
         section.title = named.map(|entry| entry.title.clone());
         section.depth = named.map(|entry| entry.depth);
+    }
+}
+
+pub(super) async fn say_openings<S: Services>(api: &Arc<Api<S>>, edition: &str, sections: &mut [SectionInfo]) {
+    let names_none = sections.iter().all(|section| section.title.is_none());
+    let unnamed = |section: &SectionInfo| section.title.is_none() && (names_none || section.chapter.is_some());
+    if !sections.iter().any(unnamed) {
+        return;
+    }
+    let mut begins = contents::beginnings(api, edition).await;
+    for section in sections.iter_mut().filter(|section| unnamed(section)) {
+        match begins.remove(&section.href) {
+            Some(Begins::Words(words)) => section.opening = Some(words),
+            Some(Begins::Picture) => section.picture = true,
+            None => {}
+        }
     }
 }
 

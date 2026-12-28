@@ -174,7 +174,7 @@ class BookPanels {
           ? numberSaidBy(row)
           : row.offset > 0
           ? null
-          : saidNumber(facts?['chapter'] as int?, row.title);
+          : saidNumber(row.title);
       final name = namedChapter(words, null, row.title);
       return (
         number: number,

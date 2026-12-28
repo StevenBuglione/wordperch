@@ -48,6 +48,7 @@ final _reading = _book(
   words: 91400,
   more: {
     'chapter': 9,
+    'chapterTitle': 'Chapter 9',
     'chapters': 22,
     'chapterWordsLeft': 4500,
     'wordsLeft': 53900,

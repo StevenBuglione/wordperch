@@ -95,6 +95,7 @@ class ReaderLookup {
         continue;
       }
       for (final block in edition.blocks(href)) {
+        if (block.end == block.start) continue;
         final limit = searchableLength(
           chapter: i,
           start: block.start,

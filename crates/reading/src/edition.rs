@@ -192,6 +192,13 @@ pub fn resource_lengths(db: &Connection, edition: &str) -> Result<Vec<(String, i
         .collect::<rusqlite::Result<_>>()?)
 }
 
+pub fn resource_beginnings(db: &Connection, edition: &str) -> Result<Vec<(String, String)>> {
+    Ok(db
+        .prepare_cached("SELECT href, substr(text, 1, 400) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .query_map([edition], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 pub fn resource(db: &Connection, edition: &str, href: &str) -> Result<Option<(String, String)>> {
     Ok(db
         .query_row_cached(

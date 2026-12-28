@@ -1,6 +1,7 @@
 import '../domain/chapter_span.dart';
 import '../domain/printed_chapters.dart';
 import '../domain/text_anchor.dart';
+import 'chapter_name.dart';
 import 'reading_session.dart';
 import 'words_ahead.dart';
 
@@ -16,7 +17,7 @@ extension ChapterReading on ReadingSession {
   );
 
   int? get chapterEnded => printed == null
-      ? chapter(href)
+      ? chapterHeard(this, (section, reachedAt))
       : chapterGoesOn
       ? null
       : printed!.at(section, text.length - 1)?.number;
