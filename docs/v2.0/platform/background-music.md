@@ -289,7 +289,8 @@ reader's own session. The lock screen shows the track, the artist and the cover,
 lock screen, the book keeps it. On iPhone, music never changes or closes the audio session of a live voice conversation.
 
 **On Android** a `mediaPlayback` foreground service runs while music sounds and drops to an ordinary notification when it
-pauses.
+pauses. A phone call that only interrupts it doesn't end the service, because Android wouldn't let the app start it again
+in the background.
 
 ## Writing a plugin
 

@@ -43,10 +43,10 @@ again. A TV and a phone do the same.
 
 ## When the app is in the background
 
-- **iPhone and iPad:** Listen goes on when the screen locks or another app opens. The lock screen shows the chapter and
-  has the controls. It is the same player for the device's voice and for a service, and the two sentences fetched ahead
+- **iPhone, iPad, Android phones and tablets:** Listen goes on when the screen locks or another app opens. The lock
+  screen shows the chapter and has the controls. It is the same player for the device's voice and for a service, and the two sentences fetched ahead
   cover the gap while the next one loads.
-- **Android and a TV:** Listen pauses and keeps its place.
+- **TV:** Listen pauses and keeps its place.
 - **Browser:** WordPerch doesn't pause when the tab is hidden. Whether the sound goes on is up to the browser and the
   device.
 
@@ -54,10 +54,13 @@ again. A TV and a phone do the same.
 | --- | --- |
 | Pause everywhere | People listen with the phone in a pocket. |
 | Fetch the whole chapter before the screen locks | It would send and pay for text the reader may never hear. |
-| Go on in the background on Android too | Android asks for a playback service with its own notification for that. Recorded audiobooks and music have one, and reading aloud doesn't yet. It isn't part of the first deliverable. |
 
-`apps/flutter/test/now_playing_test.dart` checks the iPhone and Android rules with a stand-in for the device's voice. A
-service's voice on a locked iPhone and a hidden browser tab haven't been tried.
+Android asks for a playback service with its own notification. Listen shares it with recorded audiobooks and music:
+[what Listen plays](../../contributing/flutter-architecture.md#listen-outside-the-app) has the rules.
+
+`apps/flutter/test/now_playing_test.dart` checks the iPhone's rule and `apps/flutter/test/aloud_outside_test.dart`
+Android's, with a stand-in for the device's voice. A service's voice on a locked iPhone and a hidden browser tab haven't
+been tried.
 
 ## Keeping the sound
 

@@ -25,6 +25,7 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
     private val rest = Runnable(::settle)
     private var work: HandlerThread? = null
     private var aloud: Int? = null
+    private val own = OwnSound()
     private val awake = app.getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wordperch:aloud")
         .apply { setReferenceCounted(false) }
@@ -113,10 +114,12 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
         if (aloud == id || !claim()) return
         aloud = id
         awake.acquire()
+        own.claimButtons()
     }
 
     private fun silence() {
         aloud = null
+        own.close()
         if (awake.isHeld) awake.release()
     }
 

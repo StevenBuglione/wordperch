@@ -367,6 +367,26 @@ A time that follows a title never breaks inside. `Facts` gives it a line of its 
 
 `test/heard_book_test.dart` plays a recording without words through the same controls.
 
+### Listen outside the app
+
+On an iPhone `NowPlaying` shows what Listen reads on the lock screen. On an Android phone or tablet `SpokenOutside`
+(`lib/reader/listening/spoken_outside.dart`) does it through `NativeMusic.aloud()`. A TV gets neither, so Listen pauses
+there when the app leaves the screen. Focus always pauses.
+
+- **One notification.** `MusicDisplay` and `MusicService` show a film, a recording, Listen or music. While Listen has
+  the notification, the buttons belong to it, and `ReadingSession.showsItself` tells the music to leave them alone.
+- **The sound and the phone stay held.** The voice engine plays in its own app, so `MusicBridge` asks Android for the
+  sound, listens for unplugged headphones and holds a wake lock while Listen reads.
+- **The headphone buttons are claimed.** Android gives them to the app that last played a sound itself, and that would be
+  the voice engine's. `OwnSound` therefore plays half a second of silence whenever Listen starts.
+- **Never tell Android "paused" between two chapters.** Android doesn't let an app in the background start a playback
+  service again. `ListenController.readsOn` therefore stays true while the next chapter loads or the reader moves to
+  another place, and `SpokenOutside` waits until both halves of a move are done.
+- **An interruption keeps the service.** During a phone call it stays, so the voice, a recording or the music can go on
+  afterwards. It ends when the sound is lost for good or nothing goes on.
+
+`test/aloud_outside_test.dart` checks the app's side. The Android side was tried on an emulator.
+
 ## Notebook package boundary
 
 Flutter 3.47.4 requires TextInputClient.onFocusReceived. The published package lacked this callback when the review pinned it. The review pins [unmodified upstream source](https://github.com/AppFlowy-IO/appflowy-editor/tree/81427fbf5bb9a744bf59d5559a1dd57c8902ecc6). Keep the lock and pin in sync. Replace the Git dependency with a tagged release once the selected SDK, browser input, keyboard and plugin tests pass. Distribution uses the [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/) option. About → Open source licenses identifies the exact source. Retain upstream notices, make the covered source for the shipped version available, and include any changes to covered files.
