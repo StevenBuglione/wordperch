@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/front/couch/library.dart';
+import 'package:wordperch_playground/reader/front/couch/poster.dart';
 
 import 'support/arriving_films.dart';
 import 'support/couch.dart';
@@ -53,6 +55,48 @@ void main() {
       );
     });
   }
+
+  testWidgets('a book arriving while a page is open leaves no cover empty', (
+    tester,
+  ) async {
+    final server = FrontServer(FrontServer.shelf(80));
+    await Couch.app(
+      tester,
+      replies: {'*': (http.BaseRequest asked) => _display(server, asked)},
+      (couch) async {
+        await couch.back();
+        await couch.along(LogicalKeyboardKey.arrowDown, 'Library');
+        await couch.press(LogicalKeyboardKey.select);
+        await couch.settle();
+        await couch.press(LogicalKeyboardKey.arrowRight, 2);
+        await couch.press(LogicalKeyboardKey.arrowDown);
+        final book = couch.focused;
+        final session = tester
+            .widget<CouchLibrary>(find.byType(CouchLibrary))
+            .session;
+        await couch.press(LogicalKeyboardKey.select);
+        await couch.settle(20);
+        expect(find.byType(CouchLibrary), findsNothing);
+
+        server.books = [
+          FrontServer.book(900, title: 'Arrived'),
+          ...server.books,
+        ];
+        session.refresh();
+        await couch.settle(20);
+        await couch.back();
+        await couch.settle(20);
+        expect(couch.focused, book);
+        final covers = find.byType(Poster);
+        final drawn = find.descendant(
+          of: covers,
+          matching: find.byType(PlainCover),
+        );
+        expect(covers.evaluate().length, greaterThan(12));
+        expect(drawn.evaluate().length, covers.evaluate().length);
+      },
+    );
+  });
 
   testWidgets('a film arriving leaves the light on its poster', (tester) async {
     final films = ArrivingFilms();
