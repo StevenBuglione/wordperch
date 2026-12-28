@@ -203,6 +203,7 @@ files = [
   "tests/integration/server_takeover_releases.py",
   "tests/integration/server_television.py",
   "tests/integration/server_trip.py",
+  "tests/integration/server_trip_aloud.py",
   "tests/integration/server_trip_there.py",
   "tests/integration/servers.py",
   "tests/integration/study_fixture.py",
