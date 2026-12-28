@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import os
 from pathlib import Path
+import re
 import signal
 import socket
 import subprocess
@@ -15,6 +16,7 @@ import silent  # noqa: E402,F401  Nothing started here can make a sound.
 ROOT = Path(__file__).resolve().parents[2]
 
 
+THREADS = ROOT / "apps/flutter/build/native/threads.txt"
 CARDS = ("nvidia[0-9]*", "dri/renderD*")
 
 
@@ -42,6 +44,33 @@ def ended(process):
     except OSError:
         return None
     return "a crash" if "CoreDumping:\t1" in status else None
+
+
+def emulator_froze(threads):
+    """Whether Android's drawing thread waits for the emulator's graphics, the sign in docs/contributing/phone-screens.md."""
+    drawing = next((part for part in re.split(r'\n(?=")', threads) if part.startswith('"RenderThread"')), "")
+    return all(name in drawing for name in ("qemu_pipe_read", "vkQueueWaitIdle", "vkQueueSubmit"))
+
+
+def keep_threads(adb):
+    """Saves what the app's threads wait for and Android's own report. Both are gone once the emulator is deleted."""
+    def ask(*words):
+        try:
+            return adb(*words).decode(errors="replace")
+        except (subprocess.SubprocessError, EmulatorCrashed) as lost:
+            return f"No answer: {lost}\n"
+
+    ask("root")
+    time.sleep(2)
+    looks = []
+    for _ in range(2):
+        looks.append(ask("shell", "debuggerd -b $(pidof $(pm list packages com.wordperch | cut -d: -f2))"))
+        time.sleep(1)
+    THREADS.parent.mkdir(parents=True, exist_ok=True)
+    THREADS.write_text("\n\n".join([*looks, ask("shell", "dumpsys activity lastanr; cat /data/anr/anr_* 2>/dev/null")]))
+    if all(map(emulator_froze, looks)):
+        print("The emulator's graphics stopped answering, so the app stood still. That isn't the app's fault.", flush=True)
+    print(f"The app's threads: {THREADS}", flush=True)
 
 
 def free_pair():
@@ -127,6 +156,7 @@ def emulator_app(tmp, *, tv, apk, tablet=False):
             yield adb
         except Exception:
             alive()
+            keep_threads(adb)
             raise
     finally:
         if emulator.poll() is None:

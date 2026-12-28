@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from android_emulator import EmulatorCrashed, emulator_app, ended, graphics
+from android_emulator import EmulatorCrashed, emulator_app, emulator_froze, ended, graphics
 
 BOOTED = """case "$*" in
   *"avd name"*) ls "$ANDROID_AVD_HOME";;
@@ -26,6 +26,7 @@ BOOTED = """case "$*" in
   *features*) echo android.hardware.touchscreen;;
   *install*) echo Success;;
   *"emu kill"*) kill "$(cat "$ANDROID_HOME/pid")";;
+  *debuggerd*) cat "$ANDROID_HOME/threads" 2>/dev/null;;
   *) [ ! -e "$ANDROID_HOME/broken" ];;
 esac
 """
@@ -34,6 +35,8 @@ esac
 class Emulator(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.kept = self.tmp / "threads.txt"
+        self.enterContext(mock.patch("android_emulator.THREADS", self.kept))
 
     def sdk(self, emulator):
         """An SDK whose emulator is this shell script, in a folder of its own."""
@@ -93,6 +96,19 @@ class Emulator(unittest.TestCase):
         self.sdk('echo $$ >"$ANDROID_HOME/pid"; exec sleep 600\n')
         with redirect_stdout(io.StringIO()), self.assertRaisesRegex(AssertionError, "Library"), self.start():
             raise AssertionError("Did not reach Library")
+
+    def test_a_failed_check_keeps_the_threads_and_tells_the_emulators_freeze_from_the_apps(self):
+        stuck = '"main" sysTid=1\n  #00 epoll_wait\n\n"RenderThread" sysTid=2\n  #00 {}\n  #01 vkQueueSubmit\n  #02 vkQueueWaitIdle\n'
+        root = self.sdk('echo $$ >"$ANDROID_HOME/pid"; exec sleep 600\n')
+        for waits_for, blamed in (("qemu_pipe_read", True), ("read", False)):
+            (root / "threads").write_text(stuck.format(waits_for))
+            self.assertEqual(blamed, emulator_froze(stuck.format(waits_for)))
+            said = io.StringIO()
+            with self.subTest(waits_for), redirect_stdout(said), self.assertRaises(AssertionError), self.start():
+                raise AssertionError("Did not reach Library")
+            self.assertEqual(blamed, "isn't the app's fault" in said.getvalue())
+            self.assertIn(waits_for, self.kept.read_text())
+            (self.tmp / "work").rename(self.tmp / f"work-{waits_for}")
 
 
 if __name__ == "__main__":

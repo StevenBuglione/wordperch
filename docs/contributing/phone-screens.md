@@ -64,7 +64,7 @@ It is the emulator's fault when `RenderThread`, which draws Android's own parts,
 
 On 2026-12-24 two builds opened and closed the keyboard in Search 405 times each, on three machines. The older one, `80e4c31bc`, froze 9 times and the newer one, `bf84a849a`, 14 times. That difference can be chance. Of these freezes, 22 were recorded with their threads, and all 22 were this one. About 2.3 GB of the phone's memory was free each time.
 
-On 2026-12-26, 2 of 15 sign-ins froze the same way, during the fade to Home as the keyboard closed. On 2026-12-27 a sign-in with build 295 did too.
+On 2026-12-26, 2 of 15 sign-ins froze the same way, during the fade to Home as the keyboard closed. On 2026-12-27 a sign-in with build 295 did too. The same day build 298 did on the sign-in page of a new emulator, the ninth time the keyboard opened there. Android said "WordPerch isn't responding", and its own report shows the main thread waiting for `RenderThread`.
 
 No setting that was tried is better, so `look` keeps its own:
 
