@@ -37,6 +37,13 @@ extension HeardWords on HeardBook {
       words.listenLength(spelledTime(words, _minutes(length))),
   ].join('  ·  ');
 
+  bool inPart(ReaderStrings words) => switch (chapterHere) {
+    final at? when _has(at) =>
+      namedChapter(words, saidNumber(chapters[at].name), chapters[at].name) ==
+          null,
+    _ => false,
+  };
+
   int? get chapterMinutes => switch (timeAt()) {
     final time? => _minutes(time.left),
     null => null,

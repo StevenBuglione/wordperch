@@ -2806,6 +2806,8 @@ class ReaderStrings {
   String listenLength(Object? v1) => _language == 'es' ? "Dura $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ļöñĝ ŏñ⟧" : "$v1 long";
   String get listenNextChapter => _language == 'es' ? "Capítulo siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ çĥåþţéŕ ŏñé⟧" : "Next chapter";
   String listenPart(Object? v1, Object? v2) => _language == 'es' ? "Parte ${_counted(v1)} de ${_counted(v2)}" : kDebugMode && _language == 'en-XA' ? "⟦Þåŕţ ${_counted(v1)} öƒ ${_counted(v2)} ŏñé⟧" : "Part ${_counted(v1)} of ${_counted(v2)}";
+  String listenPartEndsAt(Object? v1) => _language == 'es' ? "La parte termina a las $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þåŕţ éñđš åţ $v1 ŏñé⟧" : "Part ends at $v1";
+  String get listenPartFromStart => _language == 'es' ? "Desde el principio de esta parte" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ ţĥé šţåŕţ öƒ ţĥîš þåŕţ ŏñé ţŵŏ⟧" : "From the start of this part";
   String get listenPausedForCall => _language == 'es' ? "La lectura en voz alta está en pausa" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñîñĝ îš þåûšéđ ŏñé ţŵ⟧" : "Listening is paused";
   String get listenPlayingNow => _language == 'es' ? "Sonando ahora" : kDebugMode && _language == 'en-XA' ? "⟦Þļåýîñĝ ñöŵ ŏñé⟧" : "Playing now";
   String get listenPreviousChapter => _language == 'es' ? "Capítulo anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš çĥåþţéŕ ŏñé ţ⟧" : "Previous chapter";
@@ -4222,6 +4224,7 @@ class ReaderStrings {
   String get readerListenVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";
   String readerListeningLeft(int count, Object? v1) => _language == 'es' ? (count == 1 ? "Queda ${_counted(v1)} min de escucha" : "Quedan ${_counted(v1)} min de escucha") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦${_counted(v1)} ɱîñ öƒ ļîšţéñîñĝ ļéƒţ ŏñé ţŵŏ⟧" : "⟦${_counted(v1)} ɱîñ öƒ ļîšţéñîñĝ ļéƒţ ŏñé ţŵŏ⟧") : (count == 1 ? "${_counted(v1)} min of listening left" : "${_counted(v1)} min of listening left");
   String readerMinutesLeftInChapter(int count, Object? v1) => _language == 'es' ? (count == 1 ? "Queda ${_counted(v1)} min del capítulo" : "Quedan ${_counted(v1)} min del capítulo") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦${_counted(v1)} ɱîñ ļéƒţ îñ çĥåþţéŕ ŏñé ţŵ⟧" : "⟦${_counted(v1)} ɱîñ ļéƒţ îñ çĥåþţéŕ ŏñé ţŵ⟧") : (count == 1 ? "${_counted(v1)} min left in chapter" : "${_counted(v1)} min left in chapter");
+  String readerMinutesLeftInPart(int count, Object? v1) => _language == 'es' ? (count == 1 ? "Queda ${_counted(v1)} min de esta parte" : "Quedan ${_counted(v1)} min de esta parte") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦${_counted(v1)} ɱîñ ļéƒţ îñ ţĥîš þåŕţ ŏñé ţŵŏ⟧" : "⟦${_counted(v1)} ɱîñ ļéƒţ îñ ţĥîš þåŕţ ŏñé ţŵŏ⟧") : (count == 1 ? "${_counted(v1)} min left in this part" : "${_counted(v1)} min left in this part");
   String readerMissingIssues(Object? v1) => _language == 'es' ? "Números que faltan · $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ṁîššîñĝ îššûéš · $v1 ŏñé ţ⟧" : "Missing issues · $v1";
   String get readerMore => _language == 'es' ? "Más" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé ŏ⟧" : "More";
   String get readerNoBookmarks => _language == 'es' ? "Aún no hay marcadores" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƀööķɱåŕķš ýéţ ŏñé ţ⟧" : "No bookmarks yet";

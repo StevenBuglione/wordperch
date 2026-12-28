@@ -8771,6 +8771,14 @@
     "en": "%1$s long",
     "es": "Dura %1$s"
   },
+  "listenPartEndsAt": {
+    "en": "Part ends at %1$s",
+    "es": "La parte termina a las %1$s"
+  },
+  "listenPartFromStart": {
+    "en": "From the start of this part",
+    "es": "Desde el principio de esta parte"
+  },
   "listenPreviousChapter": {
     "en": "Previous chapter",
     "es": "Capítulo anterior"

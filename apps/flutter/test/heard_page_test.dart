@@ -244,7 +244,7 @@ void main() {
     'the remote pauses, steps along the chapter and plays from there',
     (tester) => tv(tester, (sofa, book, closed) async {
       final large = cover(tester);
-      expect(find.textContaining('Chapter ends at'), findsOneWidget);
+      expect(find.textContaining('Part ends at'), findsOneWidget);
       await sofa.press(LogicalKeyboardKey.arrowRight);
       expect(book.asked, [1]);
       await sofa.press(LogicalKeyboardKey.select);
@@ -285,7 +285,7 @@ void main() {
     'the time the chapter ends follows the speed',
     (tester) => tv(tester, (sofa, book, closed) async {
       String ends() =>
-          tester.widget<Text>(find.textContaining('Chapter ends at')).data!;
+          tester.widget<Text>(find.textContaining('Part ends at')).data!;
       final before = ends();
       expect(find.textContaining('18 min left'), findsOneWidget);
       book.chooseRate(3);
@@ -294,6 +294,36 @@ void main() {
       expect(ends(), isNot(before));
     }),
   );
+
+  for (final (name, left, ends, start) in const [
+    (
+      null,
+      '18 min left in this part',
+      'Part ends at',
+      'From the start of this part',
+    ),
+    (
+      'Fog on the Quay',
+      '18 min left in chapter',
+      'Chapter ends at',
+      'From the start of the chapter',
+    ),
+  ]) {
+    testWidgets(
+      'a TV calls ${name ?? 'a file without a title'} what it is',
+      (tester) => tv(
+        tester,
+        book: Recording(names: [null, name, null], chapterHere: 1),
+        (sofa, book, closed) async {
+          expect(find.textContaining(left), findsOneWidget);
+          expect(find.textContaining(ends), findsOneWidget);
+          await sofa.press(LogicalKeyboardKey.select);
+          await sofa.press(LogicalKeyboardKey.arrowDown, 2);
+          expect(find.text(start), findsOneWidget);
+        },
+      ),
+    );
+  }
 
   testWidgets('with less motion the cover only changes', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
