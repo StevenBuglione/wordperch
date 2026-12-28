@@ -4,6 +4,8 @@ use wordperch_store::Result;
 
 use super::{Delivery, Due, EventRow, MAX_ATTEMPTS, Outcome, config, own};
 
+const WAIT_SECONDS: i64 = 300;
+
 pub fn deliveries(db: &Connection, principal: &str, id: &str) -> Result<Vec<Delivery>> {
     own(db, principal, id)?;
     let mut statement = db.prepare(
@@ -54,9 +56,13 @@ pub fn due(db: &Connection, now: i64, limit: i64, hooks: bool) -> Result<Vec<Due
     let others = if hooks { "" } else { "AND a.target<>'hook'" };
     let mut statement = db.prepare(&format!(
         "SELECT d.seq, d.automation_id, d.event_id, d.attempts FROM automation_delivery d JOIN automation a ON a.id=d.automation_id
-         WHERE d.state='pending' AND a.paused=0 AND d.next_at<=? {others}
-           AND d.seq=(SELECT MIN(seq) FROM automation_delivery h WHERE h.automation_id=d.automation_id AND h.state='pending')
-         ORDER BY d.next_at, d.seq LIMIT ?"
+         WHERE d.state='pending' AND a.paused=0 AND d.next_at<=?1 {others}
+           AND d.seq=(SELECT MIN(h.seq) FROM automation_delivery h JOIN automation_event e ON e.id=h.event_id
+               WHERE h.automation_id=d.automation_id AND h.state='pending' AND NOT EXISTS (
+                   SELECT 1 FROM automation_delivery w JOIN automation_event about ON about.id=w.event_id
+                   WHERE w.automation_id=h.automation_id AND w.state='pending' AND w.attempts=0 AND w.next_at>?1
+                     AND w.seq<=h.seq AND about.book_id=e.book_id))
+         ORDER BY d.next_at, d.seq LIMIT ?2"
     ))?;
     let rows = statement.query_map(params![now, limit], |r| {
         Ok(Due {
@@ -116,11 +122,16 @@ pub fn jitter() -> f64 {
 }
 
 pub fn finish(db: &Connection, item: &Due, outcome: &Outcome, now: i64, jitter: f64) -> Result<()> {
-    let attempts = item.attempts + 1;
+    let attempts = if matches!(outcome, Outcome::Waits(_)) {
+        0
+    } else {
+        item.attempts + 1
+    };
     let (state, next) = match outcome {
         Outcome::Delivered(_) => ("delivered", now),
         Outcome::Skipped(_) => ("skipped", now),
         Outcome::Failed(_) => ("failed", now),
+        Outcome::Waits(_) => ("pending", now + WAIT_SECONDS),
         Outcome::Retry(_, after) => {
             if attempts >= MAX_ATTEMPTS {
                 ("failed", now)
@@ -131,9 +142,11 @@ pub fn finish(db: &Connection, item: &Due, outcome: &Outcome, now: i64, jitter: 
     };
     let detail = match outcome {
         Outcome::Retry(detail, _) if state == "failed" => Some(format!("{detail} Gave up after {attempts} tries.")),
-        other @ (Outcome::Delivered(_) | Outcome::Skipped(_) | Outcome::Retry(..) | Outcome::Failed(_)) => {
-            other.detail().map(str::to_owned)
-        }
+        other @ (Outcome::Delivered(_)
+        | Outcome::Skipped(_)
+        | Outcome::Retry(..)
+        | Outcome::Waits(_)
+        | Outcome::Failed(_)) => other.detail().map(str::to_owned),
     };
     let finished = (state != "pending").then_some(now);
     db.execute(

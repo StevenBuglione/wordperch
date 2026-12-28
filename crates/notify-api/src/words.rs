@@ -110,6 +110,13 @@ pub fn book_hidden(language: Language) -> &'static str {
     language.pick("You can no longer see this book.", "Ya no puedes ver este libro.")
 }
 
+pub fn library_unlinked(language: Language) -> &'static str {
+    language.pick(
+        "It waits until you link your library again.",
+        "Espera a que vuelvas a conectar tu biblioteca.",
+    )
+}
+
 pub fn book_private(language: Language) -> &'static str {
     language.pick("This book is private.", "Este libro es privado.")
 }
@@ -133,7 +140,7 @@ pub fn signed_webhook(language: Language) -> &'static str {
     language.pick("Signed webhook", "Webhook firmado")
 }
 
-const FIXED: [Words; 25] = [
+const FIXED: [Words; 26] = [
     plugin_off,
     plugin_stopped,
     plugin_failed,
@@ -154,6 +161,7 @@ const FIXED: [Words; 25] = [
     folder_closed,
     not_chosen,
     book_hidden,
+    library_unlinked,
     book_private,
     note_deleted,
     keys_closed,
