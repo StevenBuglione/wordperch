@@ -210,3 +210,30 @@ fn a_sortable_name_orders_as_bytes_like_its_letter_and_key() {
         ]
     );
 }
+
+#[test]
+fn plain_letters_fold_the_same_way_with_and_without_the_short_way() {
+    for name in [
+        "",
+        "  ",
+        " !!! ",
+        "'",
+        "O'Neil",
+        "--Mr. X--  and `Co`",
+        "a'",
+        " 1984: a novel ",
+        "Wren's Atlas, vol. 2",
+        "\u{b}x\u{1f}y",
+    ] {
+        assert_eq!(fold(name), fold_fully(name), "{name:?}");
+    }
+}
+
+#[test]
+fn a_sortable_name_stops_after_sixty_letters() {
+    assert_eq!(filed_as(fold(&"é".repeat(90))).sortable(), "e".repeat(60));
+    assert_eq!(
+        filed_as(fold(&"漢".repeat(90))).sortable(),
+        format!("~{}", "漢".repeat(60))
+    );
+}

@@ -13,7 +13,7 @@ const PARTICLES: [&str; 22] = [
 const SUFFIXES: [&str; 7] = ["jr", "sr", "ii", "iii", "iv", "phd", "esq"];
 const LONGEST_SUFFIX: usize = 3;
 pub const OTHER_LETTER: char = '#';
-const AFTER_Z: &str = "~";
+const AFTER_Z: char = '~';
 const LETTERS_COMPARED: usize = 60;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -230,9 +230,17 @@ impl Filed {
         (self.letter == OTHER_LETTER, &self.key)
     }
 
-    pub fn sortable(&self) -> String {
-        let group = if self.letter == OTHER_LETTER { AFTER_Z } else { "" };
-        group.chars().chain(self.key.chars().take(LETTERS_COMPARED)).collect()
+    pub fn sortable(self) -> String {
+        let mut key = self.key;
+        if key.len() > LETTERS_COMPARED
+            && let Some((end, _)) = key.char_indices().nth(LETTERS_COMPARED)
+        {
+            key.truncate(end);
+        }
+        if self.letter == OTHER_LETTER {
+            key.insert(0, AFTER_Z);
+        }
+        key
     }
 }
 

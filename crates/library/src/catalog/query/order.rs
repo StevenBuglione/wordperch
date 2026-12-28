@@ -108,13 +108,23 @@ fn part(sql: &str) -> Part {
     }
 }
 
-fn author() -> String {
+const AUTHOR: &str = "COALESCE(CASE WHEN EXISTS (SELECT 1 FROM told) THEN
+    (SELECT min(t.filed) FROM told t WHERE t.author=b.connection_id||' '||b.author_key) END, filed_person(b.author_key), '')";
+
+pub(super) fn select(query: &Query) -> String {
+    if query.sort != "author" {
+        return "SELECT".to_owned();
+    }
     format!(
-        "COALESCE((SELECT filed(CASE d.outcome WHEN 'value' THEN d.text END) FROM catalog_writer w
-             JOIN person_detail d ON d.connection_id=w.connection_id AND d.person_id=w.person_id
-             WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
-               AND w.upstream_chapter=b.upstream_chapter AND w.position=0 AND d.field='sort_name' AND d.outcome<>'nothing'
-             ORDER BY {} LIMIT 1), filed_person(b.author_key), '')",
+        "WITH told AS MATERIALIZED (
+            SELECT connection_id||' '||name AS author, filed(text) AS filed FROM (
+                SELECT d.connection_id, CASE d.outcome WHEN 'value' THEN d.text END AS text,
+                    (SELECT substr(lower(w.name), 1, 60) FROM catalog_writer w
+                     WHERE w.connection_id=d.connection_id AND w.person_id=d.person_id LIMIT 1) AS name,
+                    row_number() OVER (PARTITION BY d.connection_id, d.person_id ORDER BY {}) AS nth
+                FROM person_detail d WHERE d.field='sort_name' AND d.outcome<>'nothing')
+            WHERE nth=1 AND text IS NOT NULL)
+         SELECT",
         crate::people::PREFERRED
     )
 }
@@ -140,7 +150,7 @@ pub(super) fn order_of(query: &Query, rank: Option<Part>) -> Vec<Part> {
         "author" => [
             vec![
                 part("(b.author_key IS NULL)"),
-                part(&author()),
+                part(AUTHOR),
                 part(TITLE),
             ],
             place(),
@@ -188,3 +198,6 @@ pub(super) fn order_of(query: &Query, rank: Option<Part>) -> Vec<Part> {
     };
     rank.into_iter().chain(parts).collect()
 }
+
+#[cfg(test)]
+mod tests;

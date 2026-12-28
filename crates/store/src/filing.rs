@@ -1,27 +1,40 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use rusqlite::Connection;
 use rusqlite::functions::{Context, FunctionFlags};
-use wordperch_core::names::{Filed, filed_as, filed_title, fold};
+use wordperch_core::names::{Filed, filed, filed_as, filed_title, fold};
 
 type Way = fn(&str) -> Filed;
 
+const PEOPLE_REMEMBERED: usize = 20_000;
+
 pub fn register(db: &Connection) -> rusqlite::Result<()> {
-    let ways: [(&str, Way); 3] = [
-        ("filed", |name| filed_as(fold(name))),
-        ("filed_title", filed_title),
-        ("filed_person", wordperch_core::names::filed),
-    ];
+    let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC | FunctionFlags::SQLITE_INNOCUOUS;
+    let ways: [(&str, Way); 2] = [("filed", |name| filed_as(fold(name))), ("filed_title", filed_title)];
     for (name, way) in ways {
-        db.create_scalar_function(
-            name,
-            1,
-            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC | FunctionFlags::SQLITE_INNOCUOUS,
-            move |given: &mut Context<'_>| {
-                let name: Option<String> = given.get(0)?;
-                Ok(name.map(|name| way(&name).sortable()))
-            },
-        )?;
+        db.create_scalar_function(name, 1, flags, move |given: &mut Context<'_>| {
+            let name = given.get_raw(0).as_str_or_null()?;
+            Ok(name.map(|name| way(name).sortable()))
+        })?;
     }
-    Ok(())
+    let remembered: RefCell<HashMap<String, Arc<str>>> = RefCell::default();
+    db.create_scalar_function("filed_person", 1, flags, move |given: &mut Context<'_>| {
+        let Some(name) = given.get_raw(0).as_str_or_null()? else {
+            return Ok(None);
+        };
+        let mut remembered = remembered.borrow_mut();
+        if let Some(key) = remembered.get(name) {
+            return Ok(Some(Arc::clone(key)));
+        }
+        if remembered.len() >= PEOPLE_REMEMBERED {
+            remembered.clear();
+        }
+        let key: Arc<str> = filed(name).sortable().into();
+        remembered.insert(name.to_owned(), Arc::clone(&key));
+        Ok(Some(key))
+    })
 }
 
 #[cfg(test)]

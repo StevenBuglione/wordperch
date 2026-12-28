@@ -99,7 +99,27 @@ pub(super) fn push_plain(out: &mut String, text: &str) {
     }
 }
 
+fn fold_ascii(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 1);
+    let mut apart = false;
+    for letter in text.bytes() {
+        if letter.is_ascii_alphanumeric() {
+            if apart && !out.is_empty() {
+                out.push(' ');
+            }
+            apart = false;
+            out.push(char::from(letter.to_ascii_lowercase()));
+        } else if !matches!(letter, b'\'' | b'`') {
+            apart = true;
+        }
+    }
+    if out.is_empty() { text.trim().to_owned() } else { out }
+}
+
 pub fn fold(text: &str) -> String {
+    if text.is_ascii() {
+        return fold_ascii(text);
+    }
     if text.chars().all(|c| c.is_ascii() || is_plain_letter(c)) {
         let mut out = String::with_capacity(text.len());
         push_plain(&mut out, text);
