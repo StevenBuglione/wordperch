@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/plays_here.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
+import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/reader/listening/heard_cover.dart';
 import 'package:wordperch_playground/reader/listening/heard_page.dart';
 import 'package:wordperch_playground/reader/tv/heard_picture.dart';
@@ -294,6 +295,24 @@ void main() {
       expect(ends(), isNot(before));
     }),
   );
+
+  for (final (language, name, said) in const [
+    ('en', null, 'Position in this part'),
+    ('en', 'Fog on the Quay', 'Chapter position'),
+    ('es', null, 'Posición en esta parte'),
+    ('es', 'Niebla en el muelle', 'Posición en el capítulo'),
+  ]) {
+    testWidgets(
+      'the time bar is read out for ${name ?? 'an untitled file'} in $language',
+      (tester) => PhoneTour.run(tester, screen: _phone, (tour) async {
+        final book = Recording(names: [null, name, null], chapterHere: 1);
+        await tour.show(HeardPage(tour.session, book, close: () {}));
+        StyleScope.of(tour.context)!.change((it) => it.setLanguage(language));
+        await tour.settle();
+        expect(find.bySemanticsLabel(RegExp(said)), findsOneWidget);
+      }),
+    );
+  }
 
   for (final (name, left, ends, start) in const [
     (
