@@ -470,7 +470,10 @@ Future<_Page> _pageOf(ChatDesk desk, String book) async {
   } else {
     final editions = Editions(desk.session.api);
     final edition = await editions.prepare(book, opening: false);
-    final at = ((desk.chapter ?? 1) - 1).clamp(0, edition.chapters.length - 1);
+    final at = ((desk.chat.book?.chapter ?? desk.chapter ?? 1) - 1).clamp(
+      0,
+      edition.chapters.length - 1,
+    );
     source = await editions.chapter(edition, edition.chapters[at]);
   }
   final lines = <String>[];
@@ -481,7 +484,7 @@ Future<_Page> _pageOf(ChatDesk desk, String book) async {
     if (found.start <= offset) here = lines.length;
     lines.add(line);
   }
-  return (lines: lines, here: here, chapter: spot?.chapter ?? desk.chapter);
+  return (lines: lines, here: here, chapter: spot?.chapterSaid ?? desk.chapter);
 }
 
 Future<void> pickPassage(

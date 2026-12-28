@@ -183,9 +183,18 @@ class AskController extends ChangeNotifier {
     _publish();
   }
 
+  String? get _bookId => thread?['book'] as String? ?? book?.id;
+
+  bool get partway =>
+      _reached?.book == _bookId && _bookId != null ||
+      switch (book?.percent) {
+        final read? => read > 0 && read < 100,
+        null => false,
+      };
+
   Json? get bookContext {
     final title = contextTitle;
-    final id = thread?['book'] as String? ?? book?.id;
+    final id = _bookId, known = book;
     if (!includeBook || title == null || id == null) return null;
     final recent = messages.reversed
         .expand((m) => items(m, 'context'))
@@ -194,7 +203,9 @@ class AskController extends ChangeNotifier {
     final reached = _reached;
     final chapter = reached != null && reached.book == id
         ? reached.chapter
-        : book?.chapter ?? recent?['upToChapter'] as int?;
+        : known != null && known.percent > 0
+        ? known.chapterSaid
+        : recent?['upToChapter'] as int?;
     final scope = remote.api.isDisplay
         ? shownWords.aiBookScopeTv
         : shownWords.aiBookScope;

@@ -275,9 +275,11 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
         ContextChip(
           key: const ValueKey('book'),
           title: title,
-          scope: desk.chapter == null
-              ? null
-              : context.words.composerUpTo(desk.chapter!),
+          scope: switch (desk.chapter) {
+            final chapter? => context.words.composerUpTo(chapter),
+            null when desk.chat.partway => context.words.composerUpToHere,
+            null => null,
+          },
           leading: book == null ? null : CoverThumb(desk.session, book, 26),
           remove: desk.answering ? null : () => desk.useBook(null),
         ),

@@ -726,6 +726,27 @@ void main() {
       expect(again.draft.text, 'And then');
     });
 
+    test('a book’s own number is said, never a count of its files', () async {
+      CatalogBook read(String? title, int percent) => CatalogBook.fromJson({
+        'id': 'x',
+        'title': 'Book x',
+        'library': 'l',
+        'chapter': 9,
+        'chapterTitle': ?title,
+        'progressPercent': percent,
+      });
+      final desk = await start(within: read(null, 40));
+      expect((desk.chapter, desk.chat.partway), (null, true));
+      desk.useBook(read('Chapter 4', 40));
+      expect((desk.chapter, desk.chat.partway), (4, true));
+      desk.useBook(read(null, 0));
+      expect((desk.chapter, desk.chat.partway), (null, false));
+      desk.useBook(read(null, 100));
+      expect(desk.chat.partway, isFalse);
+      desk.chat.reached('x', null);
+      expect((desk.chapter, desk.chat.partway), (null, true));
+    });
+
     test('a passage goes along with where it was read', () async {
       final desk = await inBook();
       desk.chat.reached('x', 3);
