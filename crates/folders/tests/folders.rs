@@ -230,7 +230,10 @@ fn a_book_added_to_the_server_says_whether_someone_corrected_it() {
     assert_eq!(Folders::scan(&store, job, 10, 100).unwrap().indexed, 1);
     store
         .write(|db| {
-            db.execute("INSERT INTO added_library(connection_id,owner_id,shared) VALUES('source',NULL,1)", [])?;
+            db.execute(
+                "INSERT INTO added_library(connection_id,owner_id,shared) VALUES('source',NULL,1)",
+                [],
+            )?;
             Ok::<_, wordperch_store::Error>(())
         })
         .unwrap();
