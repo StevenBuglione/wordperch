@@ -154,9 +154,9 @@ void main() {
   );
 
   for (final (name, last) in const [
-    ('a new smart shelf', 'Save'),
-    ('a new collection', 'Save'),
-    ('editing a shelf', 'Save'),
+    ('a new smart shelf', 'Show on Home'),
+    ('a new collection', 'Share with your household'),
+    ('editing a shelf', 'Share with your household'),
     ('export', 'Download'),
     ('how notes are kept', 'Add a rule'),
   ]) {

@@ -11,14 +11,17 @@ import 'support/steady_binding.dart';
 
 const _largest = 3.12;
 const _toAct = {
-  'A new shelf': ['Description (optional)', 'Recently added'],
+  'A new shelf': ['Description (optional)', 'Sort by', 'Your order'],
   'A new smart shelf': [
     'Description (optional)',
+    'Read state',
     'Shortest',
     'Longest',
-    'Add a genre',
     'Recently added',
   ],
+  'The ratings of a smart shelf': ['Loved it', 'Not rated'],
+  'The authors of a smart shelf': ['Find an author', 'Author number 3'],
+  'The genres of a smart shelf': ['Add a genre', 'Historical fiction'],
   'Add to a collection': ['New collection'],
   'Shelves for a book': ['New collection'],
   'Lists for a book': ['New list'],

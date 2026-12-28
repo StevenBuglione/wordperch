@@ -38,26 +38,39 @@ String shelfProblem(ReaderStrings w, ShelfProblem problem) => switch (problem) {
   ShelfProblem.description => w.libraryShelfProblemDescription,
 };
 
+String shelfRule(
+  ReaderStrings w,
+  ShelfDraft draft,
+  String field, [
+  Map<String, String> libraries = const {},
+]) {
+  final picked = draft.selected[field]!;
+  final count = picked.length;
+  if (count == 0) return '';
+  final names = switch (field) {
+    'genres' => picked,
+    'authors' => [w.libraryShelfRuleAuthors(count, count)],
+    'series' => [w.libraryShelfRuleSeries(count, count)],
+    _ => [
+      for (final e
+          in (field == 'libraries' ? libraries : shelfChoices(w, field))
+              .entries)
+        if (picked.contains(e.key)) e.value,
+    ],
+  };
+  return names.isEmpty ? '' : names.reduce(w.libraryShelfRuleOr);
+}
+
 String shelfRules(
   ReaderStrings w,
   ShelfDraft draft, [
   Map<String, String> libraries = const {},
 ]) {
-  final ShelfDraft(:selected, :days, :min, :max) = draft;
-  String either(Iterable<String> names) =>
-      names.isEmpty ? '' : names.reduce(w.libraryShelfRuleOr);
-  Iterable<String> picked(String field, Map<String, String> names) => names
-      .entries
-      .where((e) => selected[field]!.contains(e.key))
-      .map((e) => e.value);
-  final writers = selected['authors']!.length;
-  final series = selected['series']!.length;
+  final ShelfDraft(:days, :min, :max) = draft;
   final parts = [
-    either(selected['genres']!),
-    if (writers > 0) w.libraryShelfRuleAuthors(writers, writers),
-    if (series > 0) w.libraryShelfRuleSeries(series, series),
-    for (final key in ShelfDraft.choices.keys)
-      either(picked(key, shelfChoices(w, key))),
+    for (final field in ['genres', 'authors', 'series'])
+      shelfRule(w, draft, field),
+    for (final field in ShelfDraft.choices.keys) shelfRule(w, draft, field),
     if (days != null)
       shelfAges(w)[days] ?? w.libraryShelfRuleAddedDays(days, days),
     if (min.isNotEmpty && max.isNotEmpty)
@@ -66,7 +79,7 @@ String shelfRules(
       w.libraryShelfRuleHoursUnder(max)
     else if (min.isNotEmpty)
       w.libraryShelfRuleHoursOver(min),
-    either(picked('libraries', libraries)),
+    shelfRule(w, draft, 'libraries', libraries),
   ].where((part) => part.isNotEmpty);
   return parts.isEmpty ? w.libraryShelfEveryBook : parts.join(' · ');
 }

@@ -23,7 +23,9 @@ import 'package:wordperch_playground/reader/chats/rooms.dart';
 import 'package:wordperch_playground/reader/chats/stage.dart';
 import 'package:wordperch_playground/reader/collections/arrange.dart';
 import 'package:wordperch_playground/reader/collections/membership.dart';
+import 'package:wordperch_playground/reader/collections/rule_pages.dart';
 import 'package:wordperch_playground/reader/collections/shelf_editor.dart';
+import 'package:wordperch_playground/reader/collections/shelf_words.dart';
 import 'package:wordperch_playground/reader/composer/hub.dart';
 import 'package:wordperch_playground/reader/connections/library.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
@@ -31,6 +33,7 @@ import 'package:wordperch_playground/reader/debrief.dart';
 import 'package:wordperch_playground/reader/devices/tv_question.dart';
 import 'package:wordperch_playground/reader/forget_book.dart';
 import 'package:wordperch_playground/reader/home_outline.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/lock/app_lock_page.dart';
 import 'package:wordperch_playground/reader/lock/lock_screen.dart';
@@ -405,6 +408,30 @@ final phonePages = <PhonePage>[
   ], replies: _shelf),
   PhonePage('A new shelf', (t) => t.show(ShelfEditor(t.session, false))),
   PhonePage('A new smart shelf', (t) => t.show(ShelfEditor(t.session, true))),
+  PhonePage(
+    'The ratings of a smart shelf',
+    (t) => t.prefer(
+      RuleChoices('Your rating', shelfChoices(t.context.words, 'ratings'), {
+        'loved',
+      }, () {}),
+    ),
+  ),
+  PhonePage(
+    'The authors of a smart shelf',
+    (t) => t.prefer(
+      RuleNames(
+        'Authors',
+        'Find an author',
+        () async => {for (var i = 0; i < 60; i++) '$i': 'Author number $i'},
+        {'3'},
+        () {},
+      ),
+    ),
+  ),
+  PhonePage(
+    'The genres of a smart shelf',
+    (t) => t.prefer(RuleGenres({'Mystery', 'Historical fiction'}, () {})),
+  ),
   _link('Book details', ['book', 'test']),
   _link('About a book', ['book', 'test'], then: ['Details']),
   _link('Notes in a book', ['book', 'test'], then: ['Notes']),
