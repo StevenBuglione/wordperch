@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/chat_drafts.dart';
 import 'package:wordperch_playground/data/note_drafts.dart';
@@ -11,6 +12,7 @@ import 'package:wordperch_playground/data/recent_finds.dart';
 import 'package:wordperch_playground/data/recent_searches.dart';
 import 'package:wordperch_playground/data/unread_chats.dart';
 import 'package:wordperch_playground/data/unsent_words.dart';
+import 'package:wordperch_playground/native/installation.dart';
 
 import 'queue_fixture.dart';
 
@@ -99,4 +101,64 @@ void main() {
       expect(store.keys.where((key) => !allowed.hasMatch(key)), isEmpty);
     });
   }
+
+  test('Android has a change on the disk before it says so', () {
+    final host = File(
+      'android/app/src/main/java/com/wordperch/app/MainActivity.java',
+    ).readAsStringSync();
+    for (final call in ['writeDisplay', 'keepServer', 'settleSecrets']) {
+      final from = host.indexOf('case "$call":');
+      final handled = host.substring(from, host.indexOf('break;', from));
+      expect(handled, contains('SettledWrites.settle(result, '));
+      expect(handled, isNot(contains('result.success')));
+    }
+  });
+
+  test('only work that is off the main thread waits for the disk', () {
+    final waits = {
+      for (final file
+          in Directory('android/app/src/main')
+              .listSync(recursive: true)
+              .whereType<File>()
+              .where((it) => RegExp(r'\.(java|kt)$').hasMatch(it.path)))
+        file.uri.pathSegments.last: '.commit()'
+            .allMatches(file.readAsStringSync())
+            .length,
+    }..removeWhere((_, times) => times == 0);
+    expect(waits, {
+      'SettledWrites.kt': 1,
+      'BiometricsBridge.kt': 2,
+      'DiagnosticsBridge.kt': 1,
+      'MainActivity.java': 1,
+    }, reason: 'use SettledWrites; the one in MainActivity renews a key');
+  });
+
+  testWidgets(
+    'a sign-in is on the disk of an Android phone before it counts as kept',
+    (tester) async {
+      final asked = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      for (final name in [
+        'plugins.it_nomads.com/flutter_secure_storage',
+        'wordperch/installation',
+      ]) {
+        final channel = MethodChannel(name);
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          asked.add(call.method);
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      }
+      await Vault().write('https://books.example', '[]');
+      await Vault().write('https://books.example', null);
+      await Vault().clear();
+      expect(asked, [
+        for (final change in ['write', 'delete', 'deleteAll']) ...[
+          change,
+          'settleSecrets',
+        ],
+      ]);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 }

@@ -159,6 +159,14 @@ public class MainActivity extends FlutterActivity {
         return key instanceof String && ((String) key).matches("^(adding[.]shown[.]https?://.{1,1024}[.]reader[.].{1,512}|alerts[.](device|language|reader|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|helpers|quiet|whileReading|reminder))|push[.](state|device|registered)|ui[.]language|films[.]aside|menu[.]beside|signIn[.]openings|welcomed|ai[.]seen|live[.]met|serverName|search[.](recent|found)|chat[.](drafts|place|unread)([.]https?://.{1,1024}[.](reader|display)[.].{1,512})?|notebook[.](hint|unsent|page|steps)[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|notebook[.]pins[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|mode|ask[.]pane|ask[.]pins[.]https?://.{1,1024}[.]reader[.].{1,512}[.].{1,512}|home[.](rows|shape)|appearance[.]v1|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|recordings|placesListed|reader|dropped)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|((cards|notes)[.]waiting|notes[.](drafts|words))[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|places[.]left[.]((heard|finished)[.])?https?://.{1,1024}[.]reader[.].{1,512}|reader[.]waiting[.]https?://.{1,1024}[.]display[.].{1,512}|reader[.]way|reader[.]focusVoice|reader[.]holdHints|reader[.]tvMenu|reader[.]focusStyle[.][0-9a-f]{64}|reader[.]wpm|reader[.](mode|offered)[.].{1,512}[.].{1,512}|listen[.](voice|rate|recordedRate)|music[.]volume|reader[.]themes|reader[.](theme|shade|bold|textScale|font|spacing|paragraphs|indent|hyphens|letters|words|margins|layout|turn|pages|columns|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont|focusTried)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
     }
 
+    private SharedPreferences[] secrets() {
+        return new SharedPreferences[] {
+            getSharedPreferences("FlutterSecureKeyStorage", MODE_PRIVATE),
+            getSharedPreferences("FlutterSecureStorageConfiguration:FlutterSecureStorage", MODE_PRIVATE),
+            getSharedPreferences("FlutterSecureStorage", MODE_PRIVATE),
+        };
+    }
+
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
@@ -220,27 +228,15 @@ public class MainActivity extends FlutterActivity {
                         break;
                     case "writeDisplay":
                         SharedPreferences.Editor editor = prefs.edit();
-                        boolean queue = false;
                         for (Map.Entry<?, ?> change : ((Map<?, ?>) call.arguments).entrySet()) {
                             if (!displayKey(change.getKey())) {
                                 result.error("invalid_key", null, null);
                                 return;
                             }
-                            String key = (String) change.getKey();
-                            queue |= key.startsWith("notes.waiting") || key.startsWith("cards.waiting.")
-                                || key.startsWith("places.left.")
-                                || key.startsWith("reader.waiting.");
-                            editor.putString(key, (String) change.getValue());
+                            editor.putString((String) change.getKey(), (String) change.getValue());
                         }
-                        if (queue) {
-                            if (!editor.commit()) {
-                                result.error("queue_write_failed", null, null);
-                                return;
-                            }
-                        } else {
-                            editor.apply();
-                        }
-                        result.success(null);
+                        editor.apply();
+                        SettledWrites.settle(result, prefs);
                         break;
                     case "installation":
                         Map<String, Object> state = new HashMap<>();
@@ -253,7 +249,10 @@ public class MainActivity extends FlutterActivity {
                         break;
                     case "keepServer":
                         prefs.edit().putString("tv.server", (String) call.arguments).apply();
-                        result.success(null);
+                        SettledWrites.settle(result, prefs);
+                        break;
+                    case "settleSecrets":
+                        SettledWrites.settle(result, secrets());
                         break;
                     case "renewSecrets":
                         renewSecrets();
@@ -265,8 +264,9 @@ public class MainActivity extends FlutterActivity {
                             result.success(false);
                             return;
                         }
-                        result.success(prefs.edit().putString("session.cookies", "[]")
-                            .putBoolean("wordperch.transferred", true).commit());
+                        prefs.edit().putString("session.cookies", "[]")
+                            .putBoolean("wordperch.transferred", true).apply();
+                        SettledWrites.answer(result::success, prefs);
                         break;
                     default:
                         result.notImplemented();

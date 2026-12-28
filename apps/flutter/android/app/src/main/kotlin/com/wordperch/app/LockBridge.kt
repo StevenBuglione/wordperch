@@ -64,7 +64,8 @@ class LockBridge(private val activity: Activity, messenger: BinaryMessenger) {
             "erase" -> {
                 val editor = settings.edit()
                 settings.all.keys.filter { PERSONAL.containsMatchIn(it) }.forEach(editor::remove)
-                if (editor.commit()) reply.success(null) else reply.error("unavailable", null, null)
+                editor.apply()
+                SettledWrites.settle(reply, settings)
             }
             else -> reply.notImplemented()
         }
