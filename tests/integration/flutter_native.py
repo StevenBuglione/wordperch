@@ -312,7 +312,7 @@ class Device:
 
     def paper(self):
         """The printed page, which names the book, the chapter and what is left."""
-        self.wait("the printed page", r"The Lantern\nChapter 1\n\d+ pages? left")
+        self.wait("the printed page", r"The Lantern\n“The lantern by the quay[^\n]*\n\d+ pages? left")
 
     def as_page(self, reported):
         """From a paused Focus or Listen to the printed page."""
