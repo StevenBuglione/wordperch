@@ -20,7 +20,7 @@ class OwnerIntelligence extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (displayOf(context).readerChrome)
+      if (displayOf(context).mobile)
         PhoneGroup([
           PhoneRow(
             api.powers.install
@@ -30,10 +30,8 @@ class OwnerIntelligence extends StatelessWidget {
                 ? context.words.marketManageAiHelp
                 : null,
             leading: const PreferenceIcon('plugins', Icons.extension_outlined),
-            onTap: () => openPreference<void>(
-              context,
-              PluginsPage(api, custom: !displayOf(context).mobile),
-            ),
+            onTap: () =>
+                openPreference<void>(context, PluginsPage(api, custom: false)),
           ),
         ]),
       ContainerStatus(api),
@@ -72,7 +70,7 @@ class OwnerIntelligence extends StatelessWidget {
                   }
                   if (c.mounted) update({key: on});
                 };
-          if (displayOf(c).readerChrome) {
+          if (displayOf(c).mobile) {
             return PhoneGroup([
               PhoneToggle(label, active, change, subtitle: detail),
             ], footer: terms.join('\n\n'));
@@ -93,7 +91,7 @@ class OwnerIntelligence extends StatelessWidget {
         }
 
         final open = value['readerOpenCode'] as Json?;
-        final phone = displayOf(c).readerChrome;
+        final phone = displayOf(c).mobile;
         bool asks(String key, String offered) =>
             !phone || value[offered] == true && value[key] != true;
         return Column(
@@ -177,7 +175,7 @@ class _OpenModels extends StatelessWidget {
     void allow(bool on) => update({
       'readerOpenCode': {'on': on},
     });
-    if (displayOf(context).readerChrome) {
+    if (displayOf(context).mobile) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

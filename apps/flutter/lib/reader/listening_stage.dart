@@ -5,7 +5,6 @@ import '../kit.dart';
 import '../ui/floating.dart';
 import '../ui/hand_speed.dart';
 import 'artwork.dart';
-import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -16,7 +15,6 @@ import 'listening_arrival.dart';
 import 'listening_controls.dart';
 import 'listening_layout.dart';
 import 'live/clear.dart';
-import 'mode_transition.dart';
 import 'music/dock.dart';
 import 'music/picker.dart';
 import 'page_room.dart';
@@ -120,7 +118,6 @@ class _ListeningStage extends State<ListeningStage> {
         final landscape = layout.landscape, phone = layout.phone;
         final short = layout.short;
         final gapY = layout.gapY, height = layout.height;
-        final question = PhoneQuestionSlot.of(context);
         final mode = widget.status != null || readAlong;
         Widget controls(double lift) => FloatingHere(
           child: KeepClear(
@@ -140,7 +137,7 @@ class _ListeningStage extends State<ListeningStage> {
         );
         final route = ModalRoute.of(context);
         final flight =
-            d.readerChrome && route is ReaderRoute<Object?> && !route.reduced
+            d.mobile && route is ReaderRoute<Object?> && !route.reduced
             ? route.motion
             : null;
         final image = AnimatedScale(
@@ -244,16 +241,9 @@ class _ListeningStage extends State<ListeningStage> {
                 index: widget.index,
                 horizontal: layout.horizontal,
                 foot: layout.foot,
-                top: layout.top(question != null),
+                top: layout.top,
               ),
             ),
-            if (question case final bar? when !cornered)
-              Positioned(
-                left: 12,
-                width: (width - 132) / 2,
-                top: 0,
-                child: ModeArrival.reveal(context, bar),
-              ),
             if (!cornered)
               Align(
                 alignment: Alignment.topCenter,

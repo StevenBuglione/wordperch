@@ -17,7 +17,7 @@ Future<bool?> ownerDecision(
   required bool destructive,
 }) {
   String cancel(ReaderStrings w) => dismiss?.call(w) ?? w.commonCancel;
-  if (displayOf(context).readerChrome) {
+  if (displayOf(context).mobile) {
     return showCupertinoDialog<bool>(
       context: context,
       builder: (c) => CupertinoAlertDialog(

@@ -3,7 +3,6 @@ import 'dart:ui' show SemanticsRole;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../components.dart';
 import '../i18n/language.dart';
 
 class EvidencePeople extends StatefulWidget {
@@ -25,7 +24,6 @@ class _EvidencePeopleState extends State<EvidencePeople> {
 
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
     final names = widget.people.keys.toList();
     return Wrap(
       spacing: 8,
@@ -39,7 +37,7 @@ class _EvidencePeopleState extends State<EvidencePeople> {
             children: [
               for (final (index, name)
                   in names.take(expanded ? names.length : limit).indexed)
-                _tab(context, index, name, tv),
+                _tab(context, index, name, false),
             ],
           ),
         ),
@@ -48,7 +46,6 @@ class _EvidencePeopleState extends State<EvidencePeople> {
             context.words.studyShowAll(names.length),
             null,
             () => setState(() => expanded = true),
-            tv: tv,
           ),
       ],
     );

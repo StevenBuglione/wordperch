@@ -41,7 +41,6 @@ class Arrange extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pace = StyleScope.pace(context).wpm;
-    final tv = displayOf(context).couch;
     return AccountPanel<List<_Entry>>(
       upNext
           ? context.words.libraryUpNext
@@ -96,14 +95,12 @@ class Arrange extends StatelessWidget {
                       MediaQuery.sizeOf(context).width >= 380)
                     Padding(
                       padding: const EdgeInsets.only(right: 12),
-                      child: BookCover(session, entry.book!, tv ? 90 : 60),
+                      child: BookCover(session, entry.book!, 60),
                     ),
                   Expanded(
                     child: Text(
                       entry.name,
-                      style: TextStyle(
-                        fontSize: tv ? 23 : onPhone(context, 17, 16),
-                      ),
+                      style: TextStyle(fontSize: onPhone(context, 17, 16)),
                     ),
                   ),
                   IconButton(

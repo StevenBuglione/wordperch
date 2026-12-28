@@ -6,11 +6,9 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
-import '../ui/named_line.dart';
 import 'again.dart';
 import 'book_labels.dart';
 import 'book_year.dart';
-import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'facts.dart';
@@ -101,15 +99,7 @@ class BeforeReading extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        text(
-          title,
-          d.couch
-              ? 26
-              : d.mobile
-              ? 17
-              : 16,
-          bold: true,
-        ),
+        text(title, d.couch ? 26 : 17, bold: true),
         gap(2),
         if (note.isNotEmpty)
           text(note, d.couch ? 18 : 12, color: muted, phone: PhoneText.note),
@@ -125,7 +115,7 @@ class BeforeReading extends StatelessWidget {
     ];
     if (!d.mobile) {
       return Wrap(
-        spacing: d.couch ? 48 : 28,
+        spacing: 48,
         runSpacing: 10,
         children: [...metrics, item('X-Ray', w.libraryBookSpoilerSafe)],
       );
@@ -169,13 +159,9 @@ class FinishedLine extends StatelessWidget {
     final d = displayOf(context);
     return text(
       finishedOn(context, book.finishedAt),
-      d.couch
-          ? 24
-          : d.mobile
-          ? 16
-          : 17,
+      d.couch ? 24 : 16,
       color: Tones.of(context).coverCaption,
-      align: centred ?? !d.sidePanels ? TextAlign.center : TextAlign.start,
+      align: centred ?? true ? TextAlign.center : TextAlign.start,
       lines: 2,
       phone: PhoneText.body,
     );
@@ -200,16 +186,6 @@ class BookProgress extends StatelessWidget {
       soFar(context, book),
       if (time != null) keptTogether(context, bookTimeLeft(w, time), 15),
     ].join(', ');
-    if (d.panelLayout) {
-      return NamedLine(
-        shortChapter(w, book.chapterSaid, book.chapterTitle) ?? '',
-        line: (chapter) =>
-            [if (chapter.isNotEmpty) chapter, label].join('  ·  '),
-        17,
-        color: Tones.of(context).coverCaption,
-        align: d.sidePanels ? TextAlign.start : TextAlign.center,
-      );
-    }
     return Wrap(
       spacing: 12,
       runSpacing: 6,
@@ -220,11 +196,7 @@ class BookProgress extends StatelessWidget {
       children: [
         if (book.share != null)
           SizedBox(
-            width: d.couch
-                ? 220
-                : d.mobile
-                ? 80
-                : 110,
+            width: d.couch ? 220 : 80,
             child: LinearProgressIndicator(
               value: (book.percent / 100).clamp(0, 1),
               color: Tones.of(context).ink,
@@ -236,7 +208,7 @@ class BookProgress extends StatelessWidget {
           label,
           d.couch
               ? 24
-              : d.mobile && !d.short
+              : !d.short
               ? 15
               : 13,
           color: Tones.of(context).coverCaption,

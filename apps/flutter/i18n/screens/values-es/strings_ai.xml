@@ -112,18 +112,13 @@
     <string name="ai_refused_other">Tu servidor no lo permitió. No se envió nada</string>
 
     <!-- Chats -->
-    <string name="ai_chats_empty_title">Aún no hay chats</string>
-    <string name="ai_chats_empty_body">Pregunta sobre un libro, explica un pasaje o busca una palabra, y la conversación se guarda aquí.</string>
     <string name="ai_group_pinned">Fijados</string>
     <string name="ai_group_today">Hoy</string>
     <string name="ai_group_yesterday">Ayer</string>
     <string name="ai_group_this_week">Esta semana</string>
     <string name="ai_group_earlier">Antes</string>
-    <string name="ai_chat_more">Más opciones de %1$s</string>
     <string name="ai_new_chat">Nuevo chat</string>
-    <string name="ai_pin">Fijar arriba</string>
     <string name="ai_unpin">Desfijar</string>
-    <string name="ai_delete_chat">Eliminar chat</string>
     <string name="ai_thread_waiting">%1$s · en espera</string>
     <string name="ai_thread_writing">%1$s · escribiendo %2$s</string>
 
@@ -151,7 +146,6 @@
     <string name="ai_remove_context">No incluir %1$s</string>
     <string name="ai_model_sheet_title">Modelo para este chat</string>
     <string name="ai_selected_passage">Pasaje seleccionado</string>
-    <string name="ai_open_full_screen">Abrir a pantalla completa</string>
 
     <!-- Where an answer may read, what it sent and how it stands -->
     <string name="ai_choose_model">Elige un modelo</string>
@@ -220,9 +214,6 @@
     <string name="ai_model_reasoning">Razona</string>
     <string name="ai_model_tools">Herramientas</string>
     <string name="ai_model_vision">Imágenes</string>
-    <string name="ai_model_star">Añadir %1$s a favoritos</string>
-    <string name="ai_model_unstar">Quitar %1$s de favoritos</string>
-    <string name="ai_greeting">¿Qué tienes en mente?</string>
     <string name="ai_chats_search">Buscar en los chats</string>
     <string name="ai_chats_none_found">Ningún chat coincide con «%1$s»</string>
     <string name="ai_chats_none_found_body">Prueba con un nombre, un lugar o una palabra de la respuesta.</string>
@@ -409,9 +400,6 @@
     <string name="ai_look_answered_done">Hizo lo que respondiste</string>
     <string name="ai_look_yours_stayed">Lo cambiaste antes, así que se quedaron tus palabras</string>
     <string name="ai_look_unchanged">Todavía no ha cambiado nada</string>
-    <string name="ai_usage_reported">Costo informado · %1$s</string>
-    <string name="ai_usage_unknown">Costo desconocido · %1$s</string>
-    <string name="ai_usage_plan">Mira %1$s para ver las solicitudes hechas con tu plan de ChatGPT.</string>
     <string name="ai_usage_day_spent">Has usado %1$s solicitudes de IA en las últimas 24 horas. Tus libros, notas y fuentes siguen funcionando.</string>
     <string name="ai_usage_month_spent">Has usado %1$s solicitudes de IA en los últimos 30 días. Tus libros, notas y fuentes siguen funcionando.</string>
     <string name="ai_usage_day_near">Has usado %1$s de %2$s solicitudes de IA de las últimas 24 horas.</string>

@@ -97,7 +97,7 @@ class AssistantTurn extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context), w = context.words;
     final tv = d.couch;
-    final phone = d.readerChrome;
+    final phone = d.mobile;
     final content = bodyText(message);
     final hasText = content.trim().isNotEmpty;
     final cites = parts(message, 'citation');
@@ -119,22 +119,10 @@ class AssistantTurn extends StatelessWidget {
         PhoneAttribution(w.placed(c['label'] as String), c['quote'] as String?);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: tv
-          ? 16
-          : phone
-          ? 6
-          : 10,
+      spacing: tv ? 16 : 6,
       children: [
         if (steps != null) StepsLine(steps, done: true),
-        if (hasText)
-          AnswerText(
-            content,
-            tv
-                ? 32
-                : d.panelLayout
-                ? 19
-                : 17,
-          ),
+        if (hasText) AnswerText(content, tv ? 32 : 17),
         if (error != null)
           Semantics(
             liveRegion: true,
@@ -149,9 +137,9 @@ class AssistantTurn extends StatelessWidget {
             children: [
               for (final cite in cites)
                 Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: tv ? 18 : 10,
-                    vertical: tv ? 10 : 6,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 10,
                   ),
                   decoration: pane(),
                   child: Row(
@@ -160,13 +148,13 @@ class AssistantTurn extends StatelessWidget {
                     children: [
                       WpGlyph(
                         Icons.menu_book_outlined,
-                        size: tv ? 20 : 13,
+                        size: 20,
                         color: Tones.of(context).secondary,
                       ),
                       Flexible(
                         child: text(
                           w.placed(cite['label'] as String),
-                          tv ? 22 : 13,
+                          22,
                           lines: 1,
                           color: muted,
                         ),

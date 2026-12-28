@@ -45,7 +45,7 @@ Future<Map<String, String>?> ownerForm(
   Future<Retold?> Function(Map<String, String> values)? send,
 }) {
   final values = {for (final field in fields) field.key: field.value};
-  final phone = displayOf(context).readerChrome;
+  final phone = displayOf(context).mobile;
   final shown = <String>{};
   String? expanded;
   Retold? problem;

@@ -24,7 +24,7 @@ class HighlightFilters extends StatelessWidget {
     Map<String, String> counts = const {},
   }) async {
     final tv = displayOf(context).couch;
-    final value = displayOf(context).readerChrome && items.length <= 10
+    final value = displayOf(context).mobile && items.length <= 10
         ? await showGlassMenu<String>(
             context,
             dismiss: context.words.commonClose,

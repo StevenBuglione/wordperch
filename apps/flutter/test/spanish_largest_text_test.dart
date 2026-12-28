@@ -28,7 +28,6 @@ const _pages = {
   'AI apps',
   'Choose a model',
   'Forget a book from settings',
-  'Tabs',
   'Your server',
   'Libraries',
   'Plugins',

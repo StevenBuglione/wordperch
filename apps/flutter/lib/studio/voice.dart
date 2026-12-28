@@ -19,7 +19,6 @@ Conversation sampleConversation(
   () async => _Voice(acts: deeds != null),
   audio ?? SampleAudio(),
   agent,
-  simulated: true,
   deeds: deeds,
 );
 

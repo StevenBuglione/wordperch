@@ -87,7 +87,7 @@ The top has one exception, and it is the iPhone's own. Content fades into the pa
 - The clock, signal and battery turn light or dark to suit what is behind them. `ClockInk` looks at four spots on every frame it draws. A surface that isn't the page's own colour has to say what it is: `ToneGround` for a plain colour, `Grounded` with a `PictureGround` for a cover. The system allows one colour for the whole row, so `clockInk` picks the one that reads at more of the spots. Once `ClearTop` covers the clock, the appearance decides instead, dark on a light page and light on a dark one, so the clock and the title always agree.
 - Android's own buttons at the bottom follow the same rule, with a colour of their own. `ClockInk` looks where the three buttons are, at the foot or at the side, and `SystemInk` (`lib/ui/system_ink.dart`) tells Android. Android would otherwise paint a pale or dark band behind them. `SystemInk` and the app's Android theme both turn that off, so set the system's colours only through `SystemInk`. `test/buttons_read_test.dart` measures the buttons against the drawn page in every appearance.
 
-The open book follows the same rule on an upright phone, and so does the listening guide.
+The open book follows the same rule on an upright phone, a tablet and in a browser, and so does the listening guide.
 
 - `PhoneReadingPage` (`lib/reader/phone_reading_page.dart`) draws the page and its controls. A book opens with the controls showing, so the reader sees where they are. Scrolling down hides all of them: Back, the title, the bookmark, More and the dock. A tap or a short scroll back up brings them back. The distances are the tab bar's, from `DockScroll`. In Pages, turning a page or a tap hides them, and a tap brings them back.
 - With the controls hidden, a page shows only the book. The one exception is a reader's own choice: with **Settings → Reading → Show progress in the player** on, the percentage floats in a small piece of glass.
@@ -97,7 +97,7 @@ The open book follows the same rule on an upright phone, and so does the listeni
 - In Pages, nothing passes under a bar. `pageBottomInset` always reserves the dock's height, so a page holds the same lines whether the controls are shown or not.
 - The progress line and percentage sit inside the dock.
 
-An upright tablet, a phone on its side and a wide browser still use the older shading behind their page controls.
+A phone on its side still uses the older shading behind its page controls.
 
 `test/bar_background_test.dart` opens the phone pages in every appearance, at rest and scrolled. It fails if anything is painted there, or if a page stops short of either edge of the screen. Add a new phone page to it. `test/reading_edges_test.dart` does the same for the open book in both layouts, at two widths and two text sizes, and checks that no line rests under the dock. `test/reading_controls_test.dart` checks hiding and showing the controls, the clock, the keyboard, a screen reader and Back.
 
@@ -155,7 +155,7 @@ The app draws its own icons. `WpSymbol` in `lib/ui/wp_symbol.dart` names each on
 - Quiet words on light glass (`quietOnPaper`) are black at 78% opacity rather than one solid colour, so they darken only where the glass does. iOS 27.2 also ties them to the glass: its menu subtitles are always 102 grey levels darker than the glass behind them, which reads at 4.5 over black but only 2.9 over white. Ours reach 4.5 over everything. `bar_title_contrast_test.dart` checks both sizes of glass.
 - Increase Contrast and Reduce Transparency have tones of their own, measured on iOS 27.2 like the others: the `contrast` and `solid` rows of `GlassTone`. Increase Contrast makes the glass much darker, or lighter in light appearance, and keeps a faint image of the page. Reduce Transparency hides the page and leaves only a trace of its colour. It follows the switch in our settings or the iPhone's own, which `systemWantsSolidGlass` reads when the app opens and each time it comes back. A browser that reports the preference is followed too. Safari doesn't report it: Safari 27.2 on the iPhone simulator ignores `prefers-reduced-transparency`, so in Safari the reader can't follow the iPhone's switch. The switch in our own settings still works there. Both are the readable way out when white marks sit on dark glass over a white page, where the glass of iOS 27.2 has little contrast. The fade behind the clock becomes a solid band with a hard edge under Reduce Transparency. With Reduce Motion the light under a finger appears without following it and a turn happens at once.
 - `PageBlur` softens a whole page behind a lifted row. It is the only other blur of live content.
-- A tablet, a wide browser and TV keep the look they had.
+- A tablet and a wide browser use the same glass. TV has its own.
 
 **Why not a package.** On December 23, 2026 we compared the packages again. We need one surface in one shape family, not a widget set.
 
@@ -272,7 +272,7 @@ The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dar
 
 ## The Perch sign-in page
 
-On a phone, connecting to a server and signing in are one page in `lib/reader/perch`. Tablets, the TV and wide browser windows keep `ServerStep` and the two-column `AccessPage`.
+Connecting to a server and signing in are one page in `lib/reader/perch`, on every screen but the TV.
 
 - `PerchDirector` holds the clock, the step and the bird's reactions. `NativeReader` or `ReaderApplication` owns it for as long as nobody is signed in, so the picture carries on when the step changes.
 - `Stage` paints everything the openings share: the glow, rays, book, idle letters and bird. An opening is one file in `perch/openings` that overrides the hooks in `opening.dart`, plus one entry in `openings.dart`. It must match the common page from `openingEnd` on. `perch_scene_test.dart` compares the pixels in light and dark.
@@ -284,7 +284,7 @@ On a phone, connecting to a server and signing in are one page in `lib/reader/pe
 
 ## The reading controls on a phone
 
-Focus, Listen and Page share four glass circles on an upright phone: Close, Bookmark, the view button and More. Tablets, wide browser windows, the TV and a phone held sideways keep their own bars.
+Focus, Listen and Page share four glass circles: Close, Bookmark, the view button and More. The TV and a phone held sideways keep their own bars.
 
 - `CornersHost` (`lib/reader/corners/host.dart`) sits above the view in `ReadingPage`. It keeps the same widget tree in all three views, so the view button's motion carries on while the page behind it changes. Don't wrap it differently for one view.
 - `CornerRoom` (`corners/room.dart`) is the only place that knows where the circles are. The text's top and bottom room, the scrubber and the first-time line all read it.
@@ -299,7 +299,7 @@ Focus, Listen and Page share four glass circles on an upright phone: Close, Book
 
 ## The book page on a phone
 
-The Page view is measured from Apple Books on iOS 27.2 at 402 by 874 points. Tablet, desktop web and TV keep their own page.
+The Page view is measured from Apple Books on iOS 27.2 at 402 by 874 points. A tablet and a wide browser show the same page with room for two of them from 1000 points. TV has its own.
 
 - `PageShape` (`lib/reader/page_shape.dart`) turns the marks in `TextBlocks` into spacing, indents and hyphens. The page numbers, the place in the book and the drawn text all come from the same `PageLayout`. A heading shrinks until its longest word fits the column, and a long word in the text breaks with a hyphen, even with hyphenation off.
 - `BookPages` (`lib/reader/book_pages.dart`) counts every chapter's pages in short slices while nothing moves. Until it has counted them all, the total is an estimate and says "about". The counts are kept per book and text size under `reader.pages`. `pageOf` returns null rather than an estimate.
@@ -311,7 +311,7 @@ The Page view is measured from Apple Books on iOS 27.2 at 402 by 874 points. Tab
 - With Reduce Motion every turn is a fade.
 - `WritingDirection` reads the direction from the text, because an edition doesn't record it. A book in Hebrew or Arabic turns the other way, by finger and by tapping.
 - Turning or scrolling past the end of a chapter asks the server to count it as read, as Focus and Listen do. The server checks the reading record, so a jump or a quick flick through doesn't count. Going back never asks. A chapter the server doesn't count stays unmarked in Contents, without a message.
-- A chapter simply ends on a phone. Crossing into another chapter saves the reading place at once (`keepPlace`). Only the last chapter has an ending, a page of its own with The End and Finish the book, and the page numbers are left out there. Nothing marks the book finished until that button is pressed. Tablet, desktop web and TV keep the buttons at the end of each chapter.
+- A chapter simply ends on a phone. Crossing into another chapter saves the reading place at once (`keepPlace`). Only the last chapter has an ending, a page of its own with The End and Finish the book, and the page numbers are left out there. Nothing marks the book finished until that button is pressed. TV keeps the buttons at the end of each chapter.
 
 `test/page_turn_test.dart`, `test/page_taps_test.dart`, `test/book_scroll_test.dart`, `test/page_selection_test.dart`, `test/page_whole_lines_test.dart`, `test/page_shape_test.dart` and `test/book_pages_test.dart` cover these.
 
@@ -319,7 +319,7 @@ The Page view is measured from Apple Books on iOS 27.2 at 402 by 874 points. Tab
 
 A screen reader says the way back first, then the title, then the content. Floating controls are drawn last, so without help they would also be heard last, after every book on the page. Wrap each part of a page's `Stack` or `Scaffold` in `SpokenTurn` (`lib/ui/spoken_turn.dart`): 0 for the bar at the top, 1 for the content, 2 for what floats at the bottom. Give every part a turn, because Flutter doesn't sort parts with a turn against parts without one. `SpokenTurn` goes inside a `Positioned`, never around it. `UnderHeading`, `UnderFloating`, `PageTop` and `WideFrame` already do this.
 
-`test/heard_order_test.dart` opens every page in `phone_pages.dart` on a phone, and `test/keyboard_reach_test.dart` does so in a wide window. They fail if anything lower in the same pane is heard before the way back or the title. The reading pages are the exception: there the words of the book come first.
+`test/page_tops_test.dart` checks the order of every page in `phone_pages.dart` on a phone, and `test/keyboard_reach_test.dart` does so in a wide window. They fail if anything lower in the same pane is heard before the way back or the title. The reading pages are the exception: there the words of the book come first.
 
 A page that moves between frames under a `GlobalKey` needs `SaidAfresh` (`lib/ui/said_afresh.dart`) directly under that key. A page that is covered, or whose tab is not open, is not in the screen reader's tree, so Flutter doesn't notice that its old frame is gone. The next frame then fails with `identical(childRenderObject, parentRenderObject)`. `SaidAfresh` drops what was said about the page whenever it moves. `test/support/window_resized.dart` makes the window narrow and wide again on every page, both open and covered.
 

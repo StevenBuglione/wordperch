@@ -90,7 +90,6 @@
     <string name="reader_one">⟦Öñé ŏ⟧</string>
     <string name="reader_two">⟦Ţŵö ŏ⟧</string>
     <string name="reader_three">⟦Ţĥŕéé ŏñ⟧</string>
-    <string name="reader_two_side_by_side">⟦Ţŵö šîđé ƀý šîđé ŏñé ţ⟧</string>
     <string name="reader_pause_punctuation">⟦Þåûšé åţ þûñçţûåţîöñ ŏñé ţŵ⟧</string>
     <string name="reader_theme">⟦Ţĥéɱé ŏñ⟧</string>
     <string name="reader_text_size">⟦Ţéхţ šîžé ŏñé⟧</string>
@@ -282,7 +281,6 @@
     <string name="reader_increase">⟦Îñçŕéåšé %1$s ŏñé⟧</string>
     <string name="reader_saved_to_notebook">⟦Šåʋéđ %1$s ţö Ñöţéƀööķ ŏñé ţ⟧</string>
     <string name="reader_stopped">⟦Šţöþþéđ. ŏñ⟧</string>
-    <string name="reader_volume_short">⟦Ṽöļ. %1$s ŏñ⟧</string>
     <string name="reader_no_voice">⟦Ţĥîš đéʋîçé çöûļđñ’ţ ŕéåđ åļöûđ. Çĥéçķ îţš îñšţåļļéđ ʋöîçéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="reader_word_not_synced">⟦Ţĥîš ŵöŕđ îšñ’ţ îñ ţĥé šýñçéđ þåššåĝé ýéţ. Ŕéöþéñ îţ åƒţéŕ ýöûŕ ŕéåđîñĝ þöšîţîöñ šýñçš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
     <string name="reader_word_undefined">⟦Ţĥé ɱöđéļ đîđñ’ţ đéƒîñé ţĥîš ŵöŕđ. Ţŕý åĝåîñ öŕ þîçķ åñöţĥéŕ ɱöđéļ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>

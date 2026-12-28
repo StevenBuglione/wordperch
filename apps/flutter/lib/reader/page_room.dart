@@ -11,7 +11,7 @@ bool pageMeetsEdges(BuildContext context) => displayOf(context).mobile;
 
 PageTurn pageTurnOf(BuildContext context, ReadingSettings look) {
   final d = displayOf(context);
-  return d.couch ? PageTurn.slide : look.turnOn(phone: d.mobile);
+  return d.couch ? PageTurn.slide : look.turnOn(phone: true);
 }
 
 bool pagesTurn(BuildContext context, ReadingSettings look) =>

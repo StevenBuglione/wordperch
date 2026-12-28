@@ -40,7 +40,7 @@ String? dateAt(BuildContext context, int? seconds) {
 }
 
 Widget empty(String message) => Builder(
-  builder: (context) => displayOf(context).readerChrome
+  builder: (context) => displayOf(context).mobile
       ? panel([text(message, PhoneType.row, color: muted)])
       : Text(message),
 );
@@ -55,7 +55,7 @@ List<String> splitWords(String input) => input
 
 Widget section(String name, [String? detail]) => Builder(
   builder: (context) {
-    final phone = displayOf(context).readerChrome;
+    final phone = displayOf(context).mobile;
     final pad = phone ? 20.0 : 0.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(pad, phone ? 16 : 24, pad, phone ? 8 : 10),
@@ -95,7 +95,7 @@ Widget section(String name, [String? detail]) => Builder(
 
 Widget actions(List<Widget> children) => Builder(
   builder: (context) => Wrap(
-    spacing: displayOf(context).readerChrome ? 22 : 10,
+    spacing: displayOf(context).mobile ? 22 : 10,
     runSpacing: 6,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: children,
@@ -104,7 +104,7 @@ Widget actions(List<Widget> children) => Builder(
 
 Widget panel(List<Widget> children) => Builder(
   builder: (context) {
-    final phone = displayOf(context).readerChrome;
+    final phone = displayOf(context).mobile;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Material(
@@ -141,7 +141,7 @@ class OwnerToggle extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   @override
   Widget build(BuildContext context) {
-    if (displayOf(context).readerChrome) {
+    if (displayOf(context).mobile) {
       return PhoneToggle(
         title,
         value,
@@ -160,8 +160,7 @@ class OwnerToggle extends StatelessWidget {
   }
 }
 
-ButtonStyle? destructiveStyle(BuildContext context) =>
-    displayOf(context).readerChrome
+ButtonStyle? destructiveStyle(BuildContext context) => displayOf(context).mobile
     ? TextButton.styleFrom(foregroundColor: Tones.of(context).danger)
     : null;
 

@@ -53,6 +53,10 @@ def verify(browser, width, height):
             expect(button(page, WORDS.readerChromePlay)).to_be_visible()
             assert page.evaluate("events") == []
             click(page, WORDS.readerChromePlay)
+            # The browser lists no voice of its own, so nothing is said before the one question is answered.
+            expect(button(page, WORDS.onlineAgree)).to_be_visible()
+            assert page.evaluate("events") == []
+            click(page, WORDS.onlineAgree)
             click(page, WORDS.readerPlaybackPause)
             spoken, stopped = page.evaluate("events")
             assert spoken.startswith("The lantern") and stopped == "cancel"

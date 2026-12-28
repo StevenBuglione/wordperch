@@ -34,12 +34,8 @@
     <string name="notes_kind_questions">Preguntas</string>
     <string name="notes_kind_quote">Cita</string>
     <string name="notes_kind_quotes">Citas</string>
-    <string name="notes_saved_explanation_shortcut">Explicación guardada</string>
-    <string name="notes_saved_recap_title">Resumen</string>
-    <string name="notes_saved_recap_shortcut">Resumen guardado</string>
 
     <!-- The notebook -->
-    <string name="notes_saved_note_gone">Esa nota guardada cambió o ya no está disponible.</string>
     <string name="notes_search">Buscar notas, libros o #etiquetas</string>
     <string name="notes_clear_search">Borrar la búsqueda</string>
     <plurals name="notes_due_count">
@@ -332,7 +328,6 @@
     <string name="notes_highlights_all_tags">Todas las etiquetas</string>
     <string name="notes_highlights_empty_title">Aún no hay resaltados</string>
     <string name="notes_highlights_empty">Mantén pulsado un pasaje mientras lees para resaltarlo. Aquí se reúnen los resaltados de todos tus libros.</string>
-    <string name="notes_highlights_empty_tv">Aquí se reúnen los resaltados que haces al leer en tu teléfono, tableta u ordenador.</string>
     <string name="notes_highlights_no_match_title">Ningún resaltado coincide</string>
     <string name="notes_highlights_no_match">Prueba con otra palabra o muestra todos los resaltados.</string>
     <string name="notes_highlights_waiting">Esperando su lugar en un libro que cambió</string>

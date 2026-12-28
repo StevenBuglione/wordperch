@@ -56,7 +56,6 @@
     <string name="app_tab_top">%1$s, arriba</string>
     <string name="app_tab_inbox">Bandeja de entrada</string>
     <string name="app_back">Atrás</string>
-    <string name="app_back_notebook">Cuaderno</string>
     <string name="setup_connect_title">Conéctate a tu servidor</string>
     <string name="setup_connect_body">WordPerch lee desde tu propio servidor, el que configuraste. Escribe la dirección que usas en el navegador.</string>
     <string name="setup_connecting">Conectando…</string>
@@ -130,8 +129,6 @@
     <string name="tv_remote_not_reading">%1$s no está leyendo ahora.</string>
     <string name="tv_remote_ask">Preguntar sobre esto</string>
     <string name="tv_remote_save_note">Guardar una nota</string>
-    <string name="tv_remote_read_on_tablet">Leer en esta tableta</string>
-    <string name="tv_remote_read_on_device">Leer en este dispositivo</string>
     <string name="tv_remote_on_tv_now">Ahora en el televisor</string>
     <string name="tv_remote_previous_page">Página anterior</string>
     <string name="tv_remote_next_page">Página siguiente</string>
@@ -153,13 +150,10 @@
     <string name="tv_note_closing">Se cierra cuando tu servidor la recibe.</string>
     <string name="tv_note_sending">Enviando a tu servidor.</string>
     <string name="tv_note_back">Atrás cierra sin guardar.</string>
-    <string name="tv_search_title">Busca en tu biblioteca</string>
-    <string name="tv_search_body">Escribe un título, una serie, un autor o una palabra de tus notas.</string>
     <string name="tv_search_hint">Libros, autores y notas</string>
     <string name="tv_search_space">Espacio</string>
     <string name="tv_search_delete">Borrar</string>
     <string name="tv_search_clear">Limpiar</string>
-    <string name="tv_search_voice">Voz</string>
     <string name="tv_search_top">Mejores resultados</string>
     <string name="tv_search_books">Libros</string>
     <string name="tv_search_people">Personas</string>
@@ -214,7 +208,6 @@
     <!-- What a sign-in result code the server sent the browser back with means. -->
     <string name="web_title_chats">Chats</string>
     <string name="app_tab_chats">Chats</string>
-    <string name="app_explain_passage">Explica este pasaje</string>
 
     <!-- Setting up a new server from a phone -->
     <string name="setup_phone_about">%1$s está listo para configurarse. Puedes parar cuando quieras y seguir aquí.</string>

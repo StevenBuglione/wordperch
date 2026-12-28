@@ -29,13 +29,7 @@ Future<bool> connectAccount(
 }) async {
   if (!account.canStart) return false;
   final d = displayOf(context);
-  final surface = d.couch
-      ? 'tv'
-      : d.mobile
-      ? 'phone'
-      : d.name == 'pad' || d.name == 'tablet'
-      ? 'tablet'
-      : 'web';
+  final surface = d.couch ? 'tv' : 'phone';
   final flow = SignInController(
     accounts,
     account,
@@ -54,9 +48,9 @@ Future<bool> connectAccount(
           backgroundColor: Tones.of(c).raised,
           insetPadding: const EdgeInsets.all(18),
           child: SizedBox(
-            width: d.couch ? 740 : 520,
+            width: 740,
             child: SingleChildScrollView(
-              padding: EdgeInsets.all(d.couch ? 42 : 24),
+              padding: const EdgeInsets.all(42),
               child: sheet,
             ),
           ),

@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/ai_accounts.dart';
 import '../../data/free_models.dart';
-import '../../data/reading_models.dart';
 import '../../data/spending.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
@@ -13,15 +12,11 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../panel_row.dart';
 import '../settings/heading.dart';
-import '../settings/pane.dart';
 import 'account_question.dart';
 import 'account_words.dart';
 import 'consent.dart';
-import 'left_access.dart';
-import 'model_controls.dart';
 import 'phone_account.dart';
 import 'sign_in.dart';
-import 'sign_in_history.dart';
 
 Future<bool> openAiAccount(
   BuildContext context,
@@ -149,15 +144,13 @@ class _AccountDetailState extends State<AccountDetail> {
         },
       );
     }
-    final tv = displayOf(context).couch || !list.personal;
+
     return Subpage(
       (_) => a.label,
       Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: tv ? 1100 : settingsColumn(context, 680),
-          ),
+          constraints: const BoxConstraints(maxWidth: 1100),
           child: ListView(
             padding: const EdgeInsets.all(18),
             children: [
@@ -178,26 +171,8 @@ class _AccountDetailState extends State<AccountDetail> {
                     phone: PhoneText.body,
                   ),
                 ),
-              if (!tv) ...leftAccess(widget.remote, list, refresh, only: a.id),
-              if (a.available && !tv) ...[
-                if (a.canStart || a.key)
-                  ListTile(
-                    title: Text(
-                      a.key && a.linked
-                          ? context.words.settingsReplaceKey
-                          : a.action(context.words),
-                    ),
-                    subtitle: Text(a.domain),
-                    onTap: busy ? null : () => change(a),
-                  ),
-                if (a.linked || a.key && a.state == 'needs_sign_in')
-                  ListTile(
-                    title: Text(a.removal(context.words)),
-                    subtitle: Text(context.words.clientOnAllYourDevices),
-                    onTap: busy ? null : () => change(a, remove: true),
-                  ),
-              ],
-              if (a.canStart && (tv ? !a.linked : !a.key))
+
+              if (a.canStart && (!a.linked))
                 PanelRow(
                   ListTile(
                     title: Text(context.words.optionsAiScanTitle),
@@ -205,19 +180,7 @@ class _AccountDetailState extends State<AccountDetail> {
                     onTap: busy ? null : () => change(a, qr: true),
                   ),
                 ),
-              if (!tv && a.available)
-                ListTile(
-                  title: Text(context.words.settingsOpenNamed(a.label)),
-                  subtitle: Text(a.accessPage.host),
-                  trailing: const WpGlyph(Icons.open_in_new),
-                  onTap: () => openProvider(context, a.accessPage),
-                ),
-              if (!tv && a.available)
-                ModelControls(
-                  ReadingModels(widget.remote.api, widget.remote.reader),
-                  account: a,
-                  key: ObjectKey(list),
-                ),
+
               if (a.cost != null)
                 PanelRow(
                   ListTile(
@@ -232,7 +195,6 @@ class _AccountDetailState extends State<AccountDetail> {
                     subtitle: Text(a.privacy!),
                   ),
                 ),
-              if (!tv) SignInHistory(a),
             ],
           ),
         ),

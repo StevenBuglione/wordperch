@@ -4,7 +4,6 @@
     <string name="admin_place_libraries">Bibliotecas</string>
     <string name="admin_place_plugins">Complementos</string>
 
-    <string name="admin_back_to_reading">Volver a leer</string>
     <string name="admin_refresh">Actualizar</string>
 
     <plurals name="admin_uptime_days">
@@ -274,6 +273,28 @@
     <string name="admin_sandbox_rootless">Sin privilegios de administrador</string>
     <string name="admin_sandbox_machine">Máquina virtual</string>
     <string name="admin_proxy_counts">%1$s permitidas · %2$s rechazadas · %3$s reinicios</string>
+    <!-- What an AI program did, how it ended, and the state of the filter its web requests go through. -->
+    <string name="admin_run_status">Comprobación de la cuenta</string>
+    <string name="admin_run_sign_in">Inicio de sesión</string>
+    <string name="admin_run_sign_out">Cierre de sesión</string>
+    <string name="admin_run_answer">Respuesta</string>
+    <string name="admin_run_settings">Ajustes</string>
+    <string name="admin_run_credentials">Guardado del inicio de sesión</string>
+    <string name="admin_run_other">Otra tarea</string>
+    <string name="admin_run_running">En curso</string>
+    <string name="admin_run_completed">Terminado</string>
+    <string name="admin_run_failed">Error</string>
+    <string name="admin_run_stopped">Detenido</string>
+    <string name="admin_run_refused">Rechazado</string>
+    <string name="admin_run_discarded">No se guardó</string>
+    <string name="admin_proxy_stopped">Sin usar</string>
+    <string name="admin_proxy_running">En marcha</string>
+    <string name="admin_proxy_restarting">Reiniciando</string>
+    <string name="admin_proxy_failed">No se pudo iniciar</string>
+    <string name="admin_filter_not_listed">No es una de sus direcciones</string>
+    <string name="admin_filter_home">Una dirección de tu propia red</string>
+    <string name="admin_filter_unreached">La dirección no respondió</string>
+    <string name="admin_filter_not_web">No es una dirección web segura</string>
     <string name="admin_operator_named">Operador · %1$s</string>
     <string name="admin_operator_you">Tú</string>
     <string name="admin_free_model_exact">Usa el nombre exacto que termina en :free.</string>

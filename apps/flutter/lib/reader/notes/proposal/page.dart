@@ -153,7 +153,6 @@ class _Review extends State<ProposalPage> {
     final notes = widget.selection.notes;
     final n = notes.length;
     final result = proposal;
-    final phone = displayOf(context).mobile;
     return PopScope(
       canPop: !busy,
       child: Subpage.flowing(
@@ -296,16 +295,11 @@ class _Review extends State<ProposalPage> {
                                   ),
                               ],
                             ],
-                          if (phone) footer(w),
+                          footer(w),
                         ],
                       ),
                     ),
                   ),
-                  if (!phone)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: footer(w),
-                    ),
                 ],
               ),
             ),

@@ -40,11 +40,7 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
     final d = displayOf(context);
-    final target = widget.prominent
-        ? 58.0
-        : d.tabletTools
-        ? 48.0
-        : 44.0;
+    final target = widget.prominent ? 58.0 : 44.0;
     final phone = d.mobile && !d.short;
     final inset =
         phone &&

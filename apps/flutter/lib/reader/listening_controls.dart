@@ -84,7 +84,7 @@ class ListeningControls extends StatelessWidget {
       VoidCallback run, {
       bool play = false,
       WpSymbol? symbol,
-    }) => d.readerChrome && (d.short || d.panelLayout || !compact)
+    }) => d.mobile && (d.short || !compact)
         ? PhoneTransport(
             label,
             play
@@ -122,7 +122,7 @@ class ListeningControls extends StatelessWidget {
     final ahead = skipKey(w, p.moves, ahead: true);
     final rate = w.figures('${p.rate.toStringAsFixed(1)}×');
     Widget surface(Widget child) =>
-        d.readerChrome ? GlassSurface(overArtwork: true, child: child) : child;
+        d.mobile ? GlassSurface(overArtwork: true, child: child) : child;
     final largeType = MediaQuery.textScalerOf(context).scale(1) > 1.28;
     final lines = credit != null && largeType ? 2 : 1;
     final titles = Column(
@@ -282,7 +282,7 @@ class ListeningControls extends StatelessWidget {
                 key: ObjectKey(p.stretch),
                 middle: bookLeft,
                 portrait: portrait,
-                height: portrait || d.short || d.sidePanels && compact
+                height: portrait || d.short
                     ? 44
                     : compact
                     ? 30
@@ -308,7 +308,7 @@ class ListeningControls extends StatelessWidget {
                   ),
                   Flexible(
                     child: SizedBox(
-                      width: d.short || d.panelLayout
+                      width: d.short
                           ? 56
                           : portrait
                           ? 58
@@ -323,7 +323,7 @@ class ListeningControls extends StatelessWidget {
                   ),
                   Flexible(
                     child: SizedBox(
-                      width: d.short || d.panelLayout
+                      width: d.short
                           ? 56
                           : portrait
                           ? 58

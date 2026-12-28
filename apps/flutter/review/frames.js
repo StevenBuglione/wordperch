@@ -96,7 +96,7 @@
     frames=[];
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>buildFor(key)===buildFor(id+'-'+name);
-    const sequence=(tablet==='landscape' && scene==='library' && model.landscapeNavigation) || (tablet && model.tabletReview?.[scene]) || {
+    const sequence={
       home:model.phoneJourney,
       catalogueTrip:model.catalogueReview,
       chapterTrip:model.chapterJourney,
@@ -106,10 +106,8 @@
       focus:id==='phone' && model.focusReview,
       person:model.connectionReview,
       signin:model.accessReview,
-      talk:tablet && model.voiceReview,
       editor:model.writingReview,
       bookAsk:model.studyReview,
-      selection:tablet && model.questionReview,
       ...Object.fromEntries(['pdf','scan','comic'].map(format=>[format,model.printReview])),
       accessibility:[['solidOn','Drag Reduce transparency on','before:accessibility'],['solidOff','Drag Reduce transparency off','before:accessibility']],
       settings:[...(model.settingsReview||[]),...(model.formReview||[])].map(([id,label])=>[id,label,'before:settings-'+id]),

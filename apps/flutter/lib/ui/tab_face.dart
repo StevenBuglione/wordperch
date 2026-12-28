@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
-import '../presets.dart';
 import 'wp_glyph.dart';
 
 class TabIcon extends StatelessWidget {
@@ -32,38 +31,28 @@ class TabIcon extends StatelessWidget {
 }
 
 class TabText extends StatelessWidget {
-  const TabText(this.d, this.label, this.selected, {super.key});
-  final Display d;
+  const TabText(this.label, this.selected, {super.key});
+
   final String label;
   final bool selected;
   @override
   Widget build(BuildContext context) => Container(
-    height: d.couch ? 60 : 46,
-    padding: EdgeInsets.symmetric(
-      horizontal: d.couch
-          ? 37
-          : d.narrow
-          ? 12
-          : 21.5,
-    ),
+    height: 46,
+    padding: const EdgeInsets.symmetric(horizontal: 21.5),
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         const Spacer(),
         text(
           label,
-          d.couch
-              ? 26
-              : d.narrow
-              ? 15
-              : 17,
+          17,
           weight: selected ? FontWeight.w600 : FontWeight.w500,
           color: selected ? white : muted,
         ),
         const Spacer(),
         Container(
-          width: d.couch ? 36 : 24,
-          height: d.couch ? 4 : 2,
+          width: 24,
+          height: 2,
           color: selected ? Tones.of(context).accent : Colors.transparent,
         ),
       ],

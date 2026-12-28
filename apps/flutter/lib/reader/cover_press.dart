@@ -6,7 +6,6 @@ import '../kit.dart';
 import '../ui/couch/standing.dart';
 import '../ui/cover_lift.dart';
 import '../ui/cover_menu.dart';
-import '../ui/glass_menu.dart';
 import '../ui/menu_look.dart';
 import 'book_actions.dart';
 import 'components.dart';
@@ -23,7 +22,6 @@ class CoverPress extends StatefulWidget {
     this.child, {
     this.radius = 10,
     this.grow = true,
-    this.lifts = true,
     super.key,
   });
   final LibrarySession session;
@@ -31,7 +29,7 @@ class CoverPress extends StatefulWidget {
   final String name;
   final VoidCallback open;
   final Widget child;
-  final bool grow, lifts;
+  final bool grow;
   final double radius;
 
   @override
@@ -78,21 +76,13 @@ class _CoverPressState extends State<CoverPress> with TickerProviderStateMixin {
   Future<void> _preview() async {
     final close = context.words.commonClose;
     final width = MenuLook.widthOf(context);
-    final chosen = widget.lifts
-        ? await showCoverMenu<Object>(
-            context,
-            _hold,
-            dismiss: close,
-            width: width,
-            builder: _actions,
-          )
-        : await showGlassPopover<Object>(
-            context,
-            dismiss: close,
-            origin: AlignmentDirectional.topCenter,
-            width: width,
-            builder: _actions,
-          );
+    final chosen = await showCoverMenu<Object>(
+      context,
+      _hold,
+      dismiss: close,
+      width: width,
+      builder: _actions,
+    );
     if (!mounted) return;
     final outcome = await followBookMenu(context, chosen);
     if (!mounted || outcome != BookMenuResult.about) return;
@@ -103,9 +93,8 @@ class _CoverPressState extends State<CoverPress> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final couch = displayOf(context).couch;
-    final holds =
-        (displayOf(context).mobile || couch) && !widget.session.offline;
-    final lifts = holds && widget.lifts && !couch;
+    final holds = !widget.session.offline;
+    final lifts = holds && !couch;
     final still = MediaQuery.disableAnimationsOf(context);
     return Listener(
       onPointerDown: lifts ? (touch) => _hold.press(touch, still: still) : null,
@@ -122,7 +111,7 @@ class _CoverPressState extends State<CoverPress> with TickerProviderStateMixin {
           grow: widget.grow,
           pointerFeedback: !lifts,
           holdAfter: lifts ? LiftLook.wait : null,
-          look: couch && widget.lifts ? FocusLook.own : FocusLook.fill,
+          look: couch ? FocusLook.own : FocusLook.fill,
           onLongPress: !holds
               ? null
               : couch

@@ -99,18 +99,13 @@
     <string name="ai_refused_read_first">⟦Ŕéåđ å ļîţţļé öƒ ţĥîš ƀööķ ƒîŕšţ ŏñé ţŵŏ ţĥ⟧</string>
     <string name="ai_refused_not_sent">⟦Ñöţ šéñţ ŏñ⟧</string>
     <string name="ai_refused_other">⟦Ýöûŕ šéŕʋéŕ đîđñ’ţ åļļöŵ ţĥîš. Ñöţĥîñĝ ŵåš šéñţ ŏñé ţŵŏ ţĥŕéé⟧</string>
-    <string name="ai_chats_empty_title">⟦Ñö çĥåţš ýéţ ŏñé⟧</string>
-    <string name="ai_chats_empty_body">⟦Åšķ åƀöûţ å ƀööķ, éхþļåîñ å þåššåĝé öŕ ļööķ ûþ å ŵöŕđ, åñđ ţĥé çöñʋéŕšåţîöñ îš ķéþţ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
     <string name="ai_group_pinned">⟦Þîññéđ ŏñ⟧</string>
     <string name="ai_group_today">⟦Ţöđåý ŏñ⟧</string>
     <string name="ai_group_yesterday">⟦Ýéšţéŕđåý ŏñé⟧</string>
     <string name="ai_group_this_week">⟦Ţĥîš ŵééķ ŏñé⟧</string>
     <string name="ai_group_earlier">⟦Éåŕļîéŕ ŏñ⟧</string>
-    <string name="ai_chat_more">⟦Ṁöŕé ƒöŕ %1$s ŏñé⟧</string>
     <string name="ai_new_chat">⟦Ñéŵ çĥåţ ŏñ⟧</string>
-    <string name="ai_pin">⟦Þîñ ţö ţĥé ţöþ ŏñé⟧</string>
     <string name="ai_unpin">⟦Ûñþîñ ŏñ⟧</string>
-    <string name="ai_delete_chat">⟦Đéļéţé çĥåţ ŏñé⟧</string>
     <string name="ai_thread_waiting">⟦%1$s · ŵåîţîñĝ ŏñé⟧</string>
     <string name="ai_thread_writing">⟦%1$s · ŵŕîţîñĝ %2$s ŏñé⟧</string>
     <string name="ai_send_no_model">⟦Çöññéçţ åñ ÅÎ åççöûñţ ţö åšķ. Ñöţĥîñĝ ŵåš šéñţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
@@ -136,7 +131,6 @@
     <string name="ai_remove_context">⟦Đöñ’ţ îñçļûđé %1$s ŏñé⟧</string>
     <string name="ai_model_sheet_title">⟦Ṁöđéļ ƒöŕ ţĥîš çĥåţ ŏñé ţŵ⟧</string>
     <string name="ai_selected_passage">⟦Šéļéçţéđ þåššåĝé ŏñé ţ⟧</string>
-    <string name="ai_open_full_screen">⟦Öþéñ ƒûļļ šçŕééñ ŏñé ţ⟧</string>
     <string name="ai_choose_model">⟦Çĥööšé å ɱöđéļ ŏñé⟧</string>
     <string name="ai_book_scope">⟦%1$s · ûþ ţö Çĥåþţéŕ %2$d ŏñé ţ⟧</string>
     <string name="ai_book_scope_tv">⟦%1$s · ûþ ţö Çĥ. %2$d ŏñé⟧</string>
@@ -198,9 +192,6 @@
     <string name="ai_model_reasoning">⟦Ŕéåšöñîñĝ ŏñé⟧</string>
     <string name="ai_model_tools">⟦Ţööļš ŏñ⟧</string>
     <string name="ai_model_vision">⟦Îɱåĝéš ŏñ⟧</string>
-    <string name="ai_model_star">⟦Åđđ %1$s ţö ƒåʋöŕîţéš ŏñé ţ⟧</string>
-    <string name="ai_model_unstar">⟦Ŕéɱöʋé %1$s ƒŕöɱ ƒåʋöŕîţéš ŏñé ţŵŏ⟧</string>
-    <string name="ai_greeting">⟦Ŵĥåţ’š öñ ýöûŕ ɱîñđ? ŏñé ţŵ⟧</string>
     <string name="ai_chats_search">⟦Šéåŕçĥ çĥåţš ŏñé⟧</string>
     <string name="ai_chats_none_found">⟦Ñö çĥåţš ɱåţçĥ “%1$s” ŏñé ţ⟧</string>
     <string name="ai_chats_none_found_body">⟦Ţŕý å ñåɱé, å þļåçé öŕ å ŵöŕđ ƒŕöɱ ţĥé åñšŵéŕ. ŏñé ţŵŏ ţĥŕéé⟧</string>
@@ -387,9 +378,6 @@
     <string name="ai_look_answered_done">⟦Đîđ ŵĥåţ ýöû åñšŵéŕéđ ŏñé ţŵ⟧</string>
     <string name="ai_look_yours_stayed">⟦Ýöû çĥåñĝéđ îţ ƒîŕšţ, šö ýöûŕ ŵöŕđš šţåýéđ ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="ai_look_unchanged">⟦Ñöţĥîñĝ îš çĥåñĝéđ ýéţ ŏñé ţŵŏ⟧</string>
-    <string name="ai_usage_reported">⟦Ŕéþöŕţéđ çöšţ · %1$s ŏñé ţ⟧</string>
-    <string name="ai_usage_unknown">⟦Çöšţ ûñķñöŵñ · %1$s ŏñé⟧</string>
-    <string name="ai_usage_plan">⟦Çĥéçķ %1$s ƒöŕ ŕéǫûéšţš ɱåđé ŵîţĥ ýöûŕ ÇĥåţĜÞŢ þļåñ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="ai_usage_day_spent">⟦Ýöû’ʋé ûšéđ %1$s ÅÎ ŕéǫûéšţš îñ ţĥé ļåšţ 24 ĥöûŕš. Ýöûŕ ƀööķš, ñöţéš åñđ šöûŕçéš šţîļļ ŵöŕķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
     <string name="ai_usage_month_spent">⟦Ýöû’ʋé ûšéđ %1$s ÅÎ ŕéǫûéšţš îñ ţĥé ļåšţ 30 đåýš. Ýöûŕ ƀööķš, ñöţéš åñđ šöûŕçéš šţîļļ ŵöŕķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
     <string name="ai_usage_day_near">⟦Ýöû’ʋé ûšéđ %1$s öƒ %2$s ÅÎ ŕéǫûéšţš ƒöŕ ţĥé ļåšţ 24 ĥöûŕš. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>

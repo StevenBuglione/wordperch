@@ -99,7 +99,6 @@
     <string name="reader_one">One</string>
     <string name="reader_two">Two</string>
     <string name="reader_three">Three</string>
-    <string name="reader_two_side_by_side">Two side by side</string>
     <string name="reader_pause_punctuation">Pause at punctuation</string>
     <string name="reader_theme">Theme</string>
     <string name="reader_text_size">Text size</string>
@@ -296,7 +295,6 @@
     <string name="reader_increase">Increase %1$s</string>
     <string name="reader_saved_to_notebook">Saved %1$s to Notebook</string>
     <string name="reader_stopped">Stopped.</string>
-    <string name="reader_volume_short">Vol. %1$s</string>
     <string name="reader_no_voice">This device couldn’t read aloud. Check its installed voices.</string>
     <string name="reader_word_not_synced">This word isn’t in the synced passage yet. Reopen it after your reading position syncs.</string>
     <string name="reader_word_undefined">The model didn’t define this word. Try again or pick another model.</string>

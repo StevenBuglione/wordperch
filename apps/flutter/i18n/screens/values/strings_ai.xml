@@ -112,18 +112,13 @@
     <string name="ai_refused_other">Your server didn’t allow this. Nothing was sent</string>
 
     <!-- Chats -->
-    <string name="ai_chats_empty_title">No chats yet</string>
-    <string name="ai_chats_empty_body">Ask about a book, explain a passage or look up a word, and the conversation is kept here.</string>
     <string name="ai_group_pinned">Pinned</string>
     <string name="ai_group_today">Today</string>
     <string name="ai_group_yesterday">Yesterday</string>
     <string name="ai_group_this_week">This week</string>
     <string name="ai_group_earlier">Earlier</string>
-    <string name="ai_chat_more">More for %1$s</string>
     <string name="ai_new_chat">New chat</string>
-    <string name="ai_pin">Pin to the top</string>
     <string name="ai_unpin">Unpin</string>
-    <string name="ai_delete_chat">Delete chat</string>
     <string name="ai_thread_waiting">%1$s · waiting</string>
     <string name="ai_thread_writing">%1$s · writing %2$s</string>
 
@@ -151,7 +146,6 @@
     <string name="ai_remove_context">Don’t include %1$s</string>
     <string name="ai_model_sheet_title">Model for this chat</string>
     <string name="ai_selected_passage">Selected passage</string>
-    <string name="ai_open_full_screen">Open full screen</string>
 
     <!-- Where an answer may read, what it sent and how it stands -->
     <string name="ai_choose_model">Choose a model</string>
@@ -220,9 +214,6 @@
     <string name="ai_model_reasoning">Reasoning</string>
     <string name="ai_model_tools">Tools</string>
     <string name="ai_model_vision">Images</string>
-    <string name="ai_model_star">Add %1$s to favorites</string>
-    <string name="ai_model_unstar">Remove %1$s from favorites</string>
-    <string name="ai_greeting">What’s on your mind?</string>
     <string name="ai_chats_search">Search chats</string>
     <string name="ai_chats_none_found">No chats match “%1$s”</string>
     <string name="ai_chats_none_found_body">Try a name, a place or a word from the answer.</string>
@@ -409,9 +400,6 @@
     <string name="ai_look_answered_done">Did what you answered</string>
     <string name="ai_look_yours_stayed">You changed it first, so your words stayed</string>
     <string name="ai_look_unchanged">Nothing is changed yet</string>
-    <string name="ai_usage_reported">Reported cost · %1$s</string>
-    <string name="ai_usage_unknown">Cost unknown · %1$s</string>
-    <string name="ai_usage_plan">Check %1$s for requests made with your ChatGPT plan.</string>
     <string name="ai_usage_day_spent">You’ve used %1$s AI requests in the last 24 hours. Your books, notes and sources still work.</string>
     <string name="ai_usage_month_spent">You’ve used %1$s AI requests in the last 30 days. Your books, notes and sources still work.</string>
     <string name="ai_usage_day_near">You’ve used %1$s of %2$s AI requests for the last 24 hours.</string>

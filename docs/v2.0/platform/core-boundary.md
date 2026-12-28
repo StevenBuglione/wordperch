@@ -67,8 +67,10 @@ Every way text can leave, checked in the code on December 27, 2026.
 | A voice's sample, and the owner's test of a voice service | A fixed sentence, nothing from a book | No entry |
 
 Two ways don't pass through the server, so it can't record them. Speech input uses the browser's or phone's own
-recognition. A voice of the device is made there, except that some browsers offer online voices beside their own, and
-those send the text to the browser's maker. The Android app leaves such voices out.
+recognition. In a browser, WordPerch asks once before that. A voice of the device is made there, except that some
+browsers offer online voices beside their own, and those send the text to the browser's maker. One of those reads only
+after a yes, and never a private book ([Voices on the device](reading-aloud.md#voices-on-the-device)). The apps leave
+such voices out.
 
 ## What becomes a plugin
 

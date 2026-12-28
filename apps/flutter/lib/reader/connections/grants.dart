@@ -20,9 +20,7 @@ class GrantPage extends StatelessWidget {
   final bool agents;
   @override
   Widget build(BuildContext context) {
-    if (api.isDisplay ||
-        displayOf(context).couch ||
-        (!agents && kind == ReaderGrant.agent)) {
+    if (api.isDisplay || !agents && kind == ReaderGrant.agent) {
       return Subpage(
         (w) => w.settingsSectionLibrary,
         Notice(context.words.clientUnavailableOnThisDevice),

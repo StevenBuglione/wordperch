@@ -80,28 +80,7 @@ class Display {
   bool get mobile => name == 'phone' || name == 'small' || short || roomy;
   bool get short => name == 'landscape';
   bool get abreast => roomy || short;
-  bool get touchTools => mobile || tabletTools;
-  bool get tabletTools => portraitTablet || landscapeTablet;
-  bool get wideBrowser => name == 'web' && wide;
-  bool get browserTools => wideBrowser || narrow;
-  bool get sidePanels => landscapeTablet || wideBrowser;
-  bool get panelLayout => tabletTools || browserTools;
-  bool get readerChrome => touchTools || browserTools;
-  double get browserBarHeight => narrow ? 80 : 92;
-  bool get splitPlayer => sidePanels && !compactTablet && h >= 600;
-  bool get compactTablet => landscapeTablet && h < 720;
-  bool get landscapeTablet =>
-      wide &&
-      w < 1400 &&
-      w > h &&
-      h >= 600 &&
-      const {'tablet', 'large', 'slate', 'mini'}.contains(name);
-  bool get portraitTablet =>
-      (split || name == 'pad' && w >= 600) &&
-      !wide &&
-      !narrow &&
-      h > w &&
-      !couch;
+  bool get larger => !mobile && !couch;
   bool get narrow => name == 'compact';
   bool get wide => w >= 1000 && !roomy && !(name == 'tablet' && h > w);
   bool get split => w >= 800 && !short && !roomy;

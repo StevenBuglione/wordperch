@@ -99,7 +99,6 @@
     <string name="reader_one">Una</string>
     <string name="reader_two">Dos</string>
     <string name="reader_three">Tres</string>
-    <string name="reader_two_side_by_side">Dos, una al lado de la otra</string>
     <string name="reader_pause_punctuation">Pausa en la puntuación</string>
     <string name="reader_theme">Tema</string>
     <string name="reader_text_size">Tamaño del texto</string>
@@ -296,7 +295,6 @@
     <string name="reader_increase">Aumentar %1$s</string>
     <string name="reader_saved_to_notebook">%1$s se guardó en el cuaderno</string>
     <string name="reader_stopped">Detenido.</string>
-    <string name="reader_volume_short">Vol. %1$s</string>
     <string name="reader_no_voice">Este dispositivo no pudo leer en voz alta. Revisa las voces que tiene instaladas.</string>
     <string name="reader_word_not_synced">Esta palabra aún no está en el pasaje sincronizado. Ábrela otra vez cuando se sincronice tu posición de lectura.</string>
     <string name="reader_word_undefined">El modelo no definió esta palabra. Inténtalo de nuevo o elige otro modelo.</string>

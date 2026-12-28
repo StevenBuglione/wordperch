@@ -11,7 +11,6 @@ import '../data/conversations.dart';
 import '../data/discovery.dart';
 import '../data/task_feed.dart';
 import '../domain/ai_problems.dart';
-import '../domain/reading_question.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'intelligence/problem_words.dart';
@@ -22,7 +21,6 @@ typedef _Asked = ({
   Model model,
   String op,
   Json? context,
-  Json? selection,
   List<Json> extra,
 });
 
@@ -56,27 +54,11 @@ class AskMoment {
 }
 
 class AskController extends ChangeNotifier {
-  AskController(this.remote, {this.feed, this.origin}) {
+  AskController(this.remote, {this.feed}) {
     _events = feed?.conversation.listen(_event);
   }
   final TaskFeed? feed;
-  final ReadingQuestion? origin;
-  String get mode =>
-      thread?['mode'] as String? ??
-      (includeBook ? origin?.mode : null) ??
-      'ask';
-
-  Json? get selection {
-    final target = book;
-    if (!includeBook ||
-        target == null ||
-        messages.isNotEmpty ||
-        remote.api.isDisplay ||
-        (thread?['book'] != null && thread?['book'] != target.id)) {
-      return null;
-    }
-    return origin?.selection(target.id);
-  }
+  String get mode => thread?['mode'] as String? ?? 'ask';
 
   StreamSubscription<Json>? _events;
   String? _opening;
@@ -167,7 +149,7 @@ class AskController extends ChangeNotifier {
   bool get responding => thread?['liveTask'] != null;
   bool includeBook = true;
   void selectBook(CatalogBook? next) {
-    if (busy || thread != null || origin != null || _closed) return;
+    if (busy || thread != null || _closed) return;
     book = next;
     includeBook = true;
     _last = null;
@@ -176,7 +158,7 @@ class AskController extends ChangeNotifier {
 
   void removeBook() {
     if (busy || remote.api.isDisplay) return;
-    if (thread == null && origin == null) {
+    if (thread == null) {
       selectBook(null);
       return;
     }
@@ -201,12 +183,6 @@ class AskController extends ChangeNotifier {
     _publish();
   }
 
-  void readingBehind(bool value) {
-    if (behind == value) return;
-    behind = value;
-    _publish();
-  }
-
   Json? get bookContext {
     final title = contextTitle;
     final id = thread?['book'] as String? ?? book?.id;
@@ -216,9 +192,7 @@ class AskController extends ChangeNotifier {
         .where((c) => c['kind'] == 'book' && c['book'] == id)
         .firstOrNull;
     final reached = _reached;
-    final chapter = origin != null
-        ? origin!.chapter
-        : reached != null && reached.book == id
+    final chapter = reached != null && reached.book == id
         ? reached.chapter
         : book?.chapter ?? recent?['upToChapter'] as int?;
     final scope = remote.api.isDisplay
@@ -434,7 +408,6 @@ class AskController extends ChangeNotifier {
       if (_closed) return;
       final id = thread!['id'] as String;
       final attachment = bookContext;
-      final passage = selection;
       final old = _last;
       final same =
           old != null &&
@@ -442,7 +415,6 @@ class AskController extends ChangeNotifier {
           old.text == prompt &&
           old.model.id == model.id &&
           mapEquals(old.context, attachment) &&
-          mapEquals(old.selection, passage) &&
           const DeepCollectionEquality().equals(old.extra, extra);
       final op = same ? old.op : const Uuid().v4();
       _last = (
@@ -451,13 +423,11 @@ class AskController extends ChangeNotifier {
         model: model,
         op: op,
         context: attachment,
-        selection: passage,
         extra: extra,
       );
       final version = _changes;
       final sent = await remote.send(id, prompt, op, model, [
         ?attachment,
-        ?passage,
         ...extra,
       ]);
       if (_closed) return;
