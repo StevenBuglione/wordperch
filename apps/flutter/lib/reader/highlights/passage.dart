@@ -7,6 +7,7 @@ import '../../domain/book_outline.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/hold_menu.dart';
+import '../../ui/worded_end.dart';
 import '../chapter_name.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -61,16 +62,13 @@ class _Passage extends State<Passage> {
               row['bookTitle'],
               ?namedChapter(
                 context.words,
-                saidNumber(
-                  row['chapter'] as int?,
-                  row['chapterTitle'] as String?,
-                ),
+                saidNumber(row['chapterTitle'] as String?),
                 row['chapterTitle'] as String?,
               ),
               date,
             ].join('  ·  '),
             tv ? 22 : 14,
-            lines: 1,
+            lines: stacksRows(context) ? 3 : 1,
             color: soft,
             phone: PhoneText.note,
           ),

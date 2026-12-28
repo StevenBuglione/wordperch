@@ -20,6 +20,7 @@ import '../domain/chat_attachment.dart';
 import '../domain/personalization.dart';
 import '../domain/reader_citation.dart';
 import '../speech/format_check.dart';
+import '../speech/online.dart';
 import '../ui/couch/resume_key.dart';
 import '../ui/said_afresh.dart';
 import 'activity_page.dart';
@@ -79,6 +80,7 @@ import 'notebook/stage.dart';
 import 'notebook_views.dart';
 import 'notes/queue_words.dart';
 import 'notes/writing.dart';
+import 'online_speech.dart';
 import 'over_reader.dart';
 import 'pages_ahead.dart';
 import 'player_pull.dart';
@@ -156,6 +158,9 @@ class Workspace extends StatefulWidget {
 class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   ListeningItem? get reading => listening.item;
+  Future<bool> _asksOnline(OnlineUse use) async =>
+      mounted && await askOnlineSpeech(context, session.reader.id, use);
+
   @override
   void listen(CatalogBook book) => unawaited(hear(book));
   @override
@@ -635,6 +640,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   void initState() {
     super.initState();
+    OnlineSpeech.asks = _asksOnline;
     if (!session.api.isDisplay) recallMenu();
     session.readingSpot
       ..addListener(changedSpot)
@@ -797,6 +803,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Destination selected = Destination.home;
   @override
   void dispose() {
+    if (OnlineSpeech.asks == _asksOnline) OnlineSpeech.asks = null;
     if (!session.api.isDisplay) const SystemShelf().stop();
     _back.dispose();
     _watch?.dispose();

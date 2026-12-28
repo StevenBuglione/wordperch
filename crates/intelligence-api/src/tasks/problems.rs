@@ -248,6 +248,7 @@ pub fn words(code: &str) -> &'static str {
         "ai_thread_busy" => "This chat is still answering. Wait for it to finish, or stop it.",
         "permission_denied" => crate::voice::AI_OFF,
         TV_OFF | TV_BY_USE_OFF => "Turn this on from your phone.",
+        "loan_paused" => "This book isn't available right now. Your loan goes on, so try again later.",
         "no_library" => "Your account has no library yet. Add books or connect a library first.",
         "upstream_key_rejected" => "Your library no longer accepts your key. Reconnect it in Settings, then try again.",
         "sign_in_required" => "Your sign-in ended before the answer was ready. Sign in again.",

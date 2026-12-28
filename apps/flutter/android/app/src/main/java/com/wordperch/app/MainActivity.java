@@ -4,16 +4,11 @@ import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.View;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
-import java.io.IOException;
-import java.security.GeneralSecurityException;
-import java.security.KeyStore;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -47,6 +42,7 @@ public class MainActivity extends FlutterActivity {
     private DownloadBridge downloads;
     private ReachBridge reach;
     private ScreenBridge screen;
+    private TvVaultBridge vault;
     private VoiceBridge voice;
     private AlertBridge alerts;
     private MethodChannel inbox;
@@ -123,6 +119,8 @@ public class MainActivity extends FlutterActivity {
         reach = null;
         if (screen != null) screen.dispose();
         screen = null;
+        if (vault != null) vault.dispose();
+        vault = null;
         if (diagnostics != null) diagnostics.dispose();
         diagnostics = null;
         if (biometrics != null) biometrics.dispose();
@@ -136,35 +134,14 @@ public class MainActivity extends FlutterActivity {
         super.cleanUpFlutterEngine(engine);
     }
 
-    private void renewSecrets() {
-        for (String name : new String[] {
-            "FlutterSecureStorage",
-            "FlutterSecureKeyStorage",
-            "FlutterSecureStorageConfiguration:FlutterSecureStorage",
-        }) {
-            getSharedPreferences(name, MODE_PRIVATE).edit().clear().commit();
-        }
-        try {
-            KeyStore keys = KeyStore.getInstance("AndroidKeyStore");
-            keys.load(null);
-            for (String alias : Collections.list(keys.aliases())) {
-                if (alias.startsWith(getPackageName() + ".FlutterSecureStoragePluginKey")) keys.deleteEntry(alias);
-            }
-        } catch (GeneralSecurityException | IOException unavailable) {
-            Log.w("WordPerch", "The old key could not be removed", unavailable);
-        }
-    }
-
     private static boolean displayKey(Object key) {
-        return key instanceof String && ((String) key).matches("^(adding[.]shown[.]https?://.{1,1024}[.]reader[.].{1,512}|alerts[.](device|language|reader|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|helpers|quiet|whileReading|reminder))|push[.](state|device|registered)|ui[.]language|films[.]aside|menu[.]beside|signIn[.]openings|welcomed|ai[.]seen|live[.]met|serverName|search[.](recent|found)|chat[.](drafts|place|unread)([.]https?://.{1,1024}[.](reader|display)[.].{1,512})?|notebook[.](hint|unsent|page|steps)[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|notebook[.]pins[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|mode|ask[.]pane|ask[.]pins[.]https?://.{1,1024}[.]reader[.].{1,512}[.].{1,512}|home[.](rows|shape)|appearance[.]v1|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|recordings|placesListed|reader|dropped)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|((cards|notes)[.]waiting|notes[.](drafts|words))[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|places[.]left[.]((heard|finished)[.])?https?://.{1,1024}[.]reader[.].{1,512}|reader[.]waiting[.]https?://.{1,1024}[.]display[.].{1,512}|reader[.]way|reader[.]focusVoice|reader[.]holdHints|reader[.]tvMenu|reader[.]focusStyle[.][0-9a-f]{64}|reader[.]wpm|reader[.](mode|offered)[.].{1,512}[.].{1,512}|listen[.](voice|rate|recordedRate)|music[.]volume|reader[.]themes|reader[.](theme|shade|bold|textScale|font|spacing|paragraphs|indent|hyphens|letters|words|margins|layout|turn|pages|columns|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont|focusTried)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
+        return key instanceof String && ((String) key).matches("^(adding[.]shown[.]https?://.{1,1024}[.]reader[.].{1,512}|alerts[.](device|language|reader|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|helpers|quiet|whileReading|reminder))|push[.](state|device|registered)|ui[.]language|films[.]aside|menu[.]beside|signIn[.]openings|welcomed|ai[.]seen|live[.]met|serverName|search[.](recent|found)|chat[.](drafts|place|unread)([.]https?://.{1,1024}[.](reader|display)[.].{1,512})?|notebook[.](hint|unsent|page|steps)[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|notebook[.]pins[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|mode|ask[.]pane|ask[.]pins[.]https?://.{1,1024}[.]reader[.].{1,512}[.].{1,512}|home[.](rows|shape)|appearance[.]v1|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|recordings|placesListed|reader|dropped)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|((cards|notes)[.]waiting|notes[.](drafts|words))[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|places[.]left[.]((heard|finished)[.])?https?://.{1,1024}[.]reader[.].{1,512}|reader[.]waiting[.]https?://.{1,1024}[.]display[.].{1,512}|reader[.]way|reader[.]focusVoice|reader[.]holdHints|reader[.]tvMenu|reader[.]focusStyle[.][0-9a-f]{64}|reader[.]wpm|reader[.](mode|offered)[.].{1,512}[.].{1,512}|listen[.](voice|rate|recordedRate)|speech[.]online[.](voice|dictation)[.].{1,512}|music[.]volume|reader[.]themes|reader[.](theme|shade|bold|textScale|font|spacing|paragraphs|indent|hyphens|letters|words|margins|layout|turn|pages|columns|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont|focusTried)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
     }
 
-    private SharedPreferences[] secrets() {
-        return new SharedPreferences[] {
-            getSharedPreferences("FlutterSecureKeyStorage", MODE_PRIVATE),
-            getSharedPreferences("FlutterSecureStorageConfiguration:FlutterSecureStorage", MODE_PRIVATE),
-            getSharedPreferences("FlutterSecureStorage", MODE_PRIVATE),
-        };
+    private SharedPreferences[] secrets(String storage) {
+        return TvVaultBridge.files(storage).stream()
+            .map(file -> getSharedPreferences(file, MODE_PRIVATE))
+            .toArray(SharedPreferences[]::new);
     }
 
     @Override
@@ -188,6 +165,7 @@ public class MainActivity extends FlutterActivity {
         downloads = new DownloadBridge(this, engine.getDartExecutor().getBinaryMessenger());
         reach = new ReachBridge(this, engine.getDartExecutor().getBinaryMessenger());
         screen = new ScreenBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        vault = new TvVaultBridge(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
         paragraphs = new ParagraphBridge(getAssets(), engine.getDartExecutor().getBinaryMessenger());
         speech = new SpeechBridge(this, engine.getDartExecutor().getBinaryMessenger());
@@ -252,11 +230,7 @@ public class MainActivity extends FlutterActivity {
                         SettledWrites.settle(result, prefs);
                         break;
                     case "settleSecrets":
-                        SettledWrites.settle(result, secrets());
-                        break;
-                    case "renewSecrets":
-                        renewSecrets();
-                        result.success(null);
+                        SettledWrites.settle(result, secrets((String) call.arguments));
                         break;
                     case "finishImport":
                         if (!Objects.equals(prefs.getString("server", null), call.argument("server"))

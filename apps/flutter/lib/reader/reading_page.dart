@@ -98,6 +98,7 @@ import 'unsent_place.dart';
 import 'voice/deeds.dart';
 import 'voice/reader_hands.dart';
 import 'voice/talk.dart';
+import 'why_silent.dart';
 import 'wide/room.dart';
 import 'wide/talk.dart';
 import 'word_sheet.dart';
@@ -211,6 +212,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     }
     transferred = true;
     player.r.onFocusBoundary = null;
+    player.r.onFocusSilent = null;
     player.r.openAnother = null;
     player.r.music?.minimized(on: true);
     widget.session.tv?.detach(player.r);
@@ -583,6 +585,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.playback.mobilePace = mobilePace;
       r.connectFonts(widget.session.fonts);
       r.onFocusBoundary = () => unawaited(nextFocus(r));
+      r.onFocusSilent = (answer) {
+        if (mounted) toast(context, whySilent(answer)(context.words));
+      };
       if (mobilePace) {
         r.onFocusEnd = () => endFocus(r);
         r.playback.easesIn = true;

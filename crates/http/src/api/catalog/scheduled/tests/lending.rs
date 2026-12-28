@@ -5,13 +5,167 @@ use axum::extract::Request;
 use axum::http::header;
 use serde_json::{Value, json};
 use wordperch_testkit::library::FakeKavita;
-use wordperch_testkit::library::data::{OWNER, READER, RESTRICTED};
+use wordperch_testkit::library::data::{Account, OWNER, READER, RESTRICTED};
 
 use super::Shelves;
 use crate::api::browse::next_in_series;
 use crate::api::browse::tests::linked::{bind, connect, sync};
 use crate::api::catalog::scheduled;
 use crate::api::signed_in::tests::{ORIGIN, Reply};
+
+const REFUSED: Account = Account {
+    secret: "a-key-this-library-does-not-know",
+    ..OWNER
+};
+
+struct Lent {
+    home: Shelves,
+    _north: FakeKavita,
+    ada: String,
+    bea: String,
+    lantern: String,
+}
+
+impl Lent {
+    async fn from_a_linked_library(beside_a_folder: bool) -> Self {
+        let (home, north) = Shelves::reaching(connect);
+        let ada = home.enroll("ada").await;
+        let bea = home.enroll("bea").await;
+        let hers = home.id("bea");
+        let cellar = home.library("Cellar", "The Iron Gate", (!beside_a_folder).then_some(&hers));
+        bind(&home.house, &home.id("ada"), &OWNER);
+        home.only_sees("bea", &[&cellar]);
+        sync(&home.house, &[&ada]).await;
+        let lantern = home.called(&ada, "The Lantern").await;
+        let lent = home.lends(&ada, &lantern, &home.id("bea")).await;
+        assert_eq!(lent.status, 201, "{}", lent.body);
+        let opened = home.prepares(&bea, &lantern).await;
+        assert_eq!(opened.status, 200, "{}", opened.body);
+        Self {
+            home,
+            _north: north,
+            ada,
+            bea,
+            lantern,
+        }
+    }
+
+    fn link(&self, theirs: &Account) {
+        bind(&self.home.house, &self.home.id("ada"), theirs);
+    }
+
+    fn ended(&self) -> Option<String> {
+        self.home
+            .house
+            .db
+            .query_row("SELECT ended_reason FROM book_loan", [], |row| row.get(0))
+            .unwrap()
+    }
+
+    async fn is_paused(&self) {
+        for (status, body) in self.asked_by_the_borrower().await {
+            assert_eq!((status, body["code"].as_str()), (503, Some("loan_paused")), "{body}");
+            assert!(!body.to_string().contains("key_rejected"), "{body}");
+        }
+    }
+
+    async fn asked_by_the_borrower(&self) -> Vec<(u16, Value)> {
+        let mut answers = Vec::new();
+        for path in ["", "/notes", "/cover"] {
+            let path = format!("books/{}{path}", self.lantern);
+            let reply = self.home.house.call("GET", &path, &self.bea, Value::Null).await;
+            answers.push((reply.status, reply.body));
+        }
+        let reply = self.home.prepares(&self.bea, &self.lantern).await;
+        answers.push((reply.status, reply.body));
+        answers
+    }
+}
+
+#[tokio::test]
+async fn a_lenders_refused_link_only_pauses_the_loan_and_the_borrower_never_learns_why() {
+    for beside_a_folder in [true, false] {
+        let lent = Lent::from_a_linked_library(beside_a_folder).await;
+        lent.link(&REFUSED);
+        lent.is_paused().await;
+        lent.is_paused().await;
+        assert_eq!(lent.ended(), None);
+        assert_eq!(lent.home.borrowed(&lent.bea).await.len(), 1, "the loan stays on Home");
+
+        lent.link(&OWNER);
+        let opened = lent.home.prepares(&lent.bea, &lent.lantern).await;
+        assert_eq!(opened.status, 200, "{}", opened.body);
+        assert_eq!(lent.ended(), None);
+    }
+}
+
+#[tokio::test]
+async fn a_paused_loan_still_ends_at_once_when_it_is_taken_back() {
+    for beside_a_folder in [true, false] {
+        let lent = Lent::from_a_linked_library(beside_a_folder).await;
+        let seen = format!("books/{}/loans", lent.lantern);
+        let seen = lent.home.house.call("GET", &seen, &lent.ada, Value::Null).await.body;
+        let loan = format!("loans/{}", seen["lent"][0]["id"].as_str().unwrap());
+        lent.link(&REFUSED);
+        assert_eq!(lent.home.prepares(&lent.bea, &lent.lantern).await.status, 503);
+        let back = lent.home.house.call("DELETE", &loan, &lent.ada, Value::Null).await;
+        assert_eq!(back.status, 204, "{beside_a_folder} {}", back.body);
+        assert_eq!(lent.ended().as_deref(), Some("recalled"));
+        assert_eq!(lent.home.prepares(&lent.bea, &lent.lantern).await.status, 404);
+    }
+}
+
+#[tokio::test]
+async fn a_loan_ends_at_once_when_the_lender_really_loses_the_library() {
+    type Loses = fn(&Lent);
+    let ways: [(&str, Loses); 4] = [
+        ("the link is taken away", |lent| {
+            lent.home.change("DELETE FROM library_member_account", []);
+        }),
+        ("a refused link is taken away", |lent| {
+            lent.link(&REFUSED);
+            lent.home.change("DELETE FROM library_member_account", []);
+        }),
+        ("the library is turned off", |lent| {
+            lent.home
+                .change("UPDATE library_member SET enabled=0 WHERE key='north'", []);
+        }),
+        ("the lender is turned off", |lent| lent.home.turn_off("ada")),
+    ];
+    for beside_a_folder in [true, false] {
+        for (way, loses) in ways {
+            let lent = Lent::from_a_linked_library(beside_a_folder).await;
+            loses(&lent);
+            let asked = lent.home.prepares(&lent.bea, &lent.lantern).await;
+            assert_eq!(asked.status, 404, "{way} {beside_a_folder} {}", asked.body);
+            assert_eq!(
+                lent.ended().as_deref(),
+                Some("lender_lost_access"),
+                "{way} {beside_a_folder}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_borrowers_refused_link_is_never_told_to_the_lender() {
+    let (home, _north) = Shelves::reaching(connect);
+    let attic = home.library("Attic", "The Lantern Road", None);
+    let ada = home.enroll("ada").await;
+    home.enroll("bea").await;
+    let bea = home.id("bea");
+    home.only_sees("bea", &[]);
+    home.only_sees("ada", &[&attic]);
+    bind(&home.house, &bea, &REFUSED);
+    let road = home.called(&ada, "The Lantern Road").await;
+    for _ in 0..2 {
+        let asked = home.lends(&ada, &road, &bea).await;
+        assert_eq!(asked.body["code"], "invalid_loan", "{}", asked.body);
+    }
+    bind(&home.house, &bea, &OWNER);
+    let lent = home.lends(&ada, &road, &bea).await;
+    assert_eq!(lent.status, 201, "{}", lent.body);
+}
 
 impl Shelves {
     pub(super) async fn lends(&self, cookie: &str, book: &str, to: &str) -> Reply {

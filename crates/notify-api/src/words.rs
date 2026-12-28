@@ -17,7 +17,7 @@ pub fn plugin_failed(language: Language) -> &'static str {
 pub fn plugin_past(language: Language) -> &'static str {
     language.pick(
         "The plugin no longer takes this event.",
-        "El complemento ya no recibe este tipo de aviso.",
+        "El complemento ya no recibe este tipo de notificación.",
     )
 }
 

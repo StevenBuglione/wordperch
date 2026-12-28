@@ -93,6 +93,7 @@ A reader can lose a book when its library is taken from them, an age limit chang
 | A place read or listened to offline and not sent yet | The device keeps the place without the book or its sound | It is sent once, unless a newer place was saved elsewhere |
 | A note or notebook page written offline and not sent yet | It stays on the device, and nothing else waits for it | It is sent once |
 
+- A library that refuses the reader's key hasn't taken a book from them. Questions about its books get `upstream_key_rejected`, also while another library of theirs still answers, so a kept book stays on the device and opens from there, and notes and places wait until the library is linked again. This is said only about books the refused link had shown the reader before; every other book stays `book_not_found`. Up to build 298 a second working library made the server call the book gone, and the device then removed its kept copy.
 - A device that is offline can't know that access ended. Until it reaches the server, a kept book can still be read there.
 - Work that waits on a device belongs to the reader who wrote it. It is never sent for another reader who signs in on the same device.
 - An audiobook kept on a device goes the same way. Its unsent listening place waits without the sound, the title or the cover.

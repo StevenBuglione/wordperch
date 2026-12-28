@@ -24,7 +24,7 @@
     <string name="tidy_guess">Es una suposición.</string>
     <string name="tidy_name_to_keep">Nombre que se queda</string>
     <string name="tidy_some_books">%1$s, como %2$s</string>
-    <string name="tidy_stays">Los archivos, las notas y tu lugar en cada libro no cambian.</string>
+    <string name="tidy_stays">Los archivos, las notas y tu posición en cada libro no cambian.</string>
     <string name="tidy_join_as">Unir como %1$s</string>
     <string name="tidy_join">Unir</string>
     <string name="tidy_keep_apart">Dejar separados</string>
@@ -48,7 +48,7 @@
     <string name="tidy_why_title">El título coincide.</string>
     <string name="tidy_text">Texto</string>
     <string name="tidy_one_book">Convertirlos en un solo libro</string>
-    <string name="tidy_one_book_note">Al abrirlo se muestra el texto y Escuchar reproduce la grabación. Los archivos, las notas y tu lugar no cambian. Puedes deshacerlo en Poner en orden.</string>
+    <string name="tidy_one_book_note">Al abrirlo se muestra el texto y Escuchar reproduce la grabación. Los archivos, las notas y tu posición no cambian. Puedes deshacerlo en Poner en orden.</string>
     <string name="tidy_books_joined">Ahora es un solo libro</string>
     <string name="tidy_add_to_book">Añadir al libro que tengo…</string>
     <string name="tidy_add_reason">Unir dos entradas en un libro</string>

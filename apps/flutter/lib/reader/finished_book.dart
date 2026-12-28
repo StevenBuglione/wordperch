@@ -11,6 +11,7 @@ import '../domain/study_entry.dart';
 import '../kit.dart';
 import '../ui/clear_top.dart';
 import '../ui/spoken_turn.dart';
+import '../ui/worded_end.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'device_style.dart';
@@ -213,7 +214,7 @@ class _FinishedBook extends State<FinishedBook> {
                                   text(
                                     stats,
                                     bodySize,
-                                    lines: 3,
+                                    lines: stacksRows(context) ? 5 : 3,
                                     align: TextAlign.center,
                                     color: muted,
                                   ),

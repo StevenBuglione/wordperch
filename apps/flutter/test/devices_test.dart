@@ -208,6 +208,15 @@ void main() {
     }
   });
 
+  test('a browser is named in the language of the app', () {
+    const english = ReaderStrings('en'), spanish = ReaderStrings('es');
+    expect(deviceSaid(english, 'Chrome on Linux'), 'Chrome on Linux');
+    expect(deviceSaid(spanish, 'Chrome on Linux'), 'Chrome en Linux');
+    expect(deviceSaid(spanish, 'Safari on iPhone'), 'Safari en iPhone');
+    expect(deviceSaid(spanish, 'Books on the shelf'), 'Books on the shelf');
+    expect(deviceSaid(spanish, null), isNull);
+  });
+
   test('last activity reads as people say it', () {
     final now = DateTime(2026, 12, 22, 12);
     LastSeen unit(Duration ago) =>

@@ -98,7 +98,7 @@
     <string name="notes_plain_language">En lenguaje sencillo</string>
     <string name="notes_authors_words">En palabras del autor</string>
     <string name="notes_source_only">Para esta nota solo está disponible el pasaje original.</string>
-    <string name="notes_card_front">¿Qué significa este pasaje?\n“%1$s”</string>
+    <string name="notes_card_front">¿Qué significa este pasaje?\n«%1$s»</string>
     <string name="notes_make_flashcard">Crear tarjeta</string>
     <string name="notes_from_memory">De memoria</string>
     <string name="notes_recall_fallback">¿Qué guardaste aquí?</string>
@@ -217,10 +217,10 @@
     </plurals>
     <string name="notes_selection_chapters_two">Capítulos %1$d y %2$d</string>
     <string name="notes_selection_chapters_many">Capítulos %1$s y %2$d</string>
-    <string name="notes_change_link">Enlazar “%1$s” y “%2$s” con #%3$s.</string>
-    <string name="notes_change_title">Titular “%1$s” como “%2$s”.</string>
-    <string name="notes_change_tag">Etiquetar “%1$s” con #%2$s.</string>
-    <string name="notes_change_summary">Guardar un resumen en el pasaje de “%1$s”: %2$s</string>
+    <string name="notes_change_link">Enlazar «%1$s» y «%2$s» con #%3$s.</string>
+    <string name="notes_change_title">Titular «%1$s» como «%2$s».</string>
+    <string name="notes_change_tag">Etiquetar «%1$s» con #%2$s.</string>
+    <string name="notes_change_summary">Guardar un resumen en el pasaje de «%1$s»: %2$s</string>
     <string name="notes_change_flashcard">Crear una tarjeta. Pregunta: %1$s Respuesta: %2$s</string>
     <string name="notes_reject_unreadable">WordPerch no pudo leer esta sugerencia, así que no muestra nada de ella.</string>
     <string name="notes_reject_unknown">WordPerch no tiene forma de mostrar este tipo de cambio.</string>
@@ -229,7 +229,7 @@
     <string name="notes_reject_saved">Las explicaciones, los resúmenes y las tarjetas guardados conservan su propia forma.</string>
     <string name="notes_reject_title_shape">El título no es una sola línea corta.</string>
     <string name="notes_reject_has_title">La nota ya empieza con este título.</string>
-    <string name="notes_reject_tag_shape">“%1$s” no es una etiqueta que pudieras escribir.</string>
+    <string name="notes_reject_tag_shape">«%1$s» no es una etiqueta que pudieras escribir.</string>
     <string name="notes_reject_links_unselected">Enlaza con una nota que no seleccionaste.</string>
     <string name="notes_reject_self_link">Una nota no se puede enlazar consigo misma.</string>
     <string name="notes_reject_share_tag">Estas notas ya comparten #%1$s.</string>
@@ -289,7 +289,7 @@
     <string name="notes_proposal_selected">Seleccionadas  ·  %1$s</string>
     <string name="notes_proposal_included">Incluido</string>
     <string name="notes_proposal_before_at">Antes  ·  %1$s</string>
-    <string name="notes_proposal_new_note">Nota nueva en el pasaje de “%1$s”</string>
+    <string name="notes_proposal_new_note">Nota nueva en el pasaje de «%1$s»</string>
     <string name="notes_proposal_question">Pregunta: %1$s</string>
     <string name="notes_proposal_answer">Respuesta: %1$s</string>
     <string name="notes_proposal_from">De tus notas en %1$s</string>

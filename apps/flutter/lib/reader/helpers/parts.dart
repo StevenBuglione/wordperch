@@ -12,6 +12,7 @@ import '../front/reading_length.dart';
 import '../front/seated_cover.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../reading_time.dart';
 import '../settings/route.dart';
 
 CoverRef coverOf(HelperBook book) => CoverRef(
@@ -41,7 +42,7 @@ String? helperBookTime(BuildContext context, HelperBook book) => switch ((
   ),
 )) {
   (final length?, _) => length,
-  (_, final left?) => context.words.libraryTimeLeft(left),
+  (_, final left?) => timeLeft(context.words, left),
   _ => null,
 };
 

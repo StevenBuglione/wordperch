@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use wordperch_contract::types::{
-    MarketplaceCategory, MarketplaceItem, MarketplaceProgram, MarketplaceState, PluginInfo, PluginNeed, PluginStatus,
-    PluginUpdate, PluginUpdateKind,
+    MarketplaceCategory, MarketplaceItem, MarketplaceProgram, MarketplaceState, PluginData, PluginInfo, PluginNeed,
+    PluginStatus, PluginUpdate, PluginUpdateKind,
 };
 use wordperch_core::language::Language;
 use wordperch_plugins_api::market::{Decision, Offer, Offers};
@@ -14,7 +14,7 @@ use crate::host::registry::failure;
 use crate::kinds;
 use crate::manifest::{AGENT_HARNESS, FACTS, LIBRARY, Manifest, VOICE_AGENT};
 use crate::registry::{Error, Offered, compare_versions};
-use crate::shelf::{Shelved, known};
+use crate::shelf::{Shelved, known, said};
 use crate::state;
 
 pub(super) const ICON: &str = "plugin";
@@ -74,6 +74,15 @@ fn brings(manifest: &Manifest) -> Option<MarketplaceProgram> {
     })
 }
 
+fn used(manifest: &Manifest, language: Language) -> Option<PluginData> {
+    data(manifest).map(|told| PluginData {
+        sends: said(told.sends, language),
+        to: said(told.to, language),
+        kept: said(told.kept, language),
+        ..told
+    })
+}
+
 fn shelf_item(shelved: &Shelved, language: Language) -> MarketplaceItem {
     let (entry, manifest) = (shelved.entry.clone().in_language(language), &shelved.manifest);
     MarketplaceItem {
@@ -101,7 +110,7 @@ fn shelf_item(shelved: &Shelved, language: Language) -> MarketplaceItem {
         stops: Some(kinds::stops(manifest, language)),
         keeps: None,
         missing: None,
-        data: data(manifest),
+        data: used(manifest, language),
         permissions: manifest.permissions.clone(),
         reviewed: true,
         registry: None,
@@ -132,7 +141,7 @@ fn installed_item(info: &PluginInfo, manifest: &Manifest, language: Language) ->
         stops: Some(kinds::stops(manifest, language)),
         keeps: None,
         missing: None,
-        data: data(manifest),
+        data: used(manifest, language),
         permissions: manifest.permissions.clone(),
         reviewed: info.reviewed == Some(true),
         registry: None,
@@ -312,7 +321,7 @@ impl Market {
             let mine = offered.action != "unavailable";
             if let Some((info, manifest)) = installed.get(&item.id).filter(|_| mine) {
                 item.category = category(manifest);
-                item.data = data(manifest);
+                item.data = used(manifest, language);
                 item.stops = Some(kinds::stops(manifest, language));
                 program = self.host.program_of(&item.id);
                 self.overlay_listed(&mut item, info, offered, language)?;

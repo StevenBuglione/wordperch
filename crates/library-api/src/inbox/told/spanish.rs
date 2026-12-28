@@ -170,7 +170,7 @@ fn alert(kind: &str, name: &str) -> Option<Words> {
             "Antes estaba ahí. WordPerch envía otra.",
         ),
         "disk_full" => (
-            format!("Tu servidor está al {name}"),
+            format!("Tu servidor está lleno al {}", name.replace('%', " %")),
             "Cuando se llene, los lectores no podrán guardar su posición y no habrá más copias. Eliminar copias antiguas puede ayudar.",
         ),
         "library_silent" => (
@@ -224,7 +224,7 @@ fn waits(number: Option<i32>, reaches: &Reaches) -> Words {
 fn draft(from: Option<&str>, chapter: Option<&str>, title: &str, written: Option<&str>) -> Words {
     let place = chapter.map_or_else(|| title.to_owned(), |chapter| format!("{chapter} de {title}"));
     Words::new(
-        format!("Termina tu nota de {}", from.unwrap_or("otro dispositivo")),
+        format!("Termina tu nota de {}", from.map_or("otro dispositivo".into(), device)),
         match written {
             None => format!("Una nota en {place}, aún sin escribir."),
             Some(written) => format!("«{written}», en {place}."),
@@ -343,7 +343,7 @@ pub(super) fn words(told: &Told) -> Words {
         } => draft(from.as_deref(), chapter.as_deref(), title, written.as_deref()),
         Told::News { count, last } => Words::new(format!("{count} novedades en tu bandeja de entrada"), last),
         Told::AlertsWork { device: here } => Words::new(
-            format!("Los avisos funcionan en {}", device(here)),
+            format!("Las notificaciones funcionan en {}", device(here)),
             "Las novedades de tu servidor llegarán aquí, también con WordPerch cerrado.",
         ),
         Told::IsItYou { tv } => Words::new(format!("¿Eres tú en {tv}?"), "Abre WordPerch para decir que sí."),

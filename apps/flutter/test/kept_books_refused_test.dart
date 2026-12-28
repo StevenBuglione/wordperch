@@ -152,6 +152,10 @@ void main() {
     ('gives no reason', () => http.Response('', 404)),
     ('says no to downloads', () => _json({'code': 'download_denied'}, 403)),
     ('wants a sign-in', () => _json({'code': 'sign_in_required'}, 401)),
+    (
+      'says that the library refused the key',
+      () => _json({'code': 'upstream_key_rejected'}, 401),
+    ),
     ('is asked too often', () => _json({'code': 'slow_down'}, 429)),
     ('fails', () => _json({'code': 'internal'}, 500)),
     (

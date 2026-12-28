@@ -24,7 +24,7 @@ pub(super) fn files<L: wordperch_reading_api::library::Library<wordperch_store::
             "intelligence.json",
             o.language.pick(
                 "Model settings, private books, request history and what a voice service read aloud.",
-                "Ajustes de modelos, libros privados, historial de peticiones y lo que leyó en voz alta un servicio de voz.",
+                "Ajustes de modelos, libros privados, historial de solicitudes y lo que leyó en voz alta un servicio de voz.",
             ),
             text,
         ));

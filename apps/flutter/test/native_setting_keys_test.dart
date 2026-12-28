@@ -114,6 +114,26 @@ void main() {
     }
   });
 
+  test('Android settles the files a renewed storage really uses', () {
+    const host = 'android/app/src/main';
+    final settled = File(
+      '$host/java/com/wordperch/app/MainActivity.java',
+    ).readAsStringSync();
+    final renewed = File(
+      '$host/kotlin/com/wordperch/app/TvVaultBridge.kt',
+    ).readAsStringSync();
+    expect(settled, contains('TvVaultBridge.files(storage)'));
+    expect(settled, isNot(contains('"FlutterSecure')));
+    for (final file in [
+      '"FlutterSecureStorage"',
+      '"FlutterSecureKeyStorage"',
+      '"FlutterSecureKeyStorage:',
+      '"FlutterSecureStorageConfiguration:',
+    ]) {
+      expect(renewed, contains(file));
+    }
+  });
+
   test('only work that is off the main thread waits for the disk', () {
     final waits = {
       for (final file
@@ -129,8 +149,8 @@ void main() {
       'SettledWrites.kt': 1,
       'BiometricsBridge.kt': 2,
       'DiagnosticsBridge.kt': 1,
-      'MainActivity.java': 1,
-    }, reason: 'use SettledWrites; the one in MainActivity renews a key');
+      'TvVaultBridge.kt': 4,
+    }, reason: 'use SettledWrites; the TV answers on a thread of its own');
   });
 
   testWidgets(
@@ -149,6 +169,22 @@ void main() {
         });
         addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       }
+      final named = <Object?>[];
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('wordperch/installation'),
+        (call) async {
+          asked.add(call.method);
+          named.add(call.arguments);
+          return null;
+        },
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+        (call) async {
+          asked.add(call.method);
+          return call.method == 'readAll' ? <String, String>{} : null;
+        },
+      );
       await Vault().write('https://books.example', '[]');
       await Vault().write('https://books.example', null);
       await Vault().clear();
@@ -158,6 +194,12 @@ void main() {
           'settleSecrets',
         ],
       ]);
+      expect(named, [null, null, null]);
+      named.clear();
+      final renewed = Vault(name: 'wordperch.vault.2');
+      await renewed.write('https://books.example', '[]');
+      await renewed.add('https://books.example', {'other': '1'});
+      expect(named, ['wordperch.vault.2', 'wordperch.vault.2']);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );

@@ -18,6 +18,7 @@ Future<bool> confirmNote(
   Worded message,
   Worded ok, {
   bool? destructive,
+  Worded? cancel,
 }) async {
   if (destructive != null && phoneWriting(context)) {
     return writingDecision(
@@ -25,7 +26,7 @@ Future<bool> confirmNote(
       title: title,
       message: message,
       accept: ok,
-      cancel: (w) => w.commonCancel,
+      cancel: cancel ?? (w) => w.commonCancel,
       destructive: destructive,
     );
   }
@@ -38,7 +39,7 @@ Future<bool> confirmNote(
             TextButton(
               autofocus: true,
               onPressed: () => Navigator.pop(c, false),
-              child: Text(c.words.commonCancel),
+              child: Text(cancel?.call(c.words) ?? c.words.commonCancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(c, true),

@@ -49,7 +49,7 @@
   },
   "clientAddFont": {
     "en": "Add font",
-    "es": "Añadir fuente"
+    "es": "Añadir tipo de letra"
   },
   "clientAddGenre": {
     "en": "Add genre",
@@ -177,7 +177,7 @@
   },
   "clientConnectAnAIAppOverMCP": {
     "en": "Connect an AI app over MCP",
-    "es": "Conectar una aplicación de IA por MCP"
+    "es": "Conectar una app de IA por MCP"
   },
   "clientConnectAnotherLibraryAccount": {
     "en": "Connect another library account.",
@@ -261,7 +261,7 @@
   },
   "clientDeleteThisSmartShelf": {
     "en": "Delete this smart shelf?",
-    "es": "¿Eliminar esta estantería inteligente?"
+    "es": "¿Eliminar este estante inteligente?"
   },
   "clientDiscardThisDraft": {
     "en": "Discard this draft?",
@@ -333,7 +333,7 @@
   },
   "clientForANotesAppSuchAsObsidian": {
     "en": "For a notes app such as Obsidian. Each passage is quoted with your notes and tags.",
-    "es": "Para una aplicación de notas como Obsidian. Cada pasaje aparece citado junto a tus notas y etiquetas."
+    "es": "Para una app de notas como Obsidian. Cada pasaje aparece citado junto a tus notas y etiquetas."
   },
   "clientForASpreadsheetEachRowIncludesThe": {
     "en": "For a spreadsheet. Each row includes the book, chapter, note, tags and dates.",
@@ -341,7 +341,7 @@
   },
   "clientForThisDeviceYouCanChooseAnother": {
     "en": "For this device. You can choose another typeface for each book.",
-    "es": "Para este dispositivo. Puedes elegir otra fuente para cada libro."
+    "es": "Para este dispositivo. Puedes elegir otro tipo de letra para cada libro."
   },
   "clientFreeThroughOpenRouterNothingIsChargedTo": {
     "en": "Free through OpenRouter. Nothing is charged to you. It answers one request at a time, so an answer may wait its turn.",
@@ -397,7 +397,7 @@
   },
   "clientItsBooksWillLeaveYourShelvesUntil": {
     "en": "Its books will leave your shelves until you connect it again.",
-    "es": "Sus libros desaparecerán de tus estanterías hasta que vuelvas a conectarla."
+    "es": "Sus libros desaparecerán de tus estantes hasta que vuelvas a conectarla."
   },
   "clientJavaPluginsNoLongerRun": {
     "en": "This plugin was made for an older WordPerch. Install its newer version, a file whose name ends in .wasm.",
@@ -425,7 +425,7 @@
   },
   "clientLetAnAIAppLookUpYour": {
     "en": "Let an AI app look up your books, notes and reading.",
-    "es": "Permite que una aplicación de IA consulte tus libros, notas y lecturas."
+    "es": "Permite que una app de IA consulte tus libros, notas y lecturas."
   },
   "clientLetYourScriptsReadYourLibraryNotes": {
     "en": "Let your scripts read your library, notes and progress, or add notes.",
@@ -433,7 +433,7 @@
   },
   "clientLetsTheAgentMakeChanges": {
     "en": "Lets the agent add notes, bookmarks and collections, and start quizzes. Off, it can only read.",
-    "es": "Permite que el asistente añada notas, marcadores y colecciones, y empiece cuestionarios. Si lo desactivas, solo podrá leer."
+    "es": "Permite que el agente añada notas, marcadores y colecciones, y empiece cuestionarios. Si lo desactivas, solo podrá leer."
   },
   "clientLibraryAPIKey": {
     "en": "Library API key",
@@ -453,7 +453,7 @@
   },
   "clientLinkYourOwnAccountToSeeIts": {
     "en": "Link your own account to see its books on your shelves.",
-    "es": "Vincula tu cuenta para ver sus libros en tus estanterías."
+    "es": "Vincula tu cuenta para ver sus libros en tus estantes."
   },
   "clientLoadMore": {
     "en": "Load more",
@@ -553,7 +553,7 @@
   },
   "clientNoSavedBooksTurnOnKeepOn": {
     "en": "No saved books. Turn on Keep on this device in a book's Details to read it offline.",
-    "es": "No hay libros guardados. Activa Conservar en este dispositivo en los detalles del libro para leerlo sin conexión."
+    "es": "No hay libros guardados. Activa Guardar en este dispositivo en los Detalles del libro para leerlo sin conexión."
   },
   "clientNoTVIsWaitingWithThatCode": {
     "en": "No TV is waiting with that code. Check the code on your TV.",
@@ -841,7 +841,7 @@
   },
   "clientTTFOTFWOFFOrWOFF2UpTo": {
     "en": "TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. Your server keeps them private to your account.",
-    "es": "TTF, OTF, WOFF o WOFF2 de hasta 10 MB cada una. Añade solo fuentes que tengas derecho a usar. Se guardan en tu servidor y solo tú tienes acceso a ellas."
+    "es": "TTF, OTF, WOFF o WOFF2, de hasta 10 MB cada uno. Añade solo tipos de letra que tengas derecho a usar. Se guardan en tu servidor y solo tú tienes acceso a ellos."
   },
   "clientTextView": {
     "en": "Text view",
@@ -1231,6 +1231,42 @@
     "en": "No voices to choose from right now.",
     "es": "Ahora mismo no hay voces para elegir."
   },
+  "onlineMark": {
+    "en": "Online",
+    "es": "En línea"
+  },
+  "onlineAgree": {
+    "en": "Continue",
+    "es": "Continuar"
+  },
+  "onlineNotNow": {
+    "en": "Not now",
+    "es": "Ahora no"
+  },
+  "onlineDeclined": {
+    "en": "Nothing is read aloud, because this browser has only online voices.",
+    "es": "No se lee en voz alta porque este navegador solo tiene voces en línea."
+  },
+  "onlineVoiceTitle": {
+    "en": "Listen with an online voice?",
+    "es": "¿Escuchar con una voz en línea?"
+  },
+  "onlineVoiceNote": {
+    "en": "This voice is made by your browser’s maker. The text you listen to is sent there.",
+    "es": "Esta voz la genera el fabricante de tu navegador. El texto que escuches se envía allí."
+  },
+  "onlineDictationTitle": {
+    "en": "Speak instead of typing?",
+    "es": "¿Hablar en lugar de escribir?"
+  },
+  "onlineDictationNote": {
+    "en": "Your browser’s maker turns your words into text. What you say is sent there.",
+    "es": "El fabricante de tu navegador convierte tus palabras en texto. Lo que digas se envía allí."
+  },
+  "onlinePrivateNote": {
+    "en": "This book is private, and this browser has no voice of its own.",
+    "es": "Este libro es privado y este navegador no tiene ninguna voz propia."
+  },
   "listenFallbackPrivate": {
     "en": "This book is private, so your device is reading it.",
     "es": "Este libro es privado, así que lo lee tu dispositivo."
@@ -1601,7 +1637,7 @@
   },
   "voiceActNowhere": {
     "en": "There’s no earlier place to go back to.",
-    "es": "No hay un lugar anterior al que volver."
+    "es": "No hay una posición anterior a la que volver."
   },
   "voiceActNothing": {
     "en": "There’s nothing to undo.",
@@ -1749,11 +1785,11 @@
   },
   "adminVoiceTested": {
     "en": "It answered aloud in %1$s s: “%2$s”",
-    "es": "Respondió en voz alta en %1$s s: “%2$s”"
+    "es": "Respondió en voz alta en %1$s s: «%2$s»"
   },
   "adminVoiceTestedText": {
     "en": "It answered without sound in %1$s s: “%2$s”",
-    "es": "Respondió sin sonido en %1$s s: “%2$s”"
+    "es": "Respondió sin sonido en %1$s s: «%2$s»"
   },
   "adminVoiceFirst": {
     "en": "Voice for new readers",
@@ -2153,7 +2189,7 @@
   },
   "ownerCodeAbout": {
     "en": "Administration is for the server’s owner. Run a command on the computer that runs your server, then enter the one-time code it prints.",
-    "es": "La administración es para el propietario del servidor. Ejecuta un comando en el equipo donde está tu servidor y escribe el código de un solo uso que aparece."
+    "es": "La administración es para el propietario del servidor. Ejecuta un comando en el ordenador donde está tu servidor y escribe el código de un solo uso que aparece."
   },
   "ownerCodeGet": {
     "en": "Get a code",
@@ -2173,15 +2209,15 @@
   },
   "adminOwnerAccessNote": {
     "en": "If nobody can open Your server any more, run this on the computer that runs it and enter the code on the sign-in page.",
-    "es": "Si ya nadie puede abrir Tu servidor, ejecuta esto en el equipo donde está y escribe el código en la página de inicio de sesión."
+    "es": "Si ya nadie puede abrir Tu servidor, ejecuta esto en el ordenador donde está y escribe el código en la página de inicio de sesión."
   },
   "setupPhoneOwnerRun": {
     "en": "For a new code, run this on the computer that runs your server:",
-    "es": "Para obtener un código nuevo, ejecuta esto en el equipo donde está tu servidor:"
+    "es": "Para obtener un código nuevo, ejecuta esto en el ordenador donde está tu servidor:"
   },
   "setupPhoneOwnerRunOne": {
     "en": "For a new code, run the one that fits on the computer that runs your server:",
-    "es": "Para obtener un código nuevo, ejecuta el que corresponda en el equipo donde está tu servidor:"
+    "es": "Para obtener un código nuevo, ejecuta el que corresponda en el ordenador donde está tu servidor:"
   },
   "ownerCodeCopy": {
     "en": "Copy command",
@@ -3729,7 +3765,7 @@
   },
   "finishAccountTitle": {
     "en": "Finish your WordPerch account",
-    "es": "Termina tu cuenta de WordPerch"
+    "es": "Completa tu cuenta de WordPerch"
   },
   "finishAccountRow": {
     "en": "Choose a password and run your server from this phone",
@@ -3745,7 +3781,7 @@
   },
   "finishAccountEnded": {
     "en": "This took too long, so nothing changed. Start it again on the server computer.",
-    "es": "Ha pasado demasiado tiempo y no ha cambiado nada. Vuelve a empezar en el equipo del servidor."
+    "es": "Ha pasado demasiado tiempo y no ha cambiado nada. Vuelve a empezar en el ordenador del servidor."
   },
   "finishAccountSaveFirst": {
     "en": "Save your password and code first",
@@ -3805,7 +3841,7 @@
   },
   "phoneRunServerNote": {
     "en": "Takes a one-time code from the computer that runs it.",
-    "es": "Necesita un código de un solo uso del equipo donde funciona."
+    "es": "Necesita un código de un solo uso del ordenador donde funciona."
   },
   "phoneAdvanced": {
     "en": "Advanced",
@@ -3965,7 +4001,7 @@
   },
   "phoneReminderElsewhere": {
     "en": "Comes from the app on your phone or tablet, if alerts are on there.",
-    "es": "Llega desde la app de tu teléfono o tableta, si allí están activadas las alertas."
+    "es": "Llega desde la app de tu teléfono o tableta, si allí están activadas las notificaciones."
   },
   "phoneNewsNote": {
     "en": "New books, guides and replies count for all your devices. Everything is still listed in your Inbox. Your phone’s own settings decide when it stays quiet.",
@@ -4325,11 +4361,11 @@
   },
   "thinkingSearchForDoing": {
     "en": "Searching the book for “%1$s”",
-    "es": "Buscando “%1$s” en el libro"
+    "es": "Buscando «%1$s» en el libro"
   },
   "thinkingSearchForDone": {
     "en": "Searched the book for “%1$s”",
-    "es": "Buscó “%1$s” en el libro"
+    "es": "Buscó «%1$s» en el libro"
   },
   "thinkingChaptersDoing": {
     "en": "Looking at the chapters",
@@ -4541,7 +4577,7 @@
   },
   "signInHelpServerNote": {
     "en": "With a code from the server computer",
-    "es": "Con un código del equipo del servidor"
+    "es": "Con un código del ordenador del servidor"
   },
   "joinTitle": {
     "en": "Accept your invitation",
@@ -4621,7 +4657,7 @@
   },
   "finishAccountLeaveNote": {
     "en": "You haven’t finished your WordPerch account. To get back in, you’ll need a code from the admin.",
-    "es": "No has terminado tu cuenta de WordPerch. Para volver a entrar necesitarás un código del administrador."
+    "es": "No has completado tu cuenta de WordPerch. Para volver a entrar necesitarás un código del administrador."
   },
   "kavitaConnect": {
     "en": "Connect Kavita",
@@ -4869,7 +4905,7 @@
   },
   "diagnosticsAppVersion": {
     "en": "App",
-    "es": "Aplicación"
+    "es": "App"
   },
   "diagnosticsServerVersion": {
     "en": "Server",
@@ -6103,6 +6139,10 @@
     "en": "%1$s isn’t answering",
     "es": "%1$s no responde"
   },
+  "problemLoanPaused": {
+    "en": "This book isn’t available right now. Your loan goes on, so try again later.",
+    "es": "Este libro no está disponible en este momento. Tu préstamo sigue en pie: inténtalo más tarde."
+  },
   "aiToldLibraryKey": {
     "en": "Your library no longer accepts your key. Reconnect it in Settings, then try again.",
     "es": "Tu biblioteca ya no acepta tu clave. Vuelve a conectarla en Ajustes y prueba otra vez."
@@ -6163,18 +6203,6 @@
     "en": "Themes & Settings",
     "es": "Temas y ajustes"
   },
-  "readerMinutesLeftInChapter": {
-    "en": "%1$d min left in chapter",
-    "es": "Quedan %1$d min del capítulo"
-  },
-  "readerListeningLeft": {
-    "en": "%1$d min of listening left",
-    "es": "Quedan %1$d min de escucha"
-  },
-  "readerPillBookListening": {
-    "en": "%1$s of listening left in the book",
-    "es": "Quedan %1$s de escucha del libro"
-  },
   "readerFocusFirstTime": {
     "en": "Tap to start. Swipe to go back.",
     "es": "Toca para empezar. Desliza para volver atrás."
@@ -6214,10 +6242,6 @@
   "readerPillPagesAbout": {
     "en": "About %1$d pages left",
     "es": "Quedan unas %1$d páginas"
-  },
-  "readerPillBook": {
-    "en": "%1$s left in the book",
-    "es": "Quedan %1$s del libro"
   },
   "readerPageNext": {
     "en": "Next page",
@@ -6565,7 +6589,7 @@
   },
   "serverNoneYet": {
     "en": "None yet",
-    "es": "Aún ninguno"
+    "es": "Aún nada"
   },
   "serverNoBooks": {
     "en": "No books yet",
@@ -6753,11 +6777,11 @@
   },
   "ownerLibraryMovePlaces": {
     "en": "Places in those books",
-    "es": "Puntos de lectura en esos libros"
+    "es": "Posiciones de lectura en esos libros"
   },
   "ownerLibraryMoveKeptNote": {
     "en": "Places, notes and highlights stay with those books. They don’t show up in the new Kavita’s books by themselves.",
-    "es": "Los puntos de lectura, las notas y los resaltados se quedan con esos libros. No aparecen solos en los libros del nuevo Kavita."
+    "es": "Las posiciones de lectura, las notas y los resaltados se quedan con esos libros. No aparecen solos en los libros del nuevo Kavita."
   },
   "ownerLibraryMoveNow": {
     "en": "Move to this Kavita",
@@ -7585,7 +7609,7 @@
   },
   "placeBegunSaid": {
     "en": "This book was started again after you stopped here. Your earlier place is still on this device.",
-    "es": "Este libro se ha empezado de nuevo después de que lo dejaras aquí. Tu lugar anterior sigue en este dispositivo."
+    "es": "Este libro se ha empezado de nuevo después de que lo dejaras aquí. Tu posición anterior sigue en este dispositivo."
   },
   "placeBegunBody": {
     "en": "This book was started again and is now at “%1$s”. Here you are at “%2$s”.",
@@ -7609,7 +7633,7 @@
   },
   "placeBegunLeft": {
     "en": "This book was started again, and you are at “%1$s”. This device still has your earlier place, “%2$s”.",
-    "es": "Este libro se ha empezado de nuevo y vas por «%1$s». Este dispositivo aún tiene tu lugar anterior, «%2$s»."
+    "es": "Este libro se ha empezado de nuevo y vas por «%1$s». Este dispositivo aún tiene tu posición anterior, «%2$s»."
   },
   "placeBegunKeep": {
     "en": "Stay in the new reading",
@@ -7617,7 +7641,7 @@
   },
   "placeBegunEarlier": {
     "en": "Go to the earlier place",
-    "es": "Ir al lugar anterior"
+    "es": "Ir a la posición anterior"
   },
   "tvPlaceAnother": {
     "en": "Another device",
@@ -7693,7 +7717,7 @@
   },
   "couchTalkOnPhone": {
     "en": "To talk with your book out loud, start a live conversation on your phone.",
-    "es": "Para hablar con tu libro en voz alta, empieza una conversación en vivo en tu teléfono."
+    "es": "Para hablar con tu libro en voz alta, empieza una conversación en directo en tu teléfono."
   },
   "couchEarlier": {
     "en": "Earlier in this chat",
@@ -7789,7 +7813,7 @@
   },
   "couchStay": {
     "en": "Stay",
-    "es": "Quedarse"
+    "es": "Seguir conectado"
   },
   "couchSettingsLook": {
     "en": "Reading look",
@@ -8629,11 +8653,11 @@
   },
   "waitsForLibrary": {
     "en": "Connect your library again. Until then, your latest notes and places stay on this device.",
-    "es": "Vuelve a conectar tu biblioteca. Hasta entonces, tus últimas notas y tu lugar en los libros se quedan en este dispositivo."
+    "es": "Vuelve a conectar tu biblioteca. Hasta entonces, tus últimas notas y posiciones se quedan en este dispositivo."
   },
   "waitsForServer": {
     "en": "Your server can’t take your latest notes and places yet. They stay on this device until it does.",
-    "es": "Tu servidor aún no puede recibir tus últimas notas ni tu lugar en los libros. Hasta entonces se quedan en este dispositivo."
+    "es": "Tu servidor aún no puede recibir tus últimas notas y posiciones. Hasta entonces se quedan en este dispositivo."
   },
   "widePagesSavedHere": {
     "en": "Saved on this device. It will reach your server when you’re back online.",
@@ -9445,7 +9469,7 @@
   },
   "wideNothingMatches": {
     "en": "Nothing matches “%1$s”.",
-    "es": "Nada coincide con “%1$s”."
+    "es": "Nada coincide con «%1$s»."
   },
   "wideNoNotesYet": {
     "en": "No notes yet",
@@ -9493,7 +9517,7 @@
   },
   "wideAccountEverywhereNote": {
     "en": "Leaves every phone, TV and browser",
-    "es": "Cierra la sesión en todos los teléfonos, teles y navegadores"
+    "es": "Cierra la sesión en todos los teléfonos, televisores y navegadores"
   },
   "wideAccountDataNote": {
     "en": "Export, import, forget a book or delete",
@@ -9537,7 +9561,7 @@
   },
   "wideFindNotifications": {
     "en": "alerts, reminder, new books, sounds, quiet, push",
-    "es": "avisos, recordatorio, libros nuevos, sonidos, silencio"
+    "es": "notificaciones, alertas, avisos, recordatorio, libros nuevos, sonidos, silencio"
   },
   "wideFindHelpers": {
     "en": "Sunday pick, suggestions, automatic, regular, assistant",
@@ -9625,7 +9649,7 @@
   },
   "wideAppsNote": {
     "en": "Read your books in another app",
-    "es": "Lee tus libros en otra aplicación"
+    "es": "Lee tus libros en otra app"
   },
   "widePluginsNote": {
     "en": "What plugins may see of yours",
@@ -9661,11 +9685,11 @@
   },
   "findNothingIn": {
     "en": "Nothing in %1$s for “%2$s”.",
-    "es": "Nada en %1$s para “%2$s”."
+    "es": "Nada en %1$s para «%2$s»."
   },
   "findNothingHere": {
     "en": "Nothing here for “%1$s”.",
-    "es": "Nada aquí para “%1$s”."
+    "es": "Nada aquí para «%1$s»."
   },
   "findInWholeLibrary": {
     "en": "%1$d in your whole library",
@@ -9673,7 +9697,7 @@
   },
   "findEverywhere": {
     "en": "Look for “%1$s” in books, notes and chats",
-    "es": "Buscar “%1$s” en libros, notas y chats"
+    "es": "Buscar «%1$s» en libros, notas y chats"
   },
   "findKindCollection": {
     "en": "Collection",
@@ -10014,5 +10038,9 @@
   "notesDraftChangedElsewhere": {
     "en": "Your unsaved text is back. The note has changed elsewhere since. Save to compare both.",
     "es": "Tu texto sin guardar está de vuelta. La nota ha cambiado en otro lugar desde entonces. Guarda para comparar los dos."
+  },
+  "thinkingNamedBook": {
+    "en": "“%1$s”",
+    "es": "«%1$s»"
   }
 }

@@ -16,6 +16,8 @@ import 'tones.dart';
 import 'top_middle.dart';
 import 'top_row.dart';
 import 'typography.dart';
+import 'unbroken.dart';
+import 'worded_end.dart';
 import 'wp_glyph.dart';
 
 class TitleSearch extends StatelessWidget {
@@ -229,7 +231,9 @@ class TitleSearch extends StatelessWidget {
       );
 
   Widget _field(BuildContext context, double t, {String? hint}) {
-    final tone = Tones.of(context);
+    final tone = Tones.of(context), shown = hint ?? label;
+    final whole = stacksRows(context);
+    final faint = type(17, color: hintInk(context), tracking: -.2);
     return Row(
       children: [
         SizedBox(
@@ -255,9 +259,20 @@ class TitleSearch extends StatelessWidget {
                   isCollapsed: true,
                   filled: false,
                   border: InputBorder.none,
-                  hintText: hint ?? label,
+                  hintText: whole ? null : shown,
+                  hint: whole
+                      ? Unbroken(
+                          line: true,
+                          child: Text(
+                            shown,
+                            style: faint,
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                        )
+                      : null,
                   hintMaxLines: 1,
-                  hintStyle: type(17, color: hintInk(context), tracking: -.2),
+                  hintStyle: faint,
                 ),
               ),
             ),

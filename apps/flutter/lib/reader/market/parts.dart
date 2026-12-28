@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../approval/provider_mark.dart';
 import '../../domain/marketplace.dart';
 import '../../kit.dart';
+import '../../ui/unbroken.dart';
 import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/agent_program_row.dart';
@@ -117,7 +118,10 @@ class MarketButton extends StatelessWidget {
         type(17, weight: FontWeight.w600, tracking: -.2),
       ),
     );
-    final child = Text(label, textAlign: TextAlign.center);
+    final child = Unbroken.of(
+      context,
+      Text(label, textAlign: TextAlign.center),
+    );
     return quiet
         ? OutlinedButton(onPressed: run, style: style, child: child)
         : FilledButton(onPressed: run, style: style, child: child);

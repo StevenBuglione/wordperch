@@ -66,6 +66,7 @@ class _ChapterCardsState extends State<ChapterCards> {
 
   String _name(ReaderStrings words, Json one) =>
       namedChapter(words, one['chapter'] as int?, one['title'] as String?) ??
+      sectionBeginning(words, one) ??
       words.libraryBookChapters;
 
   @override
@@ -220,7 +221,9 @@ class ChapterCard extends StatelessWidget {
     final here = place?.at;
     final current = here == at;
     final number = chapter['chapter'] as int?;
-    final title = namedChapter(words, null, chapter['title'] as String?);
+    final title =
+        namedChapter(words, null, chapter['title'] as String?) ??
+        sectionBeginning(words, chapter);
     final read =
         details.book.finished ||
         chapter['completed'] == true ||

@@ -189,7 +189,7 @@ void main() {
     r,
   ) async {
     final here = await bothMoved(sofa, home, r);
-    expect(find.text('Kitchen phone is in chapter 2'), findsOneWidget);
+    expect(find.text('Kitchen phone is further on'), findsOneWidget);
     for (final fact in ['The House on the Far Bank', '6 min ago']) {
       expect(
         find.descendant(

@@ -1,6 +1,6 @@
 # Chapter names
 
-**Implementation record · December 24, 2026 · [#370](https://github.com/StevenBuglione/wordperch/issues/370).** WordPerch names chapters from the book's own table of contents. A name is never made up: where the book gives none, the server sends none, and the app writes "Chapter N".
+**Implementation record · December 24, 2026 · [#370](https://github.com/StevenBuglione/wordperch/issues/370).** WordPerch names chapters from the book's own table of contents. A name is never made up: where the book gives none, the server sends none, and the app shows how the section [begins](#sections-without-a-name).
 
 The code is `crates/content/src/contents.rs` (the rules), `crates/content/src/epub/outline.rs` (EPUB and FB2) and `crates/http/src/api/prepare/contents.rs` (keeping and serving).
 
@@ -43,6 +43,22 @@ A *section* is one file of an EPUB, one part of a PDF or one page of a comic. A 
 A single place, such as a bookmark, a note or a line in the notebook, takes the last entry at or before it. So a note on a part's own page says the part, never the chapter after it, and a note before the first entry has no name. Every screen says it with the same words: `chapterSpoken` in `apps/flutter/lib/reader/chapter_name.dart`.
 
 Three kinds of name are left out because they say nothing: a name without a letter or digit, a name that is only the file's (`index_split_003`), and a name that three or more entries share when they make up over half of the list (a book that calls every chapter "Chapter").
+
+## Sections without a name
+
+A section that the book gives neither a name nor a number was called "Chapter N" before, after the count of its file. A reader who looks for Chapter 5 of the printed book then ends up somewhere else, so the count is never shown. The section is told by what is in it:
+
+| The section | Field | What the app shows |
+| --- | --- | --- |
+| Has words | `sections[].opening` | Its first line in quotation marks, “The tide was out…”. A line longer than 48 characters is cut at a word. |
+| Has a picture and no words | `sections[].picture` | "Picture" |
+| Is empty, or its contents haven't been read | none | Its place, "3 of 30" |
+
+- The server sends both in book detail and when a TV opens a book. It sends them for every section of a book without any names. In a book with names it sends them for unnamed sections of 1,000 characters or more. A shorter one is still "Opening pages" or the chapter before it, "continued".
+- The words are read from the stored text and the picture from the book's file, once while the server runs (`crates/http/src/api/prepare/contents/beginnings.rs`). A page without words in a PDF or a comic is a picture. Without the file, nothing is said about a section without words.
+- Only a reader who may open the book gets them. WordPerch Intelligence and other agents never do.
+- The app has one function for it, `sectionName` in `apps/flutter/lib/reader/chapter_name.dart`. Contents, Find in book, the TV's Contents and chapter cards, the TV remote on a phone, "Read next", the player and the lock screen all take it from there.
+- A copy saved on a phone gets the first words when it is opened with a connection, like names.
 
 ## Where names appear
 

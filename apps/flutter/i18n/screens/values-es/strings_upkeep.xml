@@ -56,7 +56,7 @@
     <string name="care_backup_failed">La última copia no terminó</string>
     <string name="care_backup_failed_note">Si el servidor fallara hoy, se perderían las notas y posiciones de lectura más recientes de todos.</string>
     <string name="care_backup_missing">Tres días sin copia</string>
-    <string name="care_disk_full">Tu servidor está al %1$s</string>
+    <string name="care_disk_full">Tu servidor está lleno al %1$s</string>
     <string name="care_disk_full_note">Cuando se llene, los lectores no podrán guardar su posición y no habrá más copias. Eliminar copias antiguas puede ayudar.</string>
     <string name="care_library_silent">%1$s no responde</string>
     <string name="care_library_silent_note">Los lectores no pueden abrir sus libros si no los han descargado. Comprueba que esté en marcha.</string>
@@ -156,7 +156,7 @@
     <string name="updates_returned">Tu servidor volvió a la %1$s por sí solo. Tus libros, notas y posiciones siguen ahí.</string>
     <string name="updates_nothing">Tu servidor sigue con la %1$s y no se ha cambiado nada.</string>
     <string name="updates_failed_note">Tu servidor no volverá a probar esta versión por sí solo. Espera a la siguiente.</string>
-    <string name="updates_again">Intentar de nuevo</string>
+    <string name="updates_again">Reintentar</string>
     <string name="updates_back">Volver a la %1$s</string>
     <string name="updates_back_since">Actualizado: %1$s</string>
     <string name="updates_back_ask">¿Volver a WordPerch %1$s?</string>
@@ -179,9 +179,9 @@
     <string name="address_about">Los teléfonos necesitan una dirección segura. WordPerch puede crear una con tu propia cuenta de Tailscale, que es gratis para uso personal.</string>
     <string name="address_who">¿Quién usará este servidor?</string>
     <string name="address_mine">Solo mis dispositivos</string>
-    <string name="address_mine_note">Cada uno necesita la aplicación de Tailscale con tu cuenta.</string>
+    <string name="address_mine_note">Cada uno necesita la app de Tailscale con tu cuenta.</string>
     <string name="address_family">También mi familia</string>
-    <string name="address_family_note">Sus teléfonos no necesitan otra aplicación, pero cualquiera en internet podrá llegar a la página de inicio de sesión.</string>
+    <string name="address_family_note">Sus teléfonos no necesitan otra app, pero cualquiera en internet podrá llegar a la página de inicio de sesión.</string>
     <string name="address_public_note">El certificado es de Let’s Encrypt. Al crear una dirección aceptas sus condiciones. La dirección lleva un nombre al azar y el de tu red de Tailscale, y aparece en una lista pública.</string>
     <string name="address_terms">Condiciones de Let’s Encrypt</string>
     <string name="address_make">Crear una dirección segura</string>
@@ -204,11 +204,11 @@
     <string name="address_checking">Comprobando la dirección</string>
     <string name="address_checking_note">Una dirección nueva puede tardar unos minutos en funcionar en todas partes.</string>
     <string name="address_open_tailscale">Abrir Tailscale</string>
-    <string name="address_stop">Parar</string>
+    <string name="address_stop">Detener</string>
     <string name="address_yours">La dirección de tu servidor</string>
     <string name="address_copy">Copiar la dirección</string>
     <string name="address_open">Abrir esta dirección</string>
-    <string name="address_mine_ready">Tu teléfono necesita la aplicación de Tailscale con la misma cuenta. Después usa esta dirección en WordPerch.</string>
+    <string name="address_mine_ready">Tu teléfono necesita la app de Tailscale con la misma cuenta. Después usa esta dirección en WordPerch.</string>
     <string name="address_family_ready">Usa esta dirección en WordPerch en cualquier teléfono.</string>
     <string name="address_signed_in">Sesión de Tailscale</string>
     <string name="address_until">Hasta el %1$s</string>
