@@ -92,7 +92,6 @@ class PreviewTalks {
       },
       audio,
       agent,
-      simulated: true,
       deeds: deeds,
     );
   }

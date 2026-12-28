@@ -266,6 +266,7 @@ class _FrontGroupsState extends State<FrontGroups> with Rereads<FrontGroups> {
             : GroupTop(title, back: !widget.tab, trailing: _sorts()),
         lead: _lead(onTop ? null : title),
         rows: _listed ? rows : const [],
+        id: (group) => (group.type, group.id),
         row: (group, {required last}) => authors
             ? WriterRow(widget.session, group, () => _open(group), last: last)
             : SeriesRow(widget.session, group, () => _open(group), last: last),

@@ -16,12 +16,7 @@ void main() {
     (tester) =>
         PhoneTour.run(tester, screen: const Size(1440, 900), (tour) async {
           final unread = ValueNotifier(0);
-          final home = FocusNode(), notebook = FocusNode();
-          addTearDown(() {
-            unread.dispose();
-            home.dispose();
-            notebook.dispose();
-          });
+          addTearDown(unread.dispose);
           await tour.show(
             Scaffold(
               body: SizedBox(
@@ -31,8 +26,6 @@ void main() {
                     prefs: Personalization.defaults,
                     selected: Destination.home,
                     select: (_) {},
-                    homeTab: home,
-                    notebookTab: notebook,
                     chats: true,
                     account: () {},
                   ),

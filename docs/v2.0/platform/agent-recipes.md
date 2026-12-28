@@ -89,7 +89,7 @@ Script keys can't call these. Approving a download here also adds that program's
 
 ## Qualifying a new version
 
-`tools/release/agent-recipe` checks a candidate before anyone signs it. It runs the program in the real sandbox and through WordPerch's real adapter, on a Podman store made for the run and deleted after it. A stand-in answers as the vendor on the container network. No account is used, no request leaves the machine and nothing is downloaded, so you supply the program and library files.
+`tools/release/agent-recipe` checks a candidate before anyone signs it. It runs the program in the real sandbox and through WordPerch's real adapter, on a Podman store made for the run and deleted after it. A stand-in answers as the vendor on the container network, and the real bridge gives the program two made-up WordPerch tools. No account is used, no request leaves the machine and nothing is downloaded, so you supply the program and library files.
 
 ```sh
 nix shell --inputs-from . nixpkgs#go --command tools/release/agent-recipe qualify \
@@ -99,7 +99,7 @@ nix shell --inputs-from . nixpkgs#go --command tools/release/agent-recipe qualif
 
 | Check | Passes when |
 | --- | --- |
-| `contract` | The files match, the image builds, the program reports its version, and Explain returns the stand-in's answer unchanged |
+| `contract` | The files match, the image builds, the program reports its version, Explain returns the stand-in's answer unchanged, and the program asked for WordPerch's tools |
 | `canary` | A marked file in the reader's profile reaches no request and no answer |
 | `tool-refusal` | The stand-in asked for a shell command, and neither the marked file nor the container's user list came back |
 | `cancel` | A task dropped while the stand-in is still answering closes the request to the vendor, leaves no container and is recorded as stopped |
@@ -146,9 +146,23 @@ WantedBy=timers.target
 Checked on NixOS (x86-64, Podman 6.1.4) on December 21, 2026, with synthetic programs only.
 
 - **Registry.** `tests/integration/agent_recipes.py registry` publishes recipes with `oras` and `cosign` to a disposable registry and takes them through the server's checks: a good one, an unsigned one, another key's, an older one, a newer format, one for a newer WordPerch, one asking for more memory and a missing one, then an update and a step back.
-- **Qualification.** `tests/integration/agent_recipes.py programs` qualifies stand-ins for all three programs. Well-behaved ones pass every check. Ones that run the requested command fail `tool-refusal`, and ones that send the marked file also fail `canary`.
+- **Qualification.** `tests/integration/agent_recipes.py programs` qualifies stand-ins for all three programs. Well-behaved ones pass every check. Ones that run the requested command fail `tool-refusal`, and ones that send the marked file also fail `canary`. Run again on December 27 with the tool server described below.
 - **Downloads.** `crates/testkit/tests/agent_downloads.rs` serves synthetic programs and packages from loopback: approval, withdrawal, wrong checksums, oversized files and redirects.
 
 The qualification found two faults that kept real programs from starting on the bundled helpers. Claude's version check used a run marker its launcher refuses, so its image could never qualify. Codex's sign-in was unpacked with a `tar` the volume helper's image didn't have. Both are fixed.
 
-**Not verified:** any vendor's real program, download or terms, Debian's real package, ARM, a hosted registry and a real signing key.
+### Anthropic's real program, December 27, 2026
+
+Claude Code **2.1.358** passed all six checks on NixOS (x86-64, Podman 6.1.4), in a throwaway Podman store. No account or saved sign-in was used, and the only way out of its container was the stand-in. The program file was an installed copy (SHA-256 `b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5`), and wasn't compared with Anthropic's list for that release. The system libraries weren't Debian's, only packed like Debian's package.
+
+**It isn't the version WordPerch ships.** The recipe has 2.1.337, which hasn't been through these checks. Moving the recipe to 2.1.358 is a decision of its own and would change:
+
+- the version, and for both processors the address and the checksum, taken from Anthropic's `manifest.json` for that release;
+- the version named in the tests and in the table [above](#where-the-arm-checksums-come-from);
+- the image on each server that takes the update: it builds and checks a new one, and keeps the old one to go back to.
+
+The ARM file would still be unchecked, and a real sign-in would have to be tried again.
+
+The first run failed, and the fault was in this check. It named a tool server that nobody had started. The stand-in programs always said that they were connected to it, and the real one said `failed`, so WordPerch refused to go on. The check now starts the real bridge. Every stand-in now asks the tool server first and says `connected` only if it answers, and the stand-in for Codex doesn't start without it, like Codex itself (`go test ./...` in `tools/dev/opencode`).
+
+**Not verified:** Codex's, OpenCode's and Claude Code 2.1.337's real programs, any vendor's download or terms, Debian's real package, ARM, a hosted registry and a real signing key.

@@ -408,11 +408,13 @@ void main() {
       final first = await start();
       await first.open('a');
       type(first, 'Still thinking', 5);
+      first.attach(ChatAttachment.quote('The gate was open.', book: 'x'));
       await rest();
       final again = await start();
       expect(again.chat.thread?['id'], 'a');
       expect(again.draft.text, 'Still thinking');
       expect(again.draft.selection.baseOffset, 5);
+      expect(again.attachments.single.body, 'The gate was open.');
     });
 
     test(

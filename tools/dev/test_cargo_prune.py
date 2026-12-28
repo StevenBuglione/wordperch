@@ -3,6 +3,7 @@ import pathlib
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+import fcntl
 import os
 import subprocess
 import tempfile
@@ -83,11 +84,49 @@ class Prune(TestCase):
         self.prune("--now", RUST_BUILD_MAX_GB=str(9 / 1024))
         self.assertEqual({"older", "newer"}, self.left())
 
-    def test_past_the_limit_folders_used_in_the_last_hour_stay(self):
-        self.folder("old", hours=1.2, megabytes=2)
-        self.folder("recent", hours=0.8, megabytes=2)
+    def test_many_folders_of_the_same_hour_stay_within_the_limit(self):
+        for minutes in range(1, 9):
+            self.folder(f"minute-{minutes}", hours=minutes / 60, megabytes=2)
+        self.prune("--now", RUST_BUILD_MAX_GB=str(7 / 1024))
+        self.assertEqual({"minute-1", "minute-2", "minute-3"}, self.left())
+
+    def test_everything_beside_the_folders_counts_and_stays(self):
+        store = self.root / "forge/store"
+        store.mkdir(parents=True)
+        (store / "library").write_bytes(os.urandom(5 * MEGABYTE))
+        shares = self.folder("shares", hours=3)
+        os.link(store / "library", shares / "library")
+        os.utime(shares, (time.time() - 3 * HOUR,) * 2)
+        for name, hours in {"older": 2, "newer": 1}.items():
+            self.folder(name, hours=hours, megabytes=4)
+        self.prune("--now", RUST_BUILD_MAX_GB=str(15 / 1024))
+        self.assertEqual({"shares", "older", "newer"}, self.left())
+        self.prune("--now", RUST_BUILD_MAX_GB=str(10 / 1024))
+        self.assertEqual({"newer"}, self.left())
+        self.assertEqual(5 * MEGABYTE, (store / "library").stat().st_size)
+
+    def test_a_build_at_work_counts_for_what_it_will_grow_to(self):
+        for name, hours in {"older": 2, "newer": 1}.items():
+            self.folder(name, hours=hours, megabytes=4)
+        self.prune("--now", RUST_BUILD_MAX_GB=str(15 + 6 / 1024))
+        self.assertEqual({"older", "newer"}, self.left())
+        self.hold(self.folder("held", hours=90))
+        self.prune("--now", RUST_BUILD_MAX_GB=str(15 + 6 / 1024))
+        self.assertEqual({"held", "newer"}, self.left())
+
+    def test_past_the_limit_the_main_gates_folder_goes_last(self):
+        gate = self.home / "main-gate"
+        gate.mkdir()
+        for name, hours, owner in (("gate-main", 11, gate), ("gate-task", 9, None), ("newest", 0.8, None), ("task", 3, None)):
+            self.folder(name, hours=hours, owner=owner, megabytes=4)
+        self.prune("--now", RUST_BUILD_MAX_GB=str(13 / 1024))
+        self.assertEqual({"gate-main", "newest", "task"}, self.left())
         self.prune("--now", RUST_BUILD_MAX_GB="0.0001")
-        self.assertEqual({"recent"}, self.left())
+        self.assertEqual({"gate-main"}, self.left())
+        for path in (self.root / "build/gate-main/.worktree", self.root / "build/gate-main"):
+            os.utime(path, (time.time() - 13 * HOUR,) * 2)
+        self.prune("--now", RUST_BUILD_MAX_GB="0.0001")
+        self.assertEqual(set(), self.left())
 
     def test_a_folder_a_build_holds_stays_until_the_build_ends(self):
         folder = self.folder("held", hours=90)
@@ -101,14 +140,23 @@ class Prune(TestCase):
         self.assertEqual(set(), self.left())
         self.assertEqual([], list(self.root.glob(".trash-*")))
 
-    def test_it_runs_at_most_once_an_hour_by_itself(self):
+    def test_by_itself_it_looks_at_most_every_five_minutes(self):
         self.folder("first", hours=90)
         self.prune()
         self.assertEqual(set(), self.left())
         self.folder("second", hours=90)
         self.prune()
         self.assertEqual({"second"}, self.left())
-        os.utime(self.root / ".pruned", (0, 0))
+        os.utime(self.root / ".pruned-folders", (time.time() - 301,) * 2)
+        self.prune()
+        self.assertEqual(set(), self.left())
+
+    def test_two_never_work_at_once(self):
+        self.folder("idle", hours=90)
+        with open(self.root / ".pruning", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.prune()
+            self.assertEqual({"idle"}, self.left())
         self.prune()
         self.assertEqual(set(), self.left())
 
@@ -136,6 +184,14 @@ class Dependencies(TestCase):
 import os, pathlib, sys
 what, path = sys.argv[-2], pathlib.Path(sys.argv[-1])
 note = pathlib.Path({str(home)!r}) / (what.strip("-") + "-" + path.name)
+if sys.argv[1] == "--add-root":
+    link = pathlib.Path(sys.argv[2])
+    link.unlink(missing_ok=True)
+    link.symlink_to(path)
+    sys.exit()
+if what == "--roots" and any(link.resolve() == path for link in pathlib.Path({str(self.root)!r}).glob("bundles/*/*")):
+    print("a round keeps it")
+    sys.exit()
 if sys.argv[1:-2] == ["--query"]:
     print(note.read_text() if note.exists() else "", end="")
     sys.exit(what == "--referrers" and (note.parent / ("broken-" + path.name)).exists())
@@ -148,7 +204,7 @@ path.rmdir()
 """)
         tool.chmod(0o755)
         self.home = home
-        self.env = dict(os.environ, NIX_STORE_DIR=str(self.store), PATH=f"{tool.parent}:{os.environ['PATH']}")
+        self.env = dict(os.environ, RUST_BUILD_ROOT=str(self.root), NIX_STORE_DIR=str(self.store), PATH=f"{tool.parent}:{os.environ['PATH']}")
 
     def add(self, letter, name="wordperch-server-deps-0.1.0"):
         path = self.store / f"{letter * 32}-{name}"
@@ -198,6 +254,56 @@ path.rmdir()
         self.assertEqual(f"rust-prune: removed {itself}\n", self.prune())
         self.assertEqual(set("abdexyz"), self.left())
         self.assertEqual({itself.name, used.name}, set(self.asked.read_text().split()))
+
+    def bundle(self, letter, cpu="x86_64"):
+        return [self.add(letter, f"wordperch-bundle-{name}")
+                for name in (f"tree-{cpu}", f"programs-{cpu}-0.1.0", f"licences-{cpu}", f"pdfium-{cpu}")]
+
+    def keep(self, number, paths, hours="0"):
+        """Keeps the paths for the round, then prunes with every bundle older than the hours counted as old."""
+        (self.root / ".pruned").unlink(missing_ok=True)
+        return subprocess.run([TOOLS / "bundle-round", str(number), *paths], env=dict(self.env, RUST_BUNDLE_IDLE_HOURS=hours),
+                              check=True, capture_output=True, text=True).stdout
+
+    def test_a_newer_bundle_takes_the_older_ones_place_in_its_round(self):
+        first = self.bundle("a")
+        self.keep(298, first[:2])
+        self.assertEqual({"a"}, self.left())
+        second = self.bundle("b")
+        self.keep(298, second[:2])
+        self.assertEqual({path.name for path in second[:2]}, {path.name for path in self.store.iterdir()})
+
+    def test_the_three_rounds_kept_last_stay(self):
+        for letter, number in zip("abcd", (295, 296, 297, 298)):
+            told = self.keep(number, self.bundle(letter)[:2])
+        self.assertIn("let go of round 295\n", told)
+        self.assertEqual(set("bcd"), self.left())
+        self.assertEqual({"296", "297", "298"}, {path.name for path in (self.root / "bundles").iterdir()})
+
+    def test_a_bundle_no_round_keeps_stays_for_half_a_day(self):
+        self.bundle("a")
+        self.assertEqual("", self.keep(298, self.bundle("b")[:2], hours=""))
+        self.assertEqual(set("ab"), self.left())
+        self.env["RUST_BUNDLE_IDLE_HOURS"] = "0"
+        self.assertEqual(6, len(self.prune("--dry-run").splitlines()))
+        self.prune()
+        self.assertEqual({"b"}, self.left())
+
+    def test_each_processor_keeps_its_newest_three_bundle_dependencies(self):
+        for letter in "abcd":
+            self.add(letter, "wordperch-bundle-programs-x86_64-deps-0.1.0")
+        for letter in "vwxyz":
+            self.add(letter, "wordperch-bundle-programs-aarch64-deps-0.1.0")
+        self.env["RUST_BUNDLE_IDLE_HOURS"] = "0"
+        self.prune()
+        self.assertEqual(set("bcd") | set("xyz"), self.left())
+
+    def test_a_round_keeps_only_bundles(self):
+        other = self.add("a", "wordperch-server-0.1.0")
+        for wrong in ([298, other], ["next", self.add("b", "wordperch-bundle-tree-x86_64")], [298]):
+            done = subprocess.run([TOOLS / "bundle-round", *map(str, wrong)], env=self.env, capture_output=True)
+            self.assertEqual(2, done.returncode)
+        self.assertFalse((self.root / "bundles").exists())
 
 
 if __name__ == "__main__":

@@ -54,6 +54,7 @@ import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
 import '../data/test_rounds.dart';
 import '../data/tv_covers.dart';
+import '../data/unsent_words.dart';
 import '../data/waiting_places.dart';
 import 'alert_words.dart';
 import 'changes_elsewhere.dart';
@@ -171,6 +172,7 @@ class LibrarySession extends ChangeNotifier {
     unawaited(_connect(store));
     if (!api.isDisplay) {
       notes.drafts = NoteDrafts(store, owner);
+      unsentWords = UnsentWords(store, owner);
       notes.queue =
           NoteQueue(
               store,
@@ -271,6 +273,7 @@ class LibrarySession extends ChangeNotifier {
   late final keptAnswers = KeptAnswers(notes);
   late final notes = Annotations(api, reader.id);
   late CatchUps? catchUps = offline ? null : ServerCatchUps(api, reader.id);
+  UnsentWords? unsentWords;
   late TestRounds? testRounds = offline
       ? null
       : ServerTestRounds(api, reader.id);
@@ -525,7 +528,7 @@ class LibrarySession extends ChangeNotifier {
         } else if (!hasOpenedBook) {
           final book = _next(result);
           if (book != null && _holds(book)) return result;
-          if (book != null && book.percent < 100) {
+          if (book != null && !book.finished) {
             final settings = ReadingSettings.open(book.id, reader: reader.id);
             _ways.putIfAbsent(book.id, () => settings.then((s) => s.way));
             unawaited(

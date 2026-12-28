@@ -115,12 +115,12 @@ class HighlightViewState extends State<HighlightView>
 
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context), tv = d.couch;
+    final d = displayOf(context);
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: tv ? 1500 : 980),
+        constraints: const BoxConstraints(maxWidth: 980),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: d.mobile ? 20 : 32),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: ListenableBuilder(
             listenable: index,
             builder: (c, _) {
@@ -145,31 +145,24 @@ class HighlightViewState extends State<HighlightView>
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    if (!d.panelLayout &&
-                                        PhoneChrome.accountOf(context) == null)
+                                    if (PhoneChrome.accountOf(context) == null)
                                       text(
                                         context.words.settingsHighlights,
-                                        tv
-                                            ? 54
-                                            : d.mobile
-                                            ? 34
-                                            : 36,
+                                        34,
                                         bold: true,
                                         lines: 1,
                                       ),
                                     text(
                                       summary(context),
-                                      tv ? 24 : 14,
+                                      14,
                                       color: muted,
-                                      lines: tv ? 1 : 3,
+                                      lines: 3,
                                       phone: PhoneText.note,
                                     ),
                                   ],
                                 ),
                               ),
-                              if (!tv &&
-                                  !widget.session.api.isDisplay &&
-                                  count > 0)
+                              if (!widget.session.api.isDisplay && count > 0)
                                 IconButton(
                                   constraints: const BoxConstraints(
                                     minWidth: 44,
@@ -195,21 +188,16 @@ class HighlightViewState extends State<HighlightView>
                             controller: search,
                             onChanged: index.search,
                             style: TextStyle(
-                              fontSize: tv ? 24 : onPhone(context, 17, 16),
+                              fontSize: onPhone(context, 17, 16),
                             ),
                             decoration: InputDecoration(
-                              hintText: d.mobile
-                                  ? null
-                                  : context.words.notesHighlightsSearch,
-                              hint: d.mobile
-                                  ? searchPrompt(
-                                      context,
-                                      width: d.w - 112,
-                                      size: 17,
-                                      full: context.words.notesHighlightsSearch,
-                                      short: context.words.appTabSearch,
-                                    )
-                                  : null,
+                              hint: searchPrompt(
+                                context,
+                                width: d.w - 112,
+                                size: 17,
+                                full: context.words.notesHighlightsSearch,
+                                short: context.words.appTabSearch,
+                              ),
                               prefixIcon: const WpGlyph(Icons.search),
                               suffixIcon: search.text.isEmpty
                                   ? null
@@ -240,7 +228,6 @@ class HighlightViewState extends State<HighlightView>
                             index.reset();
                           },
                           row['href'] != null ? () => open(row) : null,
-                          autofocus: tv && i == 0 && !search.selection.isValid,
                           key: ValueKey(row['id']),
                         );
                       },
@@ -266,17 +253,15 @@ class HighlightViewState extends State<HighlightView>
                                 index.filtered
                                     ? context.words.notesHighlightsNoMatchTitle
                                     : context.words.notesHighlightsEmptyTitle,
-                                tv ? 30 : 20,
+                                20,
                                 bold: true,
                               ),
                               gap(12),
                               text(
                                 index.filtered
                                     ? context.words.notesHighlightsNoMatch
-                                    : tv
-                                    ? context.words.notesHighlightsEmptyTv
                                     : context.words.notesHighlightsEmpty,
-                                tv ? 23 : 16,
+                                16,
                                 color: muted,
                                 align: TextAlign.center,
                                 phone: PhoneText.second,

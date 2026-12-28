@@ -38,7 +38,7 @@ Future<bool?> askWhichOfTwo(
 
 String placeTitle(ReaderStrings words, ReadingSession r, Checkpoint there) {
   if (r.journal.begun) return words.placeBegun;
-  final who = there.device ?? words.tvPlaceAnother;
+  final who = deviceSaid(words, there.device) ?? words.tvPlaceAnother;
   final place = (r.edition.chapters.indexOf(there.href), there.offset);
   final number = place.$1 < 0 ? null : chapterHeard(r, place);
   if (number != null && number != chapterHeard(r, (r.section, r.offset))) {

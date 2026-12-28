@@ -66,7 +66,7 @@ class _CouchActivityState extends State<CouchActivity> {
                 children: [
                   Flexible(
                     child: _Number(
-                      '${stats.minutes}',
+                      grouped(context, stats.minutes),
                       words.couchToday,
                       goal: switch (stats.goals['minutesPerDay']) {
                         final int goal when goal > 0 => words.couchGoalMinutes(

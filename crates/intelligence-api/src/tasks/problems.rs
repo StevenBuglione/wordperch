@@ -83,7 +83,7 @@ macro_rules! plan_words {
         match $suffix {
             "signed_out" => concat!(
                 $name,
-                " is signed out. Sign in again in Settings, under Intelligence. Nothing was sent."
+                " is signed out. Sign in again in Settings, under AI accounts. Nothing was sent."
             ),
             "account" | "quota" | "credit" => concat!(
                 $plan,
@@ -125,14 +125,14 @@ macro_rules! plan_words {
             "agreement_required" | "agreement_changed" => concat!(
                 "Before ",
                 $name,
-                " can answer, read what it keeps and agree to it in Settings, under Intelligence. Nothing was sent."
+                " can answer, read what it keeps and agree to it in Settings, under AI accounts. Nothing was sent."
             ),
             "adults_only" => concat!($name, " is only for people who are 18 or older. Choose another model."),
             "handoff_other_reader" => "This sign-in belongs to another reader. Start your own in Settings.",
             "sign_in_failed" | "sign_in_invalid" | "handoff_invalid" => concat!(
                 "Signing in to ",
                 $name,
-                " didn’t finish. Start it again in Settings, under Intelligence."
+                " didn’t finish. Start it again in Settings, under AI accounts."
             ),
             _ => return None,
         }
@@ -164,10 +164,10 @@ fn account_problem(reason: &str) -> Option<&'static str> {
         }
         "intelligence_account_required" => "The AI account you chose isn’t connected any more. Nothing was sent.",
         "remote_provider_consent_required" => {
-            "Allow your AI key in Settings, under Intelligence, before WordPerch sends it any text. Nothing was sent."
+            "Allow your AI key in Settings, under AI accounts, before WordPerch sends it any text. Nothing was sent."
         }
         "openrouter_signed_out" => {
-            "OpenRouter stopped accepting your key. Add a new one in Settings, under Intelligence. Nothing was sent."
+            "OpenRouter stopped accepting your key. Add a new one in Settings, under AI accounts. Nothing was sent."
         }
         "openrouter_credit" => {
             "Your OpenRouter key’s credit limit is used up, or too low for this. Raise it at openrouter.ai. Nothing was sent."
@@ -176,7 +176,7 @@ fn account_problem(reason: &str) -> Option<&'static str> {
             "OpenRouter won’t run this model with your key. Check its privacy settings at openrouter.ai. Nothing was sent."
         }
         "openrouter_quota" => {
-            "This could cost more than your limit for one request. You can raise it in Settings, under Intelligence. Nothing was sent."
+            "This could cost more than your limit for one request. You can raise it in Settings, under AI accounts. Nothing was sent."
         }
         "openrouter_unavailable" => "OpenRouter isn’t answering right now. Try again in a moment. Nothing was sent.",
         "openrouter_failed" | "openrouter_outcome_unknown" => {
@@ -208,7 +208,7 @@ pub fn words(code: &str) -> &'static str {
             "You've used your comparisons for now. Nothing was sent."
         }
         "intelligence_confirmation_required" => "Confirm what this costs before WordPerch sends it. Nothing was sent.",
-        "study_prompt_consent_required" => "Allow study prompts in Settings, under Intelligence. Nothing was sent.",
+        "study_prompt_consent_required" => "Your server no longer asks for study questions this way. Nothing was sent.",
         "curator_grant_required" | "study_schedule_grant_required" => {
             "Your server's owner hasn't allowed this for you. Nothing was sent."
         }
@@ -221,7 +221,7 @@ pub fn words(code: &str) -> &'static str {
         }
         "provider_grant_required" => "Your AI settings changed while this was being answered. Send it again.",
         "provider_not_found" => "That AI account isn't connected any more. Choose another model. Nothing was sent.",
-        "ai_model_required" => "Connect an AI account in Settings, under Intelligence, to ask. Nothing was sent.",
+        "ai_model_required" => "Connect an AI account in Settings, under AI accounts, to ask. Nothing was sent.",
         "voice_dropped" | "codex_voice_dropped" => "The voice session dropped. Start it again.",
         "server_restarted" => "The server restarted before the answer was written. Try again.",
         EMPTY => "The model didn't answer this time. Try again or pick another model.",
@@ -249,6 +249,7 @@ pub fn words(code: &str) -> &'static str {
         "permission_denied" => crate::voice::AI_OFF,
         TV_OFF | TV_BY_USE_OFF => "Turn this on from your phone.",
         "no_library" => "Your account has no library yet. Add books or connect a library first.",
+        "upstream_key_rejected" => "Your library no longer accepts your key. Reconnect it in Settings, then try again.",
         "sign_in_required" => "Your sign-in ended before the answer was ready. Sign in again.",
         "voice_agent_not_found" => crate::voice::NO_SUCH_AGENT,
         "codex_voice_off" => "Voice is turned off on your server. Ask its owner to turn it on.",

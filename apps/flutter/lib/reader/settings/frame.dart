@@ -12,9 +12,6 @@ Future<void> openSettingsMenu(
   Widget page,
   ReaderLocation location,
 ) {
-  if (!displayOf(context).mobile) {
-    return showPage<void>(context, page, location: location);
-  }
   return showReaderSheet<void>(
     context: context,
     routeSettings: RouteSettings(arguments: location),

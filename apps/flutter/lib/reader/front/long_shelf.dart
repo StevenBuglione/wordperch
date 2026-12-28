@@ -46,7 +46,7 @@ class _LongShelfState extends State<LongShelf> {
   List<CatalogBook> _arranged() {
     int byTitle(CatalogBook a, CatalogBook b) =>
         filedTitle(a.title).compareTo(filedTitle(b.title));
-    int done(CatalogBook book) => book.status == 'finished' ? 1 : 0;
+    int done(CatalogBook book) => book.finished ? 1 : 0;
     return [...widget.books]..sort(
       (a, b) => switch (order) {
         ShelfOrder.title => byTitle(a, b),
@@ -64,7 +64,7 @@ class _LongShelfState extends State<LongShelf> {
     if (widget.books.length <= _sorted) return null;
     final ways = {
       ShelfOrder.title: words.librarySortTitle,
-      if (widget.books.any((b) => b.status == 'finished'))
+      if (widget.books.any((b) => b.finished))
         ShelfOrder.unread: words.libraryUnreadFirst,
       if (widget.books.every((b) => _length(b) > 0))
         ShelfOrder.short: words.libraryShortestFirst,
@@ -143,7 +143,13 @@ class TitledGrid extends StatelessWidget {
       ? Column(
           children: [
             for (final (i, book) in books.indexed)
-              GiantBook(session, book, open, last: i == books.length - 1),
+              GiantBook(
+                session,
+                book,
+                open,
+                last: i == books.length - 1,
+                key: ValueKey(book.id),
+              ),
           ],
         )
       : Padding(
@@ -160,19 +166,20 @@ class TitledGrid extends StatelessWidget {
         ? 2
         : 3;
     final cell = (box.maxWidth - 18 * (across - 1)) / across;
-    return Column(
-      spacing: 24,
-      children: [
-        for (var row = 0; row < books.length; row += across)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 18,
-            children: [
-              for (final book in books.skip(row).take(across))
-                SizedBox(width: cell, child: _cell(context, book, cell)),
-            ],
-          ),
-      ],
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        spacing: 18,
+        runSpacing: 24,
+        children: [
+          for (final book in books)
+            SizedBox(
+              key: ValueKey(book.id),
+              width: cell,
+              child: _cell(context, book, cell),
+            ),
+        ],
+      ),
     );
   }
 

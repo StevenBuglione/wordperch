@@ -442,8 +442,14 @@ class _PlayerPull extends State<PlayerPull> {
 }
 
 class ReaderPullRegion extends StatelessWidget {
-  const ReaderPullRegion({this.enabled = true, this.child, super.key});
+  const ReaderPullRegion({
+    this.enabled = true,
+    this.startsBook,
+    this.child,
+    super.key,
+  });
   final bool enabled;
+  final bool Function()? startsBook;
   final Widget? child;
 
   @override
@@ -452,7 +458,9 @@ class ReaderPullRegion extends StatelessWidget {
     if (pull == null) return child ?? const SizedBox.shrink();
     final scroll = Scrollable.maybeOf(context, axis: Axis.vertical);
     bool canStart() =>
-        enabled && (scroll == null || scroll.position.extentBefore <= .5);
+        enabled &&
+        (scroll == null || scroll.position.extentBefore <= .5) &&
+        startsBook?.call() != false;
     return RawGestureDetector(
       behavior: HitTestBehavior.translucent,
       excludeFromSemantics: true,

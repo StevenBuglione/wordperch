@@ -59,9 +59,7 @@
     <string name="study_asks_first_appears">Where does %1$s first appear?</string>
     <string name="study_asks_from_book">From the book</string>
     <string name="study_explore_question">Explore this question</string>
-    <string name="study_depth_quick">Quick</string>
     <string name="study_depth_standard">Story</string>
-    <string name="study_depth_deep">Deep</string>
 
     <!-- Quiz -->
     <!-- %1$d of %2$d is the question's place in the quiz, %3$s the kind of question. -->
@@ -69,8 +67,6 @@
     <string name="study_selected">Selected</string>
 
     <!-- Ask -->
-    <string name="study_ask_about">Ask about %1$s</string>
-    <string name="study_ask_about_this_book">Ask about this book</string>
     <string name="study_minimize">Minimize</string>
     <string name="study_catch_me_up">Catch me up</string>
     <string name="study_ask_book_words">From the book’s own words. Connect an AI account for written answers.</string>
@@ -219,21 +215,6 @@
     <string name="study_voice_mic_denied">Microphone access was denied. You can keep going by typing.</string>
     <string name="study_voice_account_denied">%1$s can't hold a voice conversation now.</string>
     <string name="study_voice_ended">Conversation ended.</string>
-    <string name="study_voice_book_only">This book only</string>
-    <string name="study_voice_spoken">Spoken answers</string>
-    <string name="study_voice_text_only">Text only</string>
-    <string name="study_voice_line_you">You: %1$s</string>
-    <string name="study_voice_line_answer">Answer: %1$s</string>
-    <string name="study_voice_line_you_stopped">You: %1$s (stopped)</string>
-    <string name="study_voice_line_answer_stopped">Answer: %1$s (stopped)</string>
-    <string name="study_voice_speak">Speak</string>
-    <string name="study_voice_stop_listening">Stop listening</string>
-    <string name="study_voice_reconnect">Reconnect</string>
-    <string name="study_voice_end">End conversation</string>
-    <string name="study_voice_type_question">Or type a question</string>
-    <string name="study_voice_type_follow_up">Or type a follow-up</string>
-    <string name="study_voice_send">Send</string>
-    <string name="study_voice_privacy">Nothing listens until you choose Speak. Ending forgets this conversation.</string>
     <!-- A detail's label and value, read together: "Account: ChatGPT". -->
     <!-- Comparing with the reader's own AI account (#67). %1$s is a model or an account's name, such as OpenRouter. -->
     <string name="study_compare_with">Compare with %1$s?</string>
@@ -250,16 +231,6 @@
     <!-- %2$s is one of study_compare_pays_plan, study_compare_pays_credits or study_compare_pays_account. -->
     <string name="study_compare_detail">Sends the same passages to %1$s on your account. %2$s Your first answer isn’t asked again.</string>
     <string name="study_compare_not_compared">Not compared. Your original is still here.</string>
-    <!-- Talk (#211): the microphone's state beside the system's own indicator. -->
-    <string name="study_voice_mic_on">Microphone on</string>
-    <!-- The latest answer, cut short by the reader. %1$s is the answer's words. -->
-    <string name="study_voice_now_stopped">%1$s (stopped)</string>
-    <!-- Short captions under the round controls; the full action is study_voice_stop_listening, study_stop and study_voice_end. -->
-    <string name="study_voice_mute">Mute</string>
-    <string name="study_voice_interrupt">Interrupt</string>
-    <string name="study_voice_end_short">End</string>
-    <!-- Where spoken answers play. -->
-    <string name="study_voice_device_speaker">This device's speaker</string>
     <!-- The personal recap's setup (#61). -->
     <string name="study_recap_looking">Looking at what you’ve read…</string>
     <string name="study_recap_cover">What to cover</string>

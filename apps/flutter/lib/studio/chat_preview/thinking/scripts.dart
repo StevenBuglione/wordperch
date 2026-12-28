@@ -1,5 +1,6 @@
 import '../../../data/api.dart' show Json;
 import '../../sample_chapter.dart';
+import '../answered.dart';
 
 sealed class ScriptedWork {
   const ScriptedWork(this.at);
@@ -178,7 +179,7 @@ const _later = Lookup(
   found: 'You haven\'t read that far yet',
 );
 
-const thinkingScripts = <String, ThinkingScript>{
+const _scripts = <String, ThinkingScript>{
   'thinking': ThinkingScript(
     question: _question,
     items: [_sheets, _box, _first, _second, _corner, _purpose, _third, _open],
@@ -297,5 +298,44 @@ const thinkingScripts = <String, ThinkingScript>{
     ],
     answers: 9000,
     body: '',
+  ),
+};
+
+final _drawn = answeredChats.firstWhere((chat) => chat.id == 'card');
+
+final thinkingScripts = <String, ThinkingScript>{
+  ..._scripts,
+  'card': ThinkingScript(
+    question: _drawn.question,
+    items: const [
+      Thought(
+        700,
+        'I need everyone who has come up so far, and who knows whom.',
+      ),
+      Lookup(
+        3000,
+        tool: 'xray',
+        doing: 'Looking up Jory',
+        done: 'Looked up Jory',
+        ends: 4400,
+      ),
+      Lookup(
+        4600,
+        tool: 'get_chapter',
+        doing: 'Reading chapter 5',
+        done: 'Read chapter 5',
+        ends: 6200,
+      ),
+      Lookup(
+        6400,
+        tool: 'show',
+        doing: 'Drawing a picture',
+        done: 'Drew a picture',
+        ends: 7800,
+      ),
+    ],
+    answers: 8200,
+    body: _drawn.parts.first['text'] as String,
+    parts: _drawn.parts,
   ),
 };

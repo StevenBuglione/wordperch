@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
-import '../ui/adaptive.dart';
 import '../ui/symbol_view.dart';
 import '../ui/wp_glyph.dart';
 
@@ -39,9 +38,7 @@ Widget pageButton(
   label,
   onPressed,
   Builder(
-    builder: (context) => SizedBox.square(
-      dimension: displayOf(context).panelLayout ? 48 : 44,
-      child: Center(child: icon.glyph(tint)),
-    ),
+    builder: (context) =>
+        SizedBox.square(dimension: 44, child: Center(child: icon.glyph(tint))),
   ),
 );

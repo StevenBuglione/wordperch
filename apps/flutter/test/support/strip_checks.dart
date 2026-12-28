@@ -5,7 +5,7 @@ import 'phone_pages.dart';
 import 'phone_tour.dart';
 import 'strip_clear.dart';
 
-void checkStrip(Size screen) {
+void checkStrip(Size screen, [Size? then]) {
   setUpAll(PhoneTour.loadFonts);
   for (final page in phonePages) {
     testWidgets('${page.name} stays clear of Android’s buttons', (
@@ -25,7 +25,14 @@ void checkStrip(Size screen) {
         (tour) async {
           await page.open(tour);
           final strip = StripClear(tour, StripClear.stripOf(screen));
-          expect(await strip.check(), isEmpty, reason: page.name);
+          expect(
+            [
+              ...await strip.check(),
+              if (then != null) ...await StripClear.after(tour, then),
+            ],
+            isEmpty,
+            reason: page.name,
+          );
         },
       );
     });

@@ -89,9 +89,10 @@ class _PlacePillState extends State<PlacePill> {
 
   String? _left(ReaderStrings words) {
     if (!countsDown(r)) return null;
-    if (_listens) return words.readerListeningLeft(_minutes);
+    final minutes = _minutes ?? 0;
+    if (_listens) return words.readerListeningLeft(minutes, minutes);
     if (widget.way == ReadingWay.focus) {
-      return words.readerHoldMinutesLeft(_minutes);
+      return words.readerHoldMinutesLeft(minutes, minutes);
     }
     final pages = r.numbered;
     return switch (pages.leftInChapter) {
@@ -125,8 +126,8 @@ class _PlacePillState extends State<PlacePill> {
             : words.libraryPercentRead(share),
         if (minutes != null && !last && countsDown(r))
           _listens
-              ? words.readerListeningLeft(minutes)
-              : words.readerMinutesLeftInChapter(minutes),
+              ? words.readerListeningLeft(minutes, minutes)
+              : words.readerMinutesLeftInChapter(minutes, minutes),
       ],
       if (rest != null) [_bookLeft(words, rest)],
     ];
@@ -135,8 +136,8 @@ class _PlacePillState extends State<PlacePill> {
   String _bookLeft(ReaderStrings words, int minutes) {
     final time = spelledTime(words, math.max(1, minutes));
     return _listens
-        ? words.readerPillBookListening(time)
-        : words.readerPillBook(time);
+        ? words.readerPillBookListening(leadingCount(time), time)
+        : words.readerPillBook(leadingCount(time), time);
   }
 
   Rect? get _place => switch (_face.currentContext?.findRenderObject()) {
@@ -187,8 +188,11 @@ class _PlacePillState extends State<PlacePill> {
           ? _one(context, left ?? widget.book.title)
           : _two(context, left);
       if (widget.look == null) {
-        return _button(context, words, left, null, row);
+        return _button(context, words, left, null, row, {
+          words.readerContents: widget.contents,
+        });
       }
+      final catchUp = widget.returning?.held(context);
       return HeldBar.below(
         HeldBook.reading(
           widget.session,
@@ -196,7 +200,7 @@ class _PlacePillState extends State<PlacePill> {
           widget.way,
           lines: _lines,
           changes: _changes,
-          catchUp: widget.returning?.held(context),
+          catchUp: catchUp,
         ),
         row: row,
         margin: EdgeInsets.symmetric(vertical: _spare(context)),
@@ -204,7 +208,11 @@ class _PlacePillState extends State<PlacePill> {
         folding: _folds,
         open: _open,
         choose: (_) => widget.contents(),
-        bar: (show) => _button(context, words, left, show, row),
+        bar: (show) => _button(context, words, left, show, row, {
+          words.catchUpAsk: ?catchUp?.open,
+          words.readerAboutBook: _tapped,
+          words.readerContents: widget.contents,
+        }),
       );
     },
   );
@@ -222,15 +230,15 @@ class _PlacePillState extends State<PlacePill> {
     String? left,
     VoidCallback? show,
     Widget row,
+    Map<String, VoidCallback> choices,
   ) => MergeSemantics(
     child: Semantics(
       onTapHint: widget.look == null
           ? words.readerContents
           : words.readerAboutBook,
       customSemanticsActions: {
-        if (widget.look != null)
-          CustomSemanticsAction(label: words.readerAboutBook): _tapped,
-        CustomSemanticsAction(label: words.readerContents): widget.contents,
+        for (final MapEntry(:key, :value) in choices.entries)
+          CustomSemanticsAction(label: key): value,
       },
       child: Press(
         [widget.book.title, ?chapterLine(words, r), ?left].join(', '),

@@ -61,7 +61,6 @@ class _GoalsForm extends State<GoalsForm> {
   }
 
   Widget goal(String label, TextEditingController input, int max) {
-    final phone = displayOf(context).mobile;
     final large = MediaQuery.textScalerOf(context).scale(20) > 25;
     final field = TextFormField(
       controller: input,
@@ -71,13 +70,9 @@ class _GoalsForm extends State<GoalsForm> {
           ? TextInputAction.next
           : TextInputAction.done,
       onFieldSubmitted: input == books ? (_) => save() : null,
-      decoration: phone
-          ? preferenceInput(context, context.words.settingsNoGoal)
-          : InputDecoration(labelText: label),
-      textAlign: phone && !large ? TextAlign.end : TextAlign.start,
-      style: phone
-          ? type(17, color: Tones.of(context).accent, tracking: -.25)
-          : null,
+      decoration: preferenceInput(context, context.words.settingsNoGoal),
+      textAlign: !large ? TextAlign.end : TextAlign.start,
+      style: type(17, color: Tones.of(context).accent, tracking: -.25),
       validator: (v) {
         final value = v?.trim() ?? '';
         if (value.isEmpty) return null;
@@ -87,7 +82,6 @@ class _GoalsForm extends State<GoalsForm> {
             : context.words.settingsGoalRange(max);
       },
     );
-    if (!phone) return field;
     final inputField = Semantics(label: label, child: field);
     final title = ExcludeSemantics(
       child: text(label, 21, tracking: -.2, phone: PhoneText.lead),
@@ -118,46 +112,20 @@ class _GoalsForm extends State<GoalsForm> {
     final w = context.words;
     return Form(
       key: form,
-      child: displayOf(context).mobile
-          ? PhoneForm(
-              w.clientReadingGoals,
-              [
-                PhoneGroup(
-                  fields,
-                  elevated: true,
-                  footer: w.clientLeaveAGoalBlankToRemoveIt,
-                ),
-              ],
-              busy: busy,
-              onSave: save,
-              submit: w.clientSaveGoals,
-              error: error,
-            )
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                text(
-                  context.words.clientReadingGoals,
-                  24,
-                  bold: true,
-                  phone: PhoneText.heading,
-                ),
-                gap(8),
-                text(
-                  context.words.clientLeaveAGoalBlankToRemoveIt,
-                  16,
-                  color: muted,
-                  phone: PhoneText.second,
-                ),
-                ...fields,
-                gap(16),
-                if (error != null) Text(error!),
-                FilledButton(
-                  onPressed: busy ? null : save,
-                  child: Text(context.words.clientSaveGoals),
-                ),
-              ],
-            ),
+      child: PhoneForm(
+        w.clientReadingGoals,
+        [
+          PhoneGroup(
+            fields,
+            elevated: true,
+            footer: w.clientLeaveAGoalBlankToRemoveIt,
+          ),
+        ],
+        busy: busy,
+        onSave: save,
+        submit: w.clientSaveGoals,
+        error: error,
+      ),
     );
   }
 }

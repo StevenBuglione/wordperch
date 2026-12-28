@@ -43,6 +43,7 @@ const _startsOfKeys = {
   'cards.waiting',
   'notebook.unsent',
   'notes.drafts',
+  'notes.words',
   'places.left',
   'reader.mode',
   'reader.offered',

@@ -144,11 +144,13 @@ class _LibraryBooksState extends State<LibraryBooks> {
       book.metadata.title,
       detail: authors.isEmpty ? book.path : authors.join(', '),
       open: _busy ? null : () => unawaited(_edit(book)),
-      trailing: IconButton(
-        tooltip: w.ownerLibraryFileDetails,
-        onPressed: _busy ? null : () => unawaited(_restore(book)),
-        icon: WpGlyph(Icons.restore, color: Tones.of(context).secondary),
-      ),
+      trailing: book.corrected == false
+          ? null
+          : IconButton(
+              tooltip: w.ownerLibraryFileDetails,
+              onPressed: _busy ? null : () => unawaited(_restore(book)),
+              icon: WpGlyph(Icons.restore, color: Tones.of(context).secondary),
+            ),
     );
   }
 }

@@ -1,7 +1,6 @@
 import '../../domain/chat_answer.dart';
 import '../../domain/chat_history.dart';
 import '../../domain/chat_models.dart';
-import '../../domain/reading_question.dart';
 import '../../domain/study_shortcuts.dart';
 import '../../domain/wire_values.dart';
 import '../i18n/language.dart';
@@ -53,15 +52,6 @@ extension CatchUpWords on CatchUpAsk {
     CatchUpAsk.recap => w.aiAskRecap,
     CatchUpAsk.cast => w.composerSayPeople,
   };
-}
-
-extension SavedTargetWords on SavedTarget {
-  String label(ReaderStrings w) =>
-      recap ? w.notesSavedRecapShortcut : w.notesSavedExplanationShortcut;
-}
-
-extension ReadingQuestionWords on ReadingQuestion {
-  String? first(ReaderStrings w) => explain ? w.appExplainPassage : prompt;
 }
 
 extension ChatSummaryWords on ChatSummary {

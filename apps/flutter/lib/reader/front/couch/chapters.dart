@@ -225,7 +225,7 @@ class ChapterCard extends StatelessWidget {
         namedChapter(words, null, chapter['title'] as String?) ??
         sectionBeginning(words, chapter);
     final read =
-        details.book.percent >= 100 ||
+        details.book.finished ||
         chapter['completed'] == true ||
         here != null && at < here;
     final standing = current

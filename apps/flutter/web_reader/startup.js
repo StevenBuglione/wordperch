@@ -22,7 +22,7 @@
   }
 
   if (typeof WebAssembly !== 'object') {
-    problem('This browser needs a newer version of WebAssembly. Update your browser or open WordPerch on another device.');
+    problem(wordperchWords.hostBrowserOld);
     return;
   }
 
@@ -38,7 +38,7 @@
     fail();
   }, { signal });
   const slow = setTimeout(() => {
-    if (!failed) problem('Loading is taking longer than usual. You can wait or try again.');
+    if (!failed) problem(wordperchWords.hostSlow);
   }, 30000);
 
   // Canvas events do not cross the renderer's shadow boundary. Observe the

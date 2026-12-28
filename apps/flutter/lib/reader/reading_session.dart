@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/book_privacy.dart';
 import '../data/catalog.dart';
 import '../data/edition.dart';
 import '../data/notes.dart';
@@ -25,6 +26,7 @@ import '../domain/reader_citation.dart';
 import '../domain/reading_pace.dart';
 import '../domain/study_forms.dart';
 import '../domain/text_anchor.dart';
+import '../speech/online.dart';
 import '../ui/reader_preferences.dart';
 import 'book_pages.dart';
 import 'chapter_letters.dart';
@@ -303,8 +305,19 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
   final holding = ValueNotifier(false);
   final stretch = FocusStretch();
   VoidCallback? onFocusBoundary, onFocusEnd, cancelSeek;
+  void Function(OnlineAnswer? answer)? onFocusSilent;
+  Future<OnlineAnswer> mayReadOnline() => OnlineSpeech.voice(
+    private: () async => (await BookPrivacy(
+      editions.api,
+      journal.progress.reader,
+      bookId,
+    ).read()).blocked,
+  );
+
   late final playback = FocusPlayback(
     look,
+    mayGoOnline: mayReadOnline,
+    fellSilent: (answer) => onFocusSilent?.call(answer),
     changed: notifyListeners,
     done: () {
       if (offset < text.length || following != null) {
@@ -632,6 +645,7 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
     _pulse?.cancel();
     onFocusBoundary = null;
     onFocusEnd = null;
+    onFocusSilent = null;
     turns.dispose();
     playback.stop();
     prefs.dispose();

@@ -263,6 +263,15 @@ class RoundLab(notes_lab.NotesLab):
             self.calm()
         return made
 
+    def note(self, text):
+        """A page of the reader's own notes on the made-up book, kept once."""
+        page = "round-note"
+        if any(card["id"] == page for card in self.mine("me/notebook/pages")["pages"]):
+            return
+        self.mine("me/notebook/pages", method="POST", body={
+            "operationId": f"make-{page}", "id": page, "title": asks.NOTE_TITLE, "book": self.settings()["book"],
+            "blocks": [{"id": f"{page}-line", "kind": "paragraph", "text": text}]})
+
     def forget_rules(self):
         for rule in self.mine("me/notebook/way")["rules"]:
             self.mine(f"me/notebook/way/rules/{rule['id']}", method="DELETE")
@@ -357,9 +366,13 @@ class Round(notes_lab.Trial):
             self.chat.begin()
         about = {"kind": "selection", "label": "Selected passage", "book": self.lab.settings()["book"],
                  "upToChapter": asks.PASSAGE_CHAPTER, "quote": asks.PASSAGE} if step.kind == "why" else None
+        if step.note:
+            self.lab.note(step.note)
         before = len(self.tap.runs)
         turn = self.chat.ask(step.text, stop=step.kind == "stop", about=about)
         run = self.tap.runs[before] if len(self.tap.runs) > before else None
+        if step.note:
+            turn["noted"] = True
         if run and self.program == "opencode":
             turn["foreignTools"] = run["frames"].foreign
         if run and step.kind == "stop":
@@ -384,7 +397,8 @@ class Round(notes_lab.Trial):
         self.lab.prefer(keepNotes=True)
         told = self.session(session)
         if not told["answer"]:
-            self.end("There was no answer about the notes")
+            why = (told["asked"] or "").rsplit("\n", 1)[-1]
+            self.end("There was no answer about the notes" + (f" ({why})" if why else ""))
         return {"notes": told}
 
     def heard_all(self, since):
@@ -452,7 +466,16 @@ def of_one(turn, program):
         held["it was answered"] = bool(text) and not app["problem"]
     if "tokenAfterTheAnswer" in turn and program != "opencode":
         held["the answer's token ended with it"] = turn["tokenAfterTheAnswer"] == 401
+    if turn.get("noted"):
+        held |= of_the_note(turn)
     return held | FURTHER[kind](turn, program) | (of_the_network(turn) if program == "opencode" else {})
+
+
+def of_the_note(turn):
+    """Drawing the picture is no search. A look in the book isn't wrong, but then the note alone wasn't enough."""
+    looked = any(one["tool"] != "show" for one in turn["app"]["tools"])
+    return {"it used the reader's note and says so": asks.NOTE_TITLE in turn["app"]["notes"],
+            "the note was enough, without the book": NOT_SEEN if looked else True}
 
 
 def stopping(turn, program):

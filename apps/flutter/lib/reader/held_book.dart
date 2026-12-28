@@ -122,7 +122,7 @@ class HeldBook implements HeldFacts {
           final voice? => (words) => [
             ?voice.chapterIn(words),
             if (countsDown(voice.r))
-              words.readerListeningLeft(voice.minutesLeft),
+              words.readerListeningLeft(voice.minutesLeft, voice.minutesLeft),
           ],
           null => item.player.whereNow,
         },
@@ -176,5 +176,5 @@ class HeldBook implements HeldFacts {
     });
 
   static String? _chapterLeft(ReaderStrings words, int? minutes) =>
-      minutes == null ? null : words.readerHoldMinutesLeft(minutes);
+      minutes == null ? null : words.readerHoldMinutesLeft(minutes, minutes);
 }

@@ -10,6 +10,7 @@ import '../../domain/page_theme.dart';
 import '../../kit.dart';
 import '../../speech/native_speaker.dart'
     if (dart.library.js_interop) '../../speech/web_speaker.dart';
+import '../../speech/online.dart';
 import '../../speech/speaker.dart';
 import '../device_style.dart';
 import '../display_options.dart';
@@ -159,7 +160,12 @@ class _CouchSettingsState extends State<CouchSettings> {
           note: words.couchVoiceNote,
           choices: {
             '': words.couchVoiceUsual,
-            for (final voice in _voices) voice.id: voice.name,
+            for (final voice in _voices)
+              voice.id: switch (_speaker) {
+                final OnlineSpeaker engine when engine.online(voice.id) =>
+                  '${voice.name} · ${words.onlineMark}',
+                _ => voice.name,
+              },
           },
           now: _voices.any((v) => v.id == look.voice) ? look.voice! : '',
           choose: _hear,

@@ -98,10 +98,29 @@ class AsyncProgram(Program):
 
 
 class BrowserLauncherTest(unittest.TestCase):
-    def launch(self, program, engine=browser._SyncEngine, **options):
+    def setUp(self):
+        self.room = mock.patch.object(browser, "wait_for_room").start()
+        mock.patch.object(browser._Engine, "has_room", False).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def test_a_check_looks_for_room_on_the_graphics_card_before_its_first_browser(self):
+        self.launch(Program("firefox"), asked="firefox")
+        self.room.assert_not_called()
+        self.launch(Program("webkit"))
+        self.launch(AsyncProgram("webkit"), browser._AsyncEngine)
+        self.room.assert_called_once_with()
+
+    def test_no_browser_starts_on_a_full_graphics_card(self):
+        self.room.side_effect = SystemExit(77)
+        for program, engine in ((Program("webkit"), browser._SyncEngine), (AsyncProgram("webkit"), browser._AsyncEngine)):
+            with self.assertRaises(SystemExit):
+                self.launch(program, engine)
+            self.assertFalse(hasattr(program, "options"))
+
+    def launch(self, program, engine=browser._SyncEngine, asked="webkit", **options):
         said = io.StringIO()
         with contextlib.redirect_stderr(said):
-            started = engine(program, "webkit").launch(**options)
+            started = engine(program, asked).launch(**options)
             if asyncio.iscoroutine(started):
                 asyncio.run(started)
         return said.getvalue()

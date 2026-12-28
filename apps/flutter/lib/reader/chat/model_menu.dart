@@ -9,8 +9,7 @@ import '../i18n/language.dart';
 import '../panel_row.dart';
 import 'chat_words.dart';
 import 'model_line.dart';
-import 'phone_models.dart';
-import 'phone_sheet.dart';
+import 'no_accounts.dart';
 
 Future<Model?> openModels(
   BuildContext context,
@@ -20,57 +19,26 @@ Future<Model?> openModels(
   VoidCallback? connect,
   Widget? accountList,
 }) {
-  final d = displayOf(context);
-  if (d.touchTools) {
-    return showChatSheet<Model>(
-      context,
-      (w) => w.aiModelSheetTitle,
-      (scroll) => Builder(
-        builder: (sheet) => PhoneModels(
-          remote,
-          selected,
-          loaded: loaded,
-          scroll: scroll,
-          connect: connect == null
-              ? null
-              : () {
-                  if (accountList case final accounts?) {
-                    showChatDetail(sheet, sheet.words.aiConnectTitle, accounts);
-                  } else {
-                    Navigator.pop(sheet);
-                  }
-                  connect();
-                },
-        ),
-      ),
-    );
-  }
   return showSpokenDialog<Model>(
     context: context,
     builder: (c) => Dialog(
       backgroundColor: Tones.of(c).raised,
       insetPadding: const EdgeInsets.all(20),
       child: SizedBox(
-        width: d.couch ? 820 : 560,
-        height: d.couch ? 1080 : 720,
-        child: ModelMenu(remote, selected, loaded: loaded, connect: connect),
+        width: 820,
+        height: 1080,
+        child: ModelMenu(remote, selected, loaded: loaded),
       ),
     ),
   );
 }
 
 class ModelMenu extends StatefulWidget {
-  const ModelMenu(
-    this.remote,
-    this.current, {
-    required this.loaded,
-    this.connect,
-    super.key,
-  });
+  const ModelMenu(this.remote, this.current, {required this.loaded, super.key});
   final Conversations remote;
   final ModelId? current;
   final ValueChanged<ChatModels> loaded;
-  final VoidCallback? connect;
+
   @override
   State<ModelMenu> createState() => _ModelMenuState();
 }
@@ -89,21 +57,6 @@ class _ModelMenuState extends State<ModelMenu> {
     return result;
   }
 
-  Future<void> star(ChatModels data, Model item) async {
-    if (writing || widget.remote.api.isDisplay) return;
-    setState(() => writing = true);
-    try {
-      final next = await widget.remote.favorite(data.toggle(item.id));
-      data.favorites
-        ..clear()
-        ..addAll(next);
-    } on Object catch (e) {
-      if (mounted) toast(context, humanError(e));
-    } finally {
-      if (mounted) setState(() => writing = false);
-    }
-  }
-
   @override
   void dispose() {
     scroll.dispose();
@@ -112,13 +65,12 @@ class _ModelMenuState extends State<ModelMenu> {
 
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context), tv = d.couch;
     final compact =
         MediaQuery.sizeOf(context).height -
             MediaQuery.viewInsetsOf(context).bottom <
         240;
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: tv ? 28 : 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 10),
       child: Column(
         children: [
           if (!compact)
@@ -129,7 +81,7 @@ class _ModelMenuState extends State<ModelMenu> {
                     header: true,
                     child: text(
                       context.words.aiModelSheetTitle,
-                      tv ? 30 : 20,
+                      30,
                       bold: true,
                     ),
                   ),
@@ -149,14 +101,7 @@ class _ModelMenuState extends State<ModelMenu> {
           Expanded(
             child: Pending(request, (data) {
               if (data.accounts.isEmpty) {
-                return NoAccounts(
-                  connect: compact && !tv && widget.connect != null
-                      ? () {
-                          Navigator.pop(context);
-                          widget.connect!();
-                        }
-                      : null,
-                );
+                return const NoAccounts();
               }
               final current = widget.current ?? data.forThread(null)?.id;
               final lines = data.lines(current, query, opened);
@@ -173,7 +118,7 @@ class _ModelMenuState extends State<ModelMenu> {
                       .where((p) => p.model.enabled)
                       .firstOrNull;
               final index = chosen == null ? -1 : lines.indexOf(chosen);
-              final reveal = !positioned && (index > 8 || tv && index >= 0);
+              final reveal = !positioned && index >= 0;
               if (!positioned) {
                 positioned = true;
                 if (reveal) {
@@ -195,7 +140,6 @@ class _ModelMenuState extends State<ModelMenu> {
                     children: [
                       Expanded(
                         child: TextField(
-                          autofocus: !tv,
                           decoration: InputDecoration(
                             labelText: context.words.aiModelSearch,
                             hintText: context.words.aiModelSearch,
@@ -263,18 +207,14 @@ class _ModelMenuState extends State<ModelMenu> {
                                           header: true,
                                           child: text(
                                             row.heading.label(context.words),
-                                            tv ? 22 : 14,
+                                            22,
                                             bold: true,
                                             color: muted,
                                             phone: PhoneText.second,
                                           ),
                                         ),
                                         if (row.note != null)
-                                          text(
-                                            row.note!,
-                                            tv ? 20 : 13,
-                                            color: muted,
-                                          ),
+                                          text(row.note!, 20, color: muted),
                                       ],
                                     ),
                                   );
@@ -303,9 +243,6 @@ class _ModelMenuState extends State<ModelMenu> {
                                       row.model.id,
                                     ),
                                     pick: () => pick(row.model),
-                                    toggle: writing
-                                        ? null
-                                        : () => star(data, row.model),
                                   );
                               }
                             },
@@ -315,18 +252,6 @@ class _ModelMenuState extends State<ModelMenu> {
               );
             }, retry: () => setState(() => request = load())),
           ),
-          if (!tv && !compact && widget.connect != null)
-            Semantics(
-              container: true,
-              child: ListTile(
-                leading: const WpGlyph(Icons.add),
-                title: Text(context.words.aiConnectTitle),
-                onTap: () {
-                  Navigator.pop(context);
-                  widget.connect!();
-                },
-              ),
-            ),
         ],
       ),
     );

@@ -3,6 +3,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
+import 'online.dart';
 import 'speaker.dart';
 
 Speaker makeSpeaker() =>
@@ -16,7 +17,11 @@ extension type _Boundary(JSObject _) implements JSObject {
   external int? get charLength;
 }
 
-class WebSpeaker implements Speaker {
+class WebSpeaker implements OnlineSpeaker {
+  static const _between = Duration(milliseconds: 100);
+  int _looks = 10;
+  @override
+  MayGoOnline mayGoOnline = OnlineSpeech.voice;
   web.SpeechSynthesis get engine => web.window.speechSynthesis;
   web.SpeechSynthesisUtterance? _utterance;
   Completer<bool>? _active;
@@ -37,10 +42,36 @@ class WebSpeaker implements Speaker {
     return all;
   }
 
+  web.SpeechSynthesisVoice? _named(String? voice) => voice == null
+      ? null
+      : engine.getVoices().toDart.where((v) => v.voiceURI == voice).firstOrNull;
+
+  Future<void> _loaded() async {
+    for (; _looks > 0 && engine.getVoices().toDart.isEmpty; _looks--) {
+      await Future<void>.delayed(_between);
+    }
+  }
+
+  Future<bool> _goesOnline() async {
+    try {
+      return await mayGoOnline() == OnlineAnswer.yes;
+    } on Object catch (_) {
+      return false;
+    }
+  }
+
   @override
-  Future<List<SpeechVoice>> voices() async => [
-    for (final v in _voices()) (id: v.voiceURI, name: v.name, language: v.lang),
-  ];
+  bool online(String voice) => _named(voice)?.localService == false;
+
+  @override
+  Future<List<SpeechVoice>> voices() async {
+    await _loaded();
+    return [
+      for (final v in _voices())
+        (id: v.voiceURI, name: v.name, language: v.lang),
+    ];
+  }
+
   @override
   Future<bool> speak(
     String text,
@@ -53,19 +84,21 @@ class WebSpeaker implements Speaker {
     final current = Completer<bool>();
     _active = current;
     try {
-      final selected = voice != null
-          ? engine
-                .getVoices()
-                .toDart
-                .where((v) => v.voiceURI == voice)
-                .firstOrNull
-          : deviceOnly
-          ? _voices().where((v) => v.localService).firstOrNull
-          : null;
-      if (deviceOnly && selected?.localService != true) {
+      await _loaded();
+      final named = _named(voice);
+      final own = named?.localService == true
+          ? named
+          : _voices().where((v) => v.localService).firstOrNull;
+      final online =
+          !deviceOnly &&
+          (own == null || named?.localService == false) &&
+          await _goesOnline();
+      if (current != _active) return await current.future;
+      if (own == null && !online) {
         _finish(false);
         return false;
       }
+      final selected = online ? named : own;
       final phrase = web.SpeechSynthesisUtterance(text)..rate = rate;
       if (selected != null) phrase.voice = selected;
       _utterance = phrase;

@@ -14,6 +14,7 @@ use crate::manifest::declared::{Payer, SINCE_MINOR, SignIn};
 use crate::manifest::{KeyUse, Manifest, SettingSpec, SettingType};
 use crate::reviewed::{developer_off, shipped};
 use crate::service::{ADDRESS, CERTIFICATE, KEY};
+use crate::shelf::said;
 use crate::state::Record;
 
 pub(crate) struct Standing {
@@ -81,7 +82,7 @@ fn service_settings(manifest: &Manifest, language: Language) -> Vec<SettingSpec>
         required,
         help: help.to_owned(),
     };
-    let label = &service.label;
+    let label = said(service.label.clone(), language);
     let mut fields = vec![field(
         ADDRESS,
         match language {
@@ -90,7 +91,7 @@ fn service_settings(manifest: &Manifest, language: Language) -> Vec<SettingSpec>
         },
         SettingType::Text,
         true,
-        &service.help,
+        &said(service.help.clone(), language),
     )];
     if service.key != KeyUse::None {
         let required = service.key == KeyUse::Required;
@@ -122,6 +123,17 @@ fn service_settings(manifest: &Manifest, language: Language) -> Vec<SettingSpec>
         ),
     ));
     fields
+}
+
+fn own_settings(manifest: &Manifest, language: Language) -> Vec<SettingSpec> {
+    let settings = manifest.settings.iter().cloned();
+    settings
+        .map(|spec| SettingSpec {
+            label: said(spec.label, language),
+            help: said(spec.help, language),
+            ..spec
+        })
+        .collect()
 }
 
 pub(super) fn missing_settings(manifest: &Manifest, record: Option<&Record>, language: Language) -> Vec<String> {
@@ -242,7 +254,7 @@ pub(super) fn info(
     let own = if voices::set_elsewhere(manifest, record) {
         Vec::new()
     } else {
-        [service_settings(manifest, language), manifest.settings.clone()].concat()
+        [service_settings(manifest, language), own_settings(manifest, language)].concat()
     };
     let settings = own
         .iter()

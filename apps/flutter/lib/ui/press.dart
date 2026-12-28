@@ -90,7 +90,7 @@ class _PressState extends State<Press> {
         beyond: widget.beyond,
       );
     }
-    final onGlass = displayOf(context).mobile && OnGlass.of(context);
+    final onGlass = OnGlass.of(context);
     return Semantics(
       button: true,
       label: widget.name,

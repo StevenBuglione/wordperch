@@ -1,5 +1,5 @@
 """Run the release Flutter client and packaged server on loopback."""
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import re
 from urllib.parse import urlsplit
 
@@ -82,6 +82,22 @@ def speed(page, wpm):
     target = button(page, f"{WORDS.readerGesturesPlaybackSpeed}, {wpm} wpm")
     expect(target).to_be_visible()
     return target
+
+
+@contextmanager
+def announced(page, text):
+    """The app tells a screen reader [text] because of the block. Flutter takes an announcement off the page after 0.3 s,
+    which is less than the time between two looks of `expect`, so this listens from before the block."""
+    page.evaluate("""() => {
+        window.announcements = [];
+        for (const region of document.querySelectorAll('[aria-live]')) {
+            new MutationObserver(() => window.announcements.push(region.textContent.trim()))
+                .observe(region, {childList: true, characterData: true, subtree: true});
+        }
+        if (!document.querySelector('[aria-live]')) throw new Error('The page has nowhere to announce anything');
+    }""")
+    yield
+    page.wait_for_function("text => window.announcements.includes(text)", arg=text)
 
 
 def click(page, name):

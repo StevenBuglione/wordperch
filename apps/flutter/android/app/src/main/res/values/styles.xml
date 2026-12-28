@@ -6,6 +6,8 @@
         <item name="android:windowBackground">@color/canvas</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- The page runs behind Android's three buttons. SystemInk colors them to suit it. -->
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
         <!-- Hiding the clock while reading must not move the page below a camera cutout. -->
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
     </style>

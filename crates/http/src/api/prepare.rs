@@ -12,11 +12,12 @@ mod purpose;
 pub(in crate::api) mod ranges;
 pub(super) mod routes;
 pub(in crate::api) mod sized;
+mod turns;
 mod verified;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::offline::Offline as _;
@@ -55,11 +56,10 @@ pub(super) use copies::prepare_within;
 use copies::{offline_copy, prefetch};
 pub(in crate::api) use eviction::{clear, evict};
 use format::Unread;
-use verified::{reuse, verified_lately};
+use turns::Turns;
+use verified::{Known, reuse};
 
-const VERIFIED_SECONDS: i64 = 3600;
 const COVERS_AT_ONCE: usize = 4;
-const COPY_CHECK: Duration = Duration::from_secs(10);
 const CONTENT: [&str; 4] = [
     "download_denied",
     "book_not_found",
@@ -82,20 +82,11 @@ pub(in crate::api) struct ReadingCopy {
     pub(in crate::api) place_elsewhere: Option<Elsewhere>,
 }
 
-#[derive(Debug, Clone)]
-struct Verified {
-    edition: String,
-    digest: String,
-    revision: String,
-    at: i64,
-    text_version: String,
-}
-
 pub(in crate::api) struct State {
     pub(in crate::api) dirs: Dirs,
     pub(in crate::api) helper: Option<Helper>,
-    verified: Mutex<HashMap<String, Verified>>,
-    checks: Mutex<HashMap<String, Instant>>,
+    known: Known,
+    downloading: Turns,
     originals_lock: Mutex<()>,
     converting: Mutex<()>,
     evicting: tokio::sync::Mutex<()>,
@@ -124,8 +115,8 @@ impl State {
             sized: sized::Sized::new(&dirs),
             dirs,
             helper,
-            verified: Mutex::default(),
-            checks: Mutex::default(),
+            known: Known::default(),
+            downloading: Turns::default(),
             originals_lock: Mutex::default(),
             converting: Mutex::default(),
             evicting: tokio::sync::Mutex::default(),
@@ -153,6 +144,13 @@ pub(in crate::api) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> 
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Seen {
+    Now,
+    Lately,
+    Before,
+}
+
 #[derive(Debug)]
 struct Staged {
     digest: String,
@@ -161,7 +159,7 @@ struct Staged {
     text_version: String,
     existing: Option<String>,
     revision: Option<String>,
-    reused: bool,
+    seen: Seen,
 }
 
 pub(in crate::api) async fn prepare<S: Services>(
@@ -205,7 +203,7 @@ pub(in crate::api) async fn prepare_copy<S: Services>(
         text_version,
         existing,
         revision,
-        reused,
+        seen,
     } = staged;
     let fresh = existing.is_none();
     let input = StoreInput {
@@ -221,21 +219,12 @@ pub(in crate::api) async fn prepare_copy<S: Services>(
     let copy = Box::pin(store(api, reader, book, input)).await?;
     pages::keep_starts(api, &copy).await;
     if prepared::REUSABLE_TEXT_VERSIONS.contains(&copy.text_version.as_str())
-        && let Some(revision) = &revision
-        && !reused
+        && let Some(revision) = revision
+        && seen == Seen::Now
     {
-        lock(&api.prepare.verified).insert(
-            book.to_owned(),
-            Verified {
-                edition: copy.edition_id.clone(),
-                digest: copy.source_sha256.clone(),
-                revision: revision.clone(),
-                at: now(),
-                text_version: copy.text_version.clone(),
-            },
-        );
+        api.prepare.known.keep(reader, book, &copy, revision);
     }
-    if purpose != Purpose::NextInSeries && !reused {
+    if purpose != Purpose::NextInSeries && seen != Seen::Lately {
         prefetch(api, reader, book);
     }
     if fresh {
@@ -291,33 +280,52 @@ async fn fetch<S: Services>(
     readable: &mut Readable<S::KavitaClient>,
 ) -> Result<Staged, Stop> {
     let revision = revision(api, reader, readable).await?;
-    if let Some(staged) = reuse(api, reader, book, readable, revision.as_ref()) {
+    if let Some(staged) = reuse(api, reader, book, readable, revision.as_ref()).await? {
         return Ok(staged);
     }
-    let files = match readable.reading_order().await {
-        Ok(files) => files,
-        Err(code) => return Err(access::action_failed(api, readable, reader, code).await),
-    };
-    let pick = if readable.chapter == WHOLE_SERIES {
-        files
-            .into_iter()
-            .next()
-            .ok_or_else(|| refused("edition_selection_required"))?
-    } else {
-        files
-            .into_iter()
-            .find(|f| *f == readable.chapter)
-            .ok_or_else(|| refused("book_not_found"))?
-    };
-    let dirs = api.prepare.dirs.clone();
-    let path = temp(dirs.staging(), "epub-", ".part").map_err(internal)?;
-    let fetched = download(api, reader, readable, &pick, &path).await;
+    let file = chosen(api, reader, readable).await?;
+    let (path, fetched) = downloaded(api, reader, book, readable, &file, "epub-").await?;
     let staged = match fetched {
         Ok(digest) => settle(api, book, &path, digest, readable.title.clone(), revision).await,
         Err(stop) => Err(stop),
     };
     drop(tokio::fs::remove_file(&path).await);
     staged
+}
+
+async fn chosen<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    readable: &mut Readable<S::KavitaClient>,
+) -> Result<String, Stop> {
+    let files = match readable.reading_order().await {
+        Ok(files) => files,
+        Err(code) => return Err(access::action_failed(api, readable, reader, code).await),
+    };
+    if readable.chapter == WHOLE_SERIES {
+        return files
+            .into_iter()
+            .next()
+            .ok_or_else(|| refused("edition_selection_required"));
+    }
+    files
+        .into_iter()
+        .find(|f| *f == readable.chapter)
+        .ok_or_else(|| refused("book_not_found"))
+}
+
+async fn downloaded<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    readable: &Readable<S::KavitaClient>,
+    file: &str,
+    name: &str,
+) -> Result<(std::path::PathBuf, Result<String, Stop>), Stop> {
+    let _alone = api.prepare.downloading.take(book).await;
+    let path = temp(api.prepare.dirs.staging(), name, ".part").map_err(internal)?;
+    let fetched = download(api, reader, readable, file, &path).await;
+    Ok((path, fetched))
 }
 
 fn internal(error: impl std::fmt::Display) -> Stop {
@@ -408,7 +416,7 @@ fn read_file<S: Services>(
             text_version: version,
             existing: Some(edition),
             revision,
-            reused: false,
+            seen: Seen::Now,
         });
     }
     let made = format::Made {
@@ -436,7 +444,7 @@ fn read_file<S: Services>(
         text_version: format.text_version().to_owned(),
         existing: None,
         revision,
-        reused: false,
+        seen: Seen::Now,
     })
 }
 

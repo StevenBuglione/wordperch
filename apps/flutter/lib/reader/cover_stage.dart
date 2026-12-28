@@ -10,13 +10,7 @@ extension DiscoveryLayout on Display {
       ? 16
       : short
       ? side.clamp(20, 58)
-      : mobile
-      ? 20
-      : portraitTablet || narrow
-      ? inset
-      : wideBrowser
-      ? (w / 30).clamp(36, 56)
-      : (w * (wide ? .031 : .041)).clamp(18, 50);
+      : 20;
   double coverHeight(BuildContext context, {bool detail = false}) {
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     final factor = mobile && !short ? scale.clamp(1.0, 1.95) : 1.0;
@@ -47,38 +41,18 @@ extension DiscoveryLayout on Display {
       ? (h * .437).clamp(240, 500)
       : short
       ? (h * .408).clamp(116, 206)
-      : wide
-      ? (h * (wideBrowser ? .44 : .45)).clamp(208, 430)
-      : split || portraitTablet
-      ? (h * (portraitTablet ? .342 : .33)).clamp(260, 445)
-      : (h * (narrow ? .317 : .308)).clamp(145, w * .74);
+      : (h * .308).clamp(145, w * .74);
   double get displayTitle => couch
       ? 64
       : short
       ? 27
-      : wideBrowser
-      ? (w * .035).clamp(36, 52)
-      : landscapeTablet
-      ? (w * .036).clamp(34, 48)
-      : wide
-      ? (w * .033).clamp(31, 50)
-      : split || portraitTablet
-      ? 34
-      : mobile
-      ? 28
-      : 26;
+      : 28;
   double get shelfHeight =>
       (couch
           ? 250.0
           : short
           ? 123.0
-          : mobile
-          ? (w * .38).clamp(114, 170)
-          : wide
-          ? (wideBrowser
-                ? (w * .131).clamp(148, 208)
-                : (w * .14).clamp(150, 192))
-          : (w * .2).clamp(134, 170)) /
+          : (w * .38).clamp(114, 170)) /
       .675;
 }
 
@@ -105,20 +79,14 @@ class PhoneCoverTitle extends StatelessWidget {
           maxLines: 2,
         )..layout(maxWidth: box.maxWidth);
         final long = measure.didExceedMaxLines;
-        final fit =
-            d.sidePanels &&
-                !long &&
-                MediaQuery.textScalerOf(context).scale(1) <= 1
-            ? (box.maxWidth / (measure.maxIntrinsicWidth + 2)).clamp(.84, 1.0)
-            : 1.0;
         measure.dispose();
-        final portrait = d.mobile && !d.short;
+        final portrait = !d.short;
         if (long && portrait) {
           return _LongTitle(title, box.maxWidth);
         }
         return text(
           title,
-          long ? (d.panelLayout ? 28 : 20) : d.displayTitle * fit,
+          long ? 20 : d.displayTitle,
           tracking: long ? -.55 : -.85,
           weight: FontWeight.w700,
           lines: long ? 5 : 2,
@@ -200,19 +168,13 @@ class CoverStage extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final enlarged =
-        d.mobile &&
-        !d.short &&
-        MediaQuery.textScalerOf(context).scale(16) >= 24;
+        !d.short && MediaQuery.textScalerOf(context).scale(16) >= 24;
     final spacing = d.short
         ? 8.0
-        : d.couch
-        ? 28.0
         : enlarged
         ? 12.0
-        : d.mobile
-        ? 17.0
-        : 19.0;
-    final phone = d.mobile && !d.short;
+        : 17.0;
+    final phone = !d.short;
     final split =
         d.short &&
         d.sideTitle &&
@@ -242,51 +204,20 @@ class CoverStage extends StatelessWidget {
       ],
     );
     final edge = d.discoveryEdge;
-    final headroom = d.landscapeTablet
-        ? ((d.h - 850) * .14).clamp(0.0, 24.0)
-        : 0.0;
-    final browserGap = d.narrow ? 16.0 : 9.0;
-    final coverOffset = detail && d.browserTools
-        ? d.browserBarHeight +
-              d.jacketHeight -
-              d.coverHeight(context, detail: true)
-        : 0.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         edge,
-        d.browserTools
-            ? browserGap + coverOffset
-            : detail
-            ? (d.short
-                  ? (d.h * .15).clamp(50, 66)
-                  : d.couch
-                  ? 108
-                  : d.mobile
-                  ? 60
-                  : d.compactTablet
-                  ? 82
-                  : d.tabletTools
-                  ? 106 + headroom
-                  : 66)
+        detail
+            ? (d.short ? (d.h * .15).clamp(50, 66) : 60)
             : d.short
             ? (d.h * .048).clamp(8, 20)
-            : d.tabletTools
-            ? 22 + headroom
             : 16,
         edge,
-        d.wideBrowser
-            ? 52
-            : d.short
+        d.short
             ? detail
                   ? 4
                   : 16
-            : d.couch
-            ? 54
-            : d.compactTablet
-            ? 20
-            : !detail && d.landscapeTablet
-            ? 50
-            : detail && d.mobile
+            : detail
             ? 6
             : enlarged
             ? 13

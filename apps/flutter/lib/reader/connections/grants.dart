@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/discovery.dart' show items;
 import '../../data/reader_grants.dart';
+import '../../ui/unbroken.dart';
 import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
 import '../components.dart';
@@ -19,9 +20,7 @@ class GrantPage extends StatelessWidget {
   final bool agents;
   @override
   Widget build(BuildContext context) {
-    if (api.isDisplay ||
-        displayOf(context).couch ||
-        (!agents && kind == ReaderGrant.agent)) {
+    if (api.isDisplay || !agents && kind == ReaderGrant.agent) {
       return Subpage(
         (w) => w.settingsSectionLibrary,
         Notice(context.words.clientUnavailableOnThisDevice),
@@ -155,7 +154,10 @@ class _ActiveGrant extends StatelessWidget {
       if (kind == ReaderGrant.agent)
         SwitchListTile.adaptive(
           title: Text(context.words.settingsAllowChanges),
-          subtitle: Text(context.words.settingsAllowChangesNote),
+          subtitle: Unbroken.of(
+            context,
+            Text(context.words.settingsAllowChangesNote),
+          ),
           value: entry['allowChanges'] == true,
           onChanged: (value) => change(() => store.change(id, value)),
         ),

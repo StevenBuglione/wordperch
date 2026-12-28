@@ -7,13 +7,8 @@ import '../domain/home_rows.dart';
 import '../domain/home_shape.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
-import 'book_year.dart';
-import 'catch_up.dart';
-import 'collections/arrange.dart';
-import 'collections/shelf_index.dart';
 import 'components.dart';
 import 'composer/hub.dart' show ChatHub;
-import 'cover_grid.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'device_style.dart';
@@ -21,17 +16,12 @@ import 'front/couch/home.dart';
 import 'front/couch/search.dart' show VisitPassage;
 import 'front/couch/unreached.dart';
 import 'front/home_page.dart';
-import 'home_hero.dart';
 import 'i18n/language.dart';
 import 'library_notice.dart';
 import 'library_session.dart';
 import 'looks_again.dart';
-import 'on_tv.dart';
 import 'page_arrival.dart';
-import 'page_top.dart';
-import 'plugins/views.dart';
 import 'shelf_cover.dart';
-import 'shelf_navigation.dart';
 
 typedef BookAction = void Function(CatalogBook book);
 
@@ -40,29 +30,21 @@ class DiscoveryView extends StatelessWidget {
     this.session,
     this.details,
     this.read,
-    this.library,
-    this.notebook,
-    this.ask, {
+    this.library, {
     required this.listen,
     required this.passage,
     required this.visit,
     required this.goOn,
     this.talk,
-    this.resume,
-    this.listeningBook,
     this.scroll,
     super.key,
   });
   final LibrarySession session;
   final BookAction details, read, listen, goOn;
   final VoidCallback library;
-  final OpenStudyNote notebook;
-  final AskFromBook ask;
   final OpenPassage passage;
   final VisitPassage visit;
   final ChatHub? talk;
-  final FocusNode? resume;
-  final String? listeningBook;
   final ScrollController? scroll;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -127,122 +109,17 @@ class DiscoveryView extends StatelessWidget {
         scroll: scroll,
       );
     }
-    if (d.couch) {
-      return CouchHome(
-        session,
-        home,
-        rows: chosen.arranged(phone: true),
-        details: details,
-        read: read,
-        listen: listen,
-        goOn: goOn,
-        library: library,
-        passage: passage,
-        visit: visit,
-      );
-    }
-    if (!home.hasBooks) return HomeStatus(session, home: home);
-    return ReachTop(
-      (context, status) => RefreshIndicator(
-        edgeOffset: status,
-        onRefresh: refresh,
-        child: ListView(
-          key: const PageStorageKey('discovery'),
-          controller: scroll,
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            if (status > 0) SizedBox(height: status),
-            if (d.mobile && d.short) const PhoneHomeTitle(),
-            if (home.offline)
-              ListTile(
-                leading: const WpGlyph(Icons.cloud_off),
-                title: Text(context.words.clientLibraryOffline),
-              ),
-            if (book != null)
-              HomeHero(
-                session,
-                book,
-                () => details(book),
-                home.canRead ? () => read(book) : null,
-                listen: home.canRead ? () => listen(book) : null,
-                passage: home.passage,
-                source: home.passageChapter,
-                resume: resume,
-                docked:
-                    d.readerChrome &&
-                    listeningBook == book.id &&
-                    MediaQuery.viewInsetsOf(context).bottom == 0,
-              )
-            else
-              Padding(
-                padding: EdgeInsets.fromLTRB(d.inset, 28, d.inset, 16),
-                child: text(
-                  context.words.clientYourLibrary,
-                  d.couch ? 54 : 34,
-                  label: true,
-                  phone: PhoneText.page,
-                ),
-              ),
-            if (!session.api.isDisplay && !d.mobile) OnTv(session),
-            for (final group in rows.layout)
-              if (group == 'catchup' && book != null && !session.offline)
-                CatchUp(
-                  session,
-                  home,
-                  book,
-                  notebook,
-                  ask,
-                  key: ValueKey(('catchup', book.id)),
-                )
-              else if (group == 'personal' && !session.offline)
-                for (final item in (session.homeRest.own ?? const {}).entries)
-                  BookShelf(
-                    session,
-                    item.value,
-                    details,
-                    key: ValueKey(item.key),
-                    seeAll: d.couch
-                        ? null
-                        : () => openShelf(
-                            context,
-                            session,
-                            details,
-                            item.key,
-                            item.value.title,
-                          ),
-                  )
-              else
-                for (final (index, row)
-                    in (home.groups[group] ?? const <BookRow>[]).indexed)
-                  BookShelf(
-                    session,
-                    row,
-                    details,
-                    key: ValueKey((group, index)),
-                    upNext: group == 'upnext',
-                    linkJackets:
-                        (d.readerChrome && !d.short) && row.builtIn == 'also',
-                    seeAll: group == 'recent' && !d.couch
-                        ? library
-                        : (d.readerChrome && !d.short) && row.builtIn == 'also'
-                        ? () => showBookGrid(
-                            context,
-                            (w) => w.libraryContinueReadingHeading,
-                            CoverGrid(
-                              session,
-                              row.books,
-                              details,
-                              framed: true,
-                            ),
-                          )
-                        : null,
-                  ),
-            if (d.couch && !session.offline)
-              PluginSurface(PluginViews(session.api, PluginSlot.home)),
-            gap(d.mobile ? 148 : 108),
-          ],
-        ),
-      ),
+    return CouchHome(
+      session,
+      home,
+      rows: chosen.arranged(phone: true),
+      details: details,
+      read: read,
+      listen: listen,
+      goOn: goOn,
+      library: library,
+      passage: passage,
+      visit: visit,
     );
   }
 }
@@ -253,22 +130,19 @@ class BookShelf extends StatefulWidget {
     this.row,
     this.open, {
     super.key,
-    this.upNext = false,
     this.flush = false,
     this.searchInset,
     this.linkJackets = false,
-    this.authorShelf = false,
-    this.compactJackets = false,
     this.seeAll,
     this.seriesBook,
     this.doubleRow = false,
     this.fromEdge = false,
   });
-  final bool fromEdge, upNext, flush, linkJackets, authorShelf;
+  final bool fromEdge, flush, linkJackets;
   final double? searchInset;
   final VoidCallback? seeAll;
   final String? seriesBook;
-  final bool doubleRow, compactJackets;
+  final bool doubleRow;
   final LibrarySession session;
   final BookRow row;
   final BookAction open;
@@ -303,26 +177,20 @@ class _BookShelf extends State<BookShelf> {
     super.dispose();
   }
 
+  int? _placeOf(Key key) {
+    final place = widget.row.books.indexWhere(
+      (book) => ValueKey(book.id) == key,
+    );
+    return place < 0 ? null : place;
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), row = widget.row;
     final search = widget.searchInset != null;
-    final headingLink =
-        d.readerChrome &&
-        (!d.short || widget.seriesBook == null) &&
-        !widget.upNext;
+    final headingLink = d.mobile && (!d.short || widget.seriesBook == null);
     final phone = d.mobile && !d.short;
-    final compact =
-        phone &&
-        widget.authorShelf &&
-        (widget.compactJackets || row.books.length > 2);
-    final height = widget.authorShelf && d.sidePanels
-        ? (d.h * .30).clamp(168.0, 204.0)
-        : compact
-        ? (d.w * .273).clamp(99, 134) / .675
-        : widget.authorShelf && row.books.length > 2
-        ? (d.w * .286).clamp(96, 152) / .675
-        : search && !d.short
+    final height = search && !d.short
         ? (d.w * .368).clamp(114, 170) / .675
         : d.shelfHeight;
     final edge = widget.searchInset ?? (widget.flush ? 0.0 : d.discoveryEdge);
@@ -339,40 +207,15 @@ class _BookShelf extends State<BookShelf> {
     final scale = MediaQuery.textScalerOf(context);
     final labelSize = d.couch
         ? 23.0
-        : compact
-        ? onPhone(context, 15, 16)
-        : phone || d.panelLayout
+        : phone
         ? 17.0
         : 15.0;
     final caption = widget.seriesBook != null
         ? 0.0
         : scale.scale(labelSize) * 2.85 + 12;
-    String? bylineFor(CatalogBook book) {
-      if (!widget.authorShelf) return book.author;
-      final year = firstYear(context, book);
-      final number = book.volumeNumber;
-      if (book.series == null || number == null) return year;
-      final volume = context.words.libraryVolumeNumber(number);
-      if (year == null) return volume;
-      final caption = '$volume · $year';
-      if (!compact) return caption;
-      final label = TextPainter(
-        text: TextSpan(
-          text: caption,
-          style: type(onPhone(context, 13, 14), tracking: -.2),
-        ),
-        textDirection: Directionality.of(context),
-        textScaler: scale,
-        maxLines: 1,
-      )..layout(maxWidth: height * .675);
-      final fits = !label.didExceedMaxLines;
-      label.dispose();
-      return fits ? caption : volume;
-    }
-
     Widget tile(BuildContext c, int i) {
       final book = row.books[i];
-      final byline = bylineFor(book);
+      final byline = book.author;
       if (widget.seriesBook != null) {
         final selected = widget.seriesBook == book.id;
         final child = VolumeCover(
@@ -384,6 +227,7 @@ class _BookShelf extends State<BookShelf> {
           fromEdge: widget.fromEdge,
         );
         return Align(
+          key: ValueKey(book.id),
           alignment: AlignmentDirectional.topStart,
           widthFactor: 1,
           child: Semantics(
@@ -401,6 +245,7 @@ class _BookShelf extends State<BookShelf> {
         );
       }
       return CoverPress(
+        key: ValueKey(book.id),
         widget.session,
         book,
         book.title,
@@ -421,18 +266,15 @@ class _BookShelf extends State<BookShelf> {
               text(
                 book.title,
                 labelSize,
-                weight: phone || d.panelLayout
-                    ? FontWeight.w400
-                    : FontWeight.w600,
+                weight: phone ? FontWeight.w400 : FontWeight.w600,
                 lines: 1,
                 tracking: -.25,
               ),
               if (byline != null && byline.isNotEmpty)
                 text(
                   byline,
-                  widget.authorShelf ? 14 : labelSize - 1,
-                  phone: widget.authorShelf ? PhoneText.note : PhoneText.second,
-                  tracking: widget.authorShelf ? -.2 : 0,
+                  labelSize - 1,
+                  phone: PhoneText.second,
                   color: muted,
                   lines: 1,
                 ),
@@ -445,9 +287,7 @@ class _BookShelf extends State<BookShelf> {
     final two = widget.doubleRow && phone && row.books.length > 4;
     final pad = EdgeInsets.fromLTRB(
       edge,
-      (phone || d.browserTools) && headingLink && widget.seeAll != null
-          ? 6
-          : 15,
+      phone && headingLink && widget.seeAll != null ? 6 : 15,
       edge,
       31,
     );
@@ -474,6 +314,7 @@ class _BookShelf extends State<BookShelf> {
                 mainAxisExtent: height * .675,
               ),
               itemCount: row.books.length,
+              findChildIndexCallback: _placeOf,
               itemBuilder: tile,
             )
           : ListView.separated(
@@ -482,6 +323,7 @@ class _BookShelf extends State<BookShelf> {
               controller: scroll,
               scrollDirection: Axis.horizontal,
               itemCount: row.books.length,
+              findItemIndexCallback: _placeOf,
               separatorBuilder: (_, _) => gap(gapWidth),
               itemBuilder: tile,
             ),
@@ -494,11 +336,7 @@ class _BookShelf extends State<BookShelf> {
           child: Row(
             children: [
               Expanded(
-                child: _ShelfHeading(
-                  row,
-                  headingLink ? widget.seeAll : null,
-                  editorial: widget.authorShelf && phone,
-                ),
+                child: _ShelfHeading(row, headingLink ? widget.seeAll : null),
               ),
               if (!headingLink && widget.seeAll != null)
                 TextButton(
@@ -508,15 +346,6 @@ class _BookShelf extends State<BookShelf> {
                         ? context.words.libraryHomeSeeAll
                         : context.words.librarySeeSeries,
                   ),
-                ),
-              if (widget.upNext)
-                TextButton(
-                  onPressed: () => showPage<void>(
-                    context,
-                    Arrange(widget.session, upNext: true),
-                    location: const ReaderLocation(['shelf', 'upnext']),
-                  ),
-                  child: Text(context.words.libraryHomeEdit),
                 ),
               if (row.reason?.isNotEmpty == true)
                 circle(
@@ -528,22 +357,14 @@ class _BookShelf extends State<BookShelf> {
             ],
           ),
         ),
-        if (d.browserTools)
-          ShelfNavigation(
-            controller: scroll,
-            center: pad.top + height / 2,
-            child: books,
-          )
-        else
-          books,
+        books,
       ],
     );
   }
 }
 
 class _ShelfHeading extends StatelessWidget {
-  const _ShelfHeading(this.row, this.open, {this.editorial = false});
-  final bool editorial;
+  const _ShelfHeading(this.row, this.open);
   final BookRow row;
   final VoidCallback? open;
   @override
@@ -552,11 +373,9 @@ class _ShelfHeading extends StatelessWidget {
     final d = displayOf(context);
     final label = switch (row.builtIn) {
       'recent' =>
-        d.readerChrome ? w.libraryRecentlyAddedHeading : w.libraryRecentlyAdded,
+        d.mobile ? w.libraryRecentlyAddedHeading : w.libraryRecentlyAdded,
       'also' =>
-        d.readerChrome
-            ? w.libraryContinueReadingHeading
-            : w.libraryContinueReading,
+        d.mobile ? w.libraryContinueReadingHeading : w.libraryContinueReading,
       'upnext' => w.libraryUpNext,
       _ => row.title,
     };
@@ -564,12 +383,11 @@ class _ShelfHeading extends StatelessWidget {
       label,
       d.couch
           ? 32
-          : d.mobile && d.short
+          : d.short
           ? 20
           : onPhone(context, 22, 25),
       bold: true,
-      book: editorial && !d.mobile,
-      tracking: d.mobile || !editorial && d.readerChrome ? -.6 : 0,
+      tracking: d.mobile ? -.6 : 0,
     );
     if (open == null) return heading;
     return Align(

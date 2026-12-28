@@ -1,9 +1,10 @@
 """Printed-page parity against real fixture bytes and disposable server storage."""
 from pathlib import Path
 
+from answers import answered
 from browser import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, open_reader, reading_server
+from flutter_reader import accessible, announced, button, click, open_reader, reading_server
 from wording import WORDS
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -19,7 +20,7 @@ def verify(browser, fixture, count, width, height):
             if text:
                 click(page, WORDS.settingsDisplay)
                 # The decoded PDF image and its text hit boxes arrive independently.
-                with page.expect_response(lambda r: r.url.endswith("/words")) as words:
+                with answered(page, lambda r: r.url.endswith("/words")) as words:
                     click(page, WORDS.clientOriginalPages)
                 assert words.value.ok and words.value.json()["words"]
                 expect(button(page, WORDS.clientTextView)).to_be_visible()
@@ -34,8 +35,8 @@ def verify(browser, fixture, count, width, height):
                 page.wait_for_timeout(800)
                 page.mouse.move(115, line, steps=10)
                 page.mouse.up()
-                click(page, WORDS.readerOriginalHighlight)
-                expect(page.get_by_text(WORDS.readerHighlighted, exact=True).last).to_be_visible()
+                with announced(page, WORDS.readerHighlighted):
+                    click(page, WORDS.readerOriginalHighlight)
                 _, reader = wp.sign_in()
                 notes = wp.request(f"books/{book}/notes", session=reader)[0]["notes"]
                 assert [(n["start"], n["end"], n["quote"]) for n in notes] == [(0, 14, "The Tide Clock")]

@@ -47,7 +47,6 @@ class _ParagraphSaveState extends State<ParagraphSave> {
 
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
     return widget.kept.contains(identity) || busy
         ? Padding(
             padding: const EdgeInsets.all(12),
@@ -55,7 +54,7 @@ class _ParagraphSaveState extends State<ParagraphSave> {
               liveRegion: true,
               child: text(
                 busy ? context.words.commonSaving : context.words.studySaved,
-                tv ? 24 : 16,
+                16,
                 color: muted,
                 phone: PhoneText.second,
               ),
@@ -65,7 +64,6 @@ class _ParagraphSaveState extends State<ParagraphSave> {
             widget.label,
             widget.format == 'note' ? Icons.edit_note : Icons.style_outlined,
             save,
-            tv: tv,
           );
   }
 }

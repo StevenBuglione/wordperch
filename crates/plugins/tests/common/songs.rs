@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use wordperch_content::audio::{AudioFormat, CoverIn, Tags};
+use wordperch_core::language::Language;
 use wordperch_music_api::contract::{PLAYLIST, SONGS, wav};
 use wordperch_music_api::{Item, Source, View};
 use wordperch_plugins::Options;
@@ -146,7 +147,7 @@ impl Home {
     }
 
     pub(crate) fn overview(&self) -> Overview {
-        self.lab.host.folders(MUSIC).unwrap().unwrap()
+        self.lab.host.folders(MUSIC, Language::English).unwrap().unwrap()
     }
 
     pub(crate) fn folder(&self) -> Folder {

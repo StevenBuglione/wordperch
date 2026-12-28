@@ -39,7 +39,7 @@ class AuthorShelf {
       book.series?.trim().isNotEmpty == true ? book.seriesId : null;
 
   List<CatalogBook> get books => group.books;
-  int get read => books.where((b) => b.status == 'finished').length;
+  int get read => books.where((b) => b.finished).length;
   CatalogBook? get only => books.length == 1 ? books.single : null;
   List<CatalogBook> get alone => [
     for (final book in books)

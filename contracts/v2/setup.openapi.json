@@ -21013,6 +21013,10 @@
           "path": {"type": "string"},
           "digest": {"type": "string"},
           "metadata": {"$ref": "#/components/schemas/FolderMetadata"},
+          "corrected": {
+            "type": "boolean",
+            "description": "Whether someone changed the title, the authors or the series by hand. An older server leaves it out."
+          },
           "addedAt": {"type": "integer"},
           "changedAt": {"type": "integer"}
         }
@@ -21657,6 +21661,11 @@
           "silentForAWhile": {
             "type": "boolean",
             "description": "Whether the libraries `arriving` is about haven't answered for a minute or longer."
+          },
+          "linkAgain": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The libraries that refused this reader's key, by name, while others still answer. Their books are missing until the reader links them again."
           },
           "featured": {"oneOf": [{"$ref": "#/components/schemas/HomeBook"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
@@ -22624,6 +22633,10 @@
           "compares": {
             "type": ["string", "null"],
             "description": "The receipt of the answer this one was compared with (#67)."
+          },
+          "aloud": {
+            "$ref": "#/components/schemas/ReadAloudReceipt",
+            "description": "Set only for read_aloud, a stretch of listening with a voice service outside this server, where model is the service's name and destination its address (#104)."
           }
         }
       },
@@ -24615,6 +24628,20 @@
         }
       },
       "PushTestResult": {"type": "object", "required": ["sent"], "properties": {"sent": {"type": "boolean"}}},
+      "ReadAloudReceipt": {
+        "type": "object",
+        "description": "What a voice service was given to read aloud. It has no book text. The receipt's time is when the first passage was sent.",
+        "required": ["book", "characters", "until", "paidBy"],
+        "properties": {
+          "book": {"type": "string", "description": "The book's title"},
+          "characters": {
+            "type": "integer",
+            "description": "Every character sent, including passages sent twice or not played"
+          },
+          "until": {"type": "integer", "description": "When the last passage was sent"},
+          "paidBy": {"$ref": "#/components/schemas/PluginPayer"}
+        }
+      },
       "Reader": {
         "type": "object",
         "required": ["id", "name", "role"],

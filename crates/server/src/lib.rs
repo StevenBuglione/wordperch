@@ -127,6 +127,7 @@ impl wordperch_http::Services for Wired {
     type Video = wordperch_video::Video;
     type Notebook = wordperch_notebook::Notebook;
     type SpeechChoices = wordperch_speech::Speech;
+    type SpeechReceipts = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;
     type VoiceChoices = wordperch_intelligence::Intelligence;
     type VoiceConnect = wordperch_providers::Providers;

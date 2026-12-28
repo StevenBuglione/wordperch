@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
+import '../../data/model_usage.dart';
 import '../../data/reader_grants.dart';
 import '../../data/reading_models.dart';
 import '../../domain/settings_map.dart';
@@ -13,6 +14,7 @@ import '../connections/grants.dart';
 import '../i18n/language.dart';
 import '../intelligence/model_guide.dart';
 import '../intelligence/model_words.dart';
+import '../intelligence/recent_activity.dart';
 import '../library_session.dart';
 import '../server/live_tile.dart';
 import '../server/settings_list.dart' show SettingsGroup, SettingsLine;
@@ -82,6 +84,16 @@ class PhoneAiPage extends StatelessWidget implements BroadSettings {
             color: muted,
           ),
         ),
+      if (!asks && !session.offline)
+        PhoneGroup([
+          PhoneRow(
+            w.phoneReadAloudSent,
+            onTap: () => openPreference<void>(
+              context,
+              RecentActivity(ModelUsage(session.api, session.reader.id)),
+            ),
+          ),
+        ]),
       if (asks)
         PhoneGroup([
           PhoneRow(

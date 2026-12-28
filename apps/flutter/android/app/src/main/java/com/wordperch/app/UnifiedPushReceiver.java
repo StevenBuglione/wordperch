@@ -65,12 +65,9 @@ public final class UnifiedPushReceiver extends BroadcastReceiver {
         SharedPreferences prefs = store(context);
         if (!prefs.contains("p256dh") || !prefs.contains("private") || !prefs.contains("auth")) {
             PushKeys made = PushKeys.create();
-            if (!prefs.edit().putString("p256dh", PushKeys.encode(made.publicBytes()))
+            prefs.edit().putString("p256dh", PushKeys.encode(made.publicBytes()))
                     .putString("private", PushKeys.encode(made.scalar()))
-                    .putString("auth", PushKeys.encode(made.auth)).commit()) {
-                result.success(null);
-                return;
-            }
+                    .putString("auth", PushKeys.encode(made.auth)).apply();
         }
         String token = UUID.randomUUID().toString();
         prefs.edit().putString("distributor", target).putString("token", token)
@@ -90,7 +87,7 @@ public final class UnifiedPushReceiver extends BroadcastReceiver {
         MethodChannel.Result result = pending;
         pending = null;
         waiting = null;
-        result.success(endpoint(prefs));
+        SettledWrites.answer(kept -> result.success(kept ? endpoint(prefs) : null), prefs);
     }
 
     static Map<String, String> endpoint(SharedPreferences prefs) {

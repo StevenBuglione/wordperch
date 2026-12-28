@@ -24,6 +24,7 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::de::DeserializeOwned;
+use wordperch_core::language::Language;
 use wordperch_permissions_api::Permission;
 use wordperch_plugins_api::host::{Host as _, HostError};
 use wordperch_plugins_api::library::Caller;
@@ -102,9 +103,10 @@ impl<S: Services> Api<S> {
 pub(super) async fn folders<S: Services>(
     api: &Arc<Api<S>>,
     id: &str,
+    language: Language,
 ) -> Result<Option<wordperch_contract::types::PluginFolders>, Stop> {
     match api.running_plugins().await {
-        Some(plugins) => folders::of(&plugins, id).await,
+        Some(plugins) => folders::of(&plugins, id, language).await,
         None => Ok(None),
     }
 }

@@ -86,9 +86,7 @@ class _RecentActivityState extends State<RecentActivity> {
     if (mounted) setState(() => busy = null);
   }
 
-  String get title => displayOf(context).mobile
-      ? context.words.phoneAiRequests
-      : context.words.settingsRecentActivity;
+  String get title => context.words.phoneAiRequests;
 
   Widget phone(
     List<ModelReceipt> rows,
@@ -99,7 +97,7 @@ class _RecentActivityState extends State<RecentActivity> {
     PhoneRow receipt(ModelReceipt r) => PhoneRow(
       taskName(context.words, r.task),
       key: ValueKey(r.id),
-      value: ago(context.words, r.time),
+      value: ago(context.words, r.last),
       subtitle: [
         r.line(context.words, true),
         ?r.comparison(context.words, rows),
@@ -194,7 +192,7 @@ class _RecentActivityState extends State<RecentActivity> {
 
   @override
   Widget build(BuildContext context) {
-    if (displayOf(context).couch || widget.store.api.isDisplay) {
+    if (widget.store.api.isDisplay) {
       return const SizedBox.shrink();
     }
     final rows = receipts;
@@ -332,7 +330,7 @@ class _ReceiptTile extends StatelessWidget {
                     Text(
                       r.destination == 'openai'
                           ? '${dayAndTime(context, r.planTime)} UTC'
-                          : ago(context.words, r.time),
+                          : ago(context.words, r.last),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],

@@ -34,7 +34,7 @@ mixin NotesErrands<T extends StatefulWidget> on State<T>, NotesChoosing<T> {
   set selected(String? value);
   bool opening = false;
   void refresh();
-  void select(Json item, {SavedTarget? expected});
+  void select(Json item);
   void link(Json other);
 
   @override
@@ -169,7 +169,7 @@ mixin NotesErrands<T extends StatefulWidget> on State<T>, NotesChoosing<T> {
     }
     final page = switch (choice) {
       'review' => CardRound(repo, index.due),
-      'suggestions' => NoteSuggestions(repo, fromNotebook: true),
+      'suggestions' => NoteSuggestions(repo),
       _ => Drafts(session.notes),
     };
     await showPage<void>(
@@ -183,11 +183,7 @@ mixin NotesErrands<T extends StatefulWidget> on State<T>, NotesChoosing<T> {
     if (mounted) session.refresh();
   }
 
-  Future<void> open(
-    Json item, {
-    SavedTarget? expected,
-    bool history = false,
-  }) async {
+  Future<void> open(Json item, {bool history = false}) async {
     if (opening) return;
     setState(() => selected = item['id'] as String);
     final book = item['bookId'] as String?;
@@ -209,7 +205,6 @@ mixin NotesErrands<T extends StatefulWidget> on State<T>, NotesChoosing<T> {
         session,
         index,
         item,
-        expected: expected,
         history: history,
       );
     } on Object catch (e) {

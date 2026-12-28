@@ -172,7 +172,7 @@ class _ActivityPage extends State<ActivityPage> {
                     for (final pair in {
                       'minutes': context.words.couchMinutes,
                       'activeDays': context.words.couchDaysRead,
-                      'booksFinished': context.words.settingsFinished,
+                      'booksFinished': context.words.couchFinished,
                     }.entries)
                       Column(
                         children: [

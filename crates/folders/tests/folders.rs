@@ -79,6 +79,7 @@ fn import_move_correction_and_missing_mount_preserve_the_original_entry() {
     let list = || store.read(|db| Folders::list(db, "source")).unwrap();
     let first = list().pop().unwrap();
     assert!(first.metadata.words > 0);
+    assert!(!first.corrected);
     let correction = Correction {
         title: "Edited".into(),
         authors: vec!["Author".into()],
@@ -92,6 +93,11 @@ fn import_move_correction_and_missing_mount_preserve_the_original_entry() {
     let moved = list().pop().unwrap();
     assert_eq!(first.id, moved.id);
     assert_eq!(moved.metadata.title, "Edited");
+    assert!(moved.corrected);
+    store
+        .write(|db| Folders::correct(db, "source", &first.id, None, 103))
+        .unwrap();
+    assert!(!list().pop().unwrap().corrected);
     assert!(store.read(|db| Folders::content(db, job, &first.id, 10)).is_err());
     assert!(store.read(|db| Folders::content(db, job, &first.id, 10_000)).is_ok());
     fs::rename(root.join("Books"), root.join("Away")).unwrap();
@@ -213,4 +219,41 @@ fn the_servers_own_folder_and_missing_folders_are_never_adopted() {
     let named =
         store.write(|db| Folders::connect(db, files(dir.path()).job("home"), home.path().to_str().unwrap(), false));
     assert!(named.is_err(), "a browser can only name a folder inside library-files");
+}
+
+#[test]
+fn a_book_added_to_the_server_says_whether_someone_corrected_it() {
+    let (dir, store) = fixture(true);
+    let files = files(dir.path());
+    let job = files.job("source");
+    fs::write(dir.path().join("Books/first.epub"), BOOK).unwrap();
+    assert_eq!(Folders::scan(&store, job, 10, 100).unwrap().indexed, 1);
+    store
+        .write(|db| {
+            db.execute(
+                "INSERT INTO added_library(connection_id,owner_id,shared) VALUES('source',NULL,1)",
+                [],
+            )?;
+            Ok::<_, wordperch_store::Error>(())
+        })
+        .unwrap();
+    let book = || store.read(|db| Folders::list(db, "source")).unwrap().pop().unwrap();
+    let correct = |edit: Option<&Correction>, now| {
+        store
+            .write(|db| Folders::correct(db, "source", &book().id, edit, now))
+            .unwrap();
+    };
+    assert!(!book().corrected);
+    correct(
+        Some(&Correction {
+            title: "Edited".into(),
+            authors: vec!["Author".into()],
+            series: None,
+        }),
+        101,
+    );
+    assert_eq!(book().metadata.title, "Edited");
+    assert!(book().corrected);
+    correct(None, 102);
+    assert!(!book().corrected);
 }

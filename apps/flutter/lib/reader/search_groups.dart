@@ -3,20 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
-import '../ui/top_row.dart';
 import '../ui/wp_glyph.dart';
-import 'collection_chrome.dart';
 import 'collection_page.dart';
 import 'components.dart';
-import 'cover_grid.dart';
 import 'cover_slot.dart';
 import 'front/couch/groups.dart';
 import 'front/groups_page.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
-import 'page_top.dart';
-import 'phone_chrome.dart';
-import 'settings/heading.dart';
 import 'shelves.dart';
 
 class GroupRow extends StatelessWidget {
@@ -111,109 +105,11 @@ class _GroupIndex extends State<GroupIndex> {
     if (display.couch) {
       return CouchGroups(widget.session, widget.open, widget.type);
     }
-    if (display.mobile) {
-      return FrontGroups(
-        widget.session,
-        widget.open,
-        widget.type,
-        tab: widget.tab,
-      );
-    }
-    final title = widget.type == GroupType.author
-        ? context.words.appTabAuthors
-        : context.words.appTabSeries;
-    final phone = displayOf(context).mobile;
-    final heading = widget.tab && phone;
-    Widget body(BuildContext context, double status) => Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 840),
-        child: Pending(
-          items,
-          (list) {
-            if (list.isEmpty) {
-              return Notice(context.words.clientThereAreNoMatchesInThisLibrary);
-            }
-            final visible = list
-                .where((v) => v.name.toLowerCase().contains(query))
-                .toList();
-            return CustomScrollView(
-              slivers: [
-                const SliverToBoxAdapter(child: HeadingRoom()),
-                if (status > 0)
-                  SliverToBoxAdapter(child: SizedBox(height: status)),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: phone
-                        ? const EdgeInsets.fromLTRB(20, 12, 20, 10)
-                        : const EdgeInsets.all(16),
-                    child: TextField(
-                      decoration: InputDecoration(
-                        prefixIcon: WpGlyph(
-                          Icons.search,
-                          size: phone ? 20 : null,
-                        ),
-                        prefixIconConstraints: phone
-                            ? const BoxConstraints(minWidth: 42, minHeight: 44)
-                            : null,
-                        isDense: phone,
-                        contentPadding: phone
-                            ? const EdgeInsets.symmetric(vertical: 11)
-                            : null,
-                        hintText: context.words.clientFindByName,
-                      ),
-                      onChanged: (v) =>
-                          setState(() => query = v.trim().toLowerCase()),
-                    ),
-                  ),
-                ),
-                if (visible.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Notice(context.words.clientNoMatches),
-                  )
-                else
-                  SliverPadding(
-                    padding: EdgeInsets.symmetric(horizontal: phone ? 4 : 0),
-                    sliver: SliverList.builder(
-                      itemCount: visible.length,
-                      itemBuilder: (_, i) =>
-                          GroupRow(widget.session, widget.open, visible[i]),
-                    ),
-                  ),
-                if (widget.tab)
-                  SliverToBoxAdapter(
-                    child: SizedBox(height: PhoneChrome.clearanceOf(context)),
-                  )
-                else
-                  const SliverToBoxAdapter(child: CollectionClearance()),
-              ],
-            );
-          },
-          retry: () => setState(() {
-            items = widget.session.browse.index(widget.type);
-          }),
-        ),
-      ),
-    );
-    if (widget.tab) {
-      return ReachTop(
-        body,
-        heading: heading
-            ? Padding(
-                padding: const EdgeInsets.fromLTRB(20, 7, 20, 6),
-                child: TopRow(
-                  title,
-                  landscape: displayOf(context).short,
-                  trailing: PhoneChrome.accountOf(context),
-                ),
-              )
-            : null,
-      );
-    }
-    return Subpage.flowing(
-      (_) => title,
-      (context) => LibraryGround(body(context, 0)),
+    return FrontGroups(
+      widget.session,
+      widget.open,
+      widget.type,
+      tab: widget.tab,
     );
   }
 }

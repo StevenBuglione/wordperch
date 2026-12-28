@@ -12,8 +12,8 @@
     <string name="library_more">Más</string>
     <string name="library_listen">Escuchar</string>
     <string name="library_up_next">A continuación</string>
-    <string name="library_recently_added">Añadidos recientemente</string>
-    <string name="library_recently_added_heading">Añadidos recientemente</string>
+    <string name="library_recently_added">Recién añadidos</string>
+    <string name="library_recently_added_heading">Recién añadidos</string>
     <string name="library_browse_library">Explorar la biblioteca</string>
     <string name="library_search_your_library">Buscar libros</string>
     <string name="library_see_series">Ver la serie</string>
@@ -80,9 +80,11 @@
     <string name="library_hours_minutes_short">%1$d h %2$d min</string>
 
     <!-- Where the reader is in a book -->
-    <string name="library_about_left">quedan aprox. %1$s</string>
+    <plurals name="library_about_left">
+        <item quantity="one">queda aprox. %1$s</item>
+        <item quantity="other">quedan aprox. %1$s</item>
+    </plurals>
     <string name="library_chapter">Capítulo %1$d</string>
-    <string name="library_chapter_and_time">Capítulo %1$d, %2$s</string>
     <string name="library_percent_read">%1$d % leído</string>
 
     <!-- The main button for a book, in the way the reader chose to read it -->
@@ -101,14 +103,11 @@
     <!-- Home -->
     <string name="library_home_recap">Resumen</string>
     <string name="library_home_cast">Quién es quién</string>
-    <string name="library_home_about_book">Acerca del libro</string>
     <string name="library_home_check_connection">Revisa la conexión de este dispositivo y vuelve a intentarlo.</string>
     <string name="library_home_cant_reach">No se puede conectar con tu servidor</string>
     <string name="library_home_offline_note">Aún puedes leer los libros guardados en este dispositivo.</string>
     <string name="library_home_saved_here">Guardados en este dispositivo</string>
     <string name="library_home_edit">Editar</string>
-    <string name="library_home_where_left_off">Donde lo dejaste</string>
-    <string name="library_home_where_left_off_chapter">Donde lo dejaste en el capítulo %1$d</string>
     <string name="library_home_since_last_read">Desde tu última lectura</string>
     <string name="library_home_see_all">Ver todo</string>
 
@@ -153,7 +152,7 @@
     <string name="library_copy_comic">Cómic</string>
     <string name="library_copy_chosen">Leer abre este</string>
     <string name="library_book_your_notes">Tus notas</string>
-    <string name="library_book_unavailable_why">Ninguna biblioteca de aquí tiene ya este libro. Tu lugar y tus notas se conservan.</string>
+    <string name="library_book_unavailable_why">Ninguna biblioteca de aquí tiene ya este libro. Tu posición y tus notas se conservan.</string>
     <string name="library_book_download_original">Descargar el original</string>
     <string name="library_book_original_downloading">El archivo original se está descargando.</string>
     <string name="library_book_offline_size">Disponible sin conexión. Ocupa %1$s aquí.</string>
@@ -255,13 +254,13 @@
     <string name="library_search_current_book">Libro actual</string>
     <string name="library_search_ask_book">Preguntar sobre este libro</string>
     <string name="library_search_hint">Prueba con el apellido de un autor o una frase de tus notas.</string>
-    <string name="library_search_no_matches_for">No hay resultados para “%1$s”</string>
-    <string name="library_search_did_you_mean_ask">¿Quisiste decir “%1$s”? O pregunta sobre ello, hasta tu página.</string>
-    <string name="library_search_did_you_mean">¿Quisiste decir “%1$s”?</string>
+    <string name="library_search_no_matches_for">No hay resultados para «%1$s»</string>
+    <string name="library_search_did_you_mean_ask">¿Quisiste decir «%1$s»? O pregunta sobre ello, hasta tu página.</string>
+    <string name="library_search_did_you_mean">¿Quisiste decir «%1$s»?</string>
     <string name="library_search_shorter_ask">Prueba con una palabra más corta o con el apellido del autor. O pregunta sobre ello, hasta tu página.</string>
     <string name="library_search_shorter">Prueba con una palabra más corta o con el apellido del autor.</string>
-    <string name="library_search_for">Buscar “%1$s”</string>
-    <string name="library_search_ask_about">Preguntar sobre “%1$s”</string>
+    <string name="library_search_for">Buscar «%1$s»</string>
+    <string name="library_search_ask_about">Preguntar sobre «%1$s»</string>
     <string name="library_search_top_result">Mejor resultado</string>
     <string name="library_search_in_notes">En tus notas</string>
     <string name="library_search_series_book">%1$s, libro %2$s</string>
@@ -277,14 +276,8 @@
     <string name="library_inbox_finish_note">Terminar la nota</string>
     <!-- A book's menu (#135) -->
     <string name="library_menu_add_to_collection">Añadir a una colección</string>
-    <!-- A series' volumes (#136). %1$s is how many the reader has, %2$s how many the series has. -->
-    <string name="library_series_owned_of">Tienes %1$s de %2$s</string>
-    <!-- %1$s is library_series_owned_of or library_book_count, %2$s how many the reader finished. -->
-    <string name="library_series_owned_read">%1$s · %2$s leídos</string>
-    <!-- %1$s is the volume's own number, such as 4 or 2.5. -->
     <string name="library_volume_read">Leído</string>
     <string name="library_volume_unread">Sin leer</string>
-    <string name="library_volume_number">Libro %1$d</string>
     <string name="library_filter_shelves">Estantes</string>
     <!-- Collections and smart shelves (#135) -->
     <string name="library_shelf_not_rated">Sin valorar</string>
@@ -363,7 +356,7 @@
         <item quantity="one">Tu %1$d libro</item>
         <item quantity="other">Los %1$d libros</item>
     </plurals>
-    <string name="library_on_your_shelf">%1$s en tu estantería</string>
+    <string name="library_on_your_shelf">%1$s en tu estante</string>
     <string name="library_you_are_reading">Estás leyendo</string>
     <string name="library_most_on_your_shelf">Los que más tienes</string>
     <string name="library_in_progress">En curso</string>
@@ -375,7 +368,7 @@
     <string name="library_sort_name">Nombre</string>
     <string name="library_sort_most_books">Más libros</string>
     <string name="library_letters">Letras</string>
-    <string name="library_one_on_shelf">Un libro en tu estantería</string>
+    <string name="library_one_on_shelf">Un libro en tu estante</string>
     <string name="library_none_finished_yet">%1$s, ninguno terminado aún</string>
     <string name="library_every_one_finished">Has terminado los %1$d</string>
     <plurals name="library_some_finished">
@@ -385,18 +378,21 @@
     <string name="library_next_in_series">Siguiente de %1$s</string>
     <string name="library_first_in_series">Primero de %1$s</string>
     <string name="library_shortest_unread">El más corto que no has leído</string>
-    <string name="library_on_shelf_now">En tu estantería</string>
+    <string name="library_on_shelf_now">En tu estante</string>
     <string name="library_not_in_series">Fuera de una serie</string>
     <string name="library_the_other_books">Los otros %1$d</string>
     <string name="library_unread_first">Sin leer primero</string>
     <string name="library_shortest_first">Más cortos primero</string>
-    <string name="library_time_left">Quedan %1$s</string>
+    <plurals name="library_time_left">
+        <item quantity="one">Queda %1$s</item>
+        <item quantity="other">Quedan %1$s</item>
+    </plurals>
     <string name="library_all_read">Todo leído</string>
     <string name="library_reading_time">Tiempo de lectura</string>
     <string name="library_lived">Vida</string>
     <string name="library_born">Nacimiento</string>
     <string name="library_died">Muerte</string>
-    <string name="library_year_bc">%1$d a. C.</string>
+    <string name="library_year_bc">%1$s a. C.</string>
     <string name="library_biography">Biografía</string>
     <string name="library_picture">Imagen</string>
     <string name="library_picture_of">Imagen de %1$s</string>
@@ -404,13 +400,13 @@
     <string name="library_show_description">Mostrar descripción</string>
     <string name="library_series_all_finished">Los has terminado todos.</string>
     <string name="library_series_no_order">Tu biblioteca no dice cuál va primero.</string>
-    <string name="library_volume_absent">El libro %1$s no está en tu estantería.</string>
+    <string name="library_volume_absent">El libro %1$s no está en tu estante.</string>
     <string name="library_volume">Libro %1$s</string>
     <string name="library_volume_resume">Seguir con el libro %1$s</string>
     <string name="library_volume_start">Empezar el libro %1$s</string>
     <string name="library_volume_continue">Continuar con el libro %1$s</string>
     <string name="library_read_title">Leer %1$s</string>
-    <string name="library_not_on_shelf">No está en tu estantería</string>
+    <string name="library_not_on_shelf">No está en tu estante</string>
     <string name="library_also_in_series">También en esta serie</string>
     <string name="library_finished_on">Terminado el %1$s</string>
     <string name="library_genre">Género</string>
@@ -426,7 +422,10 @@
     <string name="library_also_matching">También coinciden</string>
     <string name="library_in_your_highlights">En tus resaltados</string>
     <string name="library_read_now">Leer</string>
-    <string name="library_time_to_go">quedan %1$s</string>
+    <plurals name="library_time_to_go">
+        <item quantity="one">queda %1$s</item>
+        <item quantity="other">quedan %1$s</item>
+    </plurals>
     <string name="library_next_in_your_series">Lo siguiente en tu serie</string>
     <string name="library_you_finished">Terminaste %1$s.</string>
     <string name="library_you_finished_on">Terminaste %1$s el %2$s.</string>
@@ -434,7 +433,7 @@
     <string name="library_finish_tonight">Termina uno esta noche</string>
     <string name="library_marked_in">Lo marcaste en %1$s</string>
     <string name="library_also_open">También abiertos</string>
-    <string name="library_also_on_shelf">También en tu estantería</string>
+    <string name="library_also_on_shelf">También en tu estante</string>
     <string name="library_read_this_week">de lectura esta semana</string>
     <plurals name="library_minutes_to_go">
         <item quantity="one">queda %1$s minuto</item>
@@ -465,7 +464,7 @@
     <string name="library_season_it_is_spring">Es primavera</string>
     <string name="library_season_it_is_summer">Es verano</string>
     <string name="library_season_it_is_autumn">Es otoño</string>
-    <string name="library_season_pinned">Lo eligió quien lleva tu servidor</string>
+    <string name="library_season_pinned">Lo eligió el propietario de tu servidor</string>
     <string name="library_reconnect">Vuelve a conectar tu biblioteca</string>
     <string name="library_reconnect_note">Tu sesión en WordPerch sigue abierta. Actualiza la clave de tu biblioteca para volver a ver tus libros.</string>
     <string name="library_reconnect_note_tv">Actualiza la conexión de tu biblioteca en el teléfono y vuelve a intentarlo.</string>
@@ -521,8 +520,6 @@
     <string name="library_rule_longest">Más largo</string>
     <string name="library_place_unsent">Tu posición aquí aún no ha llegado a tu servidor. Se queda hasta que se envíe.</string>
     <string name="library_admin_sees_book">Tu administrador verá tu nombre, tu mensaje y este libro. No incluyas contraseñas ni claves.</string>
-    <string name="library_details_for">Detalles de %1$s</string>
-    <string name="library_missing_list">Faltan en tu biblioteca · %1$s</string>
     <string name="library_open_notebook">Abrir el cuaderno</string>
     <string name="library_check_access">Comprobar el acceso a la biblioteca</string>
     <string name="library_export_too_large">Elige una exportación de hasta 32 MB.</string>

@@ -8,7 +8,6 @@ import 'package:wordperch_playground/reader/live/stage.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
-import 'package:wordperch_playground/reader/voice/panel.dart';
 import 'package:wordperch_playground/reader/voice/scope.dart';
 import 'package:wordperch_playground/studio/chat_preview/live.dart';
 import 'package:wordperch_playground/studio/library.dart';
@@ -55,7 +54,6 @@ void main() {
       await tour.settle(40);
       await body(tour, tester.widget<PageBody>(find.byType(PageBody)).reader);
       expect(find.byType(AskPage), findsNothing);
-      expect(find.byType(TalkPanel), findsNothing);
     },
   );
 

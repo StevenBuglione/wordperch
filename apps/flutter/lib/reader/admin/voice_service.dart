@@ -161,7 +161,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
       body: VoiceFirstAgent(agent: id.isEmpty ? null : id).toJson(),
     );
     return panel([
-      if (displayOf(context).readerChrome)
+      if (displayOf(context).mobile)
         PhoneChoice(w.adminVoiceFirst, names, current, choose)
       else ...[
         text(w.adminVoiceFirst, 16, bold: true, phone: PhoneText.body),

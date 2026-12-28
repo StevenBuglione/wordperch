@@ -13,6 +13,7 @@ use crate::manifest::Manifest;
 use crate::{package, reviewed};
 
 mod spanish;
+mod used;
 
 pub const FOLDER_ENV: &str = "WORDPERCH_SHELF_DIR";
 pub const TURNED_ON_ENV: &str = "WORDPERCH_SHELF_ENABLED";
@@ -37,6 +38,14 @@ pub struct Entry {
     pub sees: Vec<String>,
     #[serde(default)]
     pub off_by_default: bool,
+}
+
+#[must_use]
+pub fn said(text: String, language: Language) -> String {
+    match language {
+        Language::English => text,
+        Language::Spanish => spanish::said_or_kept(text),
+    }
 }
 
 impl Entry {

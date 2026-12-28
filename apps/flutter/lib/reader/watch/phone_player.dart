@@ -14,6 +14,7 @@ import '../../ui/hand_speed.dart';
 import '../../ui/haptics.dart';
 import '../../ui/phone_transport.dart';
 import '../../ui/symbol_view.dart';
+import '../../ui/system_ink.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -187,7 +188,7 @@ class _PhonePlayerState extends State<PhonePlayer> {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.light,
+    value: SystemInk.of(Brightness.light),
     child: ToneScope(
       Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.dark,
       child: Scaffold(

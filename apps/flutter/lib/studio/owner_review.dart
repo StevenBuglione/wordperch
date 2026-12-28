@@ -9,7 +9,7 @@ typedef OwnerStep = ({
 final serverReview = <OwnerStep>[
   for (final (id, title, scene, mark) in const [
     ('people', 'People', 'adminReaders', 'row:Messages from readers'),
-    ('libraries', 'Libraries', 'adminLibraries', 'text:Replace Kavita'),
+    ('libraries', 'Libraries', 'adminLibraries', 'row:Move to another Kavita'),
     ('plugins', 'Plugins', 'adminPlugins', 'text:Open Library'),
     ('address', 'Secure address', 'adminAddress', 'text:Just my devices'),
     ('updates', 'Updates', 'adminUpdates', 'text:Update now'),
@@ -79,7 +79,7 @@ const accessReview = [
     'text:I have an invitation',
     'text:Accept your invitation',
   ),
-  ('invited', 'Return to sign-in', 'Back', 'text:Sign in to WordPerch'),
+  ('invited', 'Return to sign-in', 'Back', 'Sign in'),
   (
     'help',
     'Show other ways back in',
@@ -92,5 +92,5 @@ const accessReview = [
     'text:Use a code from the admin',
     'text:Use your code',
   ),
-  ('reader', 'Return to sign-in', 'Back', 'text:Sign in to WordPerch'),
+  ('reader', 'Return to sign-in', 'Back', 'Sign in'),
 ];

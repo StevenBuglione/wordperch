@@ -143,12 +143,15 @@ self.addEventListener('fetch', event => {
     return response;
   })());
 });
+// For an alert without words of its own. A worker can't see the language chosen in WordPerch, only the browser's.
+const texts = /* @TEXTS@ */ {"en": {"hostNews": "News from your server", "hostNewsOpen": "Open your Inbox to see it."}, "es": {"hostNews": "Novedades de tu servidor", "hostNewsOpen": "Abre tu bandeja de entrada para verlas."}};
+const words = texts[self.navigator.language?.slice(0, 2)] || texts.en;
 // The message is encrypted for this browser alone (RFC 8291); the browser has already decrypted it here.
 self.addEventListener('push', (event) => {
   let message = null;
   try { message = event.data ? event.data.json() : null; } catch (e) { message = null; }
-  const title = message && typeof message.title === 'string' ? message.title : 'News from your server';
-  const body = message && typeof message.body === 'string' ? message.body : 'Open your Inbox to see it.';
+  const title = message && typeof message.title === 'string' ? message.title : words.hostNews;
+  const body = message && typeof message.body === 'string' ? message.body : words.hostNewsOpen;
   // The news's own ID as the tag: the open app's alert for the same news replaces this one, not doubles it.
   const tag = message && typeof message.id === 'string' ? message.id : 'wordperch';
   event.waitUntil(self.registration.showNotification(title, { body, tag, data: { kind: message && message.kind } }));

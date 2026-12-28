@@ -10,10 +10,12 @@ class KeepsDraft extends StatefulWidget {
     this.fields, {
     required this.child,
     this.busy = false,
+    this.before,
     super.key,
   });
   final List<TextEditingController> fields;
   final bool busy;
+  final List<String>? before;
   final Widget child;
 
   @override
@@ -21,7 +23,8 @@ class KeepsDraft extends StatefulWidget {
 }
 
 class _KeepsDraft extends State<KeepsDraft> {
-  late final _before = [for (final field in widget.fields) field.text];
+  late final _before =
+      widget.before ?? [for (final field in widget.fields) field.text];
   late final _typed = Listenable.merge(widget.fields);
   bool _asking = false;
 

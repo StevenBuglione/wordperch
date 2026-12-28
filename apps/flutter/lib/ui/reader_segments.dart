@@ -15,13 +15,14 @@ class ReaderSegments<T> extends StatefulWidget {
     required this.choose,
     this.prominent = false,
     this.tabs = false,
+    this.flat = false,
     this.rail,
     this.thumb,
     super.key,
   });
   final Map<T, String> values;
   final T selected;
-  final bool prominent, tabs;
+  final bool prominent, tabs, flat;
   final Color? rail, thumb;
   final ValueChanged<T> choose;
 
@@ -39,11 +40,7 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
     final d = displayOf(context);
-    final target = widget.prominent
-        ? 58.0
-        : d.tabletTools
-        ? 48.0
-        : 44.0;
+    final target = widget.prominent ? 58.0 : 44.0;
     final phone = d.mobile && !d.short;
     final inset =
         phone &&
@@ -123,8 +120,12 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
                             color: tones.ink.withValues(alpha: .09),
                             width: .8,
                           ),
-                          boxShadow: const [
-                            BoxShadow(blurRadius: 5, color: Color(0x20000000)),
+                          boxShadow: [
+                            if (!widget.flat)
+                              const BoxShadow(
+                                blurRadius: 5,
+                                color: Color(0x20000000),
+                              ),
                           ],
                         ),
                       ),

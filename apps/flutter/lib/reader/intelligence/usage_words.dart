@@ -1,7 +1,10 @@
-import '../../data/api/models.g.dart' show UsageSummaryCostsItem;
+import '../../data/api/models.g.dart'
+    show PluginPayer, ReadAloudReceipt, UsageSummaryCostsItem;
+import '../../domain/figures.dart';
 import '../../domain/model_usage.dart';
 import '../../domain/spending.dart';
 import '../i18n/language.dart';
+import '../reading_time.dart';
 import 'model_words.dart';
 
 String receiptCost(ReaderStrings w, int amount, String unit) {
@@ -63,7 +66,26 @@ extension ReceiptWords on ModelReceipt {
     ),
   };
 
-  String line(ReaderStrings w, bool mixed) => {
+  String line(ReaderStrings w, bool mixed) => switch (aloud) {
+    final read? => _aloudLine(w, read),
+    null => _requestLine(w, mixed),
+  };
+
+  String _aloudLine(ReaderStrings w, ReadAloudReceipt read) => {
+    read.book,
+    w.optionsReadAloudCharacters(w.figures(groupedCount(read.characters))),
+    if (read.until - time >= 60) spelledTime(w, (read.until - time) ~/ 60),
+    model,
+    destination,
+    ?switch (read.paidBy) {
+      PluginPayer.nobody => null,
+      PluginPayer.owner => w.optionsReadAloudPaidOwner,
+      PluginPayer.reader => w.optionsReadAloudPaidYou,
+    },
+    if (charge != 'none') payment(w),
+  }.join(' · ');
+
+  String _requestLine(ReaderStrings w, bool mixed) => {
     if (mixed || provider != null) providerLabel(w),
     modelTitle(w, model),
     ?tokens(w),

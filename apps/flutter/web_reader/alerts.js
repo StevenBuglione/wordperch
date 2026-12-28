@@ -6,10 +6,10 @@ globalThis.wordperchAlerts = {
     const ua = navigator.userAgent;
     const browser = ua.includes('Edg/') ? 'Edge' : ua.includes('Firefox/') ? 'Firefox'
       : ua.includes('OPR/') ? 'Opera' : ua.includes('Chrome/') ? 'Chrome'
-      : ua.includes('Safari/') ? 'Safari' : 'Web browser';
+      : ua.includes('Safari/') ? 'Safari' : wordperchWords.hostWebBrowser;
     const system = ['iPhone', 'iPad', 'Android', 'Mac OS X', 'Windows', 'CrOS', 'Linux'].find(s => ua.includes(s));
     const label = { 'Mac OS X': 'macOS', CrOS: 'ChromeOS' }[system] || system;
-    return label ? browser + ' on ' + label : browser;
+    return label ? wordperchWords.hostBrowserOn.replace('%1$s', browser).replace('%2$s', label) : browser;
   },
   get form() {
     const small = Math.min(screen.width, screen.height);

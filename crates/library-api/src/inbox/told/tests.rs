@@ -168,6 +168,10 @@ fn every_server_alert_is_known_in_spanish_and_a_new_one_keeps_its_own_words() {
         assert_eq!(alert(kind, "2").words(Language::English), Words::new("Title", "Cause"));
     }
     assert_eq!(
+        alert("disk_full", "93%").words(Language::Spanish).title,
+        "Tu servidor está lleno al 93 %"
+    );
+    assert_eq!(
         alert("later", "").words(Language::Spanish),
         Words::new("Title", "Cause")
     );
@@ -194,7 +198,42 @@ fn sentences_join_who_did_it_and_what_changed() {
 }
 
 #[test]
+fn a_browser_is_named_in_the_readers_language() {
+    let works = |device: &str| Told::AlertsWork {
+        device: device.to_owned(),
+    };
+    let title = |device: &str, language| works(device).words(language).title;
+    assert_eq!(
+        title("Chrome on Linux", Language::English),
+        "Alerts work on Chrome on Linux"
+    );
+    assert_eq!(
+        title("Chrome on Linux", Language::Spanish),
+        "Las notificaciones funcionan en Chrome en Linux"
+    );
+    assert_eq!(
+        title("Notes on paper", Language::Spanish),
+        "Las notificaciones funcionan en Notes on paper"
+    );
+}
+
+#[test]
 fn facts_a_newer_server_kept_are_left_unread() {
     assert_eq!(Told::read(r#"{"somethingNew":{"title":"Oil"}}"#), None);
     assert_eq!(Told::read("not facts"), None);
+}
+
+#[test]
+fn a_browser_named_by_the_server_is_named_in_the_readers_language() {
+    let body = |name: &str, language| {
+        let told = Told::SignedIn {
+            machine: Machine::Browser,
+            name: Some(name.to_owned()),
+        };
+        told.words(language).body
+    };
+    assert!(body("Chrome on Linux", Language::English).starts_with("Chrome on Linux just"));
+    assert!(body("Chrome on Linux", Language::Spanish).contains("en Chrome en Linux. Si"));
+    assert!(body("Safari on iPhone", Language::Spanish).contains("en Safari en iPhone. Si"));
+    assert!(body("Ada on tour", Language::Spanish).contains("en Ada on tour. Si"));
 }

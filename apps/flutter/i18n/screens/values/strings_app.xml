@@ -71,8 +71,6 @@
     <string name="app_tab_top">%1$s, top</string>
     <string name="app_tab_inbox">Inbox</string>
     <string name="app_back">Back</string>
-    <!-- Where Back goes from a page opened in Notes. -->
-    <string name="app_back_notebook">Notebook</string>
 
     <!-- Onboarding -->
     <string name="setup_connect_title">Connect to your server</string>
@@ -166,8 +164,6 @@
     <string name="tv_remote_not_reading">%1$s isn't reading right now.</string>
     <string name="tv_remote_ask">Ask about this</string>
     <string name="tv_remote_save_note">Save a note</string>
-    <string name="tv_remote_read_on_tablet">Read on this tablet</string>
-    <string name="tv_remote_read_on_device">Read on this device</string>
     <string name="tv_remote_on_tv_now">On the TV now</string>
     <string name="tv_remote_previous_page">Previous page</string>
     <string name="tv_remote_next_page">Next page</string>
@@ -195,13 +191,10 @@
     <string name="tv_note_back">Back closes without saving.</string>
 
     <!-- Search on the TV -->
-    <string name="tv_search_title">Search your library</string>
-    <string name="tv_search_body">Type a title, a series, an author, or a word from your notes.</string>
     <string name="tv_search_hint">Books, authors and notes</string>
     <string name="tv_search_space">Space</string>
     <string name="tv_search_delete">Delete</string>
     <string name="tv_search_clear">Clear</string>
-    <string name="tv_search_voice">Voice</string>
     <string name="tv_search_top">Top results</string>
     <string name="tv_search_books">Books</string>
     <string name="tv_search_people">People</string>
@@ -269,7 +262,6 @@
     <!-- What a sign-in result code the server sent the browser back with means. -->
     <string name="web_title_chats">Chats</string>
     <string name="app_tab_chats">Chats</string>
-    <string name="app_explain_passage">Explain this passage</string>
 
     <!-- Setting up a new server from a phone -->
     <!-- %1$s is the server's address. -->

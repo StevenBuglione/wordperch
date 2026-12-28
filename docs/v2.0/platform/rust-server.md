@@ -103,7 +103,7 @@ Almost everything is a row, read on each request. The exceptions are per process
 
 - the rate limit windows;
 - one-time links: an original's download, a reader's export and a highlights export (five minutes each);
-- the hourly verified copy of a book's original, and the ten-minute throttle on offline confirmations;
+- which file each reader last had checked for a book, and the ten-minute throttle on offline confirmations;
 - AI tasks while they run, the task stream, and the key that seals X-Ray's offers and Study's tickets;
 - OpenRouter's public model list (six hours) and a library's writers (six hours);
 - the plugin host's instances.
@@ -212,12 +212,19 @@ Preparing a book, and every route that reads a book's file, are in `crates/conte
 `POST /books/{id}/prepare` (`prepare/mod.rs`):
 
 1. The reader's access (or a loan's), and `download_denied`.
-2. The verified copy, kept for an hour and checked in the background every 10 seconds.
+2. The file this reader had checked before, if the library reports no change. It is checked again behind the answer.
 3. The reading order (`Series/volumes`).
 4. The download to a temporary file, then the 32 MiB limit; only a comic may pass it.
 5. An EPUB, KEPUB or FB2 digest already prepared reuses its edition without reading the file again.
 6. The format, detected in this order: PDF, comic, KEPUB or FB2, a Kindle book (refused with `unsupported_kindle_book` or `unsupported_ebook_drm` after the size check), then EPUB.
 7. The original kept under `originals/<sha>.epub`, and the edition, resources, blocks and metadata written in one transaction, with notes and places carried from the reader's earlier edition.
+
+**A file that was checked before** opens without waiting for a download. The server remembers, for each reader and book, which file it had from the library and when. It keeps this in memory, so the first opening after a restart downloads the file.
+
+- **Before the answer**, as for every opening, the server asks the library whether the reader may still open the book. An hour after the last check it also asks whether the library still lists the file.
+- **Behind the answer**, the server downloads the file again and compares it. The same file counts as checked for another hour. A different one is used from the next opening on, with notes and places carried as in step 7. A change the library has already scanned is noticed before the answer.
+- **Refusals.** When the download is refused or the book is gone, the reader's checked file and their right to open the book offline are forgotten, so the next opening asks for the file first. An opening more than an hour after the last check waits for the answer of an earlier one that is still running. If the library is away, nothing is forgotten and the next opening checks again.
+- **How often.** Within the hour, at most one check in ten seconds for a book. The server never downloads the same book twice at the same time to open or check it, whoever asks.
 
 Prefetching the next book and evicting originals within the owner's cap run after each preparation and at start.
 

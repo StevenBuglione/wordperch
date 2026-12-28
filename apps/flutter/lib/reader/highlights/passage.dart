@@ -7,6 +7,7 @@ import '../../domain/book_outline.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/hold_menu.dart';
+import '../../ui/worded_end.dart';
 import '../chapter_name.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -29,17 +30,10 @@ String withoutTags(String body) => body
     .trim();
 
 class Passage extends StatefulWidget {
-  const Passage(
-    this.row,
-    this.pickTag,
-    this.open, {
-    this.autofocus = false,
-    super.key,
-  });
+  const Passage(this.row, this.pickTag, this.open, {super.key});
   final Json row;
   final ValueChanged<String> pickTag;
   final VoidCallback? open;
-  final bool autofocus;
   @override
   State<Passage> createState() => _Passage();
 }
@@ -74,7 +68,7 @@ class _Passage extends State<Passage> {
               date,
             ].join('  ·  '),
             tv ? 22 : 14,
-            lines: 1,
+            lines: stacksRows(context) ? 3 : 1,
             color: soft,
             phone: PhoneText.note,
           ),
@@ -132,7 +126,6 @@ class _Passage extends State<Passage> {
                 open: hold(words),
                 child: InkWell(
                   onTap: widget.open,
-                  autofocus: widget.autofocus,
                   onFocusChange: (v) => setState(() => focused = v),
                   child: face,
                 ),

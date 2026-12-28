@@ -79,29 +79,4 @@ class Personalization {
       })
         item,
   ];
-  Personalization move(
-    int index,
-    int by, {
-    required bool phone,
-    required bool chats,
-  }) {
-    final visible = tabs(phone: phone, chats: chats);
-    final target = index + by;
-    if (by == 0 ||
-        index < 0 ||
-        index >= visible.length ||
-        target < 0 ||
-        target >= visible.length) {
-      return this;
-    }
-    visible.insert(target, visible.removeAt(index));
-    final reordered = visible.iterator;
-    return change('order', [
-      for (final id in order)
-        if (visible.contains(id) && reordered.moveNext())
-          reordered.current
-        else
-          id,
-    ]);
-  }
 }
