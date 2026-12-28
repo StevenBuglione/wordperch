@@ -1689,6 +1689,7 @@ class ReaderStrings {
   String get composerFindModel => _language == 'es' ? "Buscar un modelo" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñđ å ɱöđéļ ŏñé⟧" : "Find a model";
   String get composerFollowUp => _language == 'es' ? "Sigue preguntando" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ å ƒöļļöŵ-ûþ ŏñé⟧" : "Ask a follow-up";
   String get composerFresh => _language == 'es' ? "Nuevo chat" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ çĥåţ ŏñ⟧" : "New chat";
+  String composerFull(Object? v1) => _language == 'es' ? "Puedes añadir hasta ${_counted(v1)} elementos" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû çåñ åđđ ûþ ţö ${_counted(v1)} îţéɱš ŏñé ţŵŏ⟧" : "You can add up to ${_counted(v1)} items";
   String get composerGoAhead => _language == 'es' ? "Te escucho" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö åĥéåđ ŏñ⟧" : "Go ahead";
   String composerGoesTo(Object? v1) => _language == 'es' ? "Tu voz y este pasaje se envían a $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ʋöîçé åñđ ţĥîš þåššåĝé ĝö ţö $v1 ŏñé ţŵŏ ţĥ⟧" : "Your voice and this passage go to $v1";
   String get composerHereNow => _language == 'es' ? "Donde estás" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé ýöû åŕé ŏñé⟧" : "Where you are";

@@ -207,10 +207,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     if (desk.roomy.value != tall) {
       scheduleMicrotask(() => desk.roomy.value = tall);
     }
-    final quotes = _quotes.fold(
-      0.0,
-      (sum, item) => sum + QuoteBlock.heightOf(context, item, widget.settled),
-    );
+    final quotes = _quotesShown(context);
     final chips = _chips.isNotEmpty;
     final taken =
         row + quotes + (chips ? ContextChip.heightOf(context) + 14 : 0);
@@ -231,7 +228,10 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       extras:
           quotes +
           (chips ? ContextChip.heightOf(context) + 14 : 0) +
-          (desk.queue.length + (_waiting ? 1 : 0) + (_lengthy ? 1 : 0)) *
+          (desk.queue.length +
+                  (_waiting ? 1 : 0) +
+                  (_lengthy ? 1 : 0) +
+                  (_refused ? 1 : 0)) *
               _queueRow(context) +
           (dictating && speech.words.value.isNotEmpty
               ? math.min(measured(widget.settled - 36), line * 4) + 16
@@ -249,9 +249,21 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       ? const []
       : [...desk.attachments.where((item) => item.quoted)];
 
+  double _quotesShown(BuildContext context) {
+    final heights = [
+      for (final item in _quotes)
+        QuoteBlock.heightOf(context, item, widget.settled),
+    ];
+    if (heights.isEmpty) return 0;
+    final whole = heights.reduce((sum, height) => sum + height);
+    return math.min(whole, math.max(heights.last, widget.room * .45));
+  }
+
   bool get _waiting => desk.offline && desk.hasDraft;
 
   bool get _lengthy => !dictating && nearLongest(desk.draft.text);
+
+  bool get _refused => !dictating && !desk.unconnected && desk.refused;
 
   double _queueRow(BuildContext context) =>
       22 + MediaQuery.textScalerOf(context).scale(15) * 1.3;
@@ -582,11 +594,23 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
               ],
             ),
           ),
-        for (final item in _quotes)
-          QuoteBlock(
-            item,
-            width: widget.settled,
-            remove: () => desk.detach(item),
+        if (_quotes.isNotEmpty)
+          SizedBox(
+            height: _quotesShown(context),
+            child: SingleChildScrollView(
+              reverse: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final item in _quotes)
+                    QuoteBlock(
+                      item,
+                      width: widget.settled,
+                      remove: () => desk.detach(item),
+                    ),
+                ],
+              ),
+            ),
           ),
         if (chips.isNotEmpty)
           SizedBox(
@@ -598,6 +622,23 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
                 itemCount: chips.length,
                 separatorBuilder: (_, _) => gap(6),
                 itemBuilder: (_, i) => chips[i],
+              ),
+            ),
+          ),
+        if (_refused)
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              height: _queueRow(context),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              alignment: AlignmentDirectional.centerStart,
+              child: FitLine(
+                text(
+                  context.words.composerFull(ChatAttachment.most),
+                  15,
+                  color: muted,
+                  lines: 1,
+                ),
               ),
             ),
           ),
@@ -673,7 +714,11 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
           inputFormatters: [
             TextInputFormatter.withFunction((before, after) {
               final words = pastedInto(before.text, after.text);
-              if (words == null || desk.full) return after;
+              if (words == null) return after;
+              if (desk.full) {
+                scheduleMicrotask(desk.refuse);
+                return after;
+              }
               scheduleMicrotask(
                 () => desk.attach(ChatAttachment.pasted(words)),
               );
