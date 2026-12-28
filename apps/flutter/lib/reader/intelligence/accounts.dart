@@ -113,9 +113,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
     final chat = widget.fromChat, tv = displayOf(context).couch;
     final title = chat
         ? context.words.aiConnectTitle
-        : displayOf(context).mobile
-        ? context.words.phoneAiAccounts
-        : context.words.settingsSectionIntelligence;
+        : context.words.phoneAiAccounts;
     Widget body(BuildContext context) => Pending(request, (list) {
       final accounts = chat ? chatAccounts(list.all).toList() : list.all;
       final mobile = displayOf(context).mobile;

@@ -336,13 +336,13 @@
     <string name="ai_problem_outcome_unknown">%1$s se detuvo a medias. Revisa el uso de tu plan antes de volver a intentarlo.</string>
     <string name="ai_problem_busy">%1$s sigue con tu última solicitud. Inténtalo de nuevo en un momento.</string>
     <string name="ai_problem_unsupported">%1$s no puede hacer esto en WordPerch. Elige otro modelo.</string>
-    <string name="ai_problem_agreement">Antes de que %1$s pueda responder, lee lo que conserva y acéptalo en Ajustes, en Inteligencia. No se envió nada.</string>
+    <string name="ai_problem_agreement">Antes de que %1$s pueda responder, lee lo que conserva y acéptalo en Ajustes, en Cuentas de IA. No se envió nada.</string>
     <string name="ai_problem_adults_only">%1$s es solo para mayores de 18 años. Elige otro modelo.</string>
     <string name="ai_problem_owner_only">Aquí solo el propietario de tu servidor puede usar %1$s. Elige otro modelo.</string>
     <string name="ai_told_restarted">El servidor se reinició antes de escribir la respuesta. Inténtalo de nuevo.</string>
     <string name="ai_told_comparisons">Ya usaste tus comparaciones por ahora. No se envió nada.</string>
     <string name="ai_told_confirmation">Confirma lo que cuesta antes de que WordPerch lo envíe. No se envió nada.</string>
-    <string name="ai_told_study_consent">Permite las preguntas de estudio en Ajustes, en Inteligencia. No se envió nada.</string>
+    <string name="ai_told_study_consent">Tu servidor ya no pide preguntas de estudio de esta forma. No se envió nada.</string>
     <string name="ai_told_owner">El propietario de tu servidor no te lo ha permitido. No se envió nada.</string>
     <string name="ai_told_question">Pregunta en pocas palabras, con 300 caracteres como máximo.</string>
     <string name="ai_told_word">Elige una palabra o una frase corta.</string>

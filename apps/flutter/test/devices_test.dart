@@ -17,6 +17,8 @@ import 'package:wordperch_playground/domain/alert_policy.dart';
 import 'package:wordperch_playground/domain/device_groups.dart';
 import 'package:wordperch_playground/domain/news.dart';
 import 'package:wordperch_playground/domain/settings_map.dart';
+import 'package:wordperch_playground/reader/devices/words.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 
 import 'queue_fixture.dart';
 
@@ -174,6 +176,18 @@ void main() {
     for (final name in ['BRAVIA 4K VH2', 'SM-S921B', 'Alex’s iPhone', 'TV']) {
       expect(isEmulatorName(name), isFalse);
     }
+  });
+
+  test('a browser is named in the language of the app', () {
+    const spanish = ReaderStrings('es');
+    String title(String name, SignedInDeviceKind kind) =>
+        deviceTitle(spanish, name, kind);
+    expect(
+      title('Chrome on Linux', SignedInDeviceKind.browser),
+      'Chrome en Linux',
+    );
+    expect(title('Ada on tour', SignedInDeviceKind.browser), 'Ada on tour');
+    expect(title('Ada on iPad', SignedInDeviceKind.tablet), 'Ada on iPad');
   });
 
   test('a name alone tells which sign a device gets', () {

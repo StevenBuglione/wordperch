@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+String clockTime(BuildContext context, TimeOfDay at) =>
+    MaterialLocalizations.of(context).formatTimeOfDay(
+      at,
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+
 String dayAndTime(BuildContext context, DateTime at) {
-  final said = MaterialLocalizations.of(context);
-  final time = said.formatTimeOfDay(
-    TimeOfDay.fromDateTime(at),
-    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-  );
-  return '${said.formatShortDate(at)}, $time';
+  final day = MaterialLocalizations.of(context).formatShortDate(at);
+  return '$day, ${clockTime(context, TimeOfDay.fromDateTime(at))}';
 }

@@ -147,7 +147,6 @@
     <string name="settings_keep_forever">⟦Ûñţîļ Î çļéåŕ îţ ŏñé ţ⟧</string>
     <string name="settings_section_reading">⟦Ŕéåđîñĝ ŏñ⟧</string>
     <string name="settings_section_personalize">⟦Þéŕšöñåļîžé ŏñé⟧</string>
-    <string name="settings_section_intelligence">⟦Îñţéļļîĝéñçé ŏñé⟧</string>
     <string name="settings_section_devices">⟦Đéʋîçéš ŏñ⟧</string>
     <string name="settings_section_notifications">⟦Ñöţîƒîçåţîöñš ŏñé⟧</string>
     <string name="settings_section_accessibility">⟦Åççéššîƀîļîţý ŏñé⟧</string>
@@ -222,7 +221,7 @@
     <string name="settings_default_model">⟦Đéƒåûļţ ɱöđéļ ŏñé⟧</string>
     <string name="settings_model_overrides">⟦Ṁöđéļ öʋéŕŕîđéš ŏñé⟧</string>
     <string name="settings_available_tv">⟦Åʋåîļåƀļé öñ ţĥîš ŢṼ ŏñé ţŵ⟧</string>
-    <string name="settings_available_tv_note">⟦Çĥåñĝé đéƒåûļţš îñ Îñţéļļîĝéñçé öñ ýöûŕ þĥöñé öŕ çöɱþûţéŕ. Åççöûñţš åñđ åçţîʋîţý šţåý þŕîʋåţé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
+    <string name="settings_available_tv_note">⟦Çĥåñĝé ţĥé đéƒåûļţ ɱöđéļ öñ ýöûŕ þĥöñé öŕ çöɱþûţéŕ, îñ Šéţţîñĝš, ûñđéŕ ÅÎ &amp; ʋöîçé. Åççöûñţš åñđ åçţîʋîţý šţåý þŕîʋåţé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ é⟧</string>
     <string name="settings_unavailable">⟦Ûñåʋåîļåƀļé ŏñé⟧</string>
     <string name="settings_ready">⟦Ŕéåđý ŏñ⟧</string>
     <string name="settings_sources_only">⟦Šöûŕçéš öñļý ŏñé⟧</string>

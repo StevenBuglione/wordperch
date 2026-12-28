@@ -57,6 +57,16 @@ final _emulator = RegExp(r'^(sdk|aosp|generic|emulator)[ _]|_x86|goldfish');
 
 bool isEmulatorName(String name) => _emulator.hasMatch(name.toLowerCase());
 
+final _named = RegExp(
+  r'^(.+) on (iPhone|iPad|Android|Chromebook|ChromeOS|Windows|Mac|macOS|Linux)$',
+);
+
+(String, String)? browserAndSystem(String name) =>
+    switch (_named.firstMatch(name)) {
+      final found? => (found[1]!, found[2]!),
+      null => null,
+    };
+
 final _browser = RegExp(
   r'(?:^| on )(?:iphone|ipad|android|chromebook|windows|mac|linux)$',
 );

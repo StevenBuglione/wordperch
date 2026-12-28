@@ -145,8 +145,8 @@
 
     <!-- Settings → About's version line. %1$d is a build number. -->
     <string name="options_version_development">A development build</string>
-    <string name="options_version_up_to_date">%1$d · Up to date</string>
-    <string name="options_version_newer">A newer version is on your server (build %1$d). %2$s</string>
+    <string name="options_version_up_to_date">%1$s · Up to date</string>
+    <string name="options_version_newer">A newer version is on your server (build %1$s). %2$s</string>
     <string name="options_update_web">Reload this page to get it.</string>
     <string name="options_update_tv">Ask your server's admin to install it on this TV.</string>
     <string name="options_update_phone">Ask your server's admin to install it on this phone.</string>

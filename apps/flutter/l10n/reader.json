@@ -3284,8 +3284,8 @@
     "es": "Iniciar sesión"
   },
   "marketSignInLater": {
-    "en": "To sign in, open Settings, then Intelligence, with your own reading account.",
-    "es": "Para iniciar sesión, abre Ajustes y luego Inteligencia con tu propia cuenta de lectura."
+    "en": "To sign in, open Settings with your own reading account, then AI & voice.",
+    "es": "Para iniciar sesión, abre Ajustes con tu propia cuenta de lectura y luego IA y voz."
   },
   "marketRemoveTitle": {
     "en": "Remove %1$s?",

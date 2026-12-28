@@ -59,8 +59,8 @@
     <string name="admin_permissions_allowed">Permitido</string>
     <string name="admin_permissions_download">Descargar libros</string>
     <string name="admin_permissions_upload">Subir archivos</string>
-    <string name="admin_permissions_metadata">Editar metadatos</string>
-    <string name="admin_permissions_intelligence">Inteligencia</string>
+    <string name="admin_permissions_metadata">Editar los detalles de los libros</string>
+    <string name="admin_permissions_intelligence">Usar la IA</string>
     <string name="admin_permissions_limits">Límites de solicitudes de IA</string>
     <string name="admin_permissions_each_day">Cada día</string>
     <string name="admin_permissions_each_month">Cada mes</string>

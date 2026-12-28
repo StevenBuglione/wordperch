@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/model_usage.dart' show groupedCount;
+import '../../domain/figures.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/text_ruler.dart';

@@ -7,6 +7,7 @@ import '../../data/api.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../i18n/moments.dart';
 import '../settings/fresh.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
@@ -18,12 +19,10 @@ export '../../kit.dart';
 export '../components.dart';
 export 'owner_form.dart';
 
-String timeAt(BuildContext context, int seconds) =>
-    MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(
-        DateTime.fromMillisecondsSinceEpoch(seconds * 1000),
-      ),
-    );
+String timeAt(BuildContext context, int seconds) => clockTime(
+  context,
+  TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(seconds * 1000)),
+);
 
 String? dateAt(BuildContext context, int? seconds) {
   if (seconds == null) return null;

@@ -364,7 +364,7 @@
     <string name="library_lived">⟦Ļîʋéđ ŏñ⟧</string>
     <string name="library_born">⟦Ɓöŕñ ŏ⟧</string>
     <string name="library_died">⟦Đîéđ ŏ⟧</string>
-    <string name="library_year_bc">⟦%1$d ƁÇ ŏ⟧</string>
+    <string name="library_year_bc">⟦%1$s ƁÇ ŏ⟧</string>
     <string name="library_biography">⟦Ɓîöĝŕåþĥý ŏñé⟧</string>
     <string name="library_picture">⟦Þîçţûŕé ŏñ⟧</string>
     <string name="library_picture_of">⟦Þîçţûŕé öƒ %1$s ŏñé⟧</string>
