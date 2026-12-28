@@ -158,22 +158,26 @@ class _PluginItemPageState extends State<PluginItemPage> {
       load: _load,
       busy: (item) => item.isInstalling,
       seen: _seen,
-      builder: (context, item, live) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Heading(item),
-          ..._actions(context, item, live),
-          const SizedBox(height: 26),
-          ..._facts(context, item),
-          if (item.isInstalled) ...[
-            if (item.permissions.contains('folders:read'))
-              _Folders(shop.api, item.id),
-            _Settings(shop.api, item.id, key: ValueKey(item.version)),
-            if (!item.isUpdating) _manage(context, item, live),
-          ] else if (item.isMissing)
-            PhoneGroup([_removal(context, item, live)]),
-        ],
-      ),
+      builder: (context, item, live) {
+        final actions = _actions(context, item, live);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Heading(item),
+            ...actions,
+            if (actions.lastOrNull is! ReleaseOrigin)
+              const SizedBox(height: 26),
+            ..._facts(context, item),
+            if (item.isInstalled) ...[
+              if (item.permissions.contains('folders:read'))
+                _Folders(shop.api, item.id),
+              _Settings(shop.api, item.id, key: ValueKey(item.version)),
+              if (!item.isUpdating) _manage(context, item, live),
+            ] else if (item.isMissing)
+              PhoneGroup([_removal(context, item, live)]),
+          ],
+        );
+      },
     ),
   ]);
 

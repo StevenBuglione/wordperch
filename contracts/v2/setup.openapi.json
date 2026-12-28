@@ -21004,6 +21004,10 @@
           "path": {"type": "string"},
           "digest": {"type": "string"},
           "metadata": {"$ref": "#/components/schemas/FolderMetadata"},
+          "corrected": {
+            "type": "boolean",
+            "description": "Whether someone changed the title, the authors or the series by hand. An older server leaves it out."
+          },
           "addedAt": {"type": "integer"},
           "changedAt": {"type": "integer"}
         }

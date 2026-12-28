@@ -31,7 +31,7 @@ fn each_reason_a_restore_stopped_has_its_own_advice() {
         (RESTORE_NO_SPACE, "enough free space"),
         (RESTORE_BACKUP_FAILED, "couldn't back up what you have now"),
         ("restore_write_failed", "couldn't write to its data folder"),
-        ("restore_not_started", "went back to what you had"),
+        ("restore_not_started", "went back to what you had. Try again"),
         ("restore_interrupted", "stopped while it was getting the backup ready"),
     ];
     let mut seen = BTreeSet::from([general]);
