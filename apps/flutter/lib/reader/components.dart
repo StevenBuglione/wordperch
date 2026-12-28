@@ -56,6 +56,7 @@ String humanError(Object e) {
     }
     if (e.code == 'borrower_has_book') return w.libraryMenuBorrowerHasBook;
     if (e.code == 'loan_age_limit') return w.problemAgeLimit;
+    if (e.code == 'loan_paused') return w.problemLoanPaused;
     if (e.code == 'lending_off') {
       return w.clientYourServerSOwnerHasTurnedLending;
     }
