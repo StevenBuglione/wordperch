@@ -292,9 +292,9 @@ Future<T?> showPanel<T>(BuildContext context, Widget child) {
             Flexible(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                  onPhone(context, UiEdge.page, 22),
+                  onPhone(c, UiEdge.page, 22),
                   0,
-                  onPhone(context, UiEdge.page, 22),
+                  onPhone(c, UiEdge.page, 22),
                   24,
                 ),
                 child: SizedBox(
