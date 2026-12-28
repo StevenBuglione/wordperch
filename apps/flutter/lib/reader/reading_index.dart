@@ -219,10 +219,11 @@ class _ReadingIndexState extends State<ReadingIndex> {
           () => select(null),
           size: portrait ? 48 : 44,
         );
-        return Material(
+        return SheetFace(
           color: tones.raised,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-          clipBehavior: Clip.antiAlias,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+          ),
           child: SafeArea(
             top: false,
             child: Column(

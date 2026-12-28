@@ -1,8 +1,10 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'ground.dart';
 import 'ground_sheet.dart';
+import 'system_ink.dart';
+
+typedef ShowInk = void Function(Brightness clock, Brightness buttons);
 
 class ClockInk extends StatelessWidget {
   const ClockInk({
@@ -12,16 +14,10 @@ class ClockInk extends StatelessWidget {
     super.key,
   });
   final Brightness resting;
-  final ValueChanged<Brightness> show;
+  final ShowInk show;
   final Widget child;
 
   static const spots = [.13, .2, .8, .9];
-
-  static void onSystem(Brightness ink) => SystemChrome.setSystemUIOverlayStyle(
-    ink == Brightness.light
-        ? SystemUiOverlayStyle.light
-        : SystemUiOverlayStyle.dark,
-  );
 
   @override
   Widget build(BuildContext context) => GroundSheet(
@@ -36,7 +32,7 @@ class _Clock extends StatefulWidget {
     required this.child,
   });
   final Brightness resting;
-  final ValueChanged<Brightness> show;
+  final ShowInk show;
   final Widget child;
 
   @override
@@ -61,21 +57,33 @@ class _ClockState extends State<_Clock> implements GroundWatcher {
 
   @override
   void look(GroundView view, Duration now) {
+    final page = view.box?.size;
+    if (page == null) return widget.show(widget.resting, widget.resting);
+    widget.show(_clock(view, page), _buttons(view, page));
+  }
+
+  double get _still => widget.resting == Brightness.light ? 0 : 1;
+
+  Brightness _clock(GroundView view, Size page) {
     final height = MediaQuery.paddingOf(context).top;
-    final width = view.box?.size.width;
-    if (width == null || height <= 0) return widget.show(widget.resting);
-    final still = widget.resting == Brightness.light ? 0.0 : 1.0;
+    if (height <= 0) return widget.resting;
     double under(double across) {
-      final spot = Offset(width * across, height * .56);
-      return view.lightAt<Veil>(spot) ?? view.lightAt<Ground>(spot) ?? still;
+      final spot = Offset(page.width * across, height * .56);
+      return view.lightAt<Veil>(spot) ?? view.lightAt<Ground>(spot) ?? _still;
     }
 
-    widget.show(
-      clockInk([
-        for (final across in ClockInk.spots) under(across),
-      ], widget.resting),
-    );
+    return clockInk([
+      for (final across in ClockInk.spots) under(across),
+    ], widget.resting);
   }
+
+  Brightness _buttons(GroundView view, Size page) => clockInk([
+    for (final spot in SystemInk.buttonSpots(
+      page,
+      MediaQuery.viewPaddingOf(context),
+    ))
+      view.lightAt<FootGround>(spot) ?? view.lightAt<Ground>(spot) ?? _still,
+  ], widget.resting);
 
   @override
   Widget build(BuildContext context) => widget.child;

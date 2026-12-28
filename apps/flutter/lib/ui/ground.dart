@@ -44,6 +44,23 @@ class PlainGround extends Ground {
   int get hashCode => Object.hash(light, grey, color);
 }
 
+class FootGround extends Ground {
+  const FootGround(this.light);
+  final double light;
+
+  @override
+  double lightAt(Offset spot) => light;
+
+  @override
+  double? greyAt(Offset spot) => null;
+
+  @override
+  bool operator ==(Object other) => other is FootGround && other.light == light;
+
+  @override
+  int get hashCode => light.hashCode;
+}
+
 class Veil extends Ground {
   const Veil({
     required this.until,

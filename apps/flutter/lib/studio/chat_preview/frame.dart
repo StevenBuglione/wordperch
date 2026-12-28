@@ -200,7 +200,7 @@ class _PhoneState extends State<_Phone> with SingleTickerProviderStateMixin {
             children: [
               ClockInk(
                 resting: widget.paper() ? Brightness.dark : Brightness.light,
-                show: (next) => ink.value = next,
+                show: (next, _) => ink.value = next,
                 child: DisplayScope(false, phoneScreen: true, child: app!),
               ),
               PreviewStatus(ink),

@@ -67,9 +67,8 @@ class _Tray extends StatelessWidget {
     final raised = Tones.of(context).raised;
     final radius = floatingTray(context) ? UiCorner.floating : UiCorner.sheet;
     if (displayOf(context).mobile) {
-      return Material(
+      return SheetFace(
         color: raised,
-        clipBehavior: Clip.antiAlias,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(radius),
         ),
