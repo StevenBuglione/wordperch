@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../hand_speed.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../scene/scene_view.dart';
@@ -127,7 +128,7 @@ class _LoomState extends State<Loom> with SingleTickerProviderStateMixin {
           child: LayoutBuilder(
             builder: (context, box) {
               final middle = box.maxWidth * .42;
-              return GestureDetector(
+              return HandDetector(
                 behavior: HitTestBehavior.opaque,
                 dragStartBehavior: DragStartBehavior.down,
                 onHorizontalDragUpdate: (d) =>

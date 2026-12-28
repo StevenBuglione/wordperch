@@ -14,4 +14,6 @@ String queueNotice(ReaderStrings w, QueueNotice notice) =>
       QueueTrouble.cardsWaiting => w.appReviewsWaitingStorage,
       QueueTrouble.cardChanged => w.appCardChangedElsewhere,
       QueueTrouble.nothingKept => w.appNothingKept,
+      QueueTrouble.libraryNeeded => w.waitsForLibrary,
+      QueueTrouble.serverRefuses => w.waitsForServer,
     };

@@ -3,7 +3,6 @@ use std::time::Duration;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use super::super::index;
 use super::world::{ANN, BOB, BOOK, FILES, TRAILER, TV, World};
 
 const TRAILERS: &str = "display/me/video/trailers";
@@ -128,7 +127,7 @@ async fn a_link_outlives_its_plugin_and_finds_the_trailer_when_it_returns() {
     assert_eq!(sent(&world, &address, &[]).await.0, StatusCode::CONFLICT);
 
     host.uninstall(FILES, false).await.unwrap();
-    index::everything(&world.api).await.ok().unwrap();
+    world.index().await;
     let links = world.get(ANN, &format!("admin/screen/links?book={BOOK}")).await;
     let film = &links["links"][0]["film"];
     assert_eq!((&film["title"], &film["copies"]), (&json!("Tide"), &json!(0)));
@@ -141,7 +140,7 @@ async fn a_link_outlives_its_plugin_and_finds_the_trailer_when_it_returns() {
     world.choose().await;
     let found = async {
         while world.get(TV, TRAILERS).await == json!({"books": []}) {
-            index::everything(&world.api).await.ok().unwrap();
+            world.index().await;
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     };

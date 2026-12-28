@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../hand_speed.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../tokens.dart';
@@ -72,7 +73,7 @@ class TurnedLeafState extends State<TurnedLeaf>
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-    return GestureDetector(
+    return HandDetector(
       behavior: HitTestBehavior.opaque,
       onHorizontalDragUpdate: _going
           ? null

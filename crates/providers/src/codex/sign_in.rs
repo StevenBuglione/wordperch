@@ -236,6 +236,7 @@ impl Inner {
     }
 
     pub(super) async fn disconnect(&self, reader: &str) -> Result<Disconnection, Failure> {
+        self.leaving.ask(reader);
         let held = self
             .claim_within(reader, self.times.disconnect)
             .await

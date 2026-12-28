@@ -460,6 +460,7 @@ class _PageBody extends State<PageBody> {
                 int end,
               ) => ReaderPullRegion(
                 enabled: selection?.isCollapsed != false,
+                startsBook: () => _flow.currentState?.startsBook ?? false,
                 child: PageText(
                   r,
                   layout,

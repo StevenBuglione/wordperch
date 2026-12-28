@@ -1,8 +1,10 @@
+mod handoff;
 mod history;
 #[cfg(test)]
 mod tests;
 
 use crate::hosts::{Accounts, Entry};
+use handoff::{handed, handoff, redeem};
 use std::sync::{Arc, Weak};
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::vault::{Status, Vault as _};
@@ -10,7 +12,7 @@ use wordperch_agents::host::AgentHost;
 use wordperch_contract::types::{
     AiAccess, AiAnswer, AiDisconnected, AiQuestion, AiQuestionLink, AiQuestionState, AiSignInEvent, AiUnresolved,
 };
-use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked, Setup, Unresolved};
+use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked, MayUseAi, Setup, Unresolved};
 use wordperch_providers_api::readers::{Access, Agreement, Disclosure, ReaderProviders as _};
 
 use axum::http::request::Parts;
@@ -21,10 +23,11 @@ use wordperch_providers_api::AccountStatus;
 use wordperch_providers_api::Surface;
 use wordperch_providers_api::code;
 
-use wordperch_permissions_api::Permission;
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, now};
 
 use super::Api;
+use super::access::person_may;
 use super::account::{Call, Private, Stop, finish, id_in, no_content, ok, token, trusted, untrusted};
 use super::agents::HostStart;
 use super::support::{cookie, error};
@@ -144,6 +147,18 @@ async fn after<S: Services>(api: &Arc<Api<S>>, start: HostStart) -> Result<Arc<A
     }
 }
 
+pub(in crate::api) fn may_use_ai<S: Services>(api: &Weak<Api<S>>) -> MayUseAi {
+    let api = Weak::clone(api);
+    Arc::new(move |reader: &str| {
+        let Some(store) = api.upgrade().and_then(|api| api.store().ok()) else {
+            return false;
+        };
+        store
+            .read(|db| person_may::<S>(db, reader, Through::App, Permission::UseAi))
+            .unwrap_or(false)
+    })
+}
+
 async fn assemble<S: Services>(
     api: &Arc<Api<S>>,
     host: Option<&Arc<AgentHost>>,
@@ -152,6 +167,7 @@ async fn assemble<S: Services>(
     let store = api.store()?;
     let harnesses = S::harnesses(api.plugin_host().await);
     let weak: Weak<Api<S>> = Arc::downgrade(api);
+    let aead = Weak::clone(&weak);
     let openrouter_api = api
         .config
         .ai
@@ -160,13 +176,14 @@ async fn assemble<S: Services>(
         .unwrap_or_else(|| OPENROUTER_API.to_owned());
     Ok(Arc::new(S::ai_accounts(
         store,
-        Arc::new(move || weak.upgrade().and_then(|api| api.aead())),
+        Arc::new(move || aead.upgrade().and_then(|api| api.aead())),
         host,
         harnesses,
         Setup {
             openrouter_api,
             turns: Arc::new(super::ai_turns::Desk(Arc::downgrade(api))),
             earlier,
+            may_use_ai: may_use_ai(&weak),
         },
     )))
 }
@@ -491,59 +508,6 @@ async fn cancel<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str, f
     let (reader, _) = signer(api, parts).await?;
     entry(api, provider).await?.connections.cancel_sign_in(&reader, flow);
     Ok(no_content())
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Handoff {
-    reference: String,
-    expires_at: i64,
-}
-
-async fn asking<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(String, Surface), Stop> {
-    if cookie(&parts.headers, READER_COOKIE).is_some() {
-        signer(api, parts).await
-    } else if cookie(&parts.headers, DISPLAY_COOKIE).is_some() {
-        Ok((reader(api, parts, true).await?, Surface::Tv))
-    } else {
-        Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")))
-    }
-}
-
-async fn handoff<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
-    guarded(trusted(api, parts))?;
-    let (reader, surface) = asking(api, parts).await?;
-    let reference = entry(api, provider).await?.connections.handoff(&reader, surface)?;
-    Ok(ok(&Handoff {
-        reference: reference.reference,
-        expires_at: reference.expires_at,
-    }))
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Redeem {
-    reference: String,
-}
-
-async fn redeem<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str) -> Result<Response, Stop> {
-    guarded(trusted(api, &call.parts))?;
-    let (reader, surface) = signer(api, &call.parts).await?;
-    let entry = entry(api, provider).await?;
-    let input: Redeem = call.json(512, code(&entry.id, "handoff_invalid")).await?;
-    let pending = entry.connections.redeem(&reader, surface, &input.reference).await?;
-    Ok(ok(&Started::from(pending)))
-}
-
-async fn handed<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str) -> Result<Response, Stop> {
-    guarded(trusted(api, &call.parts))?;
-    let (reader, _) = asking(api, &call.parts).await?;
-    let entry = entry(api, provider).await?;
-    let input: Redeem = call.json(512, code(&entry.id, "handoff_invalid")).await?;
-    Ok(ok(&Account {
-        provider: entry.id.to_string(),
-        state: entry.connections.handed(&reader, &input.reference),
-    }))
 }
 
 fn disclosed(shown: Option<&Disclosure>, agreement: Agreement) -> Option<Disclosed> {

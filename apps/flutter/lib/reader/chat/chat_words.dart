@@ -5,6 +5,7 @@ import '../../domain/reading_question.dart';
 import '../../domain/study_shortcuts.dart';
 import '../../domain/wire_values.dart';
 import '../i18n/language.dart';
+import '../intelligence/model_words.dart';
 import '../intelligence/problem_words.dart';
 import '../thinking/words.dart';
 
@@ -117,7 +118,8 @@ String answerLine(
       if (provider['free'] == true)
         w.aiFreeModel
       else ...[
-        provider['model'] ?? provider['label'],
+        if (provider['model'] ?? provider['label'] case final String named)
+          modelTitle(w, named),
         provider['account'],
       ],
     ],

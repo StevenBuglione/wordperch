@@ -2,6 +2,7 @@ import '../../data/api/models.g.dart' show UsageSummaryCostsItem;
 import '../../domain/model_usage.dart';
 import '../../domain/spending.dart';
 import '../i18n/language.dart';
+import 'model_words.dart';
 
 String receiptCost(ReaderStrings w, int amount, String unit) {
   final least = leastMoney(amount, unit);
@@ -64,7 +65,7 @@ extension ReceiptWords on ModelReceipt {
 
   String line(ReaderStrings w, bool mixed) => {
     if (mixed || provider != null) providerLabel(w),
-    model,
+    modelTitle(w, model),
     ?tokens(w),
     if (charge != 'none' || state == 'refused' || resolution != null)
       payment(w),
@@ -76,10 +77,12 @@ extension ReceiptWords on ModelReceipt {
       final original = all.where((r) => r.id == compares).firstOrNull;
       return original == null
           ? w.optionsComparedWithEarlier
-          : w.aiReceiptCompared(original.model);
+          : w.aiReceiptCompared(modelTitle(w, original.model));
     }
     final next = all.where((r) => r.compares == id).firstOrNull;
-    return next == null ? null : w.optionsComparedWith(next.model);
+    return next == null
+        ? null
+        : w.optionsComparedWith(modelTitle(w, next.model));
   }
 }
 

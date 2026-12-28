@@ -491,6 +491,8 @@ Phones and installed apps use the four-step setup in `lib/reader/setup`. A wider
 
 A TV requests its own code and keeps the exchange proof on the device. Scanning opens the browser on the same server and preserves the pending code for up to ten minutes across sign-in. The reader has to review and approve the TV by name. Replacing a code cancels the previous offer.
 
+**A TV never deletes a saved pairing before the next one is safe.** Android can lose the key that locks the saved sign-in. The TV then asks to be paired again and needs a new storage with a new key. `TvVault` and `TvVaultBridge` make it beside the old one, write and read back the new pairing there, copy whatever the old one still gives, and only then switch and delete the old one. If Android stops the app on the way, the next start finishes the switch when the new pairing is there, and otherwise goes on with the old storage. A sign-out that was cut short stays a sign-out. Typing the server's address again renews nothing: the address is kept outside the locked storage and joins it with the next pairing. If the old storage still can't be read at the switch, other people paired on that TV have to pair again. `test/tv_vault_test.dart` stops the renewal at every step. `python3 tests/integration/flutter_tv_renewal.py` damages the key on an emulator and kills the app while it renews.
+
 Use `python3 tests/integration/flutter_setup.py` and `python3 tests/integration/flutter_pair.py` after building the release web bundle and server. Both run on loopback in Chromium and WebKit with disposable data. The setup test covers the phone setup and the browser wizard. Add `--phone-only --screens DIR` to save a screenshot of each phone step at normal and double text size. The second test exercises a QR link directly. It does not measure camera readability.
 
 ### TV remote
@@ -848,6 +850,20 @@ python3 tests/integration/flutter_android_going_back.py 290.apk 291.apk 292.apk 
 ```
 
 Each build writes to the same `reader.apk`, so copy it away before the next one. The server is the later one. The check signs all four with one temporary key, reads without a connection on the newer app and goes back while there still is none. With `--tv` the same packages go onto a TV emulator, which is paired once and steered with the remote's keys.
+
+### One reader on a phone and in a browser
+
+`tests/integration/flutter_two_devices.py` walks one reader through the Android app and Chromium at the same time. It needs `tools/dev/flutter-native emulator-profile`, the web reader and a JDK:
+
+```bash
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_two_devices.py reader.apk
+```
+
+The phone goes offline, reads on and changes a note. Meanwhile the browser reads further and changes the same note, and the server restarts. When the phone comes back, nothing newer may be replaced, and the note must ask which version to keep. Then the reader goes back in the book on purpose, and the phone has to follow. A second reader must never see any of it.
+
+### A long reading session
+
+`tests/integration/flutter_long_session.py` reads for about half an hour in the Android app without closing it: 12 rounds of 150 page turns, with a second book in between. It fails if the page isn't the expected one, if the server has another place, if Android ended the app, or if its memory grew by more than 40 MiB. Memory is what Android counts for the whole app in the Library, after both books are closed. Change the length with `--rounds` and `--turns`.
 
 ### Architecture-specific Android packages
 

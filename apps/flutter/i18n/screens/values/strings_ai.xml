@@ -18,6 +18,8 @@
 
     <!-- Who answered and how long it took -->
     <string name="ai_free_model">free model</string>
+    <string name="ai_chatgpt_chooses">ChatGPT’s choice</string>
+    <string name="ai_home_voice">Home voice</string>
     <string name="ai_elapsed_seconds">%1$d s</string>
 
     <!-- The activity indicator, as a screen reader says it -->
@@ -34,7 +36,6 @@
         <item quantity="other">%1$d AI tasks waiting</item>
     </plurals>
     <string name="ai_tally_finished">AI tasks finished</string>
-    <string name="ai_indicator_done">Done</string>
 
     <!-- Activity -->
     <string name="ai_activity_title">Activity</string>
@@ -127,11 +128,9 @@
     <string name="ai_thread_writing">%1$s · writing %2$s</string>
 
     <!-- A chat -->
-    <string name="ai_send_unreachable">Couldn’t reach your server. Nothing was sent.</string>
     <string name="ai_send_no_model">Connect an AI account to ask. Nothing was sent.</string>
     <string name="ai_send_busy">This chat is still answering. Ask again when it’s done.</string>
     <string name="ai_send_unsupported">This kind of chat can’t take new questions yet. Nothing was sent.</string>
-    <string name="ai_send_refused">Your server didn’t take the question. Nothing was sent.</string>
     <string name="ai_placeholder_follow_up">Ask a follow-up</string>
     <string name="ai_placeholder_explain">Ask about this passage</string>
     <string name="ai_placeholder_words">Ask about a word</string>
@@ -150,10 +149,7 @@
     <string name="ai_ask_again">Ask again</string>
     <string name="ai_send">Send</string>
     <string name="ai_remove_context">Don’t include %1$s</string>
-    <string name="ai_model_chip_description">Model: %1$s. Change</string>
     <string name="ai_model_sheet_title">Model for this chat</string>
-    <string name="ai_any_free_model">Any free model</string>
-    <string name="ai_connect_another">Connect another account</string>
     <string name="ai_selected_passage">Selected passage</string>
     <string name="ai_open_full_screen">Open full screen</string>
 
@@ -195,29 +191,17 @@
     </plurals>
 
     <!-- AI accounts -->
-    <string name="ai_sign_in">Sign in</string>
-    <string name="ai_state_connected">Connected</string>
-    <string name="ai_state_not_for_you">Not available for you</string>
-    <string name="ai_state_unavailable">Unavailable right now</string>
-    <string name="ai_state_needs_sign_in">Needs you to sign in again</string>
-    <string name="ai_state_not_connected">Not connected</string>
     <string name="ai_chatgpt_privacy">Sends the passage you choose and your question to OpenAI.</string>
     <string name="ai_free_cost">Free models · nothing is charged</string>
     <string name="ai_free_privacy">Free models may keep and use what you send, including book passages.</string>
     <string name="ai_paid_router_cost">Billed to your own OpenRouter key, within the limits you set.</string>
     <string name="ai_paid_router_privacy">Zero-retention models only. Sends the passage you choose and your question to OpenRouter.</string>
     <string name="ai_connect_title">Connect an account</string>
-    <string name="ai_connect_note">Your sign-in or key stays on your server. Each answer says which account it used and what was sent.</string>
-    <string name="ai_connect_unreachable">Couldn’t reach your server.</string>
     <string name="ai_connect_none">Your server’s owner hasn’t turned on Claude, ChatGPT or OpenRouter.</string>
-    <string name="ai_openrouter_free">OpenRouter · free models</string>
 
     <!-- Before a chat first uses a free model -->
     <string name="ai_free_title">Before you use a free model</string>
-    <string name="ai_free_cost_note">Free through OpenRouter. Nothing is charged to you.</string>
-    <string name="ai_free_queue_note">It answers one request at a time, so an answer may wait its turn.</string>
     <string name="ai_free_privacy_note">The free model’s provider may keep the passages, notes and questions WordPerch sends, and use them to improve its service. Don’t use it for anything you’d keep private.</string>
-    <string name="ai_free_same_agreement">This is the same agreement as in Settings, for all your devices. You can withdraw it there, and pick another model any time.</string>
     <string name="ai_free_scan">Scan with your phone to agree there. Nothing to type here.</string>
     <string name="ai_free_qr">Code to scan with your phone’s camera</string>
     <string name="ai_free_save_failed">Couldn’t save that. Check your connection and try again.</string>
@@ -281,7 +265,6 @@
         <item quantity="other">%1$d new answers</item>
     </plurals>
     <string name="ai_chats_about">Chats about %1$s</string>
-    <string name="ai_book_open_chat">Open chat</string>
     <string name="ai_book_forget_title">Forget this?</string>
     <plurals name="ai_book_due">
         <item quantity="one">%1$d card due</item>

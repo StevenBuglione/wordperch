@@ -39,6 +39,7 @@ check() {
   trap 'failed+=("$BASH_COMMAND")' ERR
   python3 "$root/tools/i18n/catalog" check
   python3 "$root/tools/i18n/flutter_catalog.py" --check
+  python3 "$root/tools/i18n/unused_texts.py"
   dart format --output=none --set-exit-if-changed $(find lib tool test -name '*.dart' ! -name '*.g.dart')
   python3 "$root/tools/dev/dart-lints"
   dart run tool/layers.dart

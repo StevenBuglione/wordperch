@@ -11,6 +11,7 @@ import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/adaptive.dart';
+import '../ui/hand_speed.dart';
 import '../ui/swipe_rule.dart';
 import 'navigation.dart';
 
@@ -164,6 +165,7 @@ class _SwipeBackState extends State<SwipeBack> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _drag = HorizontalDragGestureRecognizer(debugOwner: this)
+      ..velocityTrackerBuilder = handSpeed
       ..onStart = ((_) => _start())
       ..onUpdate = ((move) => _follow(_left - _forward(move.primaryDelta!)))
       ..onEnd = ((end) => _end(_forward(end.primaryVelocity ?? 0)))

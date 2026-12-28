@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/figures.dart';
+import '../hand_speed.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../typography.dart';
@@ -99,7 +100,7 @@ class _CookAlongState extends State<CookAlong> {
               : '${n.round()}';
         },
       );
-      return GestureDetector(
+      return HandDetector(
         behavior: HitTestBehavior.opaque,
         onHorizontalDragEnd: (d) {
           final v = d.velocity.pixelsPerSecond.dx;

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/floating.dart';
+import '../ui/hand_speed.dart';
 import 'artwork.dart';
 import 'chat/phone_passage.dart';
 import 'components.dart';
@@ -166,7 +167,7 @@ class _ListeningStage extends State<ListeningStage> {
             ),
           ),
         );
-        final panel = GestureDetector(
+        final panel = HandDetector(
           onHorizontalDragEnd: (e) {
             if ((e.primaryVelocity ?? 0).abs() > 150) {
               p.skip(e.primaryVelocity! < 0 ? 1 : -1);

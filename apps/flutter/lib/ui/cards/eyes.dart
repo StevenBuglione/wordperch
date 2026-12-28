@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../hand_speed.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../scene/scene_view.dart';
@@ -32,7 +33,7 @@ class OtherEyes extends StatelessWidget {
       move(next);
     }
 
-    return GestureDetector(
+    return HandDetector(
       behavior: HitTestBehavior.opaque,
       onHorizontalDragEnd: (d) {
         final v = d.velocity.pixelsPerSecond.dx;

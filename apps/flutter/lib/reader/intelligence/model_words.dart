@@ -14,10 +14,19 @@ String taskName(ReaderStrings w, String task) => switch (task) {
   _ => w.optionsTaskReading,
 };
 
+String modelTitle(ReaderStrings w, String title) => switch (title) {
+  "ChatGPT's choice" => w.aiChatgptChooses,
+  'Home voice' => w.aiHomeVoice,
+  _ => title,
+};
+
 String modelName(ReaderStrings w, ModelSettings state, String id) =>
     switch (id) {
       'auto' => w.optionsAutomatic,
       'source' => w.optionsSourcesOnly,
       'inherit' => w.optionsUseDefault,
-      _ => state.find(id)?.label ?? w.optionsUnavailable,
+      _ => switch (state.find(id)) {
+        final model? => modelTitle(w, model.label),
+        null => w.optionsUnavailable,
+      },
     };

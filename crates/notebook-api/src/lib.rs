@@ -71,7 +71,12 @@ pub trait Notebook<D: Db> {
         book: &str,
         before: Option<&str>,
     ) -> Result<BookJournal, D::Failure>;
-    fn markdown<P: Ports<D>>(db: &D::Conn, reader: &str, page: &str) -> Result<Markdown, D::Failure>;
+    fn markdown<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        page: &str,
+        language: Language,
+    ) -> Result<Markdown, D::Failure>;
 
     fn apply<P: Ports<D>>(db: &D::Conn, reader: &str, edits: &Edits, now: i64) -> Result<Outcome, D::Failure>;
     fn answer(db: &D::Conn, reader: &str, applied: &Applied) -> Result<NotePageChanged, D::Failure>;
@@ -197,5 +202,6 @@ pub trait Notebook<D: Db> {
         db: &D::Conn,
         reader: &str,
         book: Option<&str>,
+        language: Language,
     ) -> Result<Vec<Markdown>, D::Failure>;
 }

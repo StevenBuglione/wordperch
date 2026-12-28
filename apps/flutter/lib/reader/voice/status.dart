@@ -35,6 +35,7 @@ extension SpokenStatus on Conversation {
       'sign_in_required' => w.voiceSignInAgain,
       'passage_out_of_reach' => w.voiceOutOfReach,
       'signed_out' => w.voiceSignedOut(account),
+      'voice_agent_not_found' => w.voiceTurnedOff,
       'voice_not_allowed' => w.voiceNotAllowed(account),
       'voice_not_recognized' => w.voiceNotRecognized(account),
       'voice_consent_required' => w.voiceAgreeFirst(account),
@@ -46,6 +47,7 @@ extension SpokenStatus on Conversation {
   String? stopped(ReaderStrings w) => switch (dropCode) {
     'voice_not_allowed' => w.voiceNotAllowed(account),
     'signed_out' => w.voiceSignedOut(account),
+    'voice_agent_not_found' => w.voiceTurnedOff,
     _ => null,
   };
 

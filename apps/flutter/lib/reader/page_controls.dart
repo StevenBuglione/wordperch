@@ -6,6 +6,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/faded_glass.dart';
 import '../ui/glass_menu.dart';
+import '../ui/hand_speed.dart';
 import '../ui/wp_glyph.dart';
 import 'chat/phone_passage.dart';
 import 'components.dart';
@@ -261,7 +262,7 @@ class PageControls extends StatelessWidget {
             ? 16
             : (d.h * .055).clamp(8.0, 62.0),
       ),
-      child: GestureDetector(
+      child: HandDetector(
         onVerticalDragEnd: (v) {
           if ((v.primaryVelocity ?? 0) > 125) hide();
         },
@@ -357,7 +358,7 @@ class PageControls extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                GestureDetector(
+                HandDetector(
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
                   onTap: hide,

@@ -39,11 +39,7 @@ impl<S: Services> Library<wordperch_store::Sqlite> for SignedIn<S> {
 
     fn evidence(&self, db: &Connection, route: &Route) -> Result<()> {
         lent::lent::<S>(db, self.reader.device.as_deref(), route.by_use)?;
-        if S::AccountsReader::still_current(db, &self.reader.grant, &self.reader.connection, now())? {
-            Ok(())
-        } else {
-            Err(Error::Failure("sign_in_required"))
-        }
+        S::AccountsReader::require_current(db, &self.reader.grant, &self.reader.connection, now())
     }
 }
 

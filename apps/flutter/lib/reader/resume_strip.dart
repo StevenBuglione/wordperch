@@ -88,9 +88,6 @@ class ResumeStrip extends ShelfPlayer {
     final w = context.words;
     final book = spot.book;
     final aloud = tv == null && book.heard != null;
-    if (on == null && !aloud) {
-      ReadingStill.preparePage(context, session, spot);
-    }
     final mode = aloud
         ? w.settingsListen
         : switch (spot.way) {

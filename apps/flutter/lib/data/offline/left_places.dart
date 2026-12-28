@@ -1,10 +1,10 @@
 import 'dart:convert';
 
+import '../../domain/waiting_writes.dart';
 import '../api.dart';
 import '../asked_place.dart';
 import '../progress.dart';
 import '../which_reading.dart';
-import 'notes.dart' show retryNote;
 import 'saved_copy.dart';
 import 'storage.dart';
 
@@ -127,6 +127,7 @@ class LeftPlaces {
   Future<int> send({
     required Future<bool> Function(String book) refused,
     required Future<bool> Function() mine,
+    void Function(ApiFailure refusal)? held,
     String? only,
   }) async {
     await _places.refresh();
@@ -151,7 +152,11 @@ class LeftPlaces {
           if (arrived) sent++;
         }
       } on ApiFailure catch (failure) {
-        if (retryNote(failure) || failure.code == 'book_not_found') continue;
+        if (!neverStorable(failure)) {
+          held?.call(failure);
+          if (holdsForAll(failure)) return sent;
+          continue;
+        }
       }
       await remove(place);
     }

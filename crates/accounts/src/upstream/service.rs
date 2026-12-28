@@ -38,6 +38,11 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
     }
 
     #[inline]
+    fn require_current(db: &Connection, linked: &Linked, connection: &str) -> Result<()> {
+        super::require_current(db, linked, connection)
+    }
+
+    #[inline]
     fn key(
         store: &Store,
         aead: &Aead,
@@ -49,8 +54,8 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
     }
 
     #[inline]
-    fn of_grant(db: &Connection, grant: &crate::reader::Grant) -> Result<Linked> {
-        super::of_grant(db, grant)
+    fn link_for(db: &Connection, grant: &crate::reader::Grant, connection: &str, now: i64) -> Result<Linked> {
+        super::link_for(db, grant, connection, now)
     }
 
     #[inline]
@@ -73,10 +78,5 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
     #[inline]
     fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<()> {
         super::key_rejected(tx, linked, now)
-    }
-
-    #[inline]
-    fn was_refused(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
-        super::was_refused(db, linked, connection)
     }
 }

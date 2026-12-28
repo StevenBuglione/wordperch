@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
+import '../../domain/waiting_writes.dart';
 import '../api.dart';
 import 'note_changes.dart';
 import 'replay.dart';
@@ -15,8 +16,6 @@ bool retryNote(ApiFailure e) =>
       'checkpoint_reader_changed',
       'sign_in_required',
       'reader_session_expired',
-      'upstream_unavailable',
-      'reader_unavailable',
       'no_library',
     }.contains(e.code);
 
@@ -33,7 +32,7 @@ class NoteQueue extends Replay with NoteChanges {
   void Function()? _cancel;
   final taken = <String, Json>{};
   final removed = <String>{};
-  final _closed = <String>{};
+  final _closed = <String>{}, _passed = <String>{};
   @override
   QueueTrouble get unstored => QueueTrouble.noteUnsaved;
   Set<String> get blocked => waiting
@@ -47,6 +46,9 @@ class NoteQueue extends Replay with NoteChanges {
       (v) => !skipped.contains(v['id']) && !_closed.contains(v['bookId']),
     );
   }
+
+  bool _rests(Json op) =>
+      _closed.contains(op['bookId']) || _passed.contains(op['id']);
 
   @override
   Future<void> reload() {
@@ -145,7 +147,7 @@ class NoteQueue extends Replay with NoteChanges {
         .map((v) => v['id'])
         .toSet();
     final index = current.indexWhere(
-      (v) => !skip.contains(v['id']) && !_closed.contains(v['bookId']),
+      (v) => !skip.contains(v['id']) && !_rests(v),
     );
     if (index < 0) return null;
     final next = current[index];
@@ -166,9 +168,13 @@ class NoteQueue extends Replay with NoteChanges {
   Future<void> send() async {
     try {
       if (!active || !await verify()) return;
+    } on ApiFailure catch (e) {
+      put(e);
+      return;
     } on Object catch (_) {
       return;
     }
+    _passed.clear();
     int refused = 0, kept = 0;
     while (active) {
       final next = await _begin();
@@ -183,7 +189,11 @@ class NoteQueue extends Replay with NoteChanges {
           break;
         }
       } on ApiFailure catch (e) {
-        if (!active || retryNote(e)) break;
+        if (!active) break;
+        if (holdsForAll(e)) {
+          put(e);
+          break;
+        }
         if (e.code == 'book_not_found' && next['kind'] != 'delete') {
           _closed.add(next['bookId'] as String);
           if (next['away'] != true && await _setAside(next)) kept++;
@@ -192,6 +202,11 @@ class NoteQueue extends Replay with NoteChanges {
         conflict = next['kind'] == 'change' && e.code == 'note_changed';
         final gone = next['kind'] == 'delete' && e.code == 'note_not_found';
         rejected = !gone && !conflict;
+        if (rejected && !neverStorable(e)) {
+          put(e);
+          _passed.add(next['id'] as String);
+          continue;
+        }
       } on Object catch (_) {
         break;
       }

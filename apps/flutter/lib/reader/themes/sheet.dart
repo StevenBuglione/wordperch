@@ -4,6 +4,7 @@ import '../../data/reading_settings.dart';
 import '../../domain/page_theme.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/foot_room.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/reading_tray.dart' show readingResize;
@@ -103,7 +104,13 @@ class _ThemesSheetState extends State<ThemesSheet> {
   );
 
   Widget _placed(BuildContext context) {
-    const edges = EdgeInsets.fromLTRB(8, 4, 8, 8);
+    final safe = MediaQuery.viewPaddingOf(context).bottom;
+    final edges = EdgeInsets.fromLTRB(
+      8,
+      4,
+      8,
+      FootRoom.over(safe, otherwise: 8),
+    );
     if (!displayOf(context).short) {
       return Padding(padding: edges, child: _surface());
     }

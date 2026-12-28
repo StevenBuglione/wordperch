@@ -65,6 +65,18 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
 
 **Older versions.** An older server ignores the headers and sends none, and the app then works as it did before. An older app sends no number, and the server then checks only the revision, as before. When an older app goes from the end of a text back to its beginning, the server takes that as a new reading. One case stays open: if an older app first takes over the current revision and then saves its earlier place, the server can't tell that from ordinary reading.
 
+### When something waiting may leave the queue
+
+Notes, finished marks, card reviews and reading places written while the server is away wait on the device. One of them leaves the queue only when the server says it is stored, or that this very item can never be stored: the note no longer exists, or its text isn't valid. Anything about the sign-in, the link to a library, a permission, a limit or the server itself means "later".
+
+- **The app** has a list of the answers that end the wait, `neverStorable` in `lib/domain/waiting_writes.dart`. It keeps the item after any other answer, also one it doesn't know. A note with an unknown answer is set aside for that round, so the notes behind it still go.
+- **How often.** When the server refuses, the pause between two tries grows from 2 seconds to 15 minutes, and on a TV from 1 to 15 minutes. When there is no answer at all, a note is tried again after 30 seconds at most. A wait the server asks for (`Retry-After`) is kept. The app also tries everything at each start and after the library is connected again.
+- **What the reader sees.** One message in a session says that notes and places stay on the device, and why. A waiting note stays in its book's notes, is counted on the Notes page and can be deleted. A finished mark or a place has no list of its own; a newer place replaces the one that waits.
+- **The server** turns every other refusal of such a request into 503 `reader_unavailable`, because app versions already installed keep an item only for that answer. The real code and status travel beside it as `because` and `refused`, so the app still says that the library has to be connected again. `crates/http/src/api/later.rs` names the requests and does this in one place. A request with an API key gets the original answer.
+- **Both lists** are compared with `tests/fixtures/waiting-writes.json`, and a test on each side goes through every code the server's sources can answer with.
+
+A book that can't be opened is a case of its own, described next: its notes and places wait for it.
+
 ### When a reader may no longer open a book
 
 A reader can lose a book when its library is taken from them, an age limit changes or a loan ends. The book then leaves everything that shows it, and the reader's own work stays.
@@ -102,5 +114,5 @@ A reader can lose a book when its library is taken from them, an age limit chang
 
 - The conformance suite runs against a Kavita stand-in that can go down. "a book reads on while its library is down" (`suite/reading.rs`) and "a book opens from the copy kept while its library is down" (`suite/prepare.rs`) check that a book the reader opened still reads while Kavita returns 503, and that other books and other readers are refused.
 - `a_book_taken_away_leaves_only_the_readers_own_words_and_comes_back_whole` (`crates/http/src/api/catalog/scheduled/tests/taken.rs`) asks every read operation of the API, on a phone and a paired TV, before a book is taken away, while it is gone and after it is back. A second reader in the same household is asked too.
-- On devices, `kept_books_refused_test.dart` covers a kept book that is refused and its place, `unkept_place_test.dart` the place of a book that isn't kept, `note_queue_test.dart` a note, `page_writer_test.dart` a notebook page, and `kept_books_owner_test.dart` and `kept_books_inherited_place_test.dart` a device that changed readers (all in `apps/flutter/test`).
+- On devices, `waiting_writes_test.dart` covers what ends the wait, `kept_books_refused_test.dart` covers a kept book that is refused and its place, `unkept_place_test.dart` the place of a book that isn't kept, `note_queue_test.dart` a note, `page_writer_test.dart` a notebook page, and `kept_books_owner_test.dart` and `kept_books_inherited_place_test.dart` a device that changed readers (all in `apps/flutter/test`).
 - `apps/flutter/test/offline_pictures_test.dart` covers a kept book's pictures: size, failures, Wi-Fi, permission, removal, and a book kept before pictures were.

@@ -29,7 +29,7 @@ use wordperch_library_api::first_published::FirstPublished as _;
 use wordperch_library_api::home::cinema::Writer;
 use wordperch_library_api::recordings::{Recording, Recordings as _};
 use wordperch_library_api::shelves::JavaDouble;
-use wordperch_store::{Error, now};
+use wordperch_store::now;
 
 use super::super::Api;
 use super::super::account::Stop;
@@ -353,9 +353,7 @@ pub(in crate::api) async fn book_detail<S: Services>(
     let mut detail = api
         .db(move |store| {
             store.write(|tx| {
-                if !prepare::still::<S>(tx, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                prepare::require_current::<S>(tx, &reader)?;
                 page::<S>(tx, &reader, &id, &opened, cover)
             })
         })

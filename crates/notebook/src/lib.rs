@@ -71,8 +71,8 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
     }
 
     #[inline]
-    fn markdown<P: Ports<Sqlite>>(db: &Connection, reader: &str, page: &str) -> Result<Markdown> {
-        markdown::one::<P>(db, reader, page)
+    fn markdown<P: Ports<Sqlite>>(db: &Connection, reader: &str, page: &str, language: Language) -> Result<Markdown> {
+        markdown::one::<P>(db, reader, page, language)
     }
 
     #[inline]
@@ -357,7 +357,12 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
     }
 
     #[inline]
-    fn exported_markdown<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: Option<&str>) -> Result<Vec<Markdown>> {
-        markdown::every::<P>(db, reader, book)
+    fn exported_markdown<P: Ports<Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        book: Option<&str>,
+        language: Language,
+    ) -> Result<Vec<Markdown>> {
+        markdown::every::<P>(db, reader, book, language)
     }
 }

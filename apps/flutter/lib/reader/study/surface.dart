@@ -10,6 +10,7 @@ import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../intelligence/missing_account.dart';
+import '../intelligence/model_words.dart';
 import '../intelligence/problem_words.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
@@ -372,7 +373,11 @@ class _StudySurfaceState extends State<StudySurface> {
               phone: PhoneText.body,
             ),
             if (plan?.model != null)
-              text('${plan!.recipient} · ${plan!.model}', size, color: muted),
+              text(
+                '${plan!.recipient} · ${modelTitle(context.words, plan!.model!)}',
+                size,
+                color: muted,
+              ),
           ],
           if (active != null)
             action(

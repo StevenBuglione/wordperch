@@ -7,8 +7,11 @@ use wordperch_store::CachedReads as _;
 use wordperch_store::Store;
 use zeroize::Zeroizing;
 
-use crate::reader::{NATIVE, active_connection, column_bytes, native_access};
+use crate::reader::{self, Grant, NATIVE, active_connection, at_one_moment, column_bytes, native_access};
 use crate::vault::{self, Slot};
+pub(crate) const KEY_REJECTED: &str = "upstream_key_rejected";
+pub(crate) const RELINKED: &str = "upstream_unavailable";
+
 use crate::{Error, Result};
 pub use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 
@@ -31,14 +34,53 @@ pub fn sources_of(db: &Connection, reader: &str, now: i64) -> Result<Vec<String>
 }
 
 pub fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Linked> {
-    let linked = if connection.starts_with("member-") {
-        members::scheduled(db, reader, connection)?
-    } else if connection == NATIVE {
-        in_folders(db, reader)?
+    if let Some(linked) = link(db, reader, connection)? {
+        return Ok(linked);
+    }
+    at_one_moment(db, |db| {
+        link(db, reader, connection)?.ok_or(Error::Failure(unlinked(db, reader, connection)?))
+    })
+}
+
+fn unlinked(db: &Connection, reader: &str, connection: &str) -> Result<&'static str> {
+    Ok(if refused(db, reader, connection)? {
+        KEY_REJECTED
+    } else if crate::local::enrolled(db, reader)? {
+        "no_library"
     } else {
-        on_active_source(db, reader, connection)?
-    };
-    linked.ok_or(Error::Failure("sign_in_required"))
+        "sign_in_required"
+    })
+}
+
+pub fn link_for(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<Linked> {
+    if let Some(linked) = granted(db, grant, connection)? {
+        return Ok(linked);
+    }
+    at_one_moment(db, |db| {
+        if let Some(linked) = granted(db, grant, connection)? {
+            return Ok(linked);
+        }
+        reader::require_current(db, grant, connection, now)?;
+        Err(Error::Failure(RELINKED))
+    })
+}
+
+fn granted(db: &Connection, grant: &Grant, connection: &str) -> Result<Option<Linked>> {
+    if connection.starts_with("member-") {
+        members::scheduled(db, &grant.id, connection)
+    } else {
+        with_fence(db, grant)
+    }
+}
+
+fn link(db: &Connection, reader: &str, connection: &str) -> Result<Option<Linked>> {
+    if connection.starts_with("member-") {
+        members::scheduled(db, reader, connection)
+    } else if connection == NATIVE {
+        in_folders(db, reader)
+    } else {
+        on_active_source(db, reader, connection)
+    }
 }
 
 fn in_folders(db: &Connection, reader: &str) -> Result<Option<Linked>> {
@@ -101,6 +143,17 @@ pub fn still_current(db: &Connection, linked: &Linked, connection: &str) -> Resu
         .is_some())
 }
 
+pub fn require_current(db: &Connection, linked: &Linked, connection: &str) -> Result<()> {
+    if still_current(db, linked, connection)? {
+        return Ok(());
+    }
+    at_one_moment(db, |db| match link(db, &linked.id, connection)? {
+        Some(now) if now.fence == linked.fence => Ok(()),
+        Some(_) => Err(Error::Failure(RELINKED)),
+        None => Err(Error::Failure(unlinked(db, &linked.id, connection)?)),
+    })
+}
+
 pub fn key(
     store: &Store,
     aead: &Aead,
@@ -149,45 +202,45 @@ pub fn key(
     Ok(secret)
 }
 
-pub fn of_grant(db: &Connection, grant: &crate::reader::Grant) -> Result<Linked> {
-    db.query_row_cached(
-        "SELECT upstream_id, upstream_created_utc, key_in_vault FROM library_reader
+pub fn of_grant(db: &Connection, grant: &Grant) -> Result<Linked> {
+    with_fence(db, grant)?.ok_or(Error::Failure("sign_in_required"))
+}
+
+fn with_fence(db: &Connection, grant: &Grant) -> Result<Option<Linked>> {
+    Ok(db
+        .query_row_cached(
+            "SELECT upstream_id, upstream_created_utc, key_in_vault FROM library_reader
          WHERE id=? AND active=1 AND connection_id=(SELECT connection_id FROM library_active_source WHERE singleton=1)
          AND key_ciphertext=?",
-        params![grant.id, grant.fence],
-        |row| {
-            Ok(Linked {
-                id: grant.id.clone(),
-                upstream_id: row.get(0)?,
-                name: grant.name.clone(),
-                fence: grant.fence.clone(),
-                created: row.get(1)?,
-                in_vault: row.get::<_, i64>(2)? == 1,
-            })
-        },
-    )
-    .optional()?
-    .ok_or(Error::Failure("sign_in_required"))
+            params![grant.id, grant.fence],
+            |row| {
+                Ok(Linked {
+                    id: grant.id.clone(),
+                    upstream_id: row.get(0)?,
+                    name: grant.name.clone(),
+                    fence: grant.fence.clone(),
+                    created: row.get(1)?,
+                    in_vault: row.get::<_, i64>(2)? == 1,
+                })
+            },
+        )
+        .optional()?)
 }
 
 pub fn keep_created(tx: &Transaction<'_>, linked: &Linked, connection: &str, created: &str) -> Result<()> {
-    if !still_current(tx, linked, connection)? {
-        return Err(Error::Failure("sign_in_required"));
-    }
+    require_current(tx, linked, connection)?;
     keep(tx, linked, created)
 }
 
 pub fn keep_created_for(
     tx: &Transaction<'_>,
-    grant: &crate::reader::Grant,
+    grant: &Grant,
     linked: &Linked,
     connection: &str,
     created: &str,
     now: i64,
 ) -> Result<()> {
-    if !crate::reader::still_current(tx, grant, connection, now)? {
-        return Err(Error::Failure("sign_in_required"));
-    }
+    reader::require_current(tx, grant, connection, now)?;
     keep(tx, linked, created)
 }
 
@@ -227,12 +280,15 @@ pub fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<(
     Ok(())
 }
 
-pub fn was_refused(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
+pub(crate) fn refused(db: &Connection, reader: &str, connection: &str) -> Result<bool> {
+    if connection == NATIVE {
+        return Ok(false);
+    }
     let slot = members::slot(connection);
     Ok(db
         .query_row_cached(
             "SELECT 1 FROM reader_credential WHERE principal_id=? AND kind=? AND provider=? AND state='needs_relink'",
-            params![linked.id, slot.kind, slot.provider],
+            params![reader, slot.kind, slot.provider],
             |_| Ok(()),
         )
         .optional()?

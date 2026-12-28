@@ -13,6 +13,8 @@ const ENDS: &str = "Ends this conversation quietly and leaves the reader in thei
 once, when they don't want to go on reading aloud, will read it themselves, or say goodbye.";
 const OVER: &str = "The conversation is over. Say nothing more.";
 const UNCLEAR: &str = "The reader hasn't clearly said so yet. Ask them plainly whether to go on reading now.";
+const SPENT: &str = "Those words answered the question on their screen, so they don't end this conversation. Go on with \
+it.";
 const DECLINED: &str =
     "The reader doesn't want it read aloud. If they are done, use end_conversation. Otherwise stay and talk.";
 
@@ -25,6 +27,7 @@ pub(in crate::voice) enum Leaving {
 #[derive(Debug, Default)]
 pub(super) struct Going {
     doubted: Option<String>,
+    spent: Option<u32>,
     leaving: Option<Leaving>,
 }
 
@@ -57,18 +60,30 @@ impl Board {
         self.leave(GO_ON).is_ok()
     }
 
-    fn latest(&self) -> String {
-        let said = self.words.borrow().said().now;
+    pub(in crate::voice) fn spends(&self, turn: u32) {
+        if let Some(going) = &self.going {
+            going.lock().unwrap_or_else(PoisonError::into_inner).spent = Some(turn);
+        }
+    }
+
+    fn latest(&self) -> (Option<u32>, String) {
+        let words = self.words.borrow();
+        let Some((turn, said)) = words.latest() else {
+            return (None, String::new());
+        };
         let last = said.lines().rfind(|line| !utf16::is_blank(line));
-        last.unwrap_or_default().to_owned()
+        (Some(turn), last.unwrap_or_default().to_owned())
     }
 
     pub(super) fn leave(&self, name: &str) -> Result<String, Unmet> {
         let Some(going) = &self.going else {
             return Err(refused("not_offered", "That can't be done in this conversation."));
         };
-        let line = self.latest();
+        let (turn, line) = self.latest();
         let mut going = going.lock().unwrap_or_else(PoisonError::into_inner);
+        if turn.is_some() && turn == going.spent {
+            return Err(refused("not_asked", SPENT));
+        }
         let leaving = if name == GO_ON {
             going.reads(line).map(|()| Leaving::Reading)
         } else if line.is_empty() || line.contains('?') {

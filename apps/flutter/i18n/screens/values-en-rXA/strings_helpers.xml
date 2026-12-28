@@ -40,12 +40,10 @@
     <string name="helpers_use_again">⟦Ûšé ţĥîš åĝåîñ ŏñé⟧</string>
     <string name="helpers_in_use">⟦Îñ ûšé ñöŵ ŏñé⟧</string>
     <string name="helpers_word_now">⟦%1$s: %2$s ŏ⟧</string>
-    <string name="helpers_none_chosen">⟦Ñöţĥîñĝ çĥöšéñ ŏñé⟧</string>
     <string name="helpers_no_collections">⟦Ýöû ĥåʋé ñö çöļļéçţîöñš ýéţ. Ṁåķé öñé îñ ýöûŕ Ļîƀŕåŕý. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
     <string name="helpers_enough">⟦Ýöû ĥåʋé åš ɱåñý ĥéļþéŕš åš ƒîţ. Ŕéɱöʋé öñé ƒîŕšţ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="helpers_rests">⟦Îţ ĥåš ŕûñ 100 ţîɱéš ţöđåý. Ýöû çåñ þŕéšš îţ åĝåîñ ţöɱöŕŕöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="helpers_turned_off">⟦Ţĥé þéŕšöñ ŵĥö ŕûñš ýöûŕ šéŕʋéŕ ţûŕñéđ ĥéļþéŕš öƒƒ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
-    <string name="helpers_admin_row">⟦Ļîţţļé ţĥîñĝš ŕéåđéŕš ĥåʋé đöñé ƒöŕ ţĥéɱ ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="helpers_admin_on">⟦Ŕéåđéŕš çåñ ĥåʋé ĥéļþéŕš ŏñé ţŵŏ⟧</string>
     <string name="helpers_admin_note">⟦Ţûŕñéđ öƒƒ, ţĥéý šţöþ åñđ ĥîđé éʋéŕýŵĥéŕé. Ñöţĥîñĝ îš ļöšţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="helpers_admin_cost">⟦Ţĥé ļåšţ šéʋéñ đåýš ŏñé ţŵ⟧</string>

@@ -1,14 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The design kit's own words (#139). English is the source; see docs/contributing/translations.md. -->
 <resources>
-    <string name="kit_selected">Selected</string>
-    <string name="kit_not_selected">Not selected</string>
-    <string name="kit_on">On</string>
-    <string name="kit_off">Off</string>
-    <string name="kit_discard">Discard</string>
-    <string name="kit_cancel">Cancel</string>
-    <!-- %1$s is the page a back control returns to. -->
-    <string name="kit_back_to">Back to %1$s</string>
-
-    <string name="kit_allow_once">Allow once</string>
 </resources>

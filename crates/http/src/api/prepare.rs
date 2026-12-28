@@ -440,16 +440,14 @@ fn read_file<S: Services>(
     })
 }
 
-pub(in crate::api) fn still<S: Services>(db: &Connection, reader: &Reader) -> wordperch_store::Result<bool> {
-    if reader.scheduled {
-        S::AccountsUpstream::still_current(db, &reader.linked, &reader.connection)
-    } else {
-        Ok(
-            S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now())?
-                && (!reader.connection.starts_with("member-")
-                    || S::AccountsUpstream::still_current(db, &reader.linked, &reader.connection)?),
-        )
+pub(in crate::api) fn require_current<S: Services>(db: &Connection, reader: &Reader) -> wordperch_store::Result<()> {
+    if !reader.scheduled {
+        S::AccountsReader::require_current(db, &reader.grant, &reader.connection, now())?;
     }
+    if reader.scheduled || reader.connection.starts_with("member-") {
+        S::AccountsUpstream::require_current(db, &reader.linked, &reader.connection)?;
+    }
+    Ok(())
 }
 
 async fn store<S: Services>(
@@ -464,9 +462,8 @@ async fn store<S: Services>(
     let (prepared, changed) = api
         .db(move |store| {
             store.write(|tx| {
-                if !still::<S>(tx, &reader)? || !still::<S>(tx, &input.source)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                require_current::<S>(tx, &reader)?;
+                require_current::<S>(tx, &input.source)?;
                 let now = now();
                 let original = S::LibraryWorks::canonical(tx, &book)?;
                 let book = S::LibraryWorks::identify(tx, &input.selected, &input.digest, now)?;

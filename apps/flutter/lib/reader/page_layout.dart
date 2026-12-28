@@ -119,7 +119,7 @@ class PageLayout {
   final Size size;
   final List<int> _breaks = [0];
 
-  bool prepareStep(int offset, {required bool continuous}) {
+  bool prepareStep(int offset, {required bool continuous, int columns = 1}) {
     if (continuous) {
       if (geometry.complete) return true;
       if (geometry._parts.isNotEmpty &&
@@ -127,13 +127,37 @@ class PageLayout {
           geometry.bottom >= geometry.position(offset) + size.height * 1.5) {
         return true;
       }
-      geometry.extend();
+      if (_hyphenated(geometry._parts.lastOrNull?.end ?? 0)) geometry.extend();
     } else {
-      if (_breaks.last > offset || _breaks.last == source.length) return true;
-      _breaks.add(_next(_breaks.last));
+      if (_holds(offset, columns)) return true;
+      if (_hyphenated(_breaks.last)) _breaks.add(_next(_breaks.last));
     }
     return false;
   }
+
+  bool _hyphenated(int start) =>
+      shape?.prepareHyphens(start, math.min(source.length, start + _reach)) ??
+      true;
+
+  bool _holds(int offset, int columns) {
+    if (counted) return true;
+    if (_breaks.last <= offset) return false;
+    final index = lowerBound(_breaks, offset + 1) - 1;
+    return _breaks.length > index - index % columns + columns;
+  }
+
+  int get _reach {
+    if (_breaks.length > 2) {
+      final last = _breaks.last - _breaks[_breaks.length - 2];
+      return math.min(_fullReach, last * 5 ~/ 4 + 160);
+    }
+    return _fullReach;
+  }
+
+  late final int _fullReach = () {
+    final letter = scaler.scale(style.fontSize!);
+    return 400 + (size.width * size.height) ~/ (letter * letter * .36);
+  }();
 
   late final direction = WritingDirection.rightToLeft(source)
       ? TextDirection.rtl
@@ -185,13 +209,7 @@ class PageLayout {
   int _next(int start) {
     final around = shape;
     if (around == null) return _fill(start, start + 8192);
-    final size = scaler.scale(style.fontSize!);
-    for (
-      var reach =
-          400 + (this.size.width * this.size.height) ~/ (size * size * .36);
-      ;
-      reach *= 2
-    ) {
+    for (var reach = _reach; ; reach *= 2) {
       final end = _fill(start, start + reach);
       if (end < start + reach || end == source.length) {
         return end == source.length ? end : around.blocks.pastGap(end);

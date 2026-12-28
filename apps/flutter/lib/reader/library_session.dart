@@ -130,23 +130,39 @@ class LibrarySession extends ChangeNotifier {
     } on Object catch (_) {}
   }
 
-  void resumePending(void Function(QueueNotice) notice) {
+  void resumePending(void Function(QueueNotice) tell) {
     final store = platformStore();
     if (store == null) return;
+    var held = false;
+    void notice(QueueNotice said) {
+      if (said.trouble == QueueTrouble.libraryNeeded ||
+          said.trouble == QueueTrouble.serverRefuses) {
+        if (held) return;
+        held = true;
+      }
+      tell(said);
+    }
+
     _cancelRefusals = whenRefused(
       WatchedStore.onThisDevice,
       () => notice((trouble: QueueTrouble.nothingKept, count: 1)),
     );
     final owner = ownerKey(api.server, reader.id, display: api.isDisplay);
     if (!api.isDisplay) {
-      downloads = Downloads(
-        SavedBooks(store, platformFiles(), owner),
-        api,
-        reader.id,
-        allowed: !offline && reader.permissions['download'] != false,
-        sounds: deviceSounds(),
-        carrier: deviceCarrier(),
-      );
+      downloads =
+          Downloads(
+              SavedBooks(store, platformFiles(), owner),
+              api,
+              reader.id,
+              allowed: !offline && reader.permissions['download'] != false,
+              sounds: deviceSounds(),
+              carrier: deviceCarrier(),
+            )
+            ..held = (refusal) {
+              if (heldNotice(refusal) case final trouble?) {
+                notice((trouble: trouble, count: 1));
+              }
+            };
       if (!offline) {
         cancelReconnect = store.listen((key) {
           if (key.isEmpty) unawaited(downloads!.reached());

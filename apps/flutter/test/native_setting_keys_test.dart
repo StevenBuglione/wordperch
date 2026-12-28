@@ -145,6 +145,7 @@ void main() {
     'a sign-in is on the disk of an Android phone before it counts as kept',
     (tester) async {
       final asked = <String>[];
+      final settled = <Object?>[];
       final messenger = tester.binding.defaultBinaryMessenger;
       for (final name in [
         'plugins.it_nomads.com/flutter_secure_storage',
@@ -153,7 +154,8 @@ void main() {
         final channel = MethodChannel(name);
         messenger.setMockMethodCallHandler(channel, (call) async {
           asked.add(call.method);
-          return null;
+          if (call.method == 'settleSecrets') settled.add(call.arguments);
+          return call.method == 'readAll' ? <String, String>{} : null;
         });
         addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       }
@@ -166,6 +168,11 @@ void main() {
           'settleSecrets',
         ],
       ]);
+      settled.clear();
+      final renewed = Vault(name: 'wordperch.vault.1');
+      await renewed.write('https://books.example', '[]');
+      await renewed.add('https://books.example', {'other': '1'});
+      expect(settled, ['wordperch.vault.1', 'wordperch.vault.1']);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );

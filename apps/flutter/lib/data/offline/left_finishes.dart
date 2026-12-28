@@ -1,5 +1,5 @@
+import '../../domain/waiting_writes.dart';
 import '../api.dart';
-import 'notes.dart' show retryNote;
 import 'storage.dart';
 
 bool _validFinish(Json left) =>
@@ -21,6 +21,7 @@ class LeftFinishes {
     Api api, {
     required Future<bool> Function(String book) refused,
     required Future<bool> Function() mine,
+    void Function(ApiFailure refusal)? held,
   }) async {
     await _queue.refresh();
     for (final left in _queue.items) {
@@ -35,8 +36,11 @@ class LeftFinishes {
           body: {'finished': over},
         );
       } on ApiFailure catch (failure) {
-        if (retryNote(failure)) return;
-        if (failure.code == 'book_not_found') continue;
+        if (!neverStorable(failure)) {
+          held?.call(failure);
+          if (holdsForAll(failure)) return;
+          continue;
+        }
       }
       await _queue.update(
         (all) => all.removeAt(all.indexWhere((one) => same.equals(one, left))),

@@ -16,6 +16,7 @@ use wordperch_providers_api::{
 };
 
 use super::super::super::super::Api;
+use super::super::super::super::ai_accounts::may_use_ai;
 use super::super::super::super::ai_turns::Desk;
 use crate::Tested;
 
@@ -312,6 +313,7 @@ fn draft(request: &TaskRequest, text: String) -> Draft {
 
 pub(in crate::api) fn entry(id: &'static str, prose: bool, script: &Arc<Script>, api: Weak<Api<Tested>>) -> Entry {
     let capability = |task| Capability { task, prose };
+    let permitted = may_use_ai(&api);
     let provider = Scripted {
         declaration: Declaration {
             id: id.into(),
@@ -333,7 +335,11 @@ pub(in crate::api) fn entry(id: &'static str, prose: bool, script: &Arc<Script>,
         id: id.into(),
         label: id.into(),
         domain: "example.test".into(),
-        connections: Arc::new(ReaderProviders::new(Arc::new(provider)).while_offered(offered)),
+        connections: Arc::new(
+            ReaderProviders::new(Arc::new(provider))
+                .while_offered(offered)
+                .while_permitted(permitted),
+        ),
         method: "api_key",
         slot: None,
         not_for: Arc::new(|_| None),

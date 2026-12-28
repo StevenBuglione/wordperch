@@ -89,7 +89,8 @@ String told(ReaderStrings w, String? code, String message) =>
     w.asWritten || code == null ? message : _told(w, code) ?? message;
 
 String? _told(ReaderStrings w, String code) => switch (code) {
-  'permission_denied' => w.aiProblemTurnedOff,
+  'permission_denied' => w.voiceAiOff,
+  'voice_agent_not_found' => w.voiceTurnedOff,
   'ai_message_too_long' => tooLong,
   'server_restarted' => w.aiToldRestarted,
   'upstream_unavailable' => w.aiProblemNoAnswer,

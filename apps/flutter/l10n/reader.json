@@ -23,18 +23,6 @@
     "en": "No limit",
     "es": "Sin límite"
   },
-  "client1Note": {
-    "en": "1 note",
-    "es": "1 nota"
-  },
-  "client1Place": {
-    "en": "1 place",
-    "es": "1 posición"
-  },
-  "clientAIAccountsAndPermissions": {
-    "en": "AI accounts and permissions",
-    "es": "Cuentas y permisos de IA"
-  },
   "clientAPluginRunsForYouOnlyWhile": {
     "en": "A plugin runs for you only while it’s on. Turning one off stops it at once. What it stored stays on your server.",
     "es": "Un complemento solo se ejecuta mientras está activado. Al desactivarlo se detiene de inmediato. Sus datos se quedan en tu servidor."
@@ -123,10 +111,6 @@
     "en": "Book club",
     "es": "Club de lectura"
   },
-  "clientBookDetails": {
-    "en": "Book details",
-    "es": "Detalles del libro"
-  },
   "clientBookReportNotice": {
     "en": "Your administrator will see your name, message and this book. Leave out passwords and keys.",
     "es": "Tu administrador verá tu nombre, tu mensaje y este libro. No incluyas contraseñas ni claves."
@@ -163,10 +147,6 @@
     "en": "Choose a WordPerch plugin file. Its name ends in .wasm.",
     "es": "Elige un archivo de complemento de WordPerch. Su nombre termina en .wasm."
   },
-  "clientChoosingBooksSendsTheirTextToYour": {
-    "en": "Choosing books sends their text to your server’s own model. Nothing leaves your server.",
-    "es": "Al elegir libros, se envía su texto al modelo de tu servidor. Nada sale de tu servidor."
-  },
   "clientClearHistory": {
     "en": "Clear history",
     "es": "Borrar historial"
@@ -194,10 +174,6 @@
   "clientCloseXRay": {
     "en": "Close X-Ray",
     "es": "Cerrar X-Ray"
-  },
-  "clientClosestPassage": {
-    "en": "Closest passage",
-    "es": "Pasaje más cercano"
   },
   "clientCodeOnYourTV": {
     "en": "Code on your TV",
@@ -351,10 +327,6 @@
     "en": "Fill in both parts before saving.",
     "es": "Completa los dos campos antes de guardar."
   },
-  "clientFilterNotes": {
-    "en": "Filter notes",
-    "es": "Filtrar notas"
-  },
   "clientFindATitle": {
     "en": "Find a title",
     "es": "Buscar un título"
@@ -366,14 +338,6 @@
   "clientFindInBook": {
     "en": "Find in book",
     "es": "Buscar en el libro"
-  },
-  "clientFinishOnAnotherDevice": {
-    "en": "Finish on another device?",
-    "es": "¿Terminar en otro dispositivo?"
-  },
-  "clientFinishOnPhone": {
-    "en": "Finish on phone",
-    "es": "Terminar en el teléfono"
   },
   "clientFitPage": {
     "en": "Fit page",
@@ -406,10 +370,6 @@
   "clientFromYourTV": {
     "en": "From your TV",
     "es": "Desde tu televisor"
-  },
-  "clientFurtherOnAnotherDevice": {
-    "en": "Further on another device",
-    "es": "Más adelante en otro dispositivo"
   },
   "clientGetAKeyAtOpenRouter": {
     "en": "Get a key at OpenRouter",
@@ -451,10 +411,6 @@
     "en": "Installed plugins will stay on the server.",
     "es": "Los complementos instalados se quedarán en el servidor."
   },
-  "clientInterruptions": {
-    "en": "Interruptions",
-    "es": "Interrupciones"
-  },
   "clientItsBooksStayInYourLibrary": {
     "en": "Its books stay in your library.",
     "es": "Los libros se quedarán en tu biblioteca."
@@ -474,14 +430,6 @@
   "clientKavitaCouldNotListTheseLibrariesThe": {
     "en": "Couldn’t check these libraries. The saved choice still applies.",
     "es": "No se pudieron comprobar estas bibliotecas. La opción guardada sigue vigente."
-  },
-  "clientKeepThisPassageInNotebookUnderFrom": {
-    "en": "Keep this passage in Notebook under “From your TV” for your phone, tablet or computer.",
-    "es": "Guarda este pasaje en Cuaderno, en «Desde tu televisor», para usarlo en el teléfono, la tableta o el ordenador."
-  },
-  "clientKeepUnplaced": {
-    "en": "Keep unplaced",
-    "es": "Dejar sin ubicar"
   },
   "clientLeaveAGoalBlankToRemoveIt": {
     "en": "Leave a goal blank to remove it.",
@@ -523,10 +471,6 @@
     "en": "Library preview",
     "es": "Vista previa de la biblioteca"
   },
-  "clientLibraryUpdatesAndQuietHours": {
-    "en": "Library, updates and quiet hours",
-    "es": "Biblioteca, novedades y horario de silencio"
-  },
   "clientLinkYourOwnAccountToSeeIts": {
     "en": "Link your own account to see its books on your shelves.",
     "es": "Vincula tu cuenta para ver sus libros en tus estanterías."
@@ -562,10 +506,6 @@
   "clientMonth": {
     "en": "Month",
     "es": "Mes"
-  },
-  "clientMoreBooks": {
-    "en": "More books",
-    "es": "Más libros"
   },
   "clientNeverAPaidModelWhateverCreditYour": {
     "en": "Never a paid model, whatever credit your key has. Free models may keep and use what you send.",
@@ -614,10 +554,6 @@
   "clientNoPassagesAvailable": {
     "en": "No passages available.",
     "es": "No hay pasajes disponibles."
-  },
-  "clientNoPassagesNeedReview": {
-    "en": "No passages need review.",
-    "es": "No hay pasajes pendientes de revisión."
   },
   "clientNoPermissionsRequested": {
     "en": "No permissions requested.",
@@ -683,10 +619,6 @@
     "en": "Open administration",
     "es": "Abrir administración"
   },
-  "clientOpenBooksInThemeAndTextSize": {
-    "en": "Open books in, theme and text size",
-    "es": "Modo de apertura, tema y tamaño del texto"
-  },
   "clientOpenLibrary": {
     "en": "Open library",
     "es": "Abrir biblioteca"
@@ -698,10 +630,6 @@
   "clientOpenSourceLicenses": {
     "en": "Open source licenses",
     "es": "Licencias de código abierto"
-  },
-  "clientOpenTheSetupAddressInABrowser": {
-    "en": "Open the setup address in a browser or scan this code with another device.",
-    "es": "Abre la dirección de configuración en un navegador o escanea este código con otro dispositivo."
   },
   "clientOpenWeb": {
     "en": "Open web",
@@ -723,10 +651,6 @@
     "en": "Part of this chapter hasn’t been read. It stays incomplete.",
     "es": "Queda una parte del capítulo sin leer. El capítulo seguirá incompleto."
   },
-  "clientPassageSentToNotebook": {
-    "en": "Passage sent to Notebook.",
-    "es": "Pasaje enviado al cuaderno."
-  },
   "clientPluginPackagesCanBeUpTo64MB": {
     "en": "Plugin packages can be up to 64 MB.",
     "es": "Los paquetes de complementos pueden ocupar hasta 64 MB."
@@ -734,18 +658,6 @@
   "clientPluginRegistries": {
     "en": "Plugin registries",
     "es": "Registros de complementos"
-  },
-  "clientPreferences": {
-    "en": "Preferences",
-    "es": "Preferencias"
-  },
-  "clientPreparationScheduled": {
-    "en": "Preparation scheduled",
-    "es": "Preparación programada"
-  },
-  "clientPreparationStarted": {
-    "en": "Preparation started",
-    "es": "Preparación iniciada"
   },
   "clientPreviousSentence": {
     "en": "Previous sentence",
@@ -762,10 +674,6 @@
   "clientReadNext": {
     "en": "Read next",
     "es": "Leer después"
-  },
-  "clientReadersLinkTheirOwnAccounts": {
-    "en": "Readers link their own accounts",
-    "es": "Los lectores vinculan sus propias cuentas"
   },
   "clientReadersWillNoLongerBeAbleTo": {
     "en": "Readers will no longer be able to use it for sign-in.",
@@ -822,10 +730,6 @@
   "clientReopeningYourReview": {
     "en": "Reopening your review…",
     "es": "Abriendo tu repaso…"
-  },
-  "clientReplay": {
-    "en": "Replay",
-    "es": "Volver a reproducir"
   },
   "clientReportABookIssue": {
     "en": "Report a book issue",
@@ -911,10 +815,6 @@
     "en": "Select the text to copy it.",
     "es": "Selecciona el texto para copiarlo."
   },
-  "clientSendPassage": {
-    "en": "Send passage",
-    "es": "Enviar pasaje"
-  },
   "clientSending": {
     "en": "Sending…",
     "es": "Enviando…"
@@ -946,10 +846,6 @@
   "clientShowNotes": {
     "en": "Show notes",
     "es": "Mostrar notas"
-  },
-  "clientSignInAsAReaderToPrepare": {
-    "en": "Sign in as a reader to prepare books.",
-    "es": "Inicia sesión como lector para preparar libros."
   },
   "clientSignInAsTheOwnerToManage": {
     "en": "Sign in as the owner to manage this server.",
@@ -1030,10 +926,6 @@
   "clientThereSNoOneElseInYour": {
     "en": "There’s no one else in your household to lend it to.",
     "es": "No hay nadie más en tu hogar a quien prestárselo."
-  },
-  "clientThisAccountHasNoLibraryAccess": {
-    "en": "This account has no library access.",
-    "es": "Esta cuenta no tiene acceso a la biblioteca."
   },
   "clientThisAccountIsNoLongerOffered": {
     "en": "This account is no longer offered.",
@@ -1135,17 +1027,9 @@
     "en": "Use server’s choice",
     "es": "Usar la selección del servidor"
   },
-  "clientUseTheSharedAccount": {
-    "en": "Use the shared account",
-    "es": "Usar la cuenta compartida"
-  },
   "clientUseThisPassage": {
     "en": "Use this passage",
     "es": "Usar este pasaje"
-  },
-  "clientUseYourPhoneSCamera": {
-    "en": "Use your phone’s camera.",
-    "es": "Usa la cámara de tu teléfono."
   },
   "clientVersionHistory": {
     "en": "Version history",
@@ -1170,10 +1054,6 @@
   "clientWhilePausedNothingIsSentNewEvents": {
     "en": "While paused, nothing is sent. New events are sent in order when you resume.",
     "es": "Durante la pausa no se envía nada. Al reanudar, los eventos nuevos se enviarán en orden."
-  },
-  "clientWhyItMatters": {
-    "en": "Why it matters",
-    "es": "Por qué importa"
   },
   "clientWhyThisRow": {
     "en": "Why this row",
@@ -1211,14 +1091,6 @@
     "en": "Your library",
     "es": "Tu biblioteca"
   },
-  "clientYourLibraryIsEmpty": {
-    "en": "Your library is empty.",
-    "es": "Tu biblioteca está vacía."
-  },
-  "clientYourLibraryIsOffline": {
-    "en": "Your library is offline.",
-    "es": "Tu biblioteca está sin conexión."
-  },
   "clientYourPlaceChanged": {
     "en": "Your place changed",
     "es": "Tu posición ha cambiado"
@@ -1235,17 +1107,9 @@
     "en": "Your reading server stores this key to access this library for you.",
     "es": "Tu servidor de lectura guarda esta clave para acceder a la biblioteca en tu nombre."
   },
-  "clientYourReadingTypefaces": {
-    "en": "Your reading typefaces",
-    "es": "Tus fuentes de lectura"
-  },
   "clientYourReply": {
     "en": "Your reply",
     "es": "Tu respuesta"
-  },
-  "clientYourServerCanTAnswerWithThis": {
-    "en": "Your server can’t answer with this account yet.",
-    "es": "Tu servidor aún no puede responder con esta cuenta."
   },
   "clientYourServerCantInstallWebAssemblyPlugins": {
     "en": "Your server is too old for this plugin. Update WordPerch on your server, then try again.",
@@ -1370,10 +1234,6 @@
   "rsvpLilac": {
     "en": "Lilac",
     "es": "Lila"
-  },
-  "accessPersonalAccount": {
-    "en": "Your WordPerch account",
-    "es": "Tu cuenta de WordPerch"
   },
   "accessPairStep": {
     "en": "Sign in to WordPerch on your phone",
@@ -1898,6 +1758,10 @@
   "voiceSignedOut": {
     "en": "%1$s needs you to sign in again before you can talk.",
     "es": "%1$s necesita que vuelvas a iniciar sesión antes de hablar."
+  },
+  "voiceTurnedOff": {
+    "en": "This voice was turned off on your server. Choose another in Settings.",
+    "es": "Esta voz se desactivó en tu servidor. Elige otra en Ajustes."
   },
   "voiceNotAllowed": {
     "en": "WordPerch stopped the call because it couldn’t keep %1$s to WordPerch’s own tools.",
@@ -2603,10 +2467,6 @@
     "en": "What should I read next?",
     "es": "¿Qué debería leer después?"
   },
-  "composerStarting": {
-    "en": "Opening the book",
-    "es": "Abriendo el libro"
-  },
   "composerCopyAnswer": {
     "en": "Copy",
     "es": "Copiar"
@@ -2810,10 +2670,6 @@
   "composerVoiceOff": {
     "en": "Not available right now",
     "es": "No disponible por ahora"
-  },
-  "composerWaitTurn": {
-    "en": "It can’t hear you until the answer ends. Tap the book to stop it.",
-    "es": "No puede oírte hasta que termine la respuesta. Toca el libro para detenerla."
   },
   "composerKeepReading": {
     "en": "Keep reading",
@@ -3299,10 +3155,6 @@
     "en": "Each reader, with their own account",
     "es": "Cada lector, con su propia cuenta"
   },
-  "marketMayDo": {
-    "en": "What it may do",
-    "es": "Qué puede hacer"
-  },
   "marketReview": {
     "en": "Review",
     "es": "Revisar"
@@ -3498,10 +3350,6 @@
   "marketUpdateAll": {
     "en": "Update all",
     "es": "Actualizar todo"
-  },
-  "marketUpdating": {
-    "en": "Updating",
-    "es": "Actualizando"
   },
   "marketFromTo": {
     "en": "%1$s to %2$s",
@@ -5603,10 +5451,6 @@
     "en": "Sign in again, then start Talk again.",
     "es": "Vuelve a iniciar sesión y empieza a hablar de nuevo."
   },
-  "choosePasswordPasskeys": {
-    "en": "You stay signed in here. Your other devices and TVs are signed out, and your passkeys are removed.",
-    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan tus llaves de acceso."
-  },
   "personRole": {
     "en": "Role",
     "es": "Rol"
@@ -6079,14 +5923,6 @@
     "en": "%1$s cards are ready for you",
     "es": "Tienes %1$s tarjetas listas"
   },
-  "pagesLoose": {
-    "en": "Loose thoughts",
-    "es": "Ideas sueltas"
-  },
-  "pagesLooseDetail": {
-    "en": "Pages that aren’t about one book",
-    "es": "Páginas que no son de un solo libro"
-  },
   "pagesAll": {
     "en": "All highlights and notes",
     "es": "Todos los resaltados y notas"
@@ -6110,10 +5946,6 @@
   "pagesClosed": {
     "en": "The rest stays closed until you get there",
     "es": "El resto sigue cerrado hasta que llegues"
-  },
-  "pagesAhead": {
-    "en": "From further on",
-    "es": "De más adelante"
   },
   "pagesNoPlace": {
     "en": "Not tied to a chapter",
@@ -6426,10 +6258,6 @@
   "readerThemesSettings": {
     "en": "Themes & Settings",
     "es": "Temas y ajustes"
-  },
-  "readerBookmarksHighlights": {
-    "en": "Bookmarks & highlights",
-    "es": "Marcadores y resaltados"
   },
   "readerMinutesLeftInChapter": {
     "en": "%1$d min left in chapter",
@@ -7602,10 +7430,6 @@
   "tvHoldForMore": {
     "en": "Hold OK for more",
     "es": "Mantén pulsado OK para ver más"
-  },
-  "remoteOnYourTv": {
-    "en": "On your TV",
-    "es": "En tu televisor"
   },
   "remoteOnNamed": {
     "en": "On %1$s",
@@ -8902,6 +8726,14 @@
   "widePagesNotSaved": {
     "en": "Your server couldn’t save this page. Your words are kept on this device.",
     "es": "Tu servidor no pudo guardar esta página. Tus palabras se conservan en este dispositivo."
+  },
+  "waitsForLibrary": {
+    "en": "Connect your library again. Until then, your latest notes and places stay on this device.",
+    "es": "Vuelve a conectar tu biblioteca. Hasta entonces, tus últimas notas y tu lugar en los libros se quedan en este dispositivo."
+  },
+  "waitsForServer": {
+    "en": "Your server can’t take your latest notes and places yet. They stay on this device until it does.",
+    "es": "Tu servidor aún no puede recibir tus últimas notas ni tu lugar en los libros. Hasta entonces se quedan en este dispositivo."
   },
   "widePagesSavedHere": {
     "en": "Saved on this device. It will reach your server when you’re back online.",

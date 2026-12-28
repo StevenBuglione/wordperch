@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Adding your own books: the card in Library, its question and a book’s details (#374). English is the source; see docs/contributing/translations.md. -->
 <resources>
-    <string name="adding_waiting_turn">Waiting for its turn</string>
     <string name="adding_sent_of">%1$s of %2$s MB</string>
     <string name="adding_checking">Almost there.</string>
     <string name="adding_away">Your server is out of reach. This goes on by itself.</string>
@@ -143,7 +142,6 @@
     <string name="adding_stays_over">What you type stays, even when %1$s changes.</string>
     <string name="adding_stays">What you type stays, even when the book is looked up again.</string>
     <string name="adding_authors_lines">Several authors? One on each line.</string>
-    <string name="adding_question_waits">A question is waiting</string>
     <plurals name="adding_batch_adding">
         <item quantity="one">Adding %1$s book</item>
         <item quantity="other">Adding %1$s books</item>

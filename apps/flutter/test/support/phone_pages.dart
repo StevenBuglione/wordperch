@@ -89,7 +89,7 @@ class PhonePage {
   final Future<void> Function(PhoneTour tour) open;
 }
 
-Future<void> finishFocusChapter(PhoneTour tour) async {
+Future<void> reachFocusChapterEnd(PhoneTour tour) async {
   await tour.visit(['reader', 'test']);
   await tour.steps(['Reading mode', 'Focus']);
   final r = tour.focused;
@@ -99,6 +99,10 @@ Future<void> finishFocusChapter(PhoneTour tour) async {
     await tour.tester.pump(const Duration(milliseconds: 100));
   }
   await tour.tester.pump();
+}
+
+Future<void> finishFocusChapter(PhoneTour tour) async {
+  await reachFocusChapterEnd(tour);
   await tour.tester.pump(const Duration(milliseconds: 2100));
   await tour.tester.pump(const Duration(milliseconds: 50));
 }
@@ -585,7 +589,7 @@ final phonePages = <PhonePage>[
   }),
   _tabs('Chats', ['Chats']),
   _tabs('A new chat', ['Chats', '?All chats', 'New chat']),
-  _link('?All chats', ['chats']),
+  _link('All chats', ['chats']),
   PhonePage('A new chat on a page', (t) => t.show(ChatRoute(t.session))),
   PhonePage('Choose a book', (t) async {
     final session = t.session;

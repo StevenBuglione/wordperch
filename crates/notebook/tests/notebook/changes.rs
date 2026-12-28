@@ -1,5 +1,6 @@
 use serde_json::json;
 use wordperch_contract::types::{NoteAuthor, NotePageChangeOrigin};
+use wordperch_core::language::Language;
 use wordperch_notebook::Notebook;
 use wordperch_notebook_api::{Edits, Notebook as _, Outcome, Step};
 
@@ -291,7 +292,7 @@ fn a_block_of_an_unknown_kind_keeps_its_words_and_fields() {
         ("hologram", "A turning lamp.")
     );
     assert_eq!(json!(kept.fields), json!({"spin": 3}));
-    let markdown = Notebook::markdown::<Shelf>(&bench.db, "ann", "my-page-a").unwrap();
+    let markdown = Notebook::markdown::<Shelf>(&bench.db, "ann", "my-page-a", Language::English).unwrap();
     assert_eq!(markdown.text, "# Page a\n\nA turning lamp.\n");
 }
 
