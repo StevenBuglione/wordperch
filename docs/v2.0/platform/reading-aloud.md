@@ -38,7 +38,7 @@ Listen, Focus and the voice samples read with a voice that speaks on the device.
 | --- | --- |
 | Browser | A browser can offer voices that are made online by its maker, and may even prefer one. WordPerch picks a voice the browser marks as its own (`localService`). If there is none, or the reader picks one marked **Online** in the list, it asks once: "This voice is made by your browser's maker. The text you listen to is sent there." |
 | iPhone and iPad | The system's voices speak on the device. |
-| Android and TV | Voices that need a connection aren't listed. If the system's usual voice is one, an installed voice reads instead. If there is none, Listen says that the device couldn't read aloud. |
+| Android and TV | Voices that need a connection aren't listed. If the system's usual voice is one, or it has none for the device's language, an installed voice reads instead: first in that language, then in English. If nothing is installed, the voice engine isn't asked at all, and Listen says that the device couldn't read aloud. It says the same if the engine shows no sign of starting for six seconds. |
 
 - A yes is kept in that browser for that reader. **Not now** sends nothing, and the question comes back the next time it is needed. If the browser has a voice of its own, that one reads. If it has only online ones, Listen says in one line why it is silent. A [voice from the server](#connecting-a-speech-service) reads there too.
 - Focus never goes silent without a word. After **Not now**, or when a voice fails, it shows the same line once as a small message, which a screen reader speaks. Its voice is then off, and the words go on at the reader's pace.
