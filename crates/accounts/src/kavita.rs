@@ -68,9 +68,7 @@ pub fn relink(
     key: &str,
     now: i64,
 ) -> Result<()> {
-    if !reader::still_current(tx, grant, connection, now)? {
-        return Err(Error::Failure("sign_in_required"));
-    }
+    reader::require_current(tx, grant, connection, now)?;
     vault::link(tx, aead, &grant.id, vault::KAVITA, key, now)?;
     let mut generation = vec![0; 32];
     getrandom::fill(&mut generation).map_err(|e| Error::Random(e.to_string()))?;

@@ -6559,6 +6559,7 @@ dependencies = [
  "wordperch-net",
  "wordperch-permissions-api",
  "wordperch-store",
+ "wordperch-testkit",
  "workspace-hack",
  "zeroize",
 ]
@@ -7751,6 +7752,7 @@ dependencies = [
  "regex",
  "ring",
  "rmcp",
+ "rusqlite",
  "rustls",
  "serde_json",
  "sha2 0.11.3",
