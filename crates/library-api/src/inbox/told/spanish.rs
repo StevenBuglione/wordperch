@@ -19,6 +19,23 @@ const MONTHS: [&str; 12] = [
 
 const YOURS: &str = "Tu posición, tus notas y tus resaltados siguen siendo tuyos.";
 
+const BROWSERS: [&str; 7] = [
+    "Edge",
+    "Opera",
+    "Samsung Internet",
+    "Firefox",
+    "Chrome",
+    "Chromium",
+    "Safari",
+];
+
+fn device(name: &str) -> String {
+    match name.split_once(" on ") {
+        Some((browser, system)) if BROWSERS.contains(&browser) => format!("{browser} en {system}"),
+        _ => name.to_owned(),
+    }
+}
+
 fn reader(name: Option<&str>) -> &str {
     name.unwrap_or("Otro lector")
 }
@@ -75,7 +92,9 @@ fn account(by: &By, change: &AccountChange) -> Words {
             format!(
                 "{} en {}. Tus libros, tus notas y tu progreso siguen en tu cuenta.",
                 did("Has cerrado tu sesión", "ha cerrado tu sesión"),
-                device.as_deref().unwrap_or("uno de tus dispositivos")
+                device
+                    .as_deref()
+                    .map_or_else(|| "uno de tus dispositivos".to_owned(), self::device)
             ),
         ),
         AccountChange::ProviderUnlinked => (
@@ -203,7 +222,10 @@ fn waits(number: Option<i32>, reaches: &Reaches) -> Words {
 fn draft(from: Option<&str>, chapter: Option<&str>, title: &str, written: Option<&str>) -> Words {
     let place = chapter.map_or_else(|| title.to_owned(), |chapter| format!("{chapter} de {title}"));
     Words::new(
-        format!("Termina tu nota de {}", from.unwrap_or("otro dispositivo")),
+        format!(
+            "Termina tu nota de {}",
+            from.map_or_else(|| "otro dispositivo".to_owned(), device)
+        ),
         match written {
             None => format!("Una nota en {place}, aún sin escribir."),
             Some(written) => format!("«{written}», en {place}."),
@@ -226,7 +248,7 @@ fn replied(about: &Matter, reply: &str) -> Words {
 
 fn asks_to_open(person: Option<&str>, kind: Machine, name: Option<&str>) -> Words {
     let whose = person.map_or_else(|| "Piden".to_owned(), |person| format!("{person} pide"));
-    let named = name.unwrap_or_else(|| machine(kind));
+    let named = name.map_or_else(|| machine(kind).to_owned(), device);
     Words::new(
         if person.is_some() {
             "Otra persona que administra te necesita"
@@ -321,8 +343,8 @@ pub(super) fn words(told: &Told) -> Words {
             written,
         } => draft(from.as_deref(), chapter.as_deref(), title, written.as_deref()),
         Told::News { count, last } => Words::new(format!("{count} novedades en tu bandeja de entrada"), last),
-        Told::AlertsWork { device } => Words::new(
-            format!("Los avisos funcionan en {device}"),
+        Told::AlertsWork { device: name } => Words::new(
+            format!("Los avisos funcionan en {}", device(name)),
             "Las novedades de tu servidor llegarán aquí, también con WordPerch cerrado.",
         ),
         Told::IsItYou { tv } => Words::new(format!("¿Eres tú en {tv}?"), "Abre WordPerch para decir que sí."),

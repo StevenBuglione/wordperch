@@ -194,6 +194,26 @@ fn sentences_join_who_did_it_and_what_changed() {
 }
 
 #[test]
+fn a_browser_is_named_in_the_readers_language() {
+    let works = |device: &str| Told::AlertsWork {
+        device: device.to_owned(),
+    };
+    let title = |device: &str, language| works(device).words(language).title;
+    assert_eq!(
+        title("Chrome on Linux", Language::English),
+        "Alerts work on Chrome on Linux"
+    );
+    assert_eq!(
+        title("Chrome on Linux", Language::Spanish),
+        "Los avisos funcionan en Chrome en Linux"
+    );
+    assert_eq!(
+        title("Notes on paper", Language::Spanish),
+        "Los avisos funcionan en Notes on paper"
+    );
+}
+
+#[test]
 fn facts_a_newer_server_kept_are_left_unread() {
     assert_eq!(Told::read(r#"{"somethingNew":{"title":"Oil"}}"#), None);
     assert_eq!(Told::read("not facts"), None);
