@@ -113,6 +113,11 @@ class BookScrollState extends State<BookScroll> {
     _queue(user: false);
   }
 
+  bool get startsBook {
+    final first = _chapters.first.section;
+    return first == 0 || r.beside.missing(first - 1);
+  }
+
   void _join() {
     if (!mounted || !identical(r.beside[widget.section], widget.layout)) return;
     final ahead = _chapters.last.section + 1;
@@ -320,6 +325,7 @@ class BookScrollState extends State<BookScroll> {
         key: ValueKey(_center),
         clipBehavior: Clip.none,
         primary: false,
+        physics: _BookPhysics(() => startsBook),
         controller: _scroll,
         center: _center,
         anchor: widget.room.top / box.maxHeight,
@@ -327,6 +333,19 @@ class BookScrollState extends State<BookScroll> {
       ),
     ),
   );
+}
+
+class _BookPhysics extends ScrollPhysics {
+  const _BookPhysics(this.startsBook, {super.parent});
+  final bool Function() startsBook;
+
+  @override
+  _BookPhysics applyTo(ScrollPhysics? ancestor) =>
+      _BookPhysics(startsBook, parent: buildParent(ancestor));
+
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) =>
+      !startsBook() || super.shouldAcceptUserOffset(position);
 }
 
 class _Part extends StatefulWidget {
