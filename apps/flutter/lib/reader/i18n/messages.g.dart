@@ -1607,7 +1607,6 @@ class ReaderStrings {
   String get clientUnavailableOnThisDevice => _language == 'es' ? "No disponible en este dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ûñåʋåîļåƀļé öñ ţĥîš đéʋîçé. ŏñé ţŵŏ⟧" : "Unavailable on this device.";
   String get clientUnavailableOnThisServer => _language == 'es' ? "No disponible en este servidor." : kDebugMode && _language == 'en-XA' ? "⟦Ûñåʋåîļåƀļé öñ ţĥîš šéŕʋéŕ. ŏñé ţŵŏ⟧" : "Unavailable on this server.";
   String get clientUnsentFeedback => _language == 'es' ? "Tu mensaje no se ha enviado." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ɱéššåĝé ĥåšñ’ţ ƀééñ šéñţ. ŏñé ţŵŏ ţ⟧" : "Your message hasn’t been sent.";
-  String get clientUntilRemoved => _language == 'es' ? "Sin límite" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ļîɱîţ ŏñ⟧" : "No limit";
   String get clientUnzipItIntoYourVaultEachBook => _language == 'es' ? "Descomprime el archivo en tu bóveda. Cada libro tendrá una carpeta de notas y una página con la lista de notas." : kDebugMode && _language == 'en-XA' ? "⟦Ûñžîþ îţ îñţö ýöûŕ ʋåûļţ. Éåçĥ ƀööķ ĝéţš å ƒöļđéŕ öƒ ñöţéš åñđ å þåĝé ļîšţîñĝ ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "Unzip it into your vault. Each book gets a folder of notes and a page listing them.";
   String get clientUpdateBooks => _language == 'es' ? "Libros nuevos" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ ƀööķš ŏñé⟧" : "New books";
   String get clientUpdateXray => _language == 'es' ? "Guías de X-Ray" : kDebugMode && _language == 'en-XA' ? "⟦Х-Ŕåý ĝûîđéš ŏñé⟧" : "X-Ray guides";

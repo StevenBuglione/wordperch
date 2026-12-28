@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/leave_page.dart';
-import '../../ui/whole_label.dart';
-import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
+import '../settings/item.dart';
 import '../settings/phone_choice.dart';
+import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'decision.dart';
 
@@ -113,32 +113,16 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (displayOf(context).mobile)
-        SettingsHeading(
-          context.words.adminPermissions,
-          leading: circle(context.words.commonClose, Icons.close_rounded, () {
-            if (!saving) Navigator.pop(context);
-          }),
-        )
-      else
-        Row(
-          children: [
-            Expanded(
-              child: text(
-                context.words.adminPermissions,
-                22,
-                bold: true,
-                phone: PhoneText.lead,
-              ),
-            ),
-            IconButton(
-              tooltip: context.words.commonClose,
-              onPressed: saving ? null : () => Navigator.pop(context),
-              icon: const WpGlyph(Icons.close),
-            ),
-          ],
-        ),
-      Text(widget.name),
+      SettingsHeading(
+        context.words.adminPermissions,
+        leading: circle(context.words.commonClose, Icons.close_rounded, () {
+          if (!saving) Navigator.pop(context);
+        }),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Text(widget.name, textAlign: TextAlign.center),
+      ),
       Pending(
         pending,
         buildControls,
@@ -160,43 +144,43 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        section(context.words.adminPlaceLibraries),
-        OwnerToggle(
-          title: context.words.adminPermissionsAllLibraries,
-          subtitle:
-              context.words.clientIncludesNewLibrariesAvailableToThisReader,
-          value: selected == null,
-          onChanged: (v) =>
-              put('libraries', v ? null : options.map((l) => l['id']).toList()),
-        ),
-        if (selected != null)
-          for (final l in options)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l['name'] as String),
-              value: libraries.contains(l['id']),
-              onChanged: (yes) {
-                if (yes == true) {
+        _group(context.words.adminPlaceLibraries, [
+          PhoneToggle(
+            context.words.adminPermissionsAllLibraries,
+            selected == null,
+            (all) => put(
+              'libraries',
+              all ? null : options.map((l) => l['id']).toList(),
+            ),
+            subtitle:
+                context.words.clientIncludesNewLibrariesAvailableToThisReader,
+          ),
+          if (selected != null)
+            for (final l in options)
+              PhoneToggle(l['name'] as String, libraries.contains(l['id']), (
+                yes,
+              ) {
+                if (yes) {
                   libraries.add(l['id']);
                 } else {
                   libraries.remove(l['id']);
                 }
                 put('libraries', libraries.toList());
-              },
-            ),
+              }),
+        ]),
         if (value['librariesAvailable'] == false)
-          Text(context.words.clientKavitaCouldNotListTheseLibrariesThe),
-        section(context.words.adminPermissionsAllowed),
-        for (final right in accessRights)
-          if (!displayOf(context).mobile || right != 'intelligence')
-            OwnerToggle(
-              title: accessRightName(context.words, right),
-              value: rights[right] != false,
-              onChanged: (v) => put(right, v),
-            ),
-        section(context.words.adminPermissionsLimits),
-        for (final option in limitOptions.entries)
-          if (displayOf(context).mobile)
+          _note(context.words.clientKavitaCouldNotListTheseLibrariesThe),
+        _group(context.words.adminPermissionsAllowed, [
+          for (final right in accessRights)
+            if (right != 'intelligence')
+              PhoneToggle(
+                accessRightName(context.words, right),
+                rights[right] != false,
+                (v) => put(right, v),
+              ),
+        ]),
+        _group(context.words.adminPermissionsLimits, [
+          for (final option in limitOptions.entries)
             PhoneChoice<String>(
               option.key == 'dailyRequests'
                   ? context.words.adminPermissionsEachDay
@@ -207,34 +191,14 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
                   rights[option.key] as int?,
                 })
                   n?.toString() ?? 'none':
-                      n?.toString() ?? context.words.clientUntilRemoved,
+                      n?.toString() ?? context.words.adminNoLimit,
               },
               rights[option.key]?.toString() ?? 'none',
               (v) => put(option.key, v == 'none' ? null : int.parse(v)),
-            )
-          else ...[
-            Text(
-              option.key == 'dailyRequests'
-                  ? context.words.adminPermissionsEachDay
-                  : context.words.adminPermissionsEachMonth,
             ),
-            actions([
-              for (final n in <int?>{
-                ...option.value,
-                rights[option.key] as int?,
-              })
-                ChoiceChip(
-                  selected: rights[option.key] == n,
-                  onSelected: (_) => put(option.key, n),
-                  label: FitLine(
-                    Text(n?.toString() ?? context.words.adminNoLimit),
-                  ),
-                ),
-            ]),
-            gap(14),
-          ],
+        ]),
         if (usage != null) ...[
-          Text(
+          _note(
             [
               if (usage['day'] as int? ?? 0 case final today)
                 context.words.adminUsageInDay(today, today),
@@ -242,14 +206,14 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
             ].join(' · '),
           ),
           for (final cost in items(usage, 'costs'))
-            Text(price(context.words, cost)),
+            _note(price(context.words, cost)),
           if (usage['unpriced'] case final int count when count > 0)
-            Text(context.words.adminUsageUnpriced(count, count)),
+            _note(context.words.adminUsageUnpriced(count, count)),
           if (usage['uncertain'] case final int count when count > 0)
-            Text(context.words.adminUsageUnconfirmed(count, count)),
+            _note(context.words.adminUsageUnconfirmed(count, count)),
         ],
         if (!validLimits(rights))
-          Text(context.words.clientTheDailyLimitCannotExceedTheMonthly),
+          _note(context.words.clientTheDailyLimitCannotExceedTheMonthly),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: FilledButton(
@@ -267,28 +231,34 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
             child: Text(context.words.clientSavePermissions),
           ),
         ),
-        if (value['oidcLinked'] == true)
-          section(context.words.adminColumnSignIn),
         if (value['setBy'] == 'groups')
-          Text(context.words.adminManagedByGroups(listText(value['groups']))),
-        if (value['setBy'] == 'owner' && value['oidcLinked'] == true)
-          actions([
-            TextButton(
-              onPressed: saving
-                  ? null
-                  : () => save(Operation.useGroupPermissions),
-              child: Text(context.words.clientUseGroupPermissions),
+          _note(context.words.adminManagedByGroups(listText(value['groups']))),
+        if (value['oidcLinked'] == true)
+          _group(context.words.adminColumnSignIn, [
+            if (value['setBy'] == 'owner')
+              SettingsItem(
+                context.words.clientUseGroupPermissions,
+                action: SettingAction.perform,
+                onTap: saving
+                    ? null
+                    : () => save(Operation.useGroupPermissions),
+              ),
+            SettingsItem(
+              context.words.adminUnlink,
+              action: SettingAction.destructive,
+              onTap: saving ? null : unlink,
             ),
           ]),
-        actions([
-          if (value['oidcLinked'] == true)
-            TextButton(
-              onPressed: saving ? null : unlink,
-              child: Text(context.words.adminUnlink),
-            ),
-        ]),
-        if (failure != null) Text(failure!),
+        if (failure != null) _note(failure!),
       ],
     );
   }
+
+  Widget _group(String title, List<Widget> rows) =>
+      PhoneGroup(rows, title: title, elevated: true, after: 18);
+
+  Widget _note(String line) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+    child: Text(line),
+  );
 }
