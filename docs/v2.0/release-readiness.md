@@ -10,7 +10,13 @@ On December 28 the owner froze product features at build 301. New capabilities a
 
 The initial download targets a Linux server with the browser reader. TestFlight and Google Play testing each need their own signed candidate, device results and approval. Store preparation does not expand the support promise for the first download. Keep personal providers disabled by default.
 
-The assessment below describes build 296 unless it names another build. On December 28, build 300 (`25fcfea81`) passed after a repeat of the page and browser checks. For 301, the iPhone archive at `dd2cec5b9` passed the archive check. That revision failed the Rust coverage check. Track the corrected revision separately. An archive alone provides no evidence of a successful store or device install.
+The assessment below describes build 296 unless it names another build. On December 28, build 300 (`25fcfea81`) passed after a repeat of the page and browser checks. For 301, the iPhone archive at `dd2cec5b9` passed the archive check. That revision failed the Rust coverage check. The correction changed tests only. An archive alone provides no evidence of a successful store or device install.
+
+### Build 301 verification
+
+On December 28, 2026, [`43b8b4e3e`](https://github.com/StevenBuglione/wordperch/commit/43b8b4e3ece2f414227c3ad4f56934919a44d11c) passed the full local gate in 22 minutes and reached `main`. The gate ran 5,344 Rust tests successfully with 41 skipped, 11,538 Flutter tests across 736 files and 38 browser tests. All 55 checked crates met their original coverage floors, including jobs-api at 97.20% and telemetry at 91.31%. The notebook timing, Focus, and Notes failures from the previous attempt did not recur.
+
+The Linux x86-64 bundle for build 301 passed the separate two-reader demo check, including expiration, guest isolation and restrictions on administration and AI. Its manager and compressed application files match the earlier local preview from `7ac880811`. The bundle is unsigned. The [store packaging rehearsal](../contributing/store-candidates.md), [US review](../legal/us-launch-review.md), [demo](../contributing/demo.md) and [site](../site/README.md) are separate from the gate. The result does not qualify a public release or a device rollout.
 
 See [the final candidate checklist](https://github.com/StevenBuglione/wordperch/issues/86) before tagging. Review any unresolved defects individually, especially recovery, permissions and loss of progress. Keep the release PR open until its closing references, evidence and owner approval are in order.
 

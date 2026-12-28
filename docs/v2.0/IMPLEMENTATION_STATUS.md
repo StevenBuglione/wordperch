@@ -1,6 +1,6 @@
 # WordPerch 2.0 verification record
 
-The table below records checks from December 18, 2026. For the December 28 stabilization work, see the [release decision and open risks](release-readiness.md#scope-of-010). WordPerch is the Rust server and the Flutter clients. The [contributor handbook](../contributing/README.md#check-a-change) lists the commands behind these checks. The [earlier verification log](https://github.com/StevenBuglione/wordperch/blob/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/v2.0/IMPLEMENTATION_STATUS.md) includes the original device, performance and recovery evidence.
+The table below records checks from December 18, 2026. Build 301 passed on December 28. See the [verification totals and remaining device checks](release-readiness.md#build-301-verification). WordPerch is the Rust server and the Flutter clients. The [contributor handbook](../contributing/README.md#check-a-change) lists the commands behind these checks. The [earlier verification log](https://github.com/StevenBuglione/wordperch/blob/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/v2.0/IMPLEMENTATION_STATUS.md) includes the original device, performance and recovery evidence.
 
 | Surface | Evidence | Limits |
 | --- | --- | --- |
