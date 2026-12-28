@@ -106,7 +106,7 @@ plan_repeat() {
     case $name in
       lints) refuse "its lints failed, which no busy machine causes" ;;
       build|ship|android|reader) refuse "its $name lane failed, which only builds, and no busy machine causes that" ;;
-      rust|flutter|server|compare|pages|files|perf) lanes+=("$name") ;;
+      rust|flutter|server|compare|pages|files|large|perf) lanes+=("$name") ;;
       clone|browser|coverage) ;;
       *) refuse "its record names no lane but \"$failed\"" ;;
     esac

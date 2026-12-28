@@ -33,7 +33,6 @@ class MainGateTests(unittest.TestCase):
             self.git(path, "remote", "add", "origin", str(self.source))
         self.write("apps/flutter/pubspec.lock", "fixture")
         self.write("tools/dev/flutter-gate", (ROOT / "tools/dev/flutter-gate").read_text())
-        self.write("tools/dev/gate-processors", (ROOT / "tools/dev/gate-processors").read_text())
         self.write("tools/dev/remote", """#!/usr/bin/env bash
 set -eu
 if [[ ${3:-} == --first ]]; then
@@ -75,6 +74,8 @@ exec "$@"
 set -eu
 echo "rust${1:+-$1}" >>../steps
 if [[ ${SIMULATE:-} == rust${1:+-$1} ]]; then exit 1; fi
+if [[ ${1:-} == ship && -n ${SLOW:-} ]]; then sleep "$SLOW"; echo shipped >>../steps; fi
+if [[ ${1:-} == perf-run ]]; then echo 'perf-compare: counted'; fi
 if [[ ${1:-} == pages-daily ]]; then
   echo "${*:2}" >>../pages
   case ${SIMULATE:-} in
@@ -207,6 +208,15 @@ fi
                       "files--app-browser", "files--reader", "files--clone"])
         self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
 
+    def test_the_speed_is_counted_once_all_else_has_ended(self):
+        self.env["SLOW"] = "1.5"
+        self.verify()
+        steps = (self.home / "steps").read_text().splitlines()
+        self.assertLess(steps.index("shipped"), steps.index("rust-perf-run"), steps)
+        printed = (self.home / f"main-gate-{self.git(self.source, 'rev-parse', 'HEAD')[:8]}.out").read_text()
+        self.assertEqual(1, printed.count("perf-compare: counted\n"), printed)
+        self.assertLess(printed.index("lane large took"), printed.index("perf-compare: counted"))
+
     def reports(self):
         return {path.name[len("main-gate-"):-len(".reports")]: {each.name: each.read_text().strip() for each in path.iterdir()}
                 for path in self.home.glob("main-gate-*.reports")}
@@ -275,12 +285,12 @@ fi
     def test_the_log_names_the_lane_that_failed(self):
         for failure, lane in {"rust-check-lints": "lints", "rust-check-tests": "rust", "rust-ship": "ship",
                               "rust-server-run": "server", "rust-conformance-run": "compare", "rust-pages-run": "pages", "rust-perf-run": "perf",
-                              "rust-large-run": "perf", "review": "flutter", "native": "android", "files": "files",
+                              "rust-large-run": "large", "review": "flutter", "native": "android", "files": "files",
                               "files--clone": "clone", "files--app-browser": "browser",
                               "files--reader": "browser",
                               # The lanes that need what was never made fail with the one that should have made it.
-                              "reader": "reader server compare pages perf",
-                              "rust-conformance-build": "build rust server compare pages perf"}.items():
+                              "reader": "reader server compare pages large perf",
+                              "rust-conformance-build": "build rust server compare pages large perf"}.items():
             with self.subTest(failure=failure):
                 self.verify(failure, "FAIL")
                 self.assertTrue(self.last_line().endswith(f"| {lane}"), self.last_line())
@@ -309,7 +319,8 @@ fi
         for mode, ran, repeated in (
             ("rust-conformance-run", [*makes, *opened, "rust-conformance-run"], "compare browser"),
             ("rust-check-tests", [*makes, *opened, "rust-check-tests"], "rust browser"),
-            ("rust-large-run", [*makes, *opened, "rust-perf-run", "rust-large-run"], "perf browser"),
+            ("rust-large-run", [*makes, *opened, "rust-large-run"], "large browser"),
+            ("rust-perf-run", [*makes, *opened, "rust-perf-run"], "perf browser"),
             ("review", ["review", *opened], "flutter browser"),
             ("files", ["files", *opened], "files browser"),
             ("files--clone", ["files--clone"], "clone"),
