@@ -181,13 +181,7 @@ class _VoicesState extends State<VoiceChoices> {
               name,
               select,
               Container(
-                constraints: BoxConstraints(
-                  minHeight: phone
-                      ? 44
-                      : tv
-                      ? 74
-                      : 52,
-                ),
+                constraints: BoxConstraints(minHeight: phone ? 44 : 74),
                 padding: phone
                     ? const EdgeInsets.fromLTRB(MenuLook.bare, 6, 4, 6)
                     : const EdgeInsets.fromLTRB(8, 6, 4, 6),
@@ -201,21 +195,13 @@ class _VoicesState extends State<VoiceChoices> {
                         children: [
                           text(
                             name,
-                            phone
-                                ? MenuLook.words
-                                : tv
-                                ? 26
-                                : 16,
+                            phone ? MenuLook.words : 26,
                             tracking: phone ? -.25 : 0,
                           ),
                           if (option != null && option.language.isNotEmpty)
                             text(
                               option.language,
-                              phone
-                                  ? MenuLook.small
-                                  : tv
-                                  ? 22
-                                  : 14,
+                              phone ? MenuLook.small : 22,
                               color: muted,
                             ),
                         ],

@@ -16,7 +16,6 @@ Future<T?> showBookPanel<T>(BuildContext context, Widget panel) =>
       context: context,
       backgroundColor: Colors.transparent,
       barrierColor: const Color(0x56000000),
-      constraints: readingSheetConstraints(context),
       builder: (_) => panel,
     );
 

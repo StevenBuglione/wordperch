@@ -174,7 +174,7 @@ class _DestinationsState extends State<Destinations> {
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: displayOf(context).mobile ? 12 : 0,
+              spacing: 12,
               children: [
                 TextField(
                   controller: name,

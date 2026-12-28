@@ -1,13 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/text_anchor.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
-import '../../ui/heard_focus.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
-import 'passage_deck.dart';
 
 enum PassageChoice { note, talk }
 
@@ -16,16 +13,11 @@ Future<PassageChoice?> showPhonePassage(
   required String label,
   required String quote,
   bool selected = false,
-  PassageDeckState<PassageChoice>? deck,
   bool canAnnotate = false,
   Future<VoidCallback?>? talk,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
   final tone = Tones.of(context);
-  final host =
-      deck ??
-      context.findAncestorStateOfType<PassageDeckState<PassageChoice>>();
-  final embedded = host != null;
   Widget content(BuildContext c, void Function(PassageChoice?) finish) {
     final w = c.words;
     final title = selected ? w.aiSelectedPassage : w.tvReaderCited;
@@ -44,14 +36,7 @@ Future<PassageChoice?> showPhonePassage(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
               children: [
-                if (embedded)
-                  circle(
-                    w.appBack,
-                    Icons.arrow_back_ios_new,
-                    () => finish(null),
-                  )
-                else
-                  const SizedBox(width: 44),
+                const SizedBox(width: 44),
                 Expanded(
                   child: Semantics(
                     header: true,
@@ -66,15 +51,11 @@ Future<PassageChoice?> showPhonePassage(
                     ),
                   ),
                 ),
-                if (embedded)
-                  const SizedBox(width: 44)
-                else
-                  circle(w.commonClose, Icons.close, () => finish(null)),
+                circle(w.commonClose, Icons.close, () => finish(null)),
               ],
             ),
           ),
           Flexible(
-            fit: embedded ? FlexFit.tight : FlexFit.loose,
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
                 UiEdge.page,
@@ -156,136 +137,13 @@ Future<PassageChoice?> showPhonePassage(
     );
   }
 
-  if (host != null) return host.present(content);
   return showReaderSheet<PassageChoice>(
     context: context,
-    constraints: readingSheetConstraints(context),
     barrierColor: const Color(0x62000000),
     backgroundColor: tone.raised,
     rounded: true,
     builder: (c) => content(c, (choice) => Navigator.pop(c, choice)),
   );
-}
-
-class PhoneAskHeader extends StatelessWidget {
-  const PhoneAskHeader({
-    required this.draggable,
-    required this.title,
-    required this.close,
-    required this.expand,
-    required this.minimize,
-    required this.restore,
-    required this.source,
-    super.key,
-  });
-
-  final String title;
-  final bool draggable;
-  final VoidCallback close, minimize, restore;
-  final VoidCallback? expand, source;
-
-  @override
-  Widget build(BuildContext context) {
-    final w = context.words;
-    final tone = Tones.of(context);
-    final full = expand == null;
-    final target = displayOf(context).panelLayout ? 48.0 : 44.0;
-    Widget tool(String name, IconData icon, VoidCallback tap) => IconButton(
-      tooltip: name,
-      onPressed: tap,
-      style: IconButton.styleFrom(
-        minimumSize: Size.square(target),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      icon: WpGlyph(icon, size: 19, color: tone.ink),
-    );
-    final large = MediaQuery.textScalerOf(context).scale(17) > 22;
-    final head = source == null
-        ? Semantics(
-            header: true,
-            child: text(
-              title,
-              17,
-              bold: true,
-              lines: 1,
-              align: TextAlign.center,
-            ),
-          )
-        : Press(
-            w.aiSelectedPassage,
-            source!,
-            ConstrainedBox(
-              constraints: BoxConstraints(minHeight: target),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: text(
-                      w.aiSelectedPassage,
-                      16,
-                      tracking: -.28,
-                      weight: FontWeight.w600,
-                      lines: large ? 3 : 2,
-                      align: TextAlign.center,
-                      phone: PhoneText.body,
-                    ),
-                  ),
-                  gap(4),
-                  WpGlyph(Icons.expand_more, size: 16, color: tone.secondary),
-                ],
-              ),
-            ),
-            grow: false,
-          );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (!full && draggable)
-          Container(
-            width: 36,
-            height: 5,
-            margin: const EdgeInsets.only(top: 2, bottom: 5),
-            decoration: pane(fill: tone.ink.withValues(alpha: .28)),
-          ),
-        Row(
-          children: [
-            GlassSurface(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  full
-                      ? tool(
-                          w.adminBackToReading,
-                          Icons.arrow_back_ios_new,
-                          close,
-                        )
-                      : tool(w.commonClose, Icons.close, close),
-                ],
-              ),
-            ),
-            if (!full && !large && source == null) const SizedBox(width: 44),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: head,
-              ),
-            ),
-            GlassSurface(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!full) tool(w.studyMinimize, Icons.remove, minimize),
-                  full
-                      ? tool(w.readerSmaller, Icons.fullscreen_exit, restore)
-                      : tool(w.aiOpenFullScreen, Icons.fullscreen, expand!),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 }
 
 class PhoneAttribution extends StatelessWidget {
@@ -332,131 +190,6 @@ class PhoneAttribution extends StatelessWidget {
         child: line,
       ),
       grow: false,
-    );
-  }
-}
-
-class PhoneQuestionSlot extends InheritedWidget {
-  const PhoneQuestionSlot(
-    this.bar, {
-    this.passage,
-    required super.child,
-    super.key,
-  });
-  final ({String href, ReadRange range, String quote})? passage;
-
-  static ReadRange? passageOf(BuildContext context, String href, String body) {
-    final mark = context
-        .dependOnInheritedWidgetOfExactType<PhoneQuestionSlot>()
-        ?.passage;
-    if (mark == null || mark.href != href) return null;
-    final range = mark.range;
-    return anchorQuote(body, range.start, range.end) == mark.quote
-        ? range
-        : null;
-  }
-
-  static ({String href, ReadRange range, String quote})? lit(
-    BuildContext context,
-  ) => context.dependOnInheritedWidgetOfExactType<PhoneQuestionSlot>()?.passage;
-
-  final PhoneQuestionBar? bar;
-
-  static PhoneQuestionBar? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<PhoneQuestionSlot>()?.bar;
-
-  @override
-  bool updateShouldNotify(PhoneQuestionSlot oldWidget) =>
-      oldWidget.bar != bar || oldWidget.passage != passage;
-}
-
-class PhoneQuestionBar extends StatelessWidget {
-  const PhoneQuestionBar(this.about, this.restore, this.close, {super.key});
-  final String about;
-  final VoidCallback restore, close;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      heightFactor: 1,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 172),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final color = GlassSurface.selection(context);
-            final label = context.words.aiOpen;
-            final showText =
-                box.maxWidth >= 144 ||
-                (box.maxWidth >= 128 &&
-                    MediaQuery.textScalerOf(context).scale(16) <= 17);
-            final showIcon =
-                !showText || MediaQuery.textScalerOf(context).scale(16) <= 22;
-            return GlassSurface(
-              child: Material(
-                type: MaterialType.transparency,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Semantics(
-                        button: true,
-                        label: about,
-                        onTap: restore,
-
-                        child: HeardFocus(
-                          child: Tooltip(
-                            excludeFromSemantics: true,
-                            message: about,
-                            child: TextButton(
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(44, 44),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                foregroundColor: color,
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: showText
-                                      ? (box.maxWidth < 144 ? 7 : 12)
-                                      : 0,
-                                ),
-                              ),
-                              onPressed: restore,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (showIcon)
-                                    WpGlyph(
-                                      Icons.chat_bubble_outline,
-                                      size: 19,
-                                      color: color,
-                                    ),
-                                  if (showIcon && showText) gap(8),
-                                  if (showText)
-                                    Flexible(
-                                      child: Text(
-                                        label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    circle(
-                      context.words.commonClose,
-                      Icons.close,
-                      close,
-                      flat: true,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
     );
   }
 }

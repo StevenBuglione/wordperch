@@ -14,7 +14,7 @@ import '../wide/beside.dart';
 
 bool phoneWriting(BuildContext context) {
   final display = displayOf(context);
-  return display.readerChrome;
+  return display.mobile;
 }
 
 Future<bool?> showWriting(

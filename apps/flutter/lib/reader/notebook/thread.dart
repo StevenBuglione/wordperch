@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/notebook/journal.dart';
 import '../../domain/notebook/note_page.dart';
 import '../../kit.dart';
-import '../../ui/adaptive.dart';
 import '../../ui/cover_tint.dart';
 import '../chapter_name.dart' show chapterSpoken;
 import '../i18n/language.dart';
@@ -175,8 +174,7 @@ class ThreadLine extends StatelessWidget {
               title,
               style: type(
                 22,
-                book: !displayOf(context).mobile,
-                weight: displayOf(context).mobile ? FontWeight.w700 : null,
+                weight: FontWeight.w700,
                 height: 1.16,
                 tracking: -.3,
                 color: tone.ink,

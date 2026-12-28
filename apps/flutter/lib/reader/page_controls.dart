@@ -7,8 +7,6 @@ import '../kit.dart';
 import '../ui/faded_glass.dart';
 import '../ui/glass_menu.dart';
 import '../ui/hand_speed.dart';
-import '../ui/wp_glyph.dart';
-import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'display_options.dart';
@@ -68,23 +66,20 @@ class PageControls extends StatelessWidget {
   }) async {
     final words = context.words;
     final saved = places.here(r) != null;
-    final d = displayOf(context);
     final music = r.music;
     final tools = [
-      if (d.mobile) ...[
-        if (talk case final talk?) (Icons.graphic_eq, words.readerTalk, talk),
-        if (session.reader.canAsk)
-          (
-            Icons.center_focus_strong,
-            words.settingsXray,
-            () => ReadingTools(session, book, r).xray(context),
-          ),
+      if (talk case final talk?) (Icons.graphic_eq, words.readerTalk, talk),
+      if (session.reader.canAsk)
         (
-          Icons.text_fields,
-          words.settingsDisplay,
-          () => unawaited(ReadingTools(session, book, r).display(context)),
+          Icons.center_focus_strong,
+          words.settingsXray,
+          () => ReadingTools(session, book, r).xray(context),
         ),
-      ],
+      (
+        Icons.text_fields,
+        words.settingsDisplay,
+        () => unawaited(ReadingTools(session, book, r).display(context)),
+      ),
     ];
     final options = <(IconData, String, VoidCallback)>[
       ...tools,
@@ -117,35 +112,18 @@ class PageControls extends StatelessWidget {
       if (notebook != null) (Icons.edit_note, words.readerNotebook, notebook!),
       if (about != null) (Icons.info_outline, words.readerAboutBook, about!),
     ];
-    final choice = d.readerChrome
-        ? await showGlassMenu<int>(
-            anchor,
-            dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-            items: [
-              for (final (i, item) in options.indexed) ...[
-                if (i == tools.length && i > 0 ||
-                    i == tools.length + (hasBookmark ? 1 : 2))
-                  null,
-                GlassMenuItem(i, item.$2, item.$1),
-              ],
-            ],
-          )
-        : await showPanel<int>(
-            context,
-            Builder(
-              builder: (c) => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (i, item) in options.indexed)
-                    ListTile(
-                      leading: WpGlyph(item.$1),
-                      title: Text(item.$2),
-                      onTap: () => Navigator.pop(c, i),
-                    ),
-                ],
-              ),
-            ),
-          );
+    final choice = await showGlassMenu<int>(
+      anchor,
+      dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      items: [
+        for (final (i, item) in options.indexed) ...[
+          if (i == tools.length && i > 0 ||
+              i == tools.length + (hasBookmark ? 1 : 2))
+            null,
+          GlassMenuItem(i, item.$2, item.$1),
+        ],
+      ],
+    );
     if (context.mounted && choice != null) {
       hide();
       options[choice].$3();
@@ -177,7 +155,6 @@ class PageControls extends StatelessWidget {
       PageIcon.type,
       () => open(() => ReadingTools(session, book, r).display(context)),
     );
-    final question = PhoneQuestionSlot.of(context);
     final anchored = centerPageHeading(context);
     final short = d.h < 510, compact = d.w < 660;
     final slim =
@@ -190,17 +167,12 @@ class PageControls extends StatelessWidget {
         ? 24.0
         : (d.w * .052).clamp(24.0, 100.0);
     final upper = ((short ? 52 : 72) / d.h).clamp(.04, .2);
-    final portrait = d.readerChrome && !d.short;
+    final portrait = !d.short;
     final paper = PageTone.of(context, r).palette(context).background;
     final background = portrait && PageTone.of(context, r) == PageTone.night
         ? paper
         : Tones.of(context).canvas;
-    final docked =
-        d.short ||
-        !d.couch &&
-            (!short || d.w >= 650) &&
-            (portrait || MediaQuery.textScalerOf(context).scale(1) <= 1.25) &&
-            d.w >= 360;
+    final docked = d.short || (!short || d.w >= 650) && d.w >= 360;
     final tint = d.short ? ink : Colors.white;
     final dockInset = docked && d.w < 380 ? 12.0 : margin;
     ReadingDock actions([Widget? progress]) => ReadingDock(
@@ -219,13 +191,8 @@ class PageControls extends StatelessWidget {
       initiallyChoosing: showModes,
     );
     final top = pageHeadingHeight(context);
-    final (fadeDepth, solidDepth) = switch (d) {
-      _ when d.narrow => (278, 172),
-      _ when d.compactTablet => (230, 120),
-      _ => (355, 207),
-    };
-    final fade = (1 - fadeDepth / d.h).clamp(.36, .67);
-    final solid = (1 - solidDepth / d.h).clamp(.60, .83);
+    final fade = (1 - 355 / d.h).clamp(.36, .67);
+    final solid = (1 - 207 / d.h).clamp(.60, .83);
     final timelineWidth = pageTimelineWidth(context);
     Widget timeline(VoidCallback toggle, VoidCallback hideInfo) =>
         ConstrainedBox(
@@ -247,16 +214,11 @@ class PageControls extends StatelessWidget {
         dockInset,
         0,
         dockInset,
-        d.wideBrowser
-            ? 26
-            : d.narrow && !short
-            ? 18
-            : short
+        short
             ? 8
             : portrait &&
                   docked &&
-                  (d.panelLayout ||
-                      MediaQuery.viewPaddingOf(context).bottom > 0)
+                  (MediaQuery.viewPaddingOf(context).bottom > 0)
             ? 6
             : compact
             ? 16
@@ -291,13 +253,7 @@ class PageControls extends StatelessWidget {
                   )
                 else ...[
                   timeline(toggle, hideInfo),
-                  gap(
-                    slim
-                        ? 4
-                        : portrait
-                        ? 0
-                        : 10,
-                  ),
+                  gap(slim ? 4 : 0),
                   actions(),
                 ],
               ],
@@ -319,23 +275,6 @@ class PageControls extends StatelessWidget {
           display: () =>
               open(() => ReadingTools(session, book, r).display(context)),
           switchModes: switchModes,
-          extra: [
-            if (!d.mobile) ...[
-              pageButton(
-                words.clientFindInBook,
-                PageIcon.search,
-                find,
-                tint: ink,
-              ),
-              pageButton(
-                words.readerContents,
-                PageIcon.list,
-                contents,
-                tint: ink,
-              ),
-              BookmarkButton(places, r, quiet: true),
-            ],
-          ],
           child: GestureDetector(
             excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
@@ -362,11 +301,6 @@ class PageControls extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
                   onTap: hide,
-                  onVerticalDragEnd: d.mobile
-                      ? null
-                      : (v) {
-                          if ((v.primaryVelocity ?? 0) > 125) hide();
-                        },
                   child: d.short
                       ? null
                       : BesideGlass(
@@ -380,24 +314,16 @@ class PageControls extends StatelessWidget {
                                   background.withValues(alpha: .95),
                                   background.withValues(alpha: 0),
                                   background.withValues(alpha: 0),
-                                  background.withValues(
-                                    alpha: portrait ? 1 : .97,
-                                  ),
+                                  background.withValues(alpha: 1),
                                   background,
                                 ],
                                 stops: [
                                   0,
                                   docked ? upper * .55 : upper,
                                   docked ? upper : upper * 1.6,
+                                  docked ? fade : .44,
                                   docked
-                                      ? portrait
-                                            ? fade
-                                            : .67
-                                      : .44,
-                                  docked
-                                      ? portrait
-                                            ? solid
-                                            : .88
+                                      ? solid
                                       : compact && !slim
                                       ? 0.68
                                       : 0.76,
@@ -408,7 +334,7 @@ class PageControls extends StatelessWidget {
                           ),
                         ),
                 ),
-                if (d.readerChrome && pagesTurn(context, r.look))
+                if (pagesTurn(context, r.look))
                   PageSwipe(
                     width: d.w,
                     turn: (next) {
@@ -420,18 +346,8 @@ class PageControls extends StatelessWidget {
                   alignment: Alignment.topCenter,
                   child: Padding(
                     padding: EdgeInsets.symmetric(
-                      horizontal: d.narrow
-                          ? d.inset
-                          : compact
-                          ? 12
-                          : margin - 10,
-                      vertical: d.narrow && !short
-                          ? 16
-                          : d.wideBrowser
-                          ? 20
-                          : d.panelLayout
-                          ? 9
-                          : anchored
+                      horizontal: compact ? 12 : margin - 10,
+                      vertical: anchored
                           ? (top - 44) / 2
                           : compact || short
                           ? 8
@@ -448,25 +364,21 @@ class PageControls extends StatelessWidget {
                               tint: tint,
                             ),
                           ),
-                          SizedBox(
-                            width: d.readerChrome && question == null ? 62 : 10,
-                          ),
+                          const SizedBox(width: 62),
                           Expanded(
-                            child:
-                                question ??
-                                (d.short
-                                    ? Center(
-                                        heightFactor: 1,
-                                        child: PageTitle(book.title),
-                                      )
-                                    : text(
-                                        book.title,
-                                        16,
-                                        lines: 1,
-                                        bold: true,
-                                        align: TextAlign.center,
-                                        phone: PhoneText.body,
-                                      )),
+                            child: d.short
+                                ? Center(
+                                    heightFactor: 1,
+                                    child: PageTitle(book.title),
+                                  )
+                                : text(
+                                    book.title,
+                                    16,
+                                    lines: 1,
+                                    bold: true,
+                                    align: TextAlign.center,
+                                    phone: PhoneText.body,
+                                  ),
                           ),
                           gap(10),
                           GlassSurface(child: BookmarkButton(places, r)),
@@ -487,7 +399,7 @@ class PageControls extends StatelessWidget {
                             PageIcon.chevronLeft,
                             back,
                           ),
-                          Expanded(child: question ?? const SizedBox.shrink()),
+                          const Spacer(),
                           Builder(
                             builder: (anchor) => pageButton(
                               words.readerChromeMore,

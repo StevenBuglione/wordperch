@@ -2,9 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/reader/ask.dart';
 import 'package:wordperch_playground/reader/asking_page.dart';
-import 'package:wordperch_playground/reader/intelligence/problem_words.dart';
 
 import 'support/phone_tour.dart';
 
@@ -48,22 +46,6 @@ void main() {
       await tour.settle(40);
       expect(typed(tester), isEmpty);
       expect(find.textContaining('characters'), findsNothing);
-    }),
-  );
-
-  testWidgets(
-    'the older question page says why a message past the limit was not sent',
-    (tester) => PhoneTour.run(tester, screen: const Size(402, 874), (
-      tour,
-    ) async {
-      await tour.show(Scaffold(body: AskPage(tour.session, book: tour.book)));
-      await tester.enterText(box, 'a' * 12001);
-      await tour.settle();
-      expect(find.text('Too long: 12,001 of 12,000 characters'), findsOne);
-      await tour.tap('Send');
-      await tour.settle();
-      expect(find.textContaining(tooLong), findsOne);
-      expect(typed(tester).length, 12001);
     }),
   );
 }

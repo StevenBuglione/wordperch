@@ -23,12 +23,8 @@ class EmptyNotebook extends StatelessWidget {
   final bool hasBook;
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context), w = context.words, tv = d.couch;
-    final width = d.short
-        ? 52.0
-        : tv
-        ? 145.0
-        : 88.0;
+    final d = displayOf(context), w = context.words;
+    final width = d.short ? 52.0 : 88.0;
     return FutureBuilder<Discovery>(
       future: session.home,
       builder: (context, s) {
@@ -59,27 +55,15 @@ class EmptyNotebook extends StatelessWidget {
         ].where((b) => ids.add(b.id)).take(3).toList();
         return SingleChildScrollView(
           padding: EdgeInsets.only(
-            top: d.short
-                ? 4
-                : tv
-                ? 72
-                : 22,
+            top: d.short ? 4 : 22,
             bottom: 20 + PhoneChrome.clearanceOf(context),
           ),
           child: Column(
-            spacing: d.short
-                ? 10
-                : tv
-                ? 28
-                : 18,
+            spacing: d.short ? 10 : 18,
             children: [
               if (books.isNotEmpty)
                 SizedBox(
-                  height: d.short
-                      ? 94
-                      : tv
-                      ? 248
-                      : 154,
+                  height: d.short ? 94 : 154,
                   child: Stack(
                     alignment: Alignment.center,
                     clipBehavior: Clip.none,
@@ -107,17 +91,12 @@ class EmptyNotebook extends StatelessWidget {
                     ],
                   ),
                 ),
-              text(
-                w.notesEmptyTitle,
-                tv ? 44 : 29,
-                label: true,
-                phone: PhoneText.title,
-              ),
+              text(w.notesEmptyTitle, 29, label: true, phone: PhoneText.title),
               ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: tv ? 760 : 374),
+                constraints: const BoxConstraints(maxWidth: 374),
                 child: text(
                   create != null ? w.notesEmptyWrite : w.notesEmptyTv,
-                  tv ? 26 : 16,
+                  16,
                   color: muted,
                   height: 1.45,
                   align: TextAlign.center,
@@ -137,7 +116,6 @@ class EmptyNotebook extends StatelessWidget {
                   Icons.local_library_outlined,
                   library!,
                   primary: true,
-                  tv: tv,
                 ),
             ],
           ),

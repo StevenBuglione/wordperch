@@ -233,7 +233,7 @@ class AccountGroup extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                 child: text(
                   title,
-                  displayOf(context).couch ? 22 : 16,
+                  22,
                   bold: true,
                   color: muted,
                   phone: PhoneText.second,

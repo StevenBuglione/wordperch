@@ -25,27 +25,23 @@ Future<JobDestination?> showActivity(
     }
     return await showSpokenDialog<JobDestination>(
       context: context,
-      barrierColor: d.couch
-          ? Colors.black54
-          : Colors.black.withValues(alpha: .18),
+      barrierColor: Colors.black54,
       builder: (c) => SafeArea(
         child: Align(
-          alignment: d.couch ? Alignment.centerRight : Alignment.topRight,
+          alignment: Alignment.centerRight,
           child: Padding(
-            padding: d.couch
-                ? EdgeInsets.zero
-                : const EdgeInsets.fromLTRB(24, 64, 24, 32),
+            padding: EdgeInsets.zero,
             child: Material(
               color: Tones.of(c).raised,
               clipBehavior: Clip.antiAlias,
-              borderRadius: d.couch
-                  ? const BorderRadius.horizontal(left: Radius.circular(32))
-                  : BorderRadius.circular(26),
+              borderRadius: const BorderRadius.horizontal(
+                left: Radius.circular(32),
+              ),
               child: SizedBox(
-                width: d.couch ? 760 : 460,
-                height: d.couch ? double.infinity : null,
+                width: 760,
+                height: double.infinity,
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.all(d.couch ? 40 : 20),
+                  padding: const EdgeInsets.all(40),
                   child: ActivityPanel(feed),
                 ),
               ),

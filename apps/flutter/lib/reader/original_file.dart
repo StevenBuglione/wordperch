@@ -37,7 +37,7 @@ class _OriginalFile extends State<OriginalFile> {
   @override
   Widget build(BuildContext context) {
     final w = context.words, d = displayOf(context);
-    final phone = d.mobile && !d.short;
+    final phone = !d.short;
     final mark = busy
         ? const SizedBox.square(
             dimension: 22,

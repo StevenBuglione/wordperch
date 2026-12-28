@@ -34,21 +34,14 @@ class SuggestionAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tones = Tones.of(context), d = displayOf(context);
+    final tones = Tones.of(context);
     return FilledButton(
       style: FilledButton.styleFrom(
         visualDensity: VisualDensity.standard,
         backgroundColor: secondary ? tones.control : tones.ink,
         foregroundColor: secondary ? tones.ink : tones.canvas,
-        minimumSize: Size(
-          44,
-          d.mobile
-              ? 50
-              : d.name == 'web'
-              ? 44
-              : 46,
-        ),
-        padding: EdgeInsets.symmetric(horizontal: d.mobile ? 16 : 14),
+        minimumSize: const Size(44, 50),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         textStyle: type(15, bold: true),
       ),
       onPressed: run,
@@ -149,18 +142,8 @@ class SuggestionPreview extends StatelessWidget {
           ),
           text(item['reason'] as String, 15, color: muted, height: 1.4),
           if (kind == 'merge') ...[
-            if (displayOf(context).mobile || other == null) ...[
-              original,
-              ?other,
-            ] else
-              Row(
-                spacing: 24,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: original),
-                  Expanded(child: other),
-                ],
-              ),
+            original,
+            ?other,
             _Version(w.notesAfterOne, after, named(after), result: true),
           ] else if (kind == 'tag') ...[
             original,

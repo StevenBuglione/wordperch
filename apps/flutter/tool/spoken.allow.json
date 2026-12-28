@@ -108,9 +108,6 @@
       "Flashcard": "a part’s name in the model’s own format",
       "Layout": "a part’s name in the model’s own format"
     },
-    "lib/domain/reading_question.dart": {
-      "Selected passage": "sent to the server with the question, not shown"
-    },
     "lib/domain/sentences.dart": {
       "Mr": "abbreviations looked for in book text",
       "Mrs": "abbreviations looked for in book text",

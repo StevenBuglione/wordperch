@@ -54,14 +54,6 @@ extension UsableVoices on VoiceAgents {
     }
     return usable.firstOrNull;
   }
-
-  bool get choice {
-    final agent = current;
-    return agent != null &&
-        (agents.where((agent) => agent.reachable).length > 1 ||
-            agent.voices.isNotEmpty ||
-            agent.allowed != null);
-  }
 }
 
 VoiceAgents _told(Json listed) => VoiceAgents.fromJson({

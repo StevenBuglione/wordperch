@@ -146,32 +146,29 @@ class _FinishedBook extends State<FinishedBook> {
             ),
           );
         final stats = summary(details, StyleScope.pace(context));
-        final bodySize = onPhone(context, 17, 16);
+        const bodySize = 17.0;
         return BookLight(
           widget.session,
           book,
           SafeArea(
-            top: !d.mobile,
-            bottom: !d.mobile,
+            top: false,
+            bottom: false,
             child: Stack(
               children: [
                 Positioned.fill(
                   child: SpokenTurn(
                     1,
                     child: ClearTop(
-                      enabled: d.mobile,
                       clock: MediaQuery.paddingOf(context).top,
                       child: SingleChildScrollView(
                         padding:
-                            EdgeInsets.symmetric(
-                              horizontal: d.mobile ? 20 : 40,
+                            const EdgeInsets.symmetric(
+                              horizontal: 20,
                               vertical: 52,
                             ) +
-                            (d.mobile
-                                ? MediaQuery.paddingOf(
-                                    context,
-                                  ).copyWith(left: 0, right: 0)
-                                : EdgeInsets.zero),
+                            (MediaQuery.paddingOf(
+                              context,
+                            ).copyWith(left: 0, right: 0)),
                         child: Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 700),
@@ -181,7 +178,7 @@ class _FinishedBook extends State<FinishedBook> {
                                   BookCover(
                                     widget.session,
                                     book,
-                                    d.mobile ? 115 : 146,
+                                    115,
                                     cut: CoverCut.whole,
                                   ),
                                   gap(20),
@@ -197,10 +194,9 @@ class _FinishedBook extends State<FinishedBook> {
                                 gap(8),
                                 text(
                                   book.title,
-                                  d.mobile ? 28 : 38,
-                                  book: !d.mobile,
-                                  weight: d.mobile ? FontWeight.w700 : null,
-                                  tracking: d.mobile ? -.85 : 0,
+                                  28,
+                                  weight: FontWeight.w700,
+                                  tracking: -.85,
                                   lines: 3,
                                   align: TextAlign.center,
                                   heading: true,
@@ -258,7 +254,7 @@ class _FinishedBook extends State<FinishedBook> {
                                     ),
                                     title: Text(
                                       next.title,
-                                      style: TextStyle(
+                                      style: const TextStyle(
                                         fontSize: bodySize,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -317,7 +313,7 @@ class _FinishedBook extends State<FinishedBook> {
                                         ),
                                         primary: true,
                                       ),
-                                    if (next == null || !d.mobile || d.short)
+                                    if (next == null || d.short)
                                       FinishedStep(
                                         context.words.libraryFinishedYourNotes,
                                         Icons.edit_note,
@@ -338,7 +334,7 @@ class _FinishedBook extends State<FinishedBook> {
                 ),
                 Positioned(
                   left: 14,
-                  top: 6 + (d.mobile ? MediaQuery.paddingOf(context).top : 0),
+                  top: 6 + (MediaQuery.paddingOf(context).top),
                   child: SpokenTurn(
                     0,
                     child: circle(
@@ -389,9 +385,7 @@ class _Kept extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Tones.of(context).control,
-        borderRadius: BorderRadius.circular(
-          onPhone(context, UiCorner.card, 16),
-        ),
+        borderRadius: BorderRadius.circular(UiCorner.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

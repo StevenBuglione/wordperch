@@ -5,7 +5,6 @@ import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
-import '../ui/adaptive.dart';
 import '../ui/faded_picture.dart';
 import '../ui/growing_glass.dart';
 import '../ui/hand_speed.dart';
@@ -159,7 +158,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     final box = context.findRenderObject()! as RenderBox;
     _bar = widget.margin.deflateRect(box.localToGlobal(Offset.zero) & box.size);
     _waits?.cancel();
-    if (displayOf(context).mobile) Haptics.open();
+    Haptics.open();
     _covered = ReaderNavigation.of(context)?..cover(close);
     _overlay.show(context);
     widget.shown?.call(close);
@@ -257,7 +256,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   }
 
   void _settle(double speed) {
-    if (speed < -260 || (speed < 120 && _travel >= HeldShape.commit)) {
+    if (speed < -260 || speed < 120 && _travel >= HeldShape.commit) {
       return unawaited(_enter());
     }
     _travel = 0;
@@ -279,7 +278,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   void _dropped(DragEndDetails drag) {
     if (_closing || _leaving) return;
     final speed = (drag.primaryVelocity ?? 0) * widget.grows.sign;
-    if (_travel < 0 && (speed > 260 || (speed > -120 && _travel <= -36))) {
+    if (_travel < 0 && (speed > 260 || speed > -120 && _travel <= -36)) {
       return _close(-speed / _fold);
     }
     if (_travel < 0 || _down) {

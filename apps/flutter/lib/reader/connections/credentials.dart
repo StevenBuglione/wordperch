@@ -81,7 +81,7 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
                     header: true,
                     child: text(
                       context.words.settingsOnYourServer,
-                      tv ? 27 : 18,
+                      27,
                       bold: true,
                       phone: PhoneText.body,
                     ),
@@ -89,7 +89,7 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
                   gap(12),
                   ...entries,
                   gap(12),
-                  text(note, tv ? 24 : 15, color: muted, height: 1.4),
+                  text(note, 24, color: muted, height: 1.4),
                 ],
         );
       }, retry: tv ? null : reload),

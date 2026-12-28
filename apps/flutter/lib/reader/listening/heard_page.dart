@@ -289,7 +289,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
       final ReaderRoute<Object?> route when !route.reduced => route,
       _ => null,
     };
-    final flight = d.readerChrome ? route?.motion : null;
+    final flight = d.mobile ? route?.motion : null;
     final cover = AnimatedScale(
       scale: book.playing ? 1 : .91,
       duration: motion(context, 420),
@@ -376,7 +376,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
             index: null,
             horizontal: layout.horizontal,
             foot: layout.foot,
-            top: layout.top(false),
+            top: layout.top,
           ),
         ),
         if (!cornered)

@@ -10,7 +10,7 @@ Start with the [sample app](#run-a-sample-library) to work on a feature, or the 
 
 Develop the reader and Studio in [apps/flutter](../../apps/flutter). Follow the [architecture guide](flutter-architecture.md) and [client verification guide](flutter-client.md) for scope and platform checks. The [reader behaviour reference](../tv-redesign/ux-lockdown-handoff.md) describes sheets, Back and the review flow.
 
-Follow a book from [Home](../../apps/flutter/lib/reader/home_hero.dart) to the [reader](../../apps/flutter/lib/reader/reading_page.dart), through the [Dart API client](../../apps/flutter/lib/data/api.dart) to the [Rust reading routes](../../crates/http/src/api/reading.rs).
+Follow a book from [Home](../../apps/flutter/lib/reader/front/home_page.dart) to the [reader](../../apps/flutter/lib/reader/reading_page.dart), through the [Dart API client](../../apps/flutter/lib/data/api.dart) to the [Rust reading routes](../../crates/http/src/api/reading.rs).
 
 | If you are changing | Start here |
 | --- | --- |

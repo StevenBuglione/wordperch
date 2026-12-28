@@ -14,14 +14,10 @@ TextStyle pageTextStyle(BuildContext context, ReadingSession r) {
             ? 40.0
             : portrait
             ? 21.0
-            : d.mobile
-            ? 19.0
-            : d.narrow
-            ? 22.0
-            : 25.0) *
+            : 19.0) *
         look.scale,
     book: look.serif,
-    optical: (d.mobile || d.panelLayout) && look.serif && r.pageFamily == null,
+    optical: d.mobile && look.serif && r.pageFamily == null,
     bold: MediaQuery.boldTextOf(context) || look.bold,
     color: ink,
     height:
@@ -29,9 +25,7 @@ TextStyle pageTextStyle(BuildContext context, ReadingSession r) {
             ? 1.5
             : portrait
             ? 1.38
-            : d.mobile
-            ? 31 / 19
-            : 1.55) *
+            : 31 / 19) *
         look.spacing,
   );
   return normal.copyWith(

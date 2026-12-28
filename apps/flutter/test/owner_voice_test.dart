@@ -134,7 +134,7 @@ void main() {
       agents: [_agent(problem: VoiceProblem.off, turnOn: _voice)],
     );
     expect((waits.offered, waits.waiting?.id), (true, 'far'));
-    expect((waits.current, waits.choice), (null, false));
+    expect(waits.current, isNull);
 
     final beside = VoiceAgents(
       agents: [
@@ -142,7 +142,7 @@ void main() {
         ...waits.agents,
       ],
     );
-    expect((beside.current?.id, beside.choice), ('near', true));
+    expect(beside.current?.id, 'near');
 
     final off = VoiceAgents(agents: [_agent(problem: VoiceProblem.off)]);
     expect((off.offered, off.waiting), (false, null));

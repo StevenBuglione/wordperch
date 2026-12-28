@@ -28,11 +28,7 @@ class NoteWorkspace extends StatelessWidget {
         ? 0.0
         : tv
         ? 16.0
-        : d.mobile
-        ? 20.0
-        : d.narrow
-        ? d.inset
-        : 40.0;
+        : 20.0;
     final top = PageTop.of(context);
     if (top != null && !single && !split) {
       final padding = EdgeInsets.symmetric(horizontal: side);
@@ -77,11 +73,7 @@ class NoteWorkspace extends StatelessWidget {
             side,
             0,
             side,
-            single || short || d.readerChrome
-                ? 0
-                : tv
-                ? 6
-                : 32,
+            single || short || d.mobile ? 0 : 6,
           ),
           child: LayoutBuilder(
             builder: (c, box) {
@@ -96,9 +88,7 @@ class NoteWorkspace extends StatelessWidget {
                           ? 22
                           : short
                           ? 4
-                          : d.mobile
-                          ? 0
-                          : 14,
+                          : 0,
                     ),
                   ],
                   Expanded(
