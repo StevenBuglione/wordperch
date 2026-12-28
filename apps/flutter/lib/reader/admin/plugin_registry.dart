@@ -84,7 +84,7 @@ Widget permissions(BuildContext context, Json entry) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      if (grants.isEmpty) empty(context.words.clientNoPermissionsRequested),
+      if (grants.isEmpty) Text(context.words.clientNoPermissionsRequested),
       for (final grant in grants)
         Text(
           added.contains(grant)

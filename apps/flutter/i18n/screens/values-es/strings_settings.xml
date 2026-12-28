@@ -257,7 +257,7 @@
     <string name="settings_ask_history">Historial de preguntas</string>
     <string name="settings_forget_book">Olvidar un libro</string>
     <string name="settings_forget_book_note">Su posición, sus notas y su historial.</string>
-    <string name="settings_forget_intro">Olvidar un libro elimina tu posición, tus resaltados, tus notas y tus preguntas. Kavita conserva su propio progreso.</string>
+    <string name="settings_forget_intro">Olvidar un libro elimina tu posición, tus resaltados, tus notas y tus preguntas. Si un libro viene de Kavita, Kavita conserva su propio progreso.</string>
     <string name="settings_find_started_book">Buscar un libro empezado</string>
     <string name="settings_in_progress">En curso</string>
     <string name="settings_no_started_books">Aún no has empezado ningún libro</string>

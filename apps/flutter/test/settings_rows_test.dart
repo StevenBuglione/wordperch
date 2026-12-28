@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/reader_grants.dart';
 import 'package:wordperch_playground/reader/admin/permissions.dart';
+import 'package:wordperch_playground/reader/admin/plugin_registry.dart';
 import 'package:wordperch_playground/reader/connections/grants.dart';
 import 'package:wordperch_playground/reader/couch/rows.dart';
 import 'package:wordperch_playground/reader/couch/settings.dart';
@@ -164,6 +165,27 @@ void main() {
       expect(find.text('Install'), findsOneWidget);
       expect(find.textContaining('MB'), findsNothing);
     });
+  });
+
+  testWidgets('a plugin that asks for nothing says so in line with the rest', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      (_) => Scaffold(
+        body: Builder(
+          builder: (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [const Text('Minimal'), permissions(context, const {})],
+          ),
+        ),
+      ),
+      (_) => {},
+    );
+    expect(
+      tester.getTopLeft(find.text('No permissions requested.')).dx,
+      tester.getTopLeft(find.text('Minimal')).dx,
+    );
   });
 
   testWidgets('one library can be taken from a person', (tester) async {
