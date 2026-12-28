@@ -16,8 +16,8 @@ import 'support/phone_tour.dart';
 import 'support/test_rounds.dart';
 
 class _LateHearing implements Dictation {
-  final hears = Completer<bool>();
-  var listened = 0;
+  final Completer<bool> hears = Completer();
+  int listened = 0;
 
   @override
   Future<bool> available() => hears.future;
@@ -56,7 +56,7 @@ class _Notes extends NoteQueue {
   _Notes(MemoryStore store) : super(store, 'mara', () async => false, _never);
   static Future<Map<String, dynamic>?> _never(Map<String, dynamic> _) async =>
       null;
-  var sent = 0;
+  int sent = 0;
 
   @override
   Future<void> reload() async => sent++;
