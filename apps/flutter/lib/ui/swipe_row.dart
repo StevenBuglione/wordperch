@@ -130,6 +130,10 @@ class _SwipeRowState extends State<SwipeRow>
           builder: (context, child) {
             final x = shift.value;
             final bare = x <= .5;
+            final row = Transform.translate(
+              offset: Offset(bare ? 0 : -x, 0),
+              child: IgnorePointer(ignoring: !bare, child: child),
+            );
             return Stack(
               clipBehavior: Clip.none,
               children: [
@@ -145,13 +149,7 @@ class _SwipeRowState extends State<SwipeRow>
                       ),
                     ),
                   ),
-                _Tuck(
-                  widget.tucked ? x : 0,
-                  child: Transform.translate(
-                    offset: Offset(bare ? 0 : -x, 0),
-                    child: IgnorePointer(ignoring: !bare, child: child),
-                  ),
-                ),
+                if (widget.tucked) _Tuck(x, child: row) else row,
                 if (!bare)
                   Positioned(
                     left: 0,
