@@ -4323,6 +4323,10 @@
     "en": "You’re on chapter %1$s, so it stays closed until you get there.",
     "es": "Vas por el capítulo %1$s, así que seguirá cerrado hasta que llegues."
   },
+  "thinkingClosedStill": {
+    "en": "It stays closed until you get there.",
+    "es": "Seguirá cerrado hasta que llegues."
+  },
   "thinkingNotRead": {
     "en": "You haven’t read that far yet",
     "es": "Todavía no has llegado hasta ahí"

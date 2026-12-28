@@ -5453,6 +5453,7 @@ class ReaderStrings {
   String get thinkingChatsDoing => _language == 'es' ? "Buscando en tus otros chats" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķîñĝ ţĥŕöûĝĥ ýöûŕ öţĥéŕ çĥåţš ŏñé ţŵŏ ţĥ⟧" : "Looking through your other chats";
   String get thinkingChatsDone => _language == 'es' ? "Buscó en tus otros chats" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķéđ ţĥŕöûĝĥ ýöûŕ öţĥéŕ çĥåţš ŏñé ţŵŏ ţ⟧" : "Looked through your other chats";
   String thinkingClosed(Object? v1) => _language == 'es' ? "Dejó cerrado el capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ļéƒţ çĥåþţéŕ $v1 çļöšéđ ŏñé ţŵ⟧" : "Left chapter $v1 closed";
+  String get thinkingClosedStill => _language == 'es' ? "Seguirá cerrado hasta que llegues." : kDebugMode && _language == 'en-XA' ? "⟦Îţ šţåýš çļöšéđ ûñţîļ ýöû ĝéţ ţĥéŕé. ŏñé ţŵŏ ţĥŕ⟧" : "It stays closed until you get there.";
   String thinkingClosedWhy(Object? v1) => _language == 'es' ? "Vas por el capítulo $v1, así que seguirá cerrado hasta que llegues." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé öñ çĥåþţéŕ $v1, šö îţ šţåýš çļöšéđ ûñţîļ ýöû ĝéţ ţĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "You’re on chapter $v1, so it stays closed until you get there.";
   String get thinkingDidNotWork => _language == 'es' ? "No funcionó" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ đîđñ’ţ ŵöŕķ ŏñé ţ⟧" : "That didn’t work";
   String get thinkingDone => _language == 'es' ? "Lo pensó" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥöûĝĥţ åƀöûţ îţ ŏñé ţ⟧" : "Thought about it";
