@@ -1752,6 +1752,7 @@ class ReaderStrings {
   String get composerTypeInstead => _language == 'es' ? "Escribe tu pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé îñšţéåđ ŏñé⟧" : "Type instead";
   String get composerUnmute => _language == 'es' ? "Activar" : kDebugMode && _language == 'en-XA' ? "⟦Ûñɱûţé ŏñ⟧" : "Unmute";
   String composerUpTo(Object? v1) => _language == 'es' ? "Hasta el capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ţö çĥåþţéŕ $v1 ŏñé⟧" : "To chapter $v1";
+  String get composerUpToHere => _language == 'es' ? "Hasta donde vas" : kDebugMode && _language == 'en-XA' ? "⟦Ûþ ţö ŵĥéŕé ýöû åŕé ŏñé ţŵ⟧" : "Up to where you are";
   String get composerVoiceOff => _language == 'es' ? "No disponible por ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ åʋåîļåƀļé ŕîĝĥţ ñöŵ ŏñé ţŵŏ⟧" : "Not available right now";
   String get composerWhatAbout => _language == 'es' ? "¿De qué trata?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îš îţ åƀöûţ? ŏñé ţ⟧" : "What is it about?";
   String get composerWithoutAccount => _language == 'es' ? "Tus notas, resaltados y tarjetas de repaso funcionan sin ella." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţéš, ĥîĝĥļîĝĥţš åñđ ŕéʋîéŵ çåŕđš ŵöŕķ ŵîţĥöûţ öñé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Your notes, highlights and review cards work without one.";
@@ -2804,6 +2805,7 @@ class ReaderStrings {
   String get listenLeftOutOne => _language == 'es' ? "Un archivo no se puede reproducir, así que se ha dejado fuera." : kDebugMode && _language == 'en-XA' ? "⟦Öñé ƒîļé çåñ’ţ ƀé þļåýéđ, šö îţ’š ļéƒţ öûţ. ŏñé ţŵŏ ţĥŕéé⟧" : "One file can’t be played, so it’s left out.";
   String listenLength(Object? v1) => _language == 'es' ? "Dura $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ļöñĝ ŏñ⟧" : "$v1 long";
   String get listenNextChapter => _language == 'es' ? "Capítulo siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ çĥåþţéŕ ŏñé⟧" : "Next chapter";
+  String listenPart(Object? v1, Object? v2) => _language == 'es' ? "Parte ${_counted(v1)} de ${_counted(v2)}" : kDebugMode && _language == 'en-XA' ? "⟦Þåŕţ ${_counted(v1)} öƒ ${_counted(v2)} ŏñé⟧" : "Part ${_counted(v1)} of ${_counted(v2)}";
   String get listenPausedForCall => _language == 'es' ? "La lectura en voz alta está en pausa" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñîñĝ îš þåûšéđ ŏñé ţŵ⟧" : "Listening is paused";
   String get listenPlayingNow => _language == 'es' ? "Sonando ahora" : kDebugMode && _language == 'en-XA' ? "⟦Þļåýîñĝ ñöŵ ŏñé⟧" : "Playing now";
   String get listenPreviousChapter => _language == 'es' ? "Capítulo anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš çĥåþţéŕ ŏñé ţ⟧" : "Previous chapter";

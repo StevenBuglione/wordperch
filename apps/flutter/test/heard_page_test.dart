@@ -117,7 +117,7 @@ void main() {
         expect(book.asked, [1, -1]);
         await tour.tap('Chapters');
         await tour.settle();
-        expect(find.text('Chapter 3'), findsWidgets);
+        expect(find.text('Part 3 of 4'), findsWidgets);
         expect(find.text('33 min'), findsOneWidget);
         expect(
           find.bySemanticsLabel(RegExp('Fog on the Quay, .*33 min')),
@@ -188,7 +188,7 @@ void main() {
       final book = _recording()..chapterHere = 1;
       await tour.show(HeardPage(tour.session, book, close: () {}));
       for (final words in [
-        'Chapter 2, Fog on the Quay',
+        'Fog on the Quay',
         'Mara Ellison · Read by Jonah Reed',
       ]) {
         final line = tester.renderObject<RenderParagraph>(

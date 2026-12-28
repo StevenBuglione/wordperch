@@ -71,10 +71,17 @@ void main() {
       );
       expect(find.bySemanticsLabel('Undo'), findsNothing);
 
-      await tester.tap(_line('Chapter 2'));
+      await tester.tap(_line('Part 2 of 3'));
       await tour.settle(20);
       await tester.tap(find.text('Rename…'));
       await tour.settle(20);
+      expect(
+        tester
+            .widget<CupertinoTextField>(find.byType(CupertinoTextField))
+            .controller
+            ?.text,
+        isEmpty,
+      );
       await tester.enterText(find.byType(CupertinoTextField), ' Open  sea ');
       await tester.tap(find.text('Save'));
       await tour.settle(24);
@@ -127,8 +134,8 @@ void main() {
     await opened(tester, desk, (tour, ear, book) async {
       await tour.tap('Correct chapters…');
       await tour.settle(20);
-      await choose(tour, 'Chapter 2', 'Remove');
-      expect(_line('Chapter 2'), findsOne);
+      await choose(tour, 'Part 2 of 3', 'Remove');
+      expect(_line('Part 2 of 3'), findsOne);
       expect(_line('Quay'), findsOne);
       await tour.settle(200);
     });

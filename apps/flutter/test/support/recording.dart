@@ -56,7 +56,7 @@ class Recording extends ChangeNotifier with HeardBook {
   String? get readBy => 'Jonah Reed';
   @override
   String? chapterIn(ReaderStrings words) => switch (chapterHere) {
-    final here? => namedChapter(words, here + 1, names[here]),
+    final here? => recordedName(words, names[here], here, names.length),
     null => words.libraryChapter(3),
   };
   @override
