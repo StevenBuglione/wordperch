@@ -1235,6 +1235,42 @@
     "en": "No voices to choose from right now.",
     "es": "Ahora mismo no hay voces para elegir."
   },
+  "onlineMark": {
+    "en": "Online",
+    "es": "En línea"
+  },
+  "onlineAgree": {
+    "en": "Continue",
+    "es": "Continuar"
+  },
+  "onlineNotNow": {
+    "en": "Not now",
+    "es": "Ahora no"
+  },
+  "onlineDeclined": {
+    "en": "Nothing is read aloud, because this browser has only online voices.",
+    "es": "No se lee en voz alta porque este navegador solo tiene voces en línea."
+  },
+  "onlineVoiceTitle": {
+    "en": "Listen with an online voice?",
+    "es": "¿Escuchar con una voz en línea?"
+  },
+  "onlineVoiceNote": {
+    "en": "This voice is made by your browser’s maker. The text you listen to is sent there.",
+    "es": "Esta voz la genera el fabricante de tu navegador. El texto que escuches se envía allí."
+  },
+  "onlineDictationTitle": {
+    "en": "Speak instead of typing?",
+    "es": "¿Hablar en lugar de escribir?"
+  },
+  "onlineDictationNote": {
+    "en": "Your browser’s maker turns your words into text. What you say is sent there.",
+    "es": "El fabricante de tu navegador convierte tus palabras en texto. Lo que digas se envía allí."
+  },
+  "onlinePrivateNote": {
+    "en": "This book is private, and this browser has no voice of its own.",
+    "es": "Este libro es privado y este navegador no tiene ninguna voz propia."
+  },
   "listenFallbackPrivate": {
     "en": "This book is private, so your device is reading it.",
     "es": "Este libro es privado, así que lo lee tu dispositivo."
