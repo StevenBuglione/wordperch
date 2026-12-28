@@ -58,6 +58,7 @@ Intermediate files live outside the checkout, under `RUST_BUILD_ROOT`. Each work
 RUST_BUILD_ROOT=/storage/wordperch-rust   # default: ~/.cache/wordperch/rust
 RUST_BUILD_MAX_GB=150                     # all build folders together
 RUST_BUILD_IDLE_HOURS=48                  # how long an unused build folder stays
+RUST_BUNDLE_IDLE_HOURS=12                 # how long a bundle no round keeps stays in the Nix store
 RUST_FORGE_STORE_MAX=60G                  # forge store cap
 RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 ```
@@ -66,7 +67,8 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 - build folders nothing has built in for two days;
 - build folders whose worktree no longer exists (each folder records its worktree in `.worktree`);
 - the longest unused folders, while all of them together take more than 150 GB;
-- old compiled dependencies of the server in the Nix store (`<hash>-wordperch-server-deps-<version>`), about half a gigabyte each. The newest three stay, and so does any that another store path, a root or a running build needs. It deletes them by name and never collects other garbage.
+- old compiled dependencies of the server in the Nix store (`<hash>-wordperch-server-deps-<version>`), about half a gigabyte each. The newest three stay, and so does any that another store path, a root or a running build needs. It deletes them by name and never collects other garbage;
+- old bundles in the Nix store (`<hash>-wordperch-bundle-...`), about 300 MB for each build. `tools/dev/bundle-round 298 PATH...` keeps a round's bundle: it takes the place of that round's earlier one, and only the three rounds kept last stay. Every other bundle goes 12 hours after it was built, unless a root or a running program needs it. Of a bundle's compiled dependencies the newest three stay for each processor.
 
 A build holds its folder's `.in-use` lock until it ends, and a held folder is never removed. A folder used in the last hour is only removed if its worktree is gone. A removed folder costs one full build.
 
