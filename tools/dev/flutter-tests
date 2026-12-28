@@ -3,6 +3,7 @@
 
     tools/dev/flutter-tests                 # what tools/dev/flutter-review check runs
     tools/dev/flutter-tests --groups 1      # one group after another machine's trouble with several
+    tools/dev/flutter-tests --groups 8 --part 5-8   # those of the eight groups, while another machine runs the others
     tools/dev/flutter-tests --record        # also write down which files take long (flutter-test-times.json)
 
 One `flutter test` compiles its files one after another, so most of a large machine waits for the compiler. Each group is
@@ -12,6 +13,9 @@ content (the `impeller` tag) are one more group, with the options they need.
 
 Afterwards it compares what ran with the files in apps/flutter/test. A file that no group ran, or that ran twice, fails.
 Only a file for a browser isn't expected here: tools/dev/test-files says which part of the gate runs it.
+
+Every machine makes the same groups from the same commit, so two of them can share the work (tools/dev/main-gate). Each
+checks its own part and says how many of all files that is. The part with the first group also runs the shaders.
 """
 import argparse
 from collections import Counter
@@ -45,15 +49,17 @@ def test_files(app):
     return list(here), [name for name, text in here.items() if TAG in text]
 
 
-def split(files, count, times):
-    """The files in `count` groups that take about as long as each other. Each begins with its longest files."""
+def split(files, shaders, count, times):
+    """The files in `count` groups that take about as long as each other. Each begins with its longest files. Those with
+    shaders are all in the first, because the machine that runs it also runs the shaders."""
     groups = [[] for _ in range(count)]
     taken = [0.0] * count
-    for name in sorted(files, key=lambda name: (-times.get(name, USUAL), name)):
-        least = taken.index(min(taken))
+    for name in sorted(files, key=lambda name: (name not in shaders, -times.get(name, USUAL), name)):
+        least = 0 if name in shaders else taken.index(min(taken))
         groups[least].append(name)
         taken[least] += times.get(name, USUAL)
-    return [group for group in groups if group]
+    longest = [sorted(group, key=lambda name: -times.get(name, USUAL)) for group in groups]
+    return [group for group in longest if group]
 
 
 def copy(root, name):
@@ -77,8 +83,8 @@ def heard(report, app):
     """What a group's report says: each file that ran, how long it took, how many tests, and what failed."""
     files, tests, failed, loading = {}, {}, [], {}
     if not report.is_file():
-        return {}, 0, 0, []
-    ran = skipped = 0
+        return {}, 0, [], []
+    ran, skipped = 0, []
     for line in report.read_text(errors="replace").splitlines():
         try:
             event = json.loads(line)
@@ -100,8 +106,8 @@ def heard(report, app):
             if event["result"] != "success":
                 failed.append(f"{files.get(suite, ['?'])[0]}: {name}")
             elif not event["hidden"]:
-                skipped += event["skipped"]
                 ran += not event["skipped"]
+                skipped += [f"{files.get(suite, ['?'])[0]}: {name}"] * event["skipped"]
     return {name: spent for name, spent in files.values()}, ran, skipped, failed
 
 
@@ -117,6 +123,13 @@ def run(root, name, files, options, jobs):
     return name, files, code, time.monotonic() - started, log, *heard(report, app)
 
 
+def chosen(part, count):
+    """The numbers of the groups in a part like "3-4" or "5", of `count` groups."""
+    found = re.fullmatch(r"([1-9]\d*)(?:-([1-9]\d*))?", part)
+    first, last = (int(found[1]), int(found[2] or found[1])) if found else (0, 0)
+    return range(first, last + 1) if 1 <= first <= last <= count else None
+
+
 def record(root, spent):
     long = {name: round(seconds) for name, seconds in sorted(spent.items()) if seconds >= LONG}
     (root / TIMES).write_text(json.dumps(long, indent=2) + "\n")
@@ -127,31 +140,42 @@ def main():
     cores = os.cpu_count() or 1
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--groups", type=int, default=max(1, min(4, cores // 8)))
+    parser.add_argument("--part", help="only these of the groups, such as 5-8")
+    parser.add_argument("--jobs", type=int, default=cores, help="how many files may run at once, in all groups together")
+    parser.add_argument("--none-skipped", action="store_true",
+                        help="fail on a skipped test: on another machine it may be skipped for what is missing there")
     parser.add_argument("--record", action="store_true")
     options = parser.parse_args()
     if options.groups < 1:
         parser.error("--groups must be 1 or more")
+    part = chosen(options.part or f"1-{options.groups}", options.groups)
+    if part is None or options.part and options.record:
+        parser.error("--part names groups of --groups, such as 5-8 of 8, and can't be recorded")
     app = ROOT / APP
     every, shaders = test_files(app)
     if not every:
         sys.exit("flutter-tests: no tests found")
     times = json.loads((ROOT / TIMES).read_text()) if (ROOT / TIMES).is_file() else {}
-    groups = split(every, options.groups, times)
-    jobs = max(1, cores // len(groups))
-    work = [(str(number), files, ["--exclude-tags", "impeller"]) for number, files in enumerate(groups, 1)]
-    if shaders:
+    groups = [(number, files) for number, files in enumerate(split(every, shaders, options.groups, times), 1) if number in part]
+    if not groups:
+        sys.exit(f"flutter-tests: there are too few files for part {options.part}")
+    here = {file for _, files in groups for file in files}
+    jobs = max(1, options.jobs // len(groups))
+    work = [(str(number), files, ["--exclude-tags", "impeller"]) for number, files in groups]
+    if shaders and 1 in part:
         work.append((SHADERS, shaders, ["--enable-impeller", "--run-skipped", "--tags", "impeller"]))
     problems, spent, times_run, total = [], {}, Counter(), 0
     with ThreadPoolExecutor(len(work)) as pool:
         done = list(pool.map(lambda group: run(ROOT, *group, jobs), work))
-    for name, files, code, seconds, log, seen, ran, skipped, failed in done:
+    for name, files, code, seconds, log, seen, ran, passed_over, failed in done:
         print(f"\n== flutter-tests: group {name}", flush=True)
         sys.stdout.buffer.write(log.read_bytes())
         sys.stdout.buffer.flush()
-        note = f", {skipped} skipped" if skipped else ""
+        note = f", {len(passed_over)} skipped" if passed_over else ""
         print(f"== flutter-tests: group {name}: {ran} tests in {len(seen)} files{note} took {seconds:.0f}s", flush=True)
         total += ran
         problems += [f"group {name}: {test}" for test in failed]
+        problems += [f"group {name}: {test} was skipped" for test in passed_over if options.none_skipped]
         if code and not failed:
             problems.append(f"group {name}: flutter test ended with {code}")
         times_run.update(list(seen))
@@ -160,9 +184,10 @@ def main():
                      if file not in seen and (name == SHADERS or file not in shaders)]
         if name != SHADERS:
             spent.update(seen)
+    most = Counter(file for _, files, _ in work for file in files)
     problems += [f"{file} ran {times_run[file]} times" for file in every
-                 if not 1 <= times_run[file] <= 1 + (file in shaders)]
-    print(f"flutter-tests: {total} tests in {sum(file in times_run for file in every)} of {len(every)} files, "
+                 if not min(most[file], 1) <= times_run[file] <= most[file]]
+    print(f"flutter-tests: {total} tests in {sum(file in times_run for file in here)} of {len(every)} files, "
           f"in {len(work)} groups")
     if problems:
         print("flutter-tests: failed:\n" + "\n".join(f"  {problem}" for problem in problems), file=sys.stderr)

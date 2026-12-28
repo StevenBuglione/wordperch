@@ -6,6 +6,7 @@ import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no key
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -35,7 +36,7 @@ with open(report, "w") as out:
         for test in range(2):
             fails = name == broken and test == 1 and shaders == bool(os.environ.get("SHADERS"))
             say(type="testStart", test={"id": number * 2 + test, "name": f"test {test}", "suiteID": number}, time=0)
-            say(type="testDone", testID=number * 2 + test, result="failure" if fails else "success", skipped=False,
+            say(type="testDone", testID=number * 2 + test, result="failure" if fails else "success", skipped=name == os.environ.get("SKIPS") and test == 1,
                 hidden=False, time=36000)
             code = code or int(fails)
 print("ran", *files)
@@ -114,6 +115,50 @@ class FlutterTests(unittest.TestCase):
         code, _, errors = self.start("--groups", "2", MISSING=only, WHERE="shaders")
         self.assertEqual(1, code)
         self.assertIn(f"group shaders: {only} didn't run", errors)
+
+    @unittest.skipUnless(shutil.which("rsync"), "needs rsync")
+    def test_two_machines_with_a_part_each_run_every_file_once(self):
+        def part(numbers):
+            code, output, errors = self.start("--groups", "4", "--part", numbers)
+            self.assertEqual((0, ""), (code, errors))
+            ran, every = re.search(r"tests in (\d+) of (\d+) files", output).groups()
+            return self.groups(output), int(ran), int(every)
+
+        (*first, shaders), here, every = part("1-2")
+        others, there, same = part("3-4")
+        self.assertEqual((2, 2, {"test/glass_test.dart"}), (len(first), len(others), shaders))
+        self.assertIn("test/glass_test.dart", first[0], "the file with shaders isn't with the shaders")
+        self.assertEqual(sorted(f"test/{name}" for name in FILES), sorted(name for group in first + others for name in group))
+        self.assertEqual((5, 5, 5), (here + there, every, same))
+
+    def test_a_part_still_fails_for_its_own_files(self):
+        away = self.groups(self.start("--groups", "4", "--part", "3-4")[1])[0]
+        name = sorted(away)[0]
+        for wrong, told in (("BROKEN", f"{name}: test 1"), ("MISSING", f"{name} didn't run"), ("CRASH", "ended with 1")):
+            with self.subTest(wrong):
+                self.assertEqual(0, self.start("--groups", "4", "--part", "1-2", **{wrong: name})[0])
+                code, _, errors = self.start("--groups", "4", "--part", "3-4", **{wrong: name})
+                self.assertEqual(1, code)
+                self.assertIn(told, errors)
+
+    def test_a_test_skipped_for_what_a_machine_lacks_is_no_pass(self):
+        for name in ("a_test.dart", "glass_test.dart"):
+            with self.subTest(name):
+                code, output, _ = self.start("--groups", "2", SKIPS=f"test/{name}")
+                self.assertEqual(0, code)
+                self.assertIn(", 1 skipped took", output)
+                code, _, errors = self.start("--groups", "2", "--none-skipped", SKIPS=f"test/{name}")
+                self.assertEqual(1, code)
+                self.assertRegex(errors, rf"group \d: test/{name}: test 1 was skipped")
+        self.assertEqual(0, self.start("--groups", "2", "--none-skipped")[0])
+
+    def test_a_part_that_names_no_groups_is_refused(self):
+        for part in ("0-1", "3-5", "5", "3-2", "x", "1-"):
+            with self.subTest(part):
+                code, output, errors = self.start("--groups", "4", "--part", part)
+                self.assertEqual((2, ""), (code, output))
+                self.assertIn("--part names groups of --groups", errors)
+        self.assertEqual(2, self.start("--groups", "4", "--part", "1-2", "--record")[0])
 
     def test_a_removed_file_leaves_the_copies(self):
         self.start("--groups", "1")

@@ -102,7 +102,7 @@ Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entr
 
 `tools/dev/flutter-gate` runs the gate, so the main gate checks every `main` commit on the builder.
 
-Its perf lane counts the server's instructions per request: `rust-gate perf-run` on the fixture library, against this processor's baseline, and `rust-gate large-run` on a generated library of 20,000 books, against each path's ceiling. `rust-gate large-time` checks the same library against its [budgets in milliseconds](../v2.0/platform/large-libraries.md#budgets). Run that one by hand on an idle machine.
+Its perf lane counts the server's instructions per request: `rust-gate perf-run` on the fixture library, against this processor's baseline, and `rust-gate large-run` on a generated library of 20,000 books, against each path's ceiling. While `perf-run` counts, it has three cores to itself (`tools/dev/gate-processors`), because a count is made again whenever its server waited for a processor. `rust-gate large-time` checks the same library against its [budgets in milliseconds](../v2.0/platform/large-libraries.md#budgets). Run that one by hand on an idle machine.
 
 `tools/dev/rust-gate check` stops before the release build. Use it in a task lane before handing work over: the main gate builds what ships for every `main` commit anyway.
 
