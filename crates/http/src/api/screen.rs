@@ -129,7 +129,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::ChangeLink(link) => links::change(api, &mut call, link).await,
         Route::RemoveLink(link) => links::remove(api, &call.parts, link).await,
         Route::Films => links::films(api, &call.parts).await,
-        Route::Sources => owner::sources(api).await,
+        Route::Sources => owner::sources(api, &call.parts).await,
         Route::Readers(source) => owner::readers(api, &mut call, source).await,
         Route::OfBook { display, book } => shown::of_book(api, &call.parts, display, &book).await,
         Route::Trailers => shown::trailers(api, &call.parts).await,

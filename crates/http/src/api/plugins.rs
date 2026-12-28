@@ -102,9 +102,10 @@ impl<S: Services> Api<S> {
 pub(super) async fn folders<S: Services>(
     api: &Arc<Api<S>>,
     id: &str,
+    language: Language,
 ) -> Result<Option<wordperch_contract::types::PluginFolders>, Stop> {
     match api.running_plugins().await {
-        Some(plugins) => folders::of(&plugins, id).await,
+        Some(plugins) => folders::of(&plugins, id, language).await,
         None => Ok(None),
     }
 }
