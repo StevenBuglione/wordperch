@@ -143,7 +143,8 @@ class Annotations {
       local?.remember(result);
       return Annotation.fromJson(result);
     } on ApiFailure catch (e) {
-      if (local == null || !retryNote(e)) rethrow;
+      final closed = e.code == 'book_not_found';
+      if (local == null || !closed && !retryNote(e)) rethrow;
       await local.add(bookId, input, attempted: true);
       local.local();
       return Annotation.fromJson({...input, 'bookId': bookId});

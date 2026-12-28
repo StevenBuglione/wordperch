@@ -9,7 +9,7 @@ import 'palette.dart';
 
 bool perchSignIn(BuildContext context) {
   final display = displayOf(context);
-  return display.mobile && !display.couch;
+  return display.mobile;
 }
 
 PerchPalette perchPalette(BuildContext context) =>

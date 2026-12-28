@@ -24,7 +24,7 @@ class ShelfCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final phone = d.mobile && !d.short;
+    final phone = !d.short;
     final cover = BookCover(
       session,
       book,

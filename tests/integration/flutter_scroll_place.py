@@ -22,12 +22,14 @@ LENGTH = len(SENTENCE.format(1, 0))
 COUNT = 290
 CHAPTERS = ["a.xhtml", "b.xhtml", "c.xhtml"]
 SAYS = re.compile(r"In part (\d) the lantern (\d{4}) glowed\.")
+# The app calls a section without a name by its first words, in curly quotes. The page's own text has none.
 PIECES = """() => {
   const found = [];
   const walk = root => {
     for (const e of root.querySelectorAll('*')) {
       if (e.shadowRoot) walk(e.shadowRoot);
       if (e.children.length || !/lantern \\d{4}/.test(e.textContent)) continue;
+      if (e.textContent.includes('“')) continue;
       found.push([e.textContent, e.getBoundingClientRect().top]);
     }
   };
@@ -99,6 +101,7 @@ class Scrolled:
         """At a chapter's start: how far down the page begins, and how many characters a pixel holds."""
         (self.top, _, _), (below, _, offset) = self.pieces()[:2]
         self.dense = offset / (below - self.top)
+        assert .1 < self.dense < 10, f"The page's text can't be measured: {self.pieces()[:3]}"
 
     def below(self):
         """The pieces under the top of the page. A page without any is a failure that says what is there instead."""

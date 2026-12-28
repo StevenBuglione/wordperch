@@ -261,7 +261,7 @@ pub(crate) fn at_one_moment<T>(db: &Connection, look: impl FnOnce(&Connection) -
     look(&moment)
 }
 
-fn first_source(db: &Connection, grant: &Grant, now: i64) -> Result<String> {
+pub fn first_source(db: &Connection, grant: &Grant, now: i64) -> Result<String> {
     if let Some(source) = source_for(db, grant, now)? {
         return Ok(source);
     }
@@ -270,11 +270,7 @@ fn first_source(db: &Connection, grant: &Grant, now: i64) -> Result<String> {
         if let Some(source) = source_for(db, &admitted, now)? {
             return Ok(source);
         }
-        Err(Error::Failure(if personal(db, &admitted, now)? {
-            "no_library"
-        } else {
-            "sign_in_required"
-        }))
+        Err(Error::Failure(crate::upstream::without_library(db, &grant.id, now)?))
     })
 }
 

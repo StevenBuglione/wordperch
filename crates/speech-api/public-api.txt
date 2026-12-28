@@ -15,6 +15,7 @@ contract::const VOICE: & str
 contract::impl Bench : std :: fmt :: Debug
 contract::impl Bench::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 contract::pub use choices :: { a_changed_destination_needs_a_new_yes , the_service_keeps_its_key_until_it_is_replaced } ;
+contract::pub use receipts :: { a_pause_a_book_a_voice_or_an_address_starts_another , a_stretch_of_listening_is_one_receipt , receipts_are_each_readers_own , receipts_are_kept_for_thirty_days , } ;
 contract::pub use times :: { WORDS , a_voice_without_times_says_so , a_word_past_the_sound_is_never_told , silence , word_times_arrive_with_the_audio , } ;
 contract::trait Service
 contract::trait Service::fn abandoned (& self) -> bool
@@ -23,6 +24,8 @@ contract::trait Service::fn finishes (& self)
 contract::trait Service::fn replies (& self , reply : Reply)
 macro speech_choices_contract
 macro speech_contract
+macro speech_receipts_contract
 macro speech_times_contract
 pub use choices :: { Choices , Connect , Connected , KeyChange , Saved , Service } ;
+pub use receipts :: { KEPT , LISTED , PAUSE , Payer , Receipt , Receipts , Sent } ;
 pub use speaker :: { Audio , Failure , MOST_TEXT , Pending , Reading , Request , Speaker , Voice , Word } ;

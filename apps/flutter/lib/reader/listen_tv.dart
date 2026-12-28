@@ -6,6 +6,7 @@ import '../kit.dart';
 import 'chapter_name.dart';
 import 'front/couch/lit.dart';
 import 'i18n/language.dart';
+import 'i18n/moments.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 import 'tv/foot.dart';
@@ -81,16 +82,14 @@ class TvListen extends StatelessWidget {
       share: _source.share(_source.here),
       left: left == null || !countsDown(player.r)
           ? ''
-          : words.readerListeningLeft(minutes),
+          : words.readerListeningLeft(minutes, minutes),
       right: player.preparing
           ? words.tvListenGettingReady
           : player.canPause && left == null
           ? null
           : player.canPause
           ? words.tvListenEndsAt(
-              MaterialLocalizations.of(
-                context,
-              ).formatTimeOfDay(TimeOfDay.fromDateTime(ends)),
+              clockTime(context, TimeOfDay.fromDateTime(ends)),
             )
           : words.tvListenPaused,
     );

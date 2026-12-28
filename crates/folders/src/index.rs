@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use std::fs::File;
 use std::io::Seek as _;
 use std::path::Path;
-use wordperch_folders_api::{Correction, Entry, Folder, Job, Metadata};
+use wordperch_folders_api::{Correction, Entry, Folder, Job, Metadata, NATIVE};
 use wordperch_store::{Error, Result};
 
 pub(crate) fn folders(db: &Connection, root: &Path) -> Result<Vec<Folder>> {
@@ -115,13 +115,16 @@ pub(crate) fn accept(db: &Connection, job: Job<'_>, name: &str, stamp: &str) -> 
 }
 
 pub(crate) fn list(db: &Connection, connection: &str) -> Result<Vec<Entry>> {
-    let mut query=db.prepare("SELECT f.id,f.path,f.digest,f.metadata,f.correction,f.added_at,f.changed_at FROM folder_entry f
-        JOIN library_member m USING(connection_id) WHERE f.connection_id=? AND f.missing_since IS NULL AND m.enabled=1 ORDER BY f.path")?;
-    let mut rows = query.query([connection])?;
+    let mut query=db.prepare("SELECT f.id,f.path,f.digest,f.metadata,f.correction,f.added_at,f.changed_at,EXISTS(
+            SELECT 1 FROM book_edit e WHERE e.connection_id=?2 AND e.book=f.id AND e.field IN ('title','authors','series')) FROM folder_entry f
+        JOIN library_member m USING(connection_id) WHERE f.connection_id=?1 AND f.missing_since IS NULL AND m.enabled=1 ORDER BY f.path")?;
+    let mut rows = query.query([connection, NATIVE])?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
         let mut metadata: Metadata = serde_json::from_str(&row.get::<_, String>(3)?).map_err(|_| INVALID)?;
-        if let Some(text) = row.get::<_, Option<String>>(4)? {
+        let kept = row.get::<_, Option<String>>(4)?;
+        let corrected = kept.is_some() || row.get(7)?;
+        if let Some(text) = kept {
             let edit: Correction = serde_json::from_str(&text).map_err(|_| INVALID)?;
             metadata.title = edit.title;
             metadata.authors = edit.authors;
@@ -132,6 +135,7 @@ pub(crate) fn list(db: &Connection, connection: &str) -> Result<Vec<Entry>> {
             path: row.get(1)?,
             digest: row.get(2)?,
             metadata,
+            corrected,
             added_at: row.get(5)?,
             changed_at: row.get(6)?,
         });

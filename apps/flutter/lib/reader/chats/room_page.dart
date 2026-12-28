@@ -12,6 +12,7 @@ import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
 import '../../ui/spoken_turn.dart';
 import '../../ui/top_middle.dart';
+import '../../ui/unbroken.dart';
 import '../../ui/wp_glyph.dart';
 import '../book_standing.dart';
 import '../chapter_name.dart';
@@ -606,14 +607,17 @@ class RoomPageState extends State<RoomPage> {
                             ),
                             MediaQuery.withClampedTextScaling(
                               maxScaleFactor: 1.5,
-                              child: text(
-                                label,
-                                14,
-                                height: 1.2,
-                                lines: 2,
-                                align: TextAlign.center,
-                                color: Tones.of(context).coverCaption,
-                                phone: PhoneText.second,
+                              child: Unbroken.of(
+                                context,
+                                text(
+                                  label,
+                                  14,
+                                  height: 1.2,
+                                  lines: 2,
+                                  align: TextAlign.center,
+                                  color: Tones.of(context).coverCaption,
+                                  phone: PhoneText.second,
+                                ),
                               ),
                             ),
                           ],

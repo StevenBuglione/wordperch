@@ -41,6 +41,14 @@ impl Obj {
     }
 
     #[must_use]
+    pub(crate) fn only(self, key: &str, value: Option<bool>) -> Self {
+        match value {
+            Some(value) => self.put(key, value),
+            None => self,
+        }
+    }
+
+    #[must_use]
     pub fn opt(self, key: &str, value: Option<impl Into<Value>>) -> Self {
         match value {
             Some(value) => self.put(key, value),

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 
 use super::book_names::BookNames;
-use super::scope::Scope;
+use super::scope::{Scope, unprinted};
 use super::text::{ascii_ci_at, cp_at, dollar, is_letter, is_number, is_space, skip_spaces, string, trim};
 use super::xray::tally;
 use wordperch_core::utf16;
@@ -24,6 +24,8 @@ pub struct RecapScopes {
     pub current: Option<RecapBoundary>,
     pub since: Option<RecapBoundary>,
     pub people: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub numbered: Option<bool>,
 }
 
 pub fn latest_sitting(completions: &[(i32, i64)], up_to: i32) -> Option<i32> {
@@ -125,5 +127,6 @@ pub fn recap_scopes(scope: &Scope, completions: &[(String, i64)]) -> RecapScopes
         }),
         since: sitting.map(|from| RecapBoundary { from, to: up_to, title }),
         people: people.into_iter().take(8).map(|(name, _)| name.to_owned()).collect(),
+        numbered: unprinted(scope.numbered),
     }
 }

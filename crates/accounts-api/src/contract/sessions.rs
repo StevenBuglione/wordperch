@@ -42,6 +42,13 @@ where
         assert_eq!(found, sources, "{reader}");
         let still = held("still a reader", <A as Reader<D>>::still_a_reader(db, reader))?;
         assert_eq!(still, remains, "{reader}");
+        let first = <A as Upstream<D>>::first_source_of(db, reader, NOW);
+        match found.first() {
+            Some(library) => assert_eq!(&held("first source", first)?, library, "{reader}"),
+            None => refused("no source", first, "sign_in_required")?,
+        }
+        let again = held("refused links", <A as Upstream<D>>::refused_links(db, reader, NOW))?;
+        assert_eq!(again, Vec::<String>::new(), "{reader}");
         for library in found {
             let linked = held("linked", <A as Upstream<D>>::scheduled(db, reader, &library))?;
             assert!(held(

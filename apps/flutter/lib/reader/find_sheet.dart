@@ -264,7 +264,7 @@ class _FindSheetState extends State<FindSheet> {
     final tone = Tones.of(context), found = hit.text;
     final chapter =
         chapterLine(context.words, r, (hit.chapter, hit.offset)) ??
-        context.words.libraryChapter(hit.chapter + 1);
+        context.words.readerOpeningPages;
     final page = r.numbered.pageOf(hit.chapter, hit.offset)?.toString();
     return Press(
       [

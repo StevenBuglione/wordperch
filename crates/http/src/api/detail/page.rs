@@ -106,6 +106,10 @@ pub(in crate::api) struct SectionInfo {
     pub(super) title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) depth: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) opening: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(super) picture: bool,
 }
 
 impl SectionInfo {
@@ -121,6 +125,8 @@ impl SectionInfo {
             completed: false,
             title: None,
             depth: None,
+            opening: None,
+            picture: false,
         }
     }
 }
@@ -179,7 +185,7 @@ pub(super) struct PrintedStart {
 #[serde(rename_all = "camelCase")]
 pub(in crate::api) struct BookDetail {
     pub(in crate::api) book: CinemaBook,
-    can_read: bool,
+    pub(super) can_read: bool,
     pub(in crate::api) sections: Vec<SectionInfo>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) contents: Vec<Entry>,
@@ -575,17 +581,14 @@ fn sections<S: Services>(
             chapter += 1;
             chapter
         });
+        let index = i32::try_from(index).unwrap_or(i32::MAX);
         out.push(SectionInfo {
-            index: i32::try_from(index).unwrap_or(i32::MAX),
-            length,
             chapter: number,
             minutes: S::LibraryCatalogStates::minutes_for(section.length),
             notes: counts.get(&section.href).copied().unwrap_or(0),
             words,
             completed: done.contains(&section.href),
-            title: None,
-            depth: None,
-            href: section.href,
+            ..SectionInfo::plain(section.href, index, length)
         });
     }
     Ok(out)

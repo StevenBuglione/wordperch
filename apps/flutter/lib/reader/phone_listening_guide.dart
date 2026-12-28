@@ -76,7 +76,7 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
         ),
         GlassMenuItem(
           'book',
-          w.readerLayoutBook,
+          w.libraryKindBook,
           Icons.menu_book_rounded,
           checked: widget.scope == 'book',
         ),

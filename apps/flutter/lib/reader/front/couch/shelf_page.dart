@@ -46,6 +46,7 @@ abstract final class CouchCovers {
     return CouchGrid(
       memory: memory,
       count: books.length,
+      id: (i) => books[i].id,
       columns: columns,
       height: size.height,
       first: first,

@@ -96,7 +96,7 @@
     frames=[];
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>buildFor(key)===buildFor(id+'-'+name);
-    const sequence=(tablet==='landscape' && scene==='library' && model.landscapeNavigation) || (tablet && model.tabletReview?.[scene]) || {
+    const sequence={
       home:model.phoneJourney,
       catalogueTrip:model.catalogueReview,
       chapterTrip:model.chapterJourney,
@@ -106,10 +106,8 @@
       focus:id==='phone' && model.focusReview,
       person:model.connectionReview,
       signin:model.accessReview,
-      talk:tablet && model.voiceReview,
       editor:model.writingReview,
       bookAsk:model.studyReview,
-      selection:tablet && model.questionReview,
       ...Object.fromEntries(['pdf','scan','comic'].map(format=>[format,model.printReview])),
       accessibility:[['solidOn','Drag Reduce transparency on','before:accessibility'],['solidOff','Drag Reduce transparency off','before:accessibility']],
       settings:[...(model.settingsReview||[]),...(model.formReview||[])].map(([id,label])=>[id,label,'before:settings-'+id]),
@@ -123,8 +121,8 @@
       listenXray:[['scope','Scope menu','before:listenXray'],['book','Book so far','kit:xray'],
         ['person','Mara','before:person'],['back','Return to X-Ray','kit:xray'],
         ['dismiss','Return to player','kit:listen'],['tools','Player controls','before:listenMore'],
-        ['return','Reopen X-Ray','kit:xray'],['scopeOpen','Touch replay · show scope','before:listenXray'],
-        ['scopeClose','Touch replay · dismiss scope','kit:xray'],['pullCancel','Keep X-Ray open','kit:xray'],
+        ['return','Reopen X-Ray','kit:xray'],['scopeBook','Touch replay · whole book','kit:xray'],
+        ['outsideClose','Touch replay · tap outside','kit:listen'],['pullCancel','Keep X-Ray open','kit:xray'],
         ['pullClose','Pull back to player','kit:listen']],
       profile:[['shortcuts','Quick settings','kit:settings'],['return','Back to Account'],
         ['settings','Open Settings','before:settings'],['reading','Theme and text','before:readingPrefs'],

@@ -64,6 +64,7 @@ pub trait Edition<D: Db> {
     fn series_digests(db: &D::Conn, series: &str) -> Result<Vec<String>, D::Failure>;
     fn fields(db: &D::Conn, edition: &str) -> Result<Option<String>, D::Failure>;
     fn resource_lengths(db: &D::Conn, edition: &str) -> Result<Vec<(String, i32)>, D::Failure>;
+    fn resource_beginnings(db: &D::Conn, edition: &str) -> Result<Vec<(String, String)>, D::Failure>;
     fn resource(db: &D::Conn, edition: &str, href: &str) -> Result<Option<(String, String)>, D::Failure>;
     fn manifest(db: &D::Conn, edition: &str) -> Result<Manifest, D::Failure>;
     fn block(db: &D::Conn, edition: &str, id: &str) -> Result<TextBlock, D::Failure>;

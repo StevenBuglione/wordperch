@@ -8,6 +8,7 @@ import '../../domain/focus_line.dart';
 import '../../domain/focus_turn.dart';
 import '../../speech/native_speaker.dart'
     if (dart.library.js_interop) '../../speech/web_speaker.dart';
+import '../../speech/online.dart';
 import '../../speech/speaker.dart';
 
 class FocusPlayback {
@@ -16,16 +17,21 @@ class FocusPlayback {
     required this.progress,
     required this.done,
     required this.changed,
+    this.mayGoOnline,
+    this.fellSilent,
     Speaker Function()? engine,
   }) : _engine = engine ?? makeSpeaker;
   final ReadingSettings settings;
   final void Function(int start, int end) progress;
   final VoidCallback done, changed;
+  final MayGoOnline? mayGoOnline;
+  final void Function(OnlineAnswer? answer)? fellSilent;
   final Speaker Function() _engine;
   int? Function(int offset)? endAfter;
   Speaker? _speaker;
   Timer? _timer;
   int _generation = 0;
+  OnlineAnswer? _answer;
   FocusLine _line = FocusLine('');
   int _index = 0;
   bool sentences = false;
@@ -111,8 +117,17 @@ class FocusPlayback {
   void play() {
     if (playing || _line.length == 0) return;
     if (voiced) {
-      _speaker = _engine();
-      unawaited(_speak(_generation, _speaker!));
+      final engine = _speaker = _engine();
+      if ((engine, mayGoOnline) case (
+        final OnlineSpeaker online,
+        final asks?,
+      )) {
+        Future<OnlineAnswer>? once;
+        online.mayGoOnline = () =>
+            once ??= asks().then((answer) => _answer = answer);
+      }
+      _answer = null;
+      unawaited(_speak(_generation, engine));
     } else {
       _shown = 0;
       _schedule();
@@ -187,6 +202,8 @@ class FocusPlayback {
       if (!ok) {
         stop();
         settings.set('focusVoice', 'off');
+        play();
+        fellSilent?.call(_answer);
         changed();
         return;
       }

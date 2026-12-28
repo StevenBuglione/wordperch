@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../data/test_rounds.dart';
+import '../../data/unsent_words.dart';
 import '../../domain/catch_up.dart';
 import '../../domain/test_me.dart';
 
@@ -23,11 +24,14 @@ class TestTurn {
 }
 
 class TestRun extends ChangeNotifier {
-  TestRun(this.source, this.book, this.round)
-    : turn = TestTurn(round.questions.first);
+  TestRun(this.source, this.book, this.round, {this.unsent})
+    : turn = TestTurn(round.questions.first) {
+    unawaited(unsent?.clear(_ofBook, except: _ofRound));
+  }
   final TestRounds source;
   final String book;
   final TestRound round;
+  final UnsentWords? unsent;
   static const longest = 2000;
 
   final again = <CatchUpItem>[];
@@ -35,6 +39,18 @@ class TestRun extends ChangeNotifier {
   int at = 0;
   bool _closed = false;
   StreamSubscription<TestJudged>? _judging;
+
+  String get _ofBook => 'test/$book/';
+  String get _ofRound => '$_ofBook${round.id}/';
+  String get _here => '$_ofRound${turn.question.id}';
+
+  Future<String?> leftUnsent() async =>
+      (await unsent?.find(_here, from: const ['']))?.firstOrNull;
+
+  void wrote(String words) {
+    if (turn.telling != TellingStep.asks) return;
+    unawaited(unsent?.keep(_here, from: const [''], now: [words]));
+  }
 
   bool get ended => at >= round.questions.length;
   bool get last => at == round.questions.length - 1;
@@ -81,6 +97,7 @@ class TestRun extends ChangeNotifier {
 
   void tell(String words) {
     if (turn.telling != TellingStep.asks) return;
+    unawaited(unsent?.drop(_here));
     final cut = words.trim();
     turn.said = cut.length > longest ? cut.substring(0, longest) : cut;
     if (turn.said.isEmpty || !turn.question.judged) return _compare();
@@ -129,7 +146,11 @@ class TestRun extends ChangeNotifier {
     unawaited(_judging?.cancel());
     _judging = null;
     at++;
-    if (!ended) turn = TestTurn(round.questions[at]);
+    if (ended) {
+      unawaited(unsent?.clear(_ofBook));
+    } else {
+      turn = TestTurn(round.questions[at]);
+    }
     _tell();
   }
 

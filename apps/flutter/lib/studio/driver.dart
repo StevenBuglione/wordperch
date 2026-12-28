@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -14,8 +15,6 @@ import '../reader/book_material.dart';
 import '../reader/chat/chat_words.dart';
 import '../reader/chat/composer.dart';
 import '../reader/chat/message.dart';
-import '../reader/chat/phone_passage.dart';
-import '../reader/collection_page.dart';
 import '../reader/composer/hub.dart';
 import '../reader/corners/middles.dart';
 import '../reader/focus/pace_ruler.dart';
@@ -38,12 +37,12 @@ import '../reader/phone_print_frame.dart';
 import '../reader/player_pull.dart';
 import '../reader/printed_reader.dart';
 import '../reader/resume_strip.dart';
+import '../reader/server/settings_list.dart';
 import '../reader/settings/phone_rows.dart';
 import '../reader/settings/phone_switch.dart';
 import '../reader/shelves.dart';
 import '../reader/study/phone_moment.dart';
 import '../reader/tv_page.dart';
-import '../reader/voice/phone_talk.dart';
 import '../ui/editor/manuscript_view.dart';
 import '../ui/motion.dart';
 import '../ui/phone_composer.dart';
@@ -54,11 +53,8 @@ import 'chapter_journey.dart';
 import 'dock_pull.dart';
 import 'frame_samples.dart';
 import 'owner_review.dart';
-import 'question_review.dart';
 import 'settings_review.dart';
 import 'study_review.dart';
-import 'tablet_review.dart';
-import 'voice_review.dart';
 import 'writing_review.dart';
 
 class Driver {
@@ -68,7 +64,7 @@ class Driver {
   final String Function() display;
   final ValueChanged<String> resize;
 
-  bool get _panelTours => reviewLayouts.containsKey(display());
+  bool get _panelTours => preset(display()).larger;
   bool get _readerTours => preset(display()).mobile || _panelTours;
 
   Iterable<Element> _tree() sync* {
@@ -138,15 +134,10 @@ class Driver {
           _ => null,
         };
         if (part != null) found.putIfAbsent(part, () => e);
-        if (e.findAncestorWidgetOfExactType<PhoneQuestionBar>() != null &&
-            w.child is Tooltip) {
-          found['@restoreQuestion'] = e;
-        }
         if (e.findAncestorWidgetOfExactType<BookNotes>() != null) {
           found['@bookNote'] = e;
         }
       }
-      if (w is CollectionPage) found['@${w.type.name}'] = e;
       if (w is AuthorFace) found['@author'] = e;
       if (w is SeriesFace) found['@series'] = e;
       if (w is PhoneSwitch &&
@@ -157,15 +148,11 @@ class Driver {
       if (w is PhoneRow && w.onTap != null) {
         found['row:${w.title}'] = e;
       }
+      if (w is SettingsLine && w.open != null) found['row:${w.title}'] = e;
       if (w is Text && w.data != null) {
         found.putIfAbsent('text:${w.data}', () => e);
       }
       if (w is RawImage && w.image != null) found['@art'] = e;
-      if (w is PhoneTalk) {
-        found['@voicePanel'] = e;
-        if (w.talk.simulated) found['@simulatedVoice'] = e;
-        if (w.talk.canType) found['@voiceTurn${w.talk.lines.length}'] = e;
-      }
       if (w is ChatRoute) found['@bookChat'] = e;
       if (w is PageControls && w.expanded) found['@bars'] = e;
       if (w is LiveStage) found['@call'] = e;
@@ -192,8 +179,7 @@ class Driver {
       if (w is ChatModel || w is ComposerChoice) found['@model'] = e;
       if (w is IconButton &&
           w.tooltip != null &&
-          (e.findAncestorWidgetOfExactType<PhoneAskHeader>() != null ||
-              e.findAncestorWidgetOfExactType<PhoneMoment>() != null)) {
+          e.findAncestorWidgetOfExactType<PhoneMoment>() != null) {
         found[w.tooltip!] = e;
       }
       final answer = switch (w) {
@@ -202,10 +188,6 @@ class Driver {
       };
       if (answer != null) {
         found['answer:${bodyText(answer).split('\n').first}'] = e;
-      }
-      if (w is ChatComposer) found['@questionComposer'] = e;
-      if (w is ChatComposer && w.controller.draft.text == followUpDraft) {
-        found['@questionDraft'] = e;
       }
       if (w is EditableText) {
         found['@input'] = e;
@@ -244,7 +226,10 @@ class Driver {
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    throw StateError('Could not find $name on ${display()}');
+    final shown = controls.keys.where((key) => !key.startsWith('text:'));
+    throw StateError(
+      'Could not find $name on ${display()} among ${shown.join('; ')}',
+    );
   }
 
   Future<void> _tap(String label) async {
@@ -298,6 +283,22 @@ class Driver {
     final binding = WidgetsBinding.instance;
     binding.hitTestInView(hit, point, View.of(element).viewId);
     return hit.path.any((entry) => entry.target == render) ? point : null;
+  }
+
+  Future<void> _scrollTo(String name) async {
+    await _settled();
+    for (var i = 0; i < 24 && !controls.containsKey(name); i++) {
+      final view = _tree()
+          .whereType<StatefulElement>()
+          .map((element) => element.state)
+          .whereType<ScrollableState>()
+          .map((state) => state.position)
+          .where((at) => at.axis == Axis.vertical && at.extentAfter > 0)
+          .lastOrNull;
+      if (view == null) return;
+      view.jumpTo(math.min(view.pixels + 300, view.maxScrollExtent));
+      await WidgetsBinding.instance.endOfFrame;
+    }
   }
 
   bool get _asking => controls.containsKey('@questionComposer');
@@ -690,31 +691,12 @@ class Driver {
         } else {
           await _tap('The River Gate');
           await _settled();
-          await _write(followUpDraft);
+          await _write('What did Mara miss on the map?');
         }
       case '@keepModel' when !_asking:
         await _tap('text:Verse');
       case '@resumeDraft':
         await _tap(_asking ? 'Close' : 'text:New chat');
-      case '@followUp' when !tv:
-        final composer = await _wait('@questionComposer');
-        _recording?.begin();
-        final chat = (composer.widget as ChatComposer).controller;
-        chat.draft.value = const TextEditingValue(
-          text: followUpDraft,
-          selection: TextSelection.collapsed(offset: followUpDraft.length),
-        );
-      case '@stopVoice' when !tv:
-        await _tap('Speak');
-        await Future<void>.delayed(const Duration(milliseconds: 490));
-        await _tap('Stop listening');
-      case '@voiceDraft' when !tv:
-        final panel = (await _wait('@voicePanel')).widget as PhoneTalk;
-        _recording?.begin();
-        panel.draft.value = const TextEditingValue(
-          text: voiceFollowUp,
-          selection: TextSelection.collapsed(offset: voiceFollowUp.length),
-        );
       case 'text:Save' when !tv:
         final note = ModalRoute.of(await _wait('@annotation'));
         await _tap(action);
@@ -777,7 +759,7 @@ class Driver {
       case '@scrollSeries':
         final row = await _wait(
           action == '@scrollSeries'
-              ? 'Book 3, Signal Fire, 4 min left'
+              ? 'Book 3, Signal Fire, 3 min left'
               : 'Chapter 1',
         );
         if (!row.mounted) throw StateError('Scroll target moved');
@@ -797,22 +779,6 @@ class Driver {
         if ((target - page.pixels).abs() > 1) {
           throw StateError('Book scroll interrupted');
         }
-      case '@layoutOptions':
-      case '@scroll' when preset(display()).narrow:
-        final options = action == '@layoutOptions';
-        final heading = await _wait(
-          options ? 'row:Use device defaults' : 'text:Also open',
-        );
-        if (!heading.mounted) throw StateError('Scroll target moved');
-        _recording?.begin();
-        await Scrollable.ensureVisible(
-          heading,
-          alignment: options ? .84 : .05,
-          duration: MediaQuery.disableAnimationsOf(heading)
-              ? Duration.zero
-              : const Duration(milliseconds: 380),
-          curve: Curves.easeOutCubic,
-        );
       case '@scroll':
       case '@cancelPull' when !tv:
         final render = canvas.currentContext!.findRenderObject()! as RenderBox;
@@ -880,7 +846,11 @@ class Driver {
         }
       case '@center'
           when controls.containsKey('@bars') && controls.containsKey(expect):
-        break;
+        if (_recording != null) {
+          await _tap('@focus|@page');
+          await _settled();
+          await _tap('@focus|@page');
+        }
       case '@center':
         await _tap('@focus|@page');
       case '@note' when !tv:
@@ -1021,20 +991,6 @@ class Driver {
         await inspect(parts.last);
       case 'retry':
         await perform('Try again|Retry', 'Continue reading');
-      case 'tabletReview':
-        if (!_panelTours) throw StateError('Select a tablet or wide browser');
-        final sequence =
-            reviewLayouts[display()] == 'landscape' && parts[1] == 'library'
-            ? landscapeNavigation
-            : tabletReview[parts[1]]!;
-        final step = sequence.singleWhere((s) => s.$1 == parts.last);
-        final panel = parts[1] == 'library' ? controls['Close'] : null;
-        final route = panel == null ? null : ModalRoute.of(panel);
-        await perform(step.$3, step.$4);
-        if (route is PopupRoute) {
-          await route.completed.timeout(const Duration(seconds: 3));
-          await WidgetsBinding.instance.endOfFrame;
-        }
       case 'focusPace':
         if (!preset(display()).mobile) {
           throw StateError('Choose a phone layout');
@@ -1063,17 +1019,11 @@ class Driver {
       case 'bookReview':
       case 'printReview':
       case 'connectionReview':
-      case 'voiceReview':
       case 'writingReview':
       case 'studyReview':
-      case 'questionReview':
       case 'passageReview':
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
-        }
-        if (preset(display()).mobile &&
-            const {'questionReview', 'voiceReview'}.contains(parts.first)) {
-          throw StateError('Select a tablet or wide browser layout');
         }
         final plan = switch (parts.first) {
           'phoneJourney' => phoneJourney,
@@ -1081,8 +1031,6 @@ class Driver {
           'discoveryReview' => discoveryReview,
           'bookReview' => display() == 'phone' ? phoneBookReview : bookReview,
           'printReview' => printReview,
-          'questionReview' => questionReview,
-          'voiceReview' => voiceReview,
           'writingReview' => writingReview,
           'studyReview' => studyReview,
           'connectionReview' => connectionReview,
@@ -1129,6 +1077,7 @@ class Driver {
         }
         final steps = serverReview;
         final step = steps.singleWhere((s) => s.id == parts.last);
+        await _scrollTo(step.target);
         await perform(step.target, step.expected);
       case 'accountMenu':
         if (!preset(display()).mobile) {
@@ -1255,6 +1204,12 @@ class Driver {
       'controls': c.keys
           .where((k) => !k.startsWith('text:') && !k.startsWith('row:'))
           .toList(),
+      'front': [
+        for (final MapEntry(:key, :value) in c.entries)
+          if (!key.startsWith('text:') &&
+              ModalRoute.of(value)?.isCurrent != false)
+            key,
+      ],
       'href': page?.reader.href ?? stage?.r.href ?? listening?.href,
       if (page?.reader.citedRange case final range?)
         'citation': [range.start, range.end],

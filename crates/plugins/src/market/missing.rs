@@ -24,7 +24,7 @@ fn get_again(language: Language) -> String {
 fn from_its_file(language: Language) -> String {
     let said = language.pick(
         "This copy of WordPerch doesn't include it. Add its file under Custom plugins. Its settings are still here.",
-        "Esta copia de WordPerch no lo incluye. Añade su archivo en Complementos personalizados. Sus ajustes siguen \
+        "Esta copia de WordPerch no lo incluye. Añade su archivo en Complementos propios. Sus ajustes siguen \
          aquí.",
     );
     said.to_owned()
@@ -35,7 +35,7 @@ fn not_included(language: Language) -> String {
         "This copy of WordPerch doesn't include it. Install a complete copy of WordPerch, or add its file under \
          Custom plugins.",
         "Esta copia de WordPerch no lo incluye. Instala una copia completa de WordPerch o añade su archivo en \
-         Complementos personalizados.",
+         Complementos propios.",
     );
     said.to_owned()
 }

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/ui/clear_top.dart';
 import 'package:wordperch_playground/ui/typography.dart';
 
+import 'heard_order.dart';
 import 'page_measure.dart';
 import 'phone_pages.dart';
 import 'phone_tour.dart';
@@ -162,6 +163,7 @@ void checkPageTops(
   double textScale = 1,
   String appearance = 'DARK',
   Set<String>? only,
+  bool heard = false,
 }) {
   _sideways = screen.width > screen.height && screen.height < 510;
   if (_sideways) {
@@ -189,6 +191,14 @@ void checkPageTops(
           await page.open(tour);
           await tour.loadPictures();
           final found = <String>[];
+          if (heard && !inAnotherOrder.containsKey(page.name)) {
+            final handle = tester.ensureSemantics();
+            await tour.settle(1);
+            if (heardOutOfOrder(tester, page.name) case final wrong?) {
+              found.add(wrong);
+            }
+            handle.dispose();
+          }
           var measure = PageMeasure(tester);
           final position = measure.position;
           final upward = measure.direction == AxisDirection.up;

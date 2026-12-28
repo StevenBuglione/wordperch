@@ -85,7 +85,7 @@ class _PrintedReader extends State<PrintedReader> {
 
   bool phone(BuildContext c) {
     final d = displayOf(c);
-    return d.readerChrome && d.w >= 350;
+    return d.roomy && d.w > d.h;
   }
 
   Widget image(BuildContext c, int i, [Alignment at = Alignment.center]) {
@@ -148,9 +148,6 @@ class _PrintedReader extends State<PrintedReader> {
           : scrolling
           ? PrintScroll(
               layout: l,
-              cache: d.narrow && p.zoom == 1
-                  ? const ScrollCacheExtent.viewport(1)
-                  : null,
               inset: phone(context) && !framed
                   ? EdgeInsets.only(
                       top: safe.top + (d.short ? 62 : 104),
@@ -179,9 +176,7 @@ class _PrintedReader extends State<PrintedReader> {
             )
           : PrintSpread(
               pages: views[current],
-              singlePageCount: (d.narrow || d.mobile) && mode == 'single'
-                  ? l.pages.length
-                  : null,
+              singlePageCount: mode == 'single' ? l.pages.length : null,
               rtl: rtl,
               turn: turn,
               toggleBars: p.toggleBars,

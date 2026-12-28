@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/kit.dart' show Press;
 import 'package:wordperch_playground/reader/answers/answer.dart';
+import 'package:wordperch_playground/reader/answers/card.dart';
 import 'package:wordperch_playground/reader/chats/stage.dart';
 import 'package:wordperch_playground/reader/composer/desk.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
@@ -117,6 +118,32 @@ void main() {
       expect(chat.topOf(chat.words(question)), above);
       await chat.open();
       expect(find.byType(ThinkingTrail), findsNothing);
+    });
+  });
+
+  testWidgets('steps, words and a picture stand in one answer', (tester) async {
+    await chatting(tester, (chat) async {
+      await chat.ask('card', words: 'How is everyone connected?');
+      for (var i = 0; i < 80 && chat.line != 'Reading chapter 5'; i++) {
+        await chat.pass(100);
+      }
+      expect(chat.line, 'Reading chapter 5');
+      expect(find.byType(PictureCard), findsNothing);
+      await chat.pass(20000);
+      final line = find.byType(ThinkingLine);
+      await tester.dragUntilVisible(
+        line,
+        find.byType(ListView).last,
+        const Offset(0, 120),
+      );
+      await chat.drag(160);
+      final words = chat.topOf(chat.words('Everything runs through Mara'));
+      expect(chat.topOf(line), lessThan(words));
+      expect(words, lessThan(chat.topOf(find.byType(PictureCard))));
+      await chat.open();
+      expect(find.byType(ThinkingTrail), findsOneWidget);
+      expect(find.text('Read chapter 5'), findsOneWidget);
+      expect(find.text('Drew a picture'), findsOneWidget);
     });
   });
 

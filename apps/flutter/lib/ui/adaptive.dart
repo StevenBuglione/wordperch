@@ -68,6 +68,3 @@ Display windowDisplay(
 
 double onPhone(BuildContext context, double phone, double other) =>
     displayOf(context).mobile ? phone : other;
-
-BoxConstraints? readingSheetConstraints(BuildContext context) =>
-    displayOf(context).tabletTools ? const BoxConstraints(maxWidth: 680) : null;

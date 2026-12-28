@@ -127,7 +127,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let mut call = Call { parts, body };
     let Route { display, wanted } = route;
     let result = match wanted {
-        Wanted::Overview => owner::overview(api).await,
+        Wanted::Overview => owner::overview(api, &call.parts).await,
         Wanted::Readers(source) => owner::readers(api, &mut call, source).await,
         Wanted::Sources => sources(api, &call.parts, display).await,
         Wanted::Items(source) => shelf::items(api, &call.parts, display, &source).await,

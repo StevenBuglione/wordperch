@@ -1,17 +1,11 @@
-use std::collections::HashMap;
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::language::Language;
-use wordperch_library_api::catalog::states::CHAPTER_MIN_CHARS;
 use wordperch_library_api::notes::called_in;
 use wordperch_store::CachedReads as _;
-
-type Counted = HashMap<String, i32>;
 
 pub(crate) struct Called<'a> {
     db: &'a Connection,
     language: Language,
-    counted: HashMap<String, Counted>,
 }
 
 impl<'a> Called<'a> {
@@ -20,14 +14,10 @@ impl<'a> Called<'a> {
     }
 
     pub(crate) fn in_language(db: &'a Connection, language: Language) -> Self {
-        Self {
-            db,
-            language,
-            counted: HashMap::new(),
-        }
+        Self { db, language }
     }
 
-    pub(crate) fn at(&mut self, edition: &str, href: &str, offset: i32) -> rusqlite::Result<Option<String>> {
+    pub(crate) fn at(&self, edition: &str, href: &str, offset: i32) -> rusqlite::Result<Option<String>> {
         let listed: Option<(Option<i32>, Option<String>)> = self
             .db
             .query_row_cached(
@@ -37,13 +27,10 @@ impl<'a> Called<'a> {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
-        match listed {
-            Some((number, title)) => Ok(called_in(self.language, number, title.as_deref())),
-            None => Ok(called_in(self.language, self.count(edition)?.get(href).copied(), None)),
-        }
+        Ok(listed.and_then(|(number, title)| called_in(self.language, number, title.as_deref())))
     }
 
-    pub(crate) fn within(&mut self, edition: &str, href: &str) -> rusqlite::Result<Vec<String>> {
+    pub(crate) fn within(&self, edition: &str, href: &str) -> rusqlite::Result<Vec<String>> {
         let mut select = self.db.prepare_cached(
             "SELECT number, title FROM reading_chapter WHERE edition_id=? AND href=? ORDER BY utf16_offset",
         )?;
@@ -55,40 +42,8 @@ impl<'a> Called<'a> {
             ))
         })?;
         let listed: Vec<Option<String>> = listed.collect::<rusqlite::Result<_>>()?;
-        if listed.is_empty() {
-            return Ok(called_in(self.language, self.count(edition)?.get(href).copied(), None)
-                .into_iter()
-                .collect());
-        }
         Ok(listed.into_iter().flatten().collect())
     }
-
-    fn count(&mut self, edition: &str) -> rusqlite::Result<&Counted> {
-        if !self.counted.contains_key(edition) {
-            let found = count(self.db, edition)?;
-            self.counted.insert(edition.to_owned(), found);
-        }
-        Ok(self.counted.entry(edition.to_owned()).or_default())
-    }
-}
-
-fn count(db: &Connection, edition: &str) -> rusqlite::Result<Counted> {
-    let has_contents: bool = db.query_row_cached(
-        "SELECT EXISTS(SELECT 1 FROM reading_chapter WHERE edition_id=?)",
-        [edition],
-        |r| r.get(0),
-    )?;
-    if has_contents {
-        return Ok(Counted::new());
-    }
-    let mut select =
-        db.prepare_cached("SELECT href FROM reading_resource WHERE edition_id=? AND length(text)>=? ORDER BY rowid")?;
-    let long = select.query_map(params![edition, CHAPTER_MIN_CHARS], |r| r.get(0))?;
-    let long: Vec<String> = long.collect::<rusqlite::Result<_>>()?;
-    if long.len() < 2 {
-        return Ok(Counted::new());
-    }
-    Ok(long.into_iter().zip(1..).collect())
 }
 
 #[cfg(test)]

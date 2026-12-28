@@ -25,10 +25,7 @@ class LastStop extends ChangeNotifier {
   BookReturn? get at => _at;
 
   static bool _asks(CatalogBook? book) =>
-      book != null &&
-      book.loan == null &&
-      book.percent > 0 &&
-      book.percent < 100;
+      book != null && book.loan == null && book.begun;
 
   void show(CatalogBook? book) {
     final next = !session.offline && _asks(book) ? book : null;

@@ -29,7 +29,7 @@ pub(super) fn catch_up<S: Services>(
     for (kind, title) in [
         ("recap", language.pick("Recap", "Resumen")),
         ("cast", language.pick("Who's who", "Quién es quién")),
-        ("quiz", language.pick("Quick quiz", "Preguntas rápidas")),
+        ("quiz", language.pick("Quick quiz", "Cuestionario rápido")),
     ] {
         let has = |key: &str, part: &str| key.to_lowercase().contains(part);
         let Some(item) = fields

@@ -117,7 +117,7 @@ fn shelf_and_font_ids_are_identifiers() {
         ("127.0.0.1:36035", "127.0.0.1:<test port>"),
         ("speech.example.org:36035", "speech.example.org:36035"),
     ] {
-        for key in ["destination", "label", "model"] {
+        for key in ["destination", "label", "model", "name"] {
             assert_eq!(norm(&json!({key: seen})), json!({key: kept}));
         }
     }

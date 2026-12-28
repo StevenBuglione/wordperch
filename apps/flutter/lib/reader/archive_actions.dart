@@ -99,9 +99,8 @@ class _ArchiveActions extends State<ArchiveActions> {
       return const SizedBox.shrink();
     }
     final w = context.words;
-    final phone = displayOf(context).mobile;
     Widget entry(SettingsItem row, String footer) =>
-        phone ? PhoneGroup([row], footer: footer) : row;
+        PhoneGroup([row], footer: footer);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -110,7 +109,6 @@ class _ArchiveActions extends State<ArchiveActions> {
             SettingsItem(
               w.settingsExportData,
               icon: Icons.file_download_outlined,
-              detail: phone ? null : w.settingsExportDataNote,
               onTap: busy
                   ? null
                   : () => openPreference<void>(
@@ -128,7 +126,6 @@ class _ArchiveActions extends State<ArchiveActions> {
               w.settingsImportExport,
               icon: Icons.upload_file_outlined,
               action: SettingAction.perform,
-              detail: phone ? null : w.settingsImportNote,
               onTap: busy ? null : restore,
             ),
             w.settingsImportNote,
@@ -148,7 +145,6 @@ class _ArchiveActions extends State<ArchiveActions> {
               w.settingsDeleteProfile,
               icon: Icons.person_remove_outlined,
               action: SettingAction.destructive,
-              detail: phone ? null : w.settingsDeleteProfileNote,
               onTap: busy ? null : remove,
             ),
             w.settingsDeleteProfileNote,

@@ -7,9 +7,9 @@ import '../data/discovery.dart';
 import '../domain/book_outline.dart';
 import '../domain/chapter_list.dart';
 import '../kit.dart';
-
 import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'front/parts.dart' show readingGold;
@@ -38,7 +38,7 @@ class BookTabs extends StatelessWidget {
       (w.libraryBookChapters, detail.count),
       if (!detail.book.recorded)
         (
-          d.readerChrome ? w.notesKindNotes : w.libraryBookNotebook,
+          d.mobile ? w.notesKindNotes : w.libraryBookNotebook,
           detail.annotations,
         ),
       if (!tv)
@@ -73,13 +73,13 @@ class BookTabs extends StatelessWidget {
                           tv
                               ? 30
                               : i == tab
-                              ? (d.readerChrome && !d.short)
+                              ? !d.short
                                     ? 22
                                     : 20
-                              : (d.readerChrome && !d.short)
+                              : !d.short
                               ? 17
                               : onPhone(context, 17, 16),
-                          tracking: d.readerChrome && !d.short ? -.5 : 0,
+                          tracking: d.mobile && !d.short ? -.5 : 0,
                           bold: i == tab,
                           color: i == tab ? white : muted,
                         ),
@@ -90,10 +90,10 @@ class BookTabs extends StatelessWidget {
                             color: muted,
                             phone: PhoneText.second,
                           ),
-                        if (i == tab && !d.mobile && !d.sidePanels)
-                          WpGlyph(
+                        if (i == tab && !d.mobile)
+                          const WpGlyph(
                             Icons.chevron_right,
-                            size: tv ? 28 : 18,
+                            size: 28,
                             color: muted,
                           ),
                       ],
@@ -299,7 +299,7 @@ class ChapterWindow {
   int get tucked => chaptersTuckedAway(
     current: detail.current,
     count: visible.length,
-    finished: detail.book.percent >= 100,
+    finished: detail.book.finished,
   );
 
   double get fraction {
@@ -455,8 +455,13 @@ class _Chapter extends StatelessWidget {
     final wraps = phone && n == null;
     final selected = detail.current == at;
     final done = section['completed'] == true;
-    final own = (section['title'] as String?)?.trim();
-    final name = n == null ? own! : w.libraryChapter(n);
+    final own = switch ((section['title'] as String?)?.trim()) {
+      final said? when said.isNotEmpty => said,
+      _ => sectionBeginning(w, section),
+    };
+    final name = n == null
+        ? own ?? w.readerPagePlace(at + 1, detail.chapters.length)
+        : w.libraryChapter(n);
     final title = n != null && own != null && onlyItsNumber(own, n)
         ? name
         : own;

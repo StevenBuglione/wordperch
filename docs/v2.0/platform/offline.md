@@ -21,6 +21,7 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
   - Forgetting a book in Settings removes its access record along with the reader's other data for that book.
 - **What "down" means.** Only "upstream unavailable" and DNS errors count as down. Any other answer from the library, a refusal included, is treated as an answer.
 - **Home while the library is down.** It lists only the books the reader may still open, with their places, and sets `libraryOffline: true`. Phones, tablets and the web show a quiet notice above the content: "Library offline. Opened books still read." The Library tab, search, shelves and covers need the library and stay unavailable until it returns. Covers show their typeset placeholders.
+- **Home when one of several libraries refuses its key.** The other libraries' books stay. `linkAgain` in Home's answer lists the refused libraries by name, only for the reader whose link it is. Phones, tablets and the web show a quiet line above the books, "North is disconnected", with Reconnect beside it. A TV says to reconnect on the phone. The line goes away once the library is linked again, or when its link or the library is removed. A refused only library fails the whole page with `upstream_key_rejected`, and Home asks to reconnect instead.
 - **Backups.** Backups copy only the originals still kept. An evicted original is left out of the archive, and the restored server fetches it again when someone next opens the book.
 
 ### On devices
@@ -92,6 +93,7 @@ A reader can lose a book when its library is taken from them, an age limit chang
 | A place read or listened to offline and not sent yet | The device keeps the place without the book or its sound | It is sent once, unless a newer place was saved elsewhere |
 | A note or notebook page written offline and not sent yet | It stays on the device, and nothing else waits for it | It is sent once |
 
+- A library that refuses the reader's key hasn't taken a book from them. Questions about its books get `upstream_key_rejected`, also while another library of theirs still answers, so a kept book stays on the device and opens from there, and notes and places wait until the library is linked again. This is said only about books the refused link had shown the reader before; every other book stays `book_not_found`. Up to build 298 a second working library made the server call the book gone, and the device then removed its kept copy.
 - A device that is offline can't know that access ended. Until it reaches the server, a kept book can still be read there.
 - Work that waits on a device belongs to the reader who wrote it. It is never sent for another reader who signs in on the same device.
 - An audiobook kept on a device goes the same way. Its unsent listening place waits without the sound, the title or the cover.

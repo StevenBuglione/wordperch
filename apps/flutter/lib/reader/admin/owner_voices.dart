@@ -98,7 +98,7 @@ class OwnerVoices extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final phone = displayOf(context).readerChrome;
+    final phone = displayOf(context).mobile;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -138,6 +138,10 @@ pub fn label(numbered: bool, chapter: i32) -> String {
     }
 }
 
+pub fn unprinted(numbered: bool) -> Option<bool> {
+    (!numbered).then_some(false)
+}
+
 pub const fn order(chapter: i32) -> (i32, bool) {
     (chapter.abs(), chapter <= 0)
 }

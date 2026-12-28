@@ -11,44 +11,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
-import 'menu.dart';
 import 'pace_ruler.dart';
-
-class PhonePace extends StatelessWidget {
-  const PhonePace(this.reader, {super.key});
-  final ReadingSession reader;
-  @override
-  Widget build(BuildContext context) {
-    final index = reader.look.speedIndex;
-    Widget step(String title, IconData icon, int delta) {
-      final target = index + delta;
-      final enabled = target >= 0 && target < reader.look.speeds.length;
-      return enabled
-          ? circle(title, icon, () => reader.paceStep(target), flat: true)
-          : SizedBox.square(
-              dimension: 44,
-              child: Center(
-                child: WpGlyph(
-                  icon,
-                  size: 20,
-                  color: Tones.of(context).ink.withValues(alpha: .30),
-                ),
-              ),
-            );
-    }
-
-    return GlassSurface(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          step(context.words.clientSlower, Icons.remove, -1),
-          Flexible(child: FocusSpeed(reader)),
-          step(context.words.clientFaster, Icons.add, 1),
-        ],
-      ),
-    );
-  }
-}
 
 class FocusSpeed extends StatefulWidget {
   const FocusSpeed(this.r, {this.rulerChanged, super.key});
@@ -98,8 +61,6 @@ class _FocusSpeedState extends State<FocusSpeed> {
             PaceRuler(r.wpm, r.look.phoneTop, r.pace),
           ).whenComplete(() => changed?.call(false)),
         );
-      } else if (displayOf(context).readerChrome) {
-        unawaited(focusMenu(context, r, more: true, initial: 'focusWpm'));
       } else {
         r.paceStep((selected + 1) % speeds.length);
       }

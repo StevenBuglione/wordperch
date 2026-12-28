@@ -17,6 +17,7 @@ import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/data/recent_finds.dart';
 import 'package:wordperch_playground/data/recent_searches.dart';
 import 'package:wordperch_playground/data/unread_chats.dart';
+import 'package:wordperch_playground/data/unsent_words.dart';
 import 'package:wordperch_playground/domain/chat_draft.dart';
 
 import 'note_draft.dart';
@@ -33,6 +34,7 @@ class ShelfFiles implements BookFiles {
 
 typedef Seen = ({
   String? note,
+  String? answer,
   Map<String, ChatDraft> drafts,
   String? place,
   Set<String> unread,
@@ -114,6 +116,10 @@ class Device {
       place: 'a',
     );
     await NoteDrafts(store, reader).keep(noteDraft('Only my note'));
+    await UnsentWords(
+      store,
+      reader,
+    ).keep('test/a', from: [''], now: ['Only my answer']);
     await UnreadChats(store, reader).keep({'a'});
     await RecentSearches(store, reader).add('divorce');
     await RecentFinds(
@@ -136,6 +142,10 @@ class Device {
     } on Object catch (_) {}
     return (
       note: (await NoteDrafts(store, reader).find('note-1'))?.entry.front,
+      answer: (await UnsentWords(
+        store,
+        reader,
+      ).find('test/a', from: ['']))?.single,
       drafts: drafts.all,
       place: place,
       unread: await UnreadChats(store, reader).read(),
@@ -148,6 +158,7 @@ class Device {
 
 void expectNothing(Seen seen) {
   expect(seen.note, isNull);
+  expect(seen.answer, isNull);
   expect(seen.drafts, isEmpty);
   expect(seen.place, isNull);
   expect(seen.unread, isEmpty);
@@ -158,6 +169,7 @@ void expectNothing(Seen seen) {
 
 void expectOwnWriting(Seen seen) {
   expect(seen.note, 'Only my note');
+  expect(seen.answer, 'Only my answer');
   expect(seen.drafts['a']?.text, 'Only for me');
   expect(seen.drafts['a']?.queue.single.text, 'And this next');
   expect(seen.place, 'a');

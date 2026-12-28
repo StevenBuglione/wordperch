@@ -17,6 +17,8 @@ import 'package:wordperch_playground/domain/alert_policy.dart';
 import 'package:wordperch_playground/domain/device_groups.dart';
 import 'package:wordperch_playground/domain/news.dart';
 import 'package:wordperch_playground/domain/settings_map.dart';
+import 'package:wordperch_playground/reader/devices/words.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 
 import 'queue_fixture.dart';
 
@@ -176,6 +178,18 @@ void main() {
     }
   });
 
+  test('a browser is named in the language of the app', () {
+    const spanish = ReaderStrings('es');
+    String title(String name, SignedInDeviceKind kind) =>
+        deviceTitle(spanish, name, kind);
+    expect(
+      title('Chrome on Linux', SignedInDeviceKind.browser),
+      'Chrome en Linux',
+    );
+    expect(title('Ada on tour', SignedInDeviceKind.browser), 'Ada on tour');
+    expect(title('Ada on iPad', SignedInDeviceKind.tablet), 'Ada on iPad');
+  });
+
   test('a name alone tells which sign a device gets', () {
     for (final (name, kind) in [
       ('Alex’s iPad', SignedInDeviceKind.tablet),
@@ -192,6 +206,15 @@ void main() {
     ]) {
       expect(kindSaidBy(name), kind, reason: name);
     }
+  });
+
+  test('a browser is named in the language of the app', () {
+    const english = ReaderStrings('en'), spanish = ReaderStrings('es');
+    expect(deviceSaid(english, 'Chrome on Linux'), 'Chrome on Linux');
+    expect(deviceSaid(spanish, 'Chrome on Linux'), 'Chrome en Linux');
+    expect(deviceSaid(spanish, 'Safari on iPhone'), 'Safari en iPhone');
+    expect(deviceSaid(spanish, 'Books on the shelf'), 'Books on the shelf');
+    expect(deviceSaid(spanish, null), isNull);
   });
 
   test('last activity reads as people say it', () {

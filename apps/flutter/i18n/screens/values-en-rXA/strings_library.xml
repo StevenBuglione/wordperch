@@ -73,9 +73,11 @@
     <string name="library_minutes_short">⟦%1$d ɱîñ ŏ⟧</string>
     <string name="library_hours_short">⟦%1$d ĥ ŏ⟧</string>
     <string name="library_hours_minutes_short">⟦%1$d ĥ %2$d ɱîñ ŏñ⟧</string>
-    <string name="library_about_left">⟦åƀöûţ %1$s ļéƒţ ŏñé⟧</string>
+    <plurals name="library_about_left">
+        <item quantity="one">⟦åƀöûţ %1$s ļéƒţ ŏñé⟧</item>
+        <item quantity="other">⟦åƀöûţ %1$s ļéƒţ ŏñé⟧</item>
+    </plurals>
     <string name="library_chapter">⟦Çĥåþţéŕ %1$d ŏñ⟧</string>
-    <string name="library_chapter_and_time">⟦Çĥåþţéŕ %1$d, %2$s ŏñé⟧</string>
     <string name="library_percent_read">⟦%1$d% ŕéåđ ŏñ⟧</string>
     <string name="library_continue_reading">⟦Çöñţîñûé ŕéåđîñĝ ŏñé ţ⟧</string>
     <string name="library_continue_reading_heading">⟦Çöñţîñûé Ŕéåđîñĝ ŏñé ţ⟧</string>
@@ -90,14 +92,11 @@
     <string name="library_read_again">⟦Ŕéåđ Åĝåîñ ŏñé⟧</string>
     <string name="library_home_recap">⟦Ŕéçåþ ŏñ⟧</string>
     <string name="library_home_cast">⟦Ŵĥö’š ŵĥö ŏñé⟧</string>
-    <string name="library_home_about_book">⟦Åƀöûţ ţĥé ƀööķ ŏñé⟧</string>
     <string name="library_home_check_connection">⟦Çĥéçķ ţĥîš đéʋîçé'š çöññéçţîöñ åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="library_home_cant_reach">⟦Çåñ'ţ ŕéåçĥ ýöûŕ šéŕʋéŕ ŏñé ţŵŏ⟧</string>
     <string name="library_home_offline_note">⟦Ýöû çåñ šţîļļ ŕéåđ ţĥé ƀööķš šåʋéđ öñ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="library_home_saved_here">⟦Šåʋéđ öñ ţĥîš đéʋîçé ŏñé ţŵ⟧</string>
     <string name="library_home_edit">⟦Éđîţ ŏ⟧</string>
-    <string name="library_home_where_left_off">⟦Ŵĥéŕé ýöû ļéƒţ öƒƒ ŏñé ţ⟧</string>
-    <string name="library_home_where_left_off_chapter">⟦Ŵĥéŕé ýöû ļéƒţ öƒƒ îñ Çĥåþţéŕ %1$d ŏñé ţŵŏ ţ⟧</string>
     <string name="library_home_since_last_read">⟦Šîñçé ýöû ļåšţ ŕéåđ ŏñé ţŵ⟧</string>
     <string name="library_home_see_all">⟦Šéé åļļ ŏñ⟧</string>
     <string name="library_book_by">⟦Ɓý %1$s ŏ⟧</string>
@@ -251,11 +250,8 @@
     <string name="library_inbox_today">⟦Ţöđåý ŏñ⟧</string>
     <string name="library_inbox_finish_note">⟦Ƒîñîšĥ ñöţé ŏñé⟧</string>
     <string name="library_menu_add_to_collection">⟦Åđđ ţö çöļļéçţîöñ ŏñé ţ⟧</string>
-    <string name="library_series_owned_of">⟦%1$s öƒ %2$s öŵñéđ ŏñé⟧</string>
-    <string name="library_series_owned_read">⟦%1$s · %2$s ŕéåđ ŏñ⟧</string>
     <string name="library_volume_read">⟦Ŕéåđ ŏ⟧</string>
     <string name="library_volume_unread">⟦Ûñŕéåđ ŏñ⟧</string>
-    <string name="library_volume_number">⟦Ɓööķ %1$d ŏñ⟧</string>
     <string name="library_filter_shelves">⟦Šĥéļʋéš ŏñ⟧</string>
     <string name="library_shelf_not_rated">⟦Ñöţ ŕåţéđ ŏñé⟧</string>
     <string name="library_shelf_format_epub">⟦ÉÞÛƁ ŏ⟧</string>
@@ -358,13 +354,16 @@
     <string name="library_the_other_books">⟦Ţĥé öţĥéŕ %1$d ŏñé⟧</string>
     <string name="library_unread_first">⟦Ûñŕéåđ ƒîŕšţ ŏñé⟧</string>
     <string name="library_shortest_first">⟦Šĥöŕţéšţ ƒîŕšţ ŏñé⟧</string>
-    <string name="library_time_left">⟦%1$s ļéƒţ ŏñ⟧</string>
+    <plurals name="library_time_left">
+        <item quantity="one">⟦%1$s ļéƒţ ŏñ⟧</item>
+        <item quantity="other">⟦%1$s ļéƒţ ŏñ⟧</item>
+    </plurals>
     <string name="library_all_read">⟦Åļļ ŕéåđ ŏñ⟧</string>
     <string name="library_reading_time">⟦Ŕéåđîñĝ ţîɱé ŏñé⟧</string>
     <string name="library_lived">⟦Ļîʋéđ ŏñ⟧</string>
     <string name="library_born">⟦Ɓöŕñ ŏ⟧</string>
     <string name="library_died">⟦Đîéđ ŏ⟧</string>
-    <string name="library_year_bc">⟦%1$d ƁÇ ŏ⟧</string>
+    <string name="library_year_bc">⟦%1$s ƁÇ ŏ⟧</string>
     <string name="library_biography">⟦Ɓîöĝŕåþĥý ŏñé⟧</string>
     <string name="library_picture">⟦Þîçţûŕé ŏñ⟧</string>
     <string name="library_picture_of">⟦Þîçţûŕé öƒ %1$s ŏñé⟧</string>
@@ -394,7 +393,10 @@
     <string name="library_also_matching">⟦Åļšö ɱåţçĥîñĝ ŏñé⟧</string>
     <string name="library_in_your_highlights">⟦Îñ ýöûŕ ĥîĝĥļîĝĥţš ŏñé ţ⟧</string>
     <string name="library_read_now">⟦Ŕéåđ ŏ⟧</string>
-    <string name="library_time_to_go">⟦%1$s ţö ĝö ŏñ⟧</string>
+    <plurals name="library_time_to_go">
+        <item quantity="one">⟦%1$s ţö ĝö ŏñ⟧</item>
+        <item quantity="other">⟦%1$s ţö ĝö ŏñ⟧</item>
+    </plurals>
     <string name="library_next_in_your_series">⟦Ñéхţ îñ ýöûŕ šéŕîéš ŏñé ţŵ⟧</string>
     <string name="library_you_finished">⟦Ýöû ƒîñîšĥéđ %1$s. ŏñé⟧</string>
     <string name="library_you_finished_on">⟦Ýöû ƒîñîšĥéđ %1$s öñ %2$s. ŏñé ţ⟧</string>
@@ -489,8 +491,6 @@
     <string name="library_rule_longest">⟦Ļöñĝéšţ ŏñ⟧</string>
     <string name="library_place_unsent">⟦Ýöûŕ þļåçé ĥéŕé ĥåšñ’ţ ŕéåçĥéđ ýöûŕ šéŕʋéŕ ýéţ. Îţ šţåýš ûñţîļ îţ’š šéñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
     <string name="library_admin_sees_book">⟦Ýöûŕ åđɱîñîšţŕåţöŕ ŵîļļ šéé ýöûŕ ñåɱé åñđ ɱéššåĝé ŵîţĥ ţĥîš ƀööķ. Ļéåʋé öûţ þåššŵöŕđš åñđ ķéýš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
-    <string name="library_details_for">⟦Đéţåîļš ƒöŕ %1$s ŏñé⟧</string>
-    <string name="library_missing_list">⟦Ṁîššîñĝ ƒŕöɱ ýöûŕ ļîƀŕåŕý · %1$s ŏñé ţŵŏ⟧</string>
     <string name="library_open_notebook">⟦Öþéñ Ñöţéƀööķ ŏñé⟧</string>
     <string name="library_check_access">⟦Çĥéçķ ļîƀŕåŕý åççéšš ŏñé ţŵ⟧</string>
     <string name="library_export_too_large">⟦Çĥööšé åñ éхþöŕţ ûþ ţö 32 ṀƁ. ŏñé ţŵŏ ţ⟧</string>

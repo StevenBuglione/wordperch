@@ -37,23 +37,14 @@ class _Controls extends State<AlertControls> {
       builder: (c, _) {
         final host = alerts.device;
         if (host == null) {
-          if (displayOf(c).mobile) {
-            return Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 12),
-              child: text(
-                context.words.settingsNoAlertsNote,
-                17.5,
-                color: muted,
-                phone: PhoneText.body,
-              ),
-            );
-          }
-          return text(
-            displayOf(c).couch
-                ? context.words.clientThisTVDoesnTAlertNewsWaits
-                : context.words.settingsNoAlertsNote,
-            15,
-            color: muted,
+          return Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 12),
+            child: text(
+              context.words.settingsNoAlertsNote,
+              17.5,
+              color: muted,
+              phone: PhoneText.body,
+            ),
           );
         }
         final w = c.words;
@@ -84,20 +75,12 @@ class _Controls extends State<AlertControls> {
                     : w.settingsAlertsBlocked(here),
               );
         return AccountGroup(context.words.settingsOnThisDevice, [
-          if (displayOf(context).mobile)
-            PhoneToggle(
-              w.settingsAlertsToggle(here),
-              alerts.enabled,
-              change,
-              subtitle: status,
-            )
-          else
-            SwitchListTile.adaptive(
-              title: Text(w.settingsAlertsToggle(here)),
-              subtitle: Text(status),
-              value: alerts.enabled,
-              onChanged: change,
-            ),
+          PhoneToggle(
+            w.settingsAlertsToggle(here),
+            alerts.enabled,
+            change,
+            subtitle: status,
+          ),
           if (alerts.status == 'on')
             Semantics(
               container: true,

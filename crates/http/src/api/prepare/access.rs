@@ -13,6 +13,9 @@ use crate::api::account::Stop;
 use crate::api::book::{Order, Own, Pick, forget, own_copy, permitted_copy, refused, remember};
 use crate::api::catalog::{Reader, Upstream, combined, current, library_failed, scheduled};
 
+const LOAN_PAUSED: &str = "loan_paused";
+
+#[derive(Clone)]
 pub(in crate::api) struct Readable<K> {
     pub(in crate::api) copy: String,
     pub(in crate::api) upstream: Upstream<K>,
@@ -65,7 +68,7 @@ pub(in crate::api) async fn open<S: Services>(
         let readable = if let Some(loan) = super::super::book::open_loan(api, reader, book).await? {
             with_loan(api, reader, loan).await?
         } else {
-            let (own, order) = permitted_copy(api, reader, book, !super::verified_lately(api, book), pick).await?;
+            let (own, order) = permitted_copy(api, reader, book, !api.prepare.known.lately(reader, book), pick).await?;
             readable(own, order, true, None)
         };
         if !readable.upstream.can_download {
@@ -118,6 +121,7 @@ pub(in crate::api) async fn lent_copy<S: Services>(
     }
     let lender = match scheduled(api, &loan.lender).await {
         Ok(lender) => lender,
+        Err(stop) if is_link_refused(&stop) => return Err(refused(LOAN_PAUSED)),
         Err(Stop::Fail(Error::Failure(_))) => {
             end_loan(api, loan).await?;
             return Err(refused("book_not_found"));
@@ -130,7 +134,17 @@ pub(in crate::api) async fn lent_copy<S: Services>(
     }
 }
 
+pub(in crate::api) fn is_link_refused(stop: &Stop) -> bool {
+    matches!(
+        stop,
+        Stop::Fail(Error::Failure("upstream_key_rejected")) | Stop::Library("upstream_key_rejected")
+    )
+}
+
 pub(in crate::api) async fn lost<S: Services>(api: &Arc<Api<S>>, loan: &Loan, stop: Stop) -> Stop {
+    if is_link_refused(&stop) {
+        return refused(LOAN_PAUSED);
+    }
     if matches!(stop, Stop::Fail(Error::Failure("book_not_found" | "download_denied")))
         && let Err(other) = end_loan(api, loan).await
     {

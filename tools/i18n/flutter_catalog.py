@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Compile the shared interface catalogs for Flutter. No runtime English-text lookup."""
+"""Compile the shared interface catalogs for Flutter, the web page around it and the iPhone app's own files.
+
+No runtime English-text lookup.
+"""
 import argparse
 from collections import defaultdict
 import json
@@ -13,6 +16,16 @@ READER = ROOT / "apps/flutter/lib/reader"
 TARGET = READER / "i18n/messages.g.dart"
 FORMAT = re.compile(r"%(\d+)\$[ds]")
 LANGUAGES = ("values", "values-es", "values-en-rXA")
+# Shown without the app: by the page that starts it, by the browser's worker and by iOS.
+WEB = ROOT / "apps/flutter/web_reader"
+IOS = ROOT / "apps/flutter/ios/Runner"
+PAGE = ("hostOpenFailed", "hostOpenFailedHelp", "hostTryAgain", "hostBrowserOld", "hostSlow", "hostWebBrowser",
+        "hostBrowserOn")
+WORKER = ("hostNews", "hostNewsOpen")
+TEXTS = re.compile(r"/\* @TEXTS@ \*/ .*;")
+PERMISSIONS = {"NSCameraUsageDescription": "hostCamera"}
+SHORTCUTS = ("hostContinue", "hostContinueAbout")
+PHRASES = ("hostSayContinue", "hostSayOpen")
 
 
 def name(key):
@@ -52,11 +65,13 @@ def quote(value):
     literal = json.dumps(value.replace("\\n", "\n"), ensure_ascii=False).replace("$", "\\$")
     def interpolate(match):
         name = "v" + match[1]
+        if match[2] == "d":
+            return "${_counted(" + name + ")}"
         if re.match(r"[a-zA-Z_0-9$]", literal[match.end():]):
             return "${" + name + "}"
         return "$" + name
 
-    return re.sub(r"%(\d+)\\\$[ds]", interpolate, literal)
+    return re.sub(r"%(\d+)\\\$([ds])", interpolate, literal)
 
 
 def text(value):
@@ -89,14 +104,53 @@ def compile_messages():
     return "\n".join(lines) + "\n"
 
 
+def apple(pairs):
+    return "".join(f"{json.dumps(key, ensure_ascii=False)} = {json.dumps(value, ensure_ascii=False)};\n"
+                   for key, value in pairs)
+
+
+def host_files():
+    """{path: contents} for the files that hold words outside the app."""
+    entries = strings()
+    files = {}
+    for name_, keys in (("index.html", PAGE), ("sw.js", WORKER)):
+        words = {language: {key: entries[key][folder] for key in keys}
+                 for language, folder in (("en", "values"), ("es", "values-es"))}
+        line = "/* @TEXTS@ */ " + json.dumps(words, ensure_ascii=False) + ";"
+        source = (WEB / name_).read_text()
+        if len(TEXTS.findall(source)) != 1:
+            raise ValueError(f"{name_} needs one place for its texts")
+        files[WEB / name_] = TEXTS.sub(lambda _: line, source)
+    for language, folder in (("en", "values"), ("es", "values-es")):
+        place = IOS / f"{language}.lproj"
+        spoken = [[entries[key][side].replace("%1$s", "${applicationName}") for side in ("values", folder)]
+                  for key in PHRASES]
+        asked = [(key, entries[text][folder]) for key, text in PERMISSIONS.items()]
+        titles = [(entries[key]["values"], entries[key][folder]) for key in SHORTCUTS]
+        files[place / "InfoPlist.strings"] = apple(asked)
+        files[place / "Localizable.strings"] = apple(titles)
+        files[place / "AppShortcuts.strings"] = apple(spoken)
+    return files
+
+
+def spoken_by_ios():
+    """iOS looks a text up by its English words, so the app's code has to say exactly those."""
+    entries = strings()
+    code = (IOS / "LibraryShelf.swift").read_text()
+    said = [entries[key]["values"] for key in SHORTCUTS]
+    said += [entries[key]["values"].replace("%1$s", "\\(.applicationName)") for key in PHRASES]
+    return [text for text in said if f'"{text}"' not in code]
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    generated = compile_messages()
-    if args.check:
-        if TARGET.read_text() != generated:
+    if unsaid := spoken_by_ios():
+        raise SystemExit("LibraryShelf.swift has other English words than strings_hosts.xml: " + "; ".join(unsaid))
+    for path, generated in {TARGET: compile_messages(), **host_files()}.items():
+        if not args.check:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(generated)
+        elif not path.is_file() or path.read_text() != generated:
             raise SystemExit("Update Flutter interface strings with python3 tools/i18n/flutter_catalog.py")
-    else:
-        TARGET.parent.mkdir(exist_ok=True)
-        TARGET.write_text(generated)

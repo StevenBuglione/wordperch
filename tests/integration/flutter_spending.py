@@ -1,5 +1,6 @@
 """One temporary reader, simulated account availability, real server spending state."""
 import re
+from answers import answered
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, open_reader, reading_server
 from wording import WORDS
@@ -25,7 +26,7 @@ def verify(engine, width, height):
                 if r.url == wp.origin + consent and r.method != "GET" else None)
 
         def change(method, label):
-            with page.expect_response(lambda r: r.url == wp.origin + consent and r.request.method == method) as result:
+            with answered(page, lambda r: r.url == wp.origin + consent and r.request.method == method) as result:
                 click(page, label)
             assert result.value.ok, result.value.status
             assert result.value.request.headers.get("x-wordperch-reader")
@@ -48,7 +49,7 @@ def verify(engine, width, height):
                 click(page, WORDS.phoneAiAccounts)
             page.get_by_role("button", name=re.compile("OpenRouter")).first.click()
             toggle = page.get_by_role("switch", name=re.compile("Free models only"))
-            with page.expect_response(lambda r: r.url == wp.origin + prefs and r.request.method == "PATCH") as save:
+            with answered(page, lambda r: r.url == wp.origin + prefs and r.request.method == "PATCH") as save:
                 toggle.click()
             assert save.value.ok, save.value.status
             assert save.value.json()["settings"]["openRouterFreeOnly"] is False

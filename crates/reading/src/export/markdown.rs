@@ -24,7 +24,7 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
     let mut statement = db.prepare_cached("SELECT book_id, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_note.edition_id AND c.href=reader_note.href
                 AND c.utf16_offset<=reader_note.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), quote, body, created_at, id, revision, updated_at, author, edition_id, href, start_offset FROM reader_note
          WHERE principal_id=? ORDER BY book_id, href, start_offset")?;
-    let mut called = Called::new(db);
+    let called = Called::new(db);
     let mut rows = statement.query([principal])?;
     while let Some(r) = rows.next()? {
         let book: String = r.get(0)?;

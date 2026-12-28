@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/study_shortcuts.dart';
 import '../../kit.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../ask_controller.dart';
 import '../components.dart';
@@ -22,7 +23,7 @@ Future<ChatChoice?> chooseChatBook(
   LibrarySession session,
   AskController chat,
 ) {
-  if (!displayOf(context).readerChrome) {
+  if (!displayOf(context).mobile) {
     return showPage<ChatChoice>(context, ChatBookPicker(session));
   }
   return showChatSheet<ChatChoice>(
@@ -163,10 +164,12 @@ class _ChatBookPicker extends State<ChatBookPicker> {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
+    final (plain, whole) = hinted(context, w.notesFindBook);
     final search = TextField(
       controller: typed,
       decoration: InputDecoration(
-        hintText: w.notesFindBook,
+        hintText: plain,
+        hint: whole,
         hintMaxLines: 1,
         prefixIcon: const WpGlyph(Icons.search),
       ),

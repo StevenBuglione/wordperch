@@ -9,6 +9,7 @@ import '../../ui/haptics.dart';
 import '../../ui/phone_transport.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../reading_time.dart';
 import '../shelf_player.dart';
 import '../sound_room.dart';
 import 'film_dock.dart';
@@ -32,7 +33,8 @@ class RunStrip extends ShelfPlayer {
       return words.watchNextIn(left);
     }
     final left = switch (watching.length) {
-      final length? when length > watching.at => words.libraryTimeLeft(
+      final length? when length > watching.at => timeLeft(
+        words,
         filmTime(words, (length - watching.at).inMilliseconds),
       ),
       _ => null,

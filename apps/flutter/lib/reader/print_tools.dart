@@ -41,12 +41,11 @@ Future<Bookmark?> printBookmarks(
                   ),
                 ),
               ),
-              if (displayOf(c).mobile)
-                circle(
-                  c.words.commonClose,
-                  Icons.close_rounded,
-                  () => Navigator.pop(c),
-                ),
+              circle(
+                c.words.commonClose,
+                Icons.close_rounded,
+                () => Navigator.pop(c),
+              ),
             ],
           ),
           gap(12),
@@ -79,59 +78,45 @@ Future<Bookmark?> printBookmarks(
 
 Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
   final layout = r.print!;
-  final mobile = displayOf(context).mobile, facing = displayOf(context).roomy;
+  final facing = displayOf(context).roomy;
   final options = ListenableBuilder(
     listenable: r,
     builder: (c, _) {
       final rtl = r.look.rightToLeft(layout.rtl);
       final mode = r.look.comicLayout(wide);
-      Widget option(String label, bool chosen, VoidCallback apply) => mobile
-          ? Semantics(
-              checked: chosen,
-              child: Press(
-                label,
-                apply,
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Row(
-                    spacing: 10,
-                    children: [
-                      SizedBox.square(
-                        dimension: 20,
-                        child: chosen
-                            ? const WpGlyph(Icons.check, size: 19)
-                            : null,
-                      ),
-                      Expanded(child: text(label, 17)),
-                    ],
-                  ),
+      Widget option(String label, bool chosen, VoidCallback apply) => Semantics(
+        checked: chosen,
+        child: Press(
+          label,
+          apply,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              spacing: 10,
+              children: [
+                SizedBox.square(
+                  dimension: 20,
+                  child: chosen ? const WpGlyph(Icons.check, size: 19) : null,
                 ),
-                radius: 16,
-              ),
-            )
-          : ListTile(
-              title: Text(label),
-              selected: chosen,
-              trailing: chosen ? const WpGlyph(Icons.check) : null,
-              onTap: apply,
-            );
+                Expanded(child: text(label, 17)),
+              ],
+            ),
+          ),
+          radius: 16,
+        ),
+      );
       final series = layout.series?.trim();
-      Widget heading(String name) => mobile
-          ? Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: text(
-                name,
-                14,
-                weight: FontWeight.w600,
-                color: muted,
-                phone: PhoneText.second,
-              ),
-            )
-          : text(name, 20, bold: true);
+      Widget heading(String name) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: text(
+          name,
+          14,
+          weight: FontWeight.w600,
+          color: muted,
+          phone: PhoneText.second,
+        ),
+      );
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,10 +132,7 @@ Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
             rtl,
             () => r.appearance((s) => s.setDirection(true)),
           ),
-          if (mobile)
-            const Divider(height: 12, indent: 10, endIndent: 10)
-          else
-            gap(18),
+          const Divider(height: 12, indent: 10, endIndent: 10),
           heading(context.words.clientPageLayout),
           option(
             context.words.readerComicSingle,
@@ -169,12 +151,7 @@ Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
             () => r.appearance((s) => s.setComicLayout('scroll')),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              mobile ? 12 : 0,
-              10,
-              mobile ? 12 : 0,
-              8,
-            ),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
             child: text(
               series == null || series.isEmpty
                   ? context.words.readerComicSavedBook
@@ -187,16 +164,13 @@ Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
       );
     },
   );
-  if (mobile) {
-    return showGlassPopover<void>(
-      context,
-      dismiss: context.words.commonClose,
-      origin: AlignmentDirectional.topEnd,
-      width: 292,
-      builder: (_) => options,
-    );
-  }
-  return showPanel<void>(context, options);
+  return showGlassPopover<void>(
+    context,
+    dismiss: context.words.commonClose,
+    origin: AlignmentDirectional.topEnd,
+    width: 292,
+    builder: (_) => options,
+  );
 }
 
 class IssueEnd extends StatefulWidget {

@@ -11,7 +11,7 @@ use wordperch_reading_api::position::Position as _;
 use wordperch_speech_api::{MOST_TEXT, Reading, Request};
 use wordperch_store::Error;
 
-use super::{allowed, one, refused};
+use super::{allowed, one, receipts, refused};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, trusted, untrusted};
@@ -82,15 +82,17 @@ pub(super) async fn begin<S: Services>(
     let voice = asked.voice.clone();
     let speed_percent = asked.speed_percent;
     let start = asked.start;
-    let text = in_edition(api, &reader, move |db, user, _| {
+    let (book, text) = in_edition(api, &reader, move |db, user, _| {
         let book = S::ReadingPosition::book_of(db, &asked.edition)?.ok_or(Error::Failure("book_not_found"))?;
         if S::LibraryEvents::private_book(db, user, &book)? {
             return Err(Error::Failure("book_private"));
         }
         let section = S::ReadingEdition::section(db, &asked.edition, &asked.href)?;
-        passage(&section.text, asked.start, asked.end).ok_or_else(invalid)
+        let text = passage(&section.text, asked.start, asked.end).ok_or_else(invalid)?;
+        Ok((book, text))
     })
     .await?;
+    receipts::sending(api, &reader.grant.id, book, &found, &text).await?;
     let request = Request {
         text,
         voice,

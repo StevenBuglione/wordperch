@@ -99,7 +99,6 @@
     <string name="reader_one">Una</string>
     <string name="reader_two">Dos</string>
     <string name="reader_three">Tres</string>
-    <string name="reader_two_side_by_side">Dos, una al lado de la otra</string>
     <string name="reader_pause_punctuation">Pausa en la puntuación</string>
     <string name="reader_theme">Tema</string>
     <string name="reader_text_size">Tamaño del texto</string>
@@ -235,11 +234,14 @@
     <string name="reader_word_define_needs_account">Para definir palabras se necesita una cuenta de IA.</string>
     <string name="reader_word_translate_needs_account">Para traducir se necesita una cuenta de IA.</string>
     <!-- The issues of a comic series that reading on skips (#136). %1$s in the list form is the others, such as "4, 6". -->
-    <string name="reader_comic_skipped_one">El número %1$d no está en tu biblioteca</string>
-    <string name="reader_comic_skipped_run">Los números %1$d a %2$d no están en tu biblioteca</string>
-    <string name="reader_comic_skipped_list">Los números %1$s y %2$d no están en tu biblioteca</string>
+    <string name="reader_comic_skipped_one">El número %1$s no está en tu biblioteca</string>
+    <string name="reader_comic_skipped_run">Los números %1$s a %2$s no están en tu biblioteca</string>
+    <string name="reader_comic_skipped_list">Los números %1$s y %2$s no están en tu biblioteca</string>
     <string name="reader_chapter_line">Capítulo %1$d %</string>
-    <string name="reader_chapter_line_minutes_left">Capítulo %1$d % · Quedan %2$d min</string>
+    <plurals name="reader_chapter_line_minutes_left">
+        <item quantity="one">Capítulo %1$d % · Queda %2$d min</item>
+        <item quantity="other">Capítulo %1$d % · Quedan %2$d min</item>
+    </plurals>
     <string name="reader_chapter_brief_minutes_left">%1$d % · %2$d min</string>
     <!-- The selection menu's action that looks up the selected word. -->
     <string name="reader_place_same_chapter">Estás al principio del mismo capítulo.</string>
@@ -256,9 +258,12 @@
     <string name="reader_place_closest">Lo más parecido en esta edición</string>
     <string name="reader_place_closest_chapter">Lo más parecido en esta edición, capítulo %1$s</string>
     <string name="reader_place_no_match">No hay nada parecido en esta edición.</string>
-    <string name="reader_place_other_edition">Tu lugar estaba en otra edición.</string>
+    <string name="reader_place_other_edition">Tu posición estaba en otra edición.</string>
     <!-- The card the bar above the tabs opens into when it is held -->
-    <string name="reader_hold_minutes_left">%1$s min restantes</string>
+    <plurals name="reader_hold_minutes_left">
+        <item quantity="one">%1$s min restante</item>
+        <item quantity="other">%1$s min restantes</item>
+    </plurals>
     <string name="reader_hold_almost">Menos de un minuto</string>
     <string name="reader_hold_bookmark">Marcar este lugar</string>
     <string name="reader_hold_choices">Opciones de %1$s</string>
@@ -269,10 +274,10 @@
     <string name="reader_words_per_minute">%1$s palabras por minuto</string>
     <string name="reader_text_size_now">Tamaño del texto · %1$s %</string>
     <string name="reader_font_too_large">Ese archivo supera los 10 MB. Prueba con WOFF2 o con un subconjunto.</string>
-    <string name="reader_font_collection">Elige una sola tipografía de esta colección, en TTF u OTF.</string>
-    <string name="reader_font_limit">Quita una tipografía antes de añadir otra.</string>
-    <string name="reader_font_unreadable">WordPerch no pudo leer este archivo de tipografía.</string>
-    <string name="reader_font_gone">Esta tipografía se quitó en otro dispositivo.</string>
+    <string name="reader_font_collection">Elige un solo tipo de letra de esta colección, en TTF u OTF.</string>
+    <string name="reader_font_limit">Quita un tipo de letra antes de añadir otro.</string>
+    <string name="reader_font_unreadable">WordPerch no pudo leer este archivo de tipo de letra.</string>
+    <string name="reader_font_gone">Este tipo de letra se quitó en otro dispositivo.</string>
     <plurals name="reader_font_styles">
         <item quantity="one">%1$d estilo</item>
         <item quantity="other">%1$d estilos</item>
@@ -290,9 +295,24 @@
     <string name="reader_increase">Aumentar %1$s</string>
     <string name="reader_saved_to_notebook">%1$s se guardó en el cuaderno</string>
     <string name="reader_stopped">Detenido.</string>
-    <string name="reader_volume_short">Vol. %1$s</string>
     <string name="reader_no_voice">Este dispositivo no pudo leer en voz alta. Revisa las voces que tiene instaladas.</string>
     <string name="reader_word_not_synced">Esta palabra aún no está en el pasaje sincronizado. Ábrela otra vez cuando se sincronice tu posición de lectura.</string>
     <string name="reader_word_undefined">El modelo no definió esta palabra. Inténtalo de nuevo o elige otro modelo.</string>
     <string name="reader_word_untranslated">El modelo no tradujo esta palabra. Inténtalo de nuevo o elige otro modelo.</string>
+    <plurals name="reader_pill_book">
+        <item quantity="one">Queda %1$s del libro</item>
+        <item quantity="other">Quedan %1$s del libro</item>
+    </plurals>
+    <plurals name="reader_pill_book_listening">
+        <item quantity="one">Queda %1$s de escucha del libro</item>
+        <item quantity="other">Quedan %1$s de escucha del libro</item>
+    </plurals>
+    <plurals name="reader_minutes_left_in_chapter">
+        <item quantity="one">Queda %1$d min del capítulo</item>
+        <item quantity="other">Quedan %1$d min del capítulo</item>
+    </plurals>
+    <plurals name="reader_listening_left">
+        <item quantity="one">Queda %1$d min de escucha</item>
+        <item quantity="other">Quedan %1$d min de escucha</item>
+    </plurals>
 </resources>

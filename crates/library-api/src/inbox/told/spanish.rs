@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use wordperch_core::language::Language;
 
 use super::{AccountChange, By, LoanEnd, Machine, Matter, Reaches, Told, Words, chapter};
@@ -17,6 +19,18 @@ const MONTHS: [&str; 12] = [
     "diciembre",
 ];
 
+const SYSTEMS: [&str; 9] = [
+    "iPhone",
+    "iPad",
+    "Android",
+    "Chromebook",
+    "ChromeOS",
+    "Windows",
+    "Mac",
+    "macOS",
+    "Linux",
+];
+
 const YOURS: &str = "Tu posición, tus notas y tus resaltados siguen siendo tuyos.";
 
 fn reader(name: Option<&str>) -> &str {
@@ -30,6 +44,13 @@ const fn machine(machine: Machine) -> &'static str {
         Machine::Browser => "un navegador",
         Machine::Tv => "un televisor",
         Machine::Unknown => "un dispositivo",
+    }
+}
+
+fn device(name: &str) -> Cow<'_, str> {
+    match name.split_once(" on ") {
+        Some((browser, system)) if SYSTEMS.contains(&system) => format!("{browser} en {system}").into(),
+        _ => name.into(),
     }
 }
 
@@ -70,12 +91,12 @@ fn account(by: &By, change: &AccountChange) -> Words {
             "Nuevo código para entrar en tu cuenta",
             did("Has creado", "ha creado") + " un código para tu cuenta. Quien lo use puede entrar como si fueras tú.",
         ),
-        AccountChange::SignedOut { device } => (
+        AccountChange::SignedOut { device: ended } => (
             "Se cerró la sesión en uno de tus dispositivos",
             format!(
                 "{} en {}. Tus libros, tus notas y tu progreso siguen en tu cuenta.",
                 did("Has cerrado tu sesión", "ha cerrado tu sesión"),
-                device.as_deref().unwrap_or("uno de tus dispositivos")
+                ended.as_deref().map_or("uno de tus dispositivos".into(), device)
             ),
         ),
         AccountChange::ProviderUnlinked => (
@@ -149,7 +170,7 @@ fn alert(kind: &str, name: &str) -> Option<Words> {
             "Antes estaba ahí. WordPerch envía otra.",
         ),
         "disk_full" => (
-            format!("Tu servidor está al {name}"),
+            format!("Tu servidor está lleno al {}", name.replace('%', " %")),
             "Cuando se llene, los lectores no podrán guardar su posición y no habrá más copias. Eliminar copias antiguas puede ayudar.",
         ),
         "library_silent" => (
@@ -203,7 +224,7 @@ fn waits(number: Option<i32>, reaches: &Reaches) -> Words {
 fn draft(from: Option<&str>, chapter: Option<&str>, title: &str, written: Option<&str>) -> Words {
     let place = chapter.map_or_else(|| title.to_owned(), |chapter| format!("{chapter} de {title}"));
     Words::new(
-        format!("Termina tu nota de {}", from.unwrap_or("otro dispositivo")),
+        format!("Termina tu nota de {}", from.map_or("otro dispositivo".into(), device)),
         match written {
             None => format!("Una nota en {place}, aún sin escribir."),
             Some(written) => format!("«{written}», en {place}."),
@@ -226,7 +247,7 @@ fn replied(about: &Matter, reply: &str) -> Words {
 
 fn asks_to_open(person: Option<&str>, kind: Machine, name: Option<&str>) -> Words {
     let whose = person.map_or_else(|| "Piden".to_owned(), |person| format!("{person} pide"));
-    let named = name.unwrap_or_else(|| machine(kind));
+    let named = name.map_or_else(|| machine(kind).into(), device);
     Words::new(
         if person.is_some() {
             "Otra persona que administra te necesita"
@@ -288,7 +309,7 @@ pub(super) fn words(told: &Told) -> Words {
             "Nuevo inicio de sesión en tu cuenta",
             format!(
                 "Se acaba de iniciar sesión en {}. Si no has sido tú, cierra esa sesión.",
-                name.as_deref().unwrap_or_else(|| machine(*kind))
+                name.as_deref().map_or_else(|| machine(*kind).into(), device)
             ),
         ),
         Told::AsksToOpen {
@@ -321,8 +342,8 @@ pub(super) fn words(told: &Told) -> Words {
             written,
         } => draft(from.as_deref(), chapter.as_deref(), title, written.as_deref()),
         Told::News { count, last } => Words::new(format!("{count} novedades en tu bandeja de entrada"), last),
-        Told::AlertsWork { device } => Words::new(
-            format!("Los avisos funcionan en {device}"),
+        Told::AlertsWork { device: here } => Words::new(
+            format!("Las notificaciones funcionan en {}", device(here)),
             "Las novedades de tu servidor llegarán aquí, también con WordPerch cerrado.",
         ),
         Told::IsItYou { tv } => Words::new(format!("¿Eres tú en {tv}?"), "Abre WordPerch para decir que sí."),

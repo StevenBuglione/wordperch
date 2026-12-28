@@ -40,12 +40,37 @@ Core is everything whose failure would leak a reader's data, spoil a book, spend
 | **Evidence selection** | Core alone chooses which text leaves the server, already limited by the fence and per-book privacy. | `wordperch_intelligence::rules::scope` (`ask_scope`), `wordperch_intelligence::assistant`. |
 | **Result validation** | A provider cannot invent a quote or a write. | The draft checks in `wordperch_providers` and the `CheckedResult` rule in the [contracts](../intelligence/contracts.md#adapter-interface). |
 | **Consent, grants and policy** | The effective set is the intersection of shipped list, owner policy, provider permission and reader consent ([providers](../intelligence/providers.md#decision-record)). | `wordperch_intelligence::gate` (no silent fallback), `consents`, `preferences` (`ai_preference`, `ai_book_policy`), plugin approvals in `plugin_installation`. |
-| **Receipts and usage** | Readers review what left, where it went and what it cost, including every web request an agent makes. | The receipt written by `wordperch_intelligence::gate`, `usage` (`ai_operation`), the other `*_receipt` tables. |
+| **Receipts and usage** | Readers review which text left, where it went and what it cost. An agent program has no web search and reaches only its own service, so its answer's receipt covers it. | The receipt written by `wordperch_intelligence::gate`, `usage` (`ai_operation`), `wordperch_speech` (`speech_receipt`). See [what leaves the server](#what-leaves-the-server). |
 | **Credential custody** | Secrets live in one audited place; plugins get a handle, not a store of their own. | Plugin `secret` settings, the per-reader vault (`wordperch_accounts::vault`, #91, #101). Harness sign-in files stay in the reader's own volume, which core mounts but never opens. |
 | **Sandbox and egress enforcement** | A sandbox the plugin configures is not a sandbox. | The container runtime and egress proxy in `wordperch-agents` (#154): the [agent runtime](agent-runtime.md); the plugin host and its permission checks; the WordPerch MCP server's own checks (#109). |
 | **Plugin lifecycle and trust** | Install, approval, upgrade, removal and the registry. | `wordperch-plugins`, the registry (#95). |
 | **API, UI shell and catalog** | One HTTP contract and one Flutter UI across every device. | `contracts/v2`, `wordperch-contract`, `wordperch-http`, `apps/flutter`, the view renderer (`apps/flutter/lib/reader/plugins`). |
 | **Devices and notifications** | Pairing and push carry session authority. | `wordperch_accounts::display`, `wordperch_notify::push`. |
+
+### What leaves the server
+
+Every way text can leave, checked in the code on December 27, 2026.
+
+| Way | What is sent | Where a reader looks it up |
+| --- | --- | --- |
+| AI answers: Ask, Explain, Recap, Quiz, Word, X-Ray, comparing models, study questions, tidying notes, helpers, matching a book | The question, passages up to the reader's place and what the model looks up | Requests and costs. A provider can't be called without the gate's receipt (`Provider::run`). |
+| Chapter summaries | A chapter | Requests and costs of the person who asked for them |
+| Talk | The voice, the passage and what the model looks up during the call | Requests and costs, one entry for each call |
+| Reading aloud with a speech service or a plugin | The passages, as they are played | Requests and costs, [one entry for each stretch of listening](reading-aloud.md#what-was-sent) |
+| Automations: webhook, Readwise or a plugin | The highlights, notes and events the reader chose | Recent sends, on each [automation](automations.md) |
+| An AI app the reader connected (MCP) | What the app asks for, up to 12,000 characters of a book a day | The app's own list, under its [token](mcp.md) |
+| A reading app (OPDS) | A whole book, at the reader's request | The app's own list of [downloads](opds.md) |
+| Notifications | The title and words of an inbox item, encrypted for the device. An iPhone gets only a signal to look. | The inbox |
+| Facts about books and authors | Titles, authors and identifiers. No text and no reader. | No entry. The owner chooses the [sources](outside-sources.md). |
+| The connected library | The reader's place and reading lists, under their own account there | No entry. It is their own library. |
+| Backups | Everything, encrypted before it leaves | The owner's [backups](backup-storage.md) |
+| A voice's sample, and the owner's test of a voice service | A fixed sentence, nothing from a book | No entry |
+
+Two ways don't pass through the server, so it can't record them. Speech input uses the browser's or phone's own
+recognition. In a browser, WordPerch asks once before that. A voice of the device is made there, except that some
+browsers offer online voices beside their own, and those send the text to the browser's maker. One of those reads only
+after a yes, and never a private book ([Voices on the device](reading-aloud.md#voices-on-the-device)). The apps leave
+such voices out.
 
 ## What becomes a plugin
 

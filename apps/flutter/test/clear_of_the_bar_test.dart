@@ -6,9 +6,10 @@ import 'support/bar_clear.dart';
 import 'support/phone_tour.dart';
 
 const _lying = Size(1194, 834);
+const _others = [Size(834, 1194), Size(1024, 700), Size(1440, 900)];
 
 void main() {
-  checkBar(_lying);
+  checkBar(_lying, _others);
 
   testWidgets('something under the bar is told', (tester) async {
     await PhoneTour.run(tester, screen: _lying, (tour) async {

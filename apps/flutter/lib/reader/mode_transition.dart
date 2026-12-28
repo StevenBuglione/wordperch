@@ -155,20 +155,6 @@ class ModeArrival extends InheritedWidget {
 
   final Animation<double>? progress;
 
-  static Widget reveal(BuildContext context, Widget child) {
-    final motion = context
-        .dependOnInheritedWidgetOfExactType<ModeArrival>()
-        ?.progress;
-    if (motion == null) return child;
-    return AnimatedBuilder(
-      animation: motion,
-      child: child,
-      builder: (_, action) => motion.value == 0
-          ? const SizedBox.shrink()
-          : Opacity(opacity: motion.value, child: action),
-    );
-  }
-
   @override
   bool updateShouldNotify(ModeArrival oldWidget) =>
       progress != oldWidget.progress;

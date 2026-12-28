@@ -159,6 +159,8 @@ pub struct StudyPage {
     pub person: Option<String>,
     #[serde(default)]
     pub withheld: i32,
+    #[serde(default)]
+    pub numbered: Option<bool>,
 }
 
 pub const COMPONENTS: [&str; 16] = [
@@ -286,7 +288,7 @@ impl StudyPage {
             scope
                 .passages
                 .iter()
-                .any(|p| p.chapter == s.chapter && super::ask::cites(p, &s.href, s.start, s.end, &quote))
+                .any(|p| p.chapter.max(0) == s.chapter && super::ask::cites(p, &s.href, s.start, s.end, &quote))
         })
     }
 }

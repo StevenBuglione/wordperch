@@ -28,6 +28,11 @@ impl FakeKavita {
         self.holdings.downloads_asked.load(Ordering::SeqCst)
     }
 
+    #[must_use]
+    pub fn most_downloads_at_once(&self) -> u64 {
+        self.holdings.most_downloads.load(Ordering::SeqCst)
+    }
+
     pub fn answer_downloads(&self, status: u16) {
         self.holdings.download_answer.store(status, Ordering::SeqCst);
     }

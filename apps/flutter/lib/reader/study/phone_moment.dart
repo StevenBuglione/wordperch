@@ -77,8 +77,8 @@ class _PhoneMomentState extends State<PhoneMoment> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final reduced = MediaQuery.disableAnimationsOf(context);
     final edge =
-        (at == 0 && (travel > 0) != rtl) ||
-        (at == count - 1 && (travel < 0) != rtl);
+        at == 0 && (travel > 0) != rtl ||
+        at == count - 1 && (travel < 0) != rtl;
     final fourLines = 4 * 1.36 * MediaQuery.textScalerOf(context).scale(26);
     final shift = reduced
         ? 0.0
@@ -134,11 +134,7 @@ class _PhoneMomentState extends State<PhoneMoment> {
                 duration: dragging ? Duration.zero : motion(context, 220),
                 curve: Curves.easeOutCubic,
                 constraints: BoxConstraints(
-                  minHeight: d.short
-                      ? 74
-                      : d.mobile
-                      ? 40 + fourLines
-                      : 152,
+                  minHeight: d.short ? 74 : 40 + fourLines,
                 ),
                 alignment: AlignmentDirectional.centerStart,
                 padding: EdgeInsets.symmetric(vertical: d.short ? 7 : 20),

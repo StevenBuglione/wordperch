@@ -1,11 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
-import '../../domain/study_shortcuts.dart';
 import '../../kit.dart';
 import '../../ui/leave_page.dart';
 import '../annotation_editor.dart';
-import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../note_history.dart';
@@ -19,7 +17,6 @@ Future<Json?> editExistingNote(
   LibrarySession session,
   NotebookIndex index,
   Json item, {
-  SavedTarget? expected,
   required bool history,
 }) async {
   Json? next;
@@ -27,14 +24,6 @@ Future<Json?> editExistingNote(
   final latest = await notes.all(item['bookId'] as String);
   if (!context.mounted) return null;
   final original = latest.where((n) => n.id == item['id']).firstOrNull;
-  if (expected != null &&
-      (original == null ||
-          original.revision != expected.revision ||
-          original.bookId != expected.book)) {
-    toast(context, context.words.notesSavedNoteGone);
-    session.refresh();
-    return null;
-  }
   if (original == null) {
     session.refresh();
     return null;

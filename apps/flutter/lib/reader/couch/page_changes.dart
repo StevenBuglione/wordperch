@@ -9,6 +9,7 @@ import '../../domain/notebook/note_page.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../i18n/moments.dart';
 import '../library_session.dart';
 import '../notebook/titles.dart';
 import 'jacket.dart';
@@ -190,9 +191,7 @@ class _CouchPageChangesState extends State<CouchPageChanges> {
     final at = DateTime.fromMillisecondsSinceEpoch(change.made);
     final when = [
       sayDay(context, change.made),
-      MaterialLocalizations.of(
-        context,
-      ).formatTimeOfDay(TimeOfDay.fromDateTime(at)),
+      clockTime(context, TimeOfDay.fromDateTime(at)),
       if (!change.byReader && change.summary?.trim().isNotEmpty == true)
         words.pagesByWordPerch,
     ].join('  ·  ');

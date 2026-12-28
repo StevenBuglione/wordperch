@@ -6,6 +6,7 @@ import '../../../kit.dart';
 import '../../../ui/clear_top.dart';
 import '../../../ui/haptics.dart';
 import '../../../ui/spoken_turn.dart';
+import '../../../ui/unbroken.dart';
 import '../../composer/book_tint.dart';
 import '../../i18n/language.dart';
 import '../../live/talk.dart';
@@ -124,9 +125,9 @@ class _PageFrameState extends State<PageFrame> {
                           sliver: SliverToBoxAdapter(
                             child: Semantics(
                               header: true,
-                              child: Text(
-                                widget.title,
-                                style: look.titlePen.style,
+                              child: Unbroken.of(
+                                context,
+                                Text(widget.title, style: look.titlePen.style),
                               ),
                             ),
                           ),

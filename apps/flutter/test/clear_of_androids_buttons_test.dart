@@ -34,6 +34,12 @@ final _scenes = <String, Future<void> Function(PhoneTour tour)>{
     await tour.tapStarting('Playback speed');
     _shown(find.text('1.5×'));
   },
+  'The speed of Focus': (tour) async {
+    await tour.visit(['reader', 'test']);
+    await tour.steps(['Reading mode', 'Focus']);
+    await tour.tapStarting('Playback speed');
+    _shown(find.text('Expert'));
+  },
   'Picked words': (tour) async {
     await tour.visit(['reader', 'test']);
     await tour.settle(40);

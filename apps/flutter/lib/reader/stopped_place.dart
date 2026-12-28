@@ -76,10 +76,7 @@ class StoppedPlace {
     return ReturnToBook(
           away: DateTime.now().difference(saved),
           read: Duration(minutes: _before ~/ _lettersAMinute),
-          opening:
-              book.percent >= 100 ||
-                  book.status == 'finished' ||
-                  book.finishedAt != null
+          opening: book.finished || book.finishedAt != null
               ? BookOpening.finished
               : BookOpening.resumed,
         ).size !=

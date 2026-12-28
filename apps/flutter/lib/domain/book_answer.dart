@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 
 import 'answer_part.dart';
 import 'study_entry.dart';
+import 'study_page.dart';
 import 'wire_values.dart';
 
 enum AnswerBlock { summary, sources, trail, recall, compare, practice }
@@ -105,7 +106,7 @@ class BookAnswer {
       final end = moment['end'] as int;
       final href = moment['href'] as String;
       final quote = moment['quote'] as String;
-      if (chapter < 1 ||
+      if (chapter < 0 ||
           limit != null && chapter > limit ||
           start < 0 ||
           end <= start ||
@@ -141,6 +142,9 @@ class BookAnswer {
     );
     return list;
   }
+
+  int? printed(Object? chapter) =>
+      printedChapter(chapter, numbered: upTo != null);
 
   Iterable<String> get lines => facts.toSet().where(
     (line) => line.toLowerCase() != because?.toLowerCase(),

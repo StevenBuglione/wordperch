@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 import 'dictation.dart';
+import 'online.dart';
 
 @JS('SpeechRecognition')
 external JSAny? get _recognition;
@@ -28,9 +29,11 @@ class _SpeechPrompt implements Dictation {
       _prefixed.typeofEquals('function');
 
   @override
-  Future<String?> listen() {
+  Future<String?> listen() async {
     cancel();
     final pending = _pending = Completer<String?>();
+    final agreed = await OnlineSpeech.dictation();
+    if (pending != _pending) return pending.future;
     String? heard;
     void finish(String? result) {
       if (pending != _pending) return;
@@ -39,6 +42,10 @@ class _SpeechPrompt implements Dictation {
       pending.complete(result);
     }
 
+    if (!agreed) {
+      finish(null);
+      return pending.future;
+    }
     try {
       final web.SpeechRecognition speech = _recognition.typeofEquals('function')
           ? web.SpeechRecognition()

@@ -33,12 +33,12 @@ Future<void> playBook(
   final door = session.playRecording;
   final look = StyleScope.of(context)?.settings;
   if (book.recording == null || door == null || look == null) return;
-  final display = displayOf(context);
+
   final desk = _Desk(
     session,
     look,
     context.words,
-    accompanied: (display.mobile || display.couch) && !session.offline,
+    accompanied: !session.offline,
     screenReader: MediaQuery.accessibleNavigationOf(context),
     unlocked: AppLockScope.of(context)?.whenOpen,
   );

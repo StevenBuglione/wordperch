@@ -23,7 +23,7 @@ const _sections = <Json>[
   {'href': 'cover'},
   {'href': 'c1', 'title': 'The Tern', 'chapter': 1},
   {'href': 'c1b'},
-  {'href': 'c2', 'chapter': 2},
+  {'href': 'c2', 'chapter': 2, 'opening': 'Nobody rang the bell…'},
   {'href': 'c3', 'title': 'Chapter 3', 'chapter': 3},
 ];
 
@@ -45,7 +45,7 @@ void main() {
         'Opening pages',
         'The Tern',
         'The Tern, continued',
-        'Chapter 2',
+        '“Nobody rang the bell…”',
         'Chapter 3',
       ]);
       expect(
@@ -53,7 +53,29 @@ void main() {
           {'href': 'one'},
           {'href': 'two', 'title': 'The Oar'},
         ]),
-        ['Chapter 1', 'The Oar'],
+        ['Opening pages', 'The Oar'],
+      );
+      expect(
+        BookParts.named(words, const [
+          {'href': 'cover', 'picture': true},
+          {'href': 'one', 'opening': 'The tide was out'},
+          {'href': 'two', 'chapter': 1, 'opening': 'Seven ropes'},
+          {'href': 'blank'},
+        ]),
+        [
+          'Picture',
+          '“The tide was out”',
+          '“Seven ropes”',
+          '“Seven ropes”, continued',
+        ],
+      );
+      expect(
+        BookParts.named(words, const [
+          {'href': 'one', 'chapter': 1},
+          {'href': 'two', 'chapter': 2},
+        ]),
+        ['1 of 2', '2 of 2'],
+        reason: 'a copy saved before the server told how sections begin',
       );
     });
   });
@@ -80,7 +102,7 @@ void main() {
           'Opening pages',
           'The Tern',
           'The Tern, continued',
-          'Chapter 2',
+          '“Nobody rang the bell…”',
           'Chapter 3',
           'Chapter 3, continued',
         ],
@@ -113,7 +135,7 @@ void main() {
         (name: 'Low Water', href: 'b', from: 300, to: null),
       ]);
       expect(parts.chapter(words, 1, {'href': 'a', 'start': 500}), 'The Bell');
-      expect(parts.chapter(words, 1), 'Chapter 1');
+      expect(parts.chapter(words, 1), 'Passage');
       expect(parts.chapter(words, 9), 'Chapter 9');
       final printed = BookParts(
         const [
@@ -156,7 +178,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('The Tern  →  Chapter 2'), findsOneWidget);
+      expect(find.text('The Tern  →  “Nobody rang the bell…”'), findsOneWidget);
     });
   });
 

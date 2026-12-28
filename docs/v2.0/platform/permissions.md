@@ -72,7 +72,7 @@ The check comes before the request is read, so someone who may not make a reques
 | --- | --- |
 | Nobody is signed in | 401 `sign_in_required` |
 | The reader is signed in to WordPerch, but has no library yet, or none they may see | 409 `no_library`. A note, bookmark or card review sent then gets `reader_unavailable`, which every version of the app takes as "keep it and send it later" |
-| The library refused the reader's key | 401 `upstream_key_rejected`, also for a request that was under way when another one met the refusal. Requests that begin afterwards get `no_library`. The app asks to reconnect after either. What an app sends from its queue [gets `reader_unavailable`](offline.md#when-something-waiting-may-leave-the-queue) |
+| The library refused the reader's key | 401 `upstream_key_rejected` for every request, for a TV and for work the server does by itself, until the reader links the library again or removes the link. While another library of theirs still answers, requests go on with that one, and Home names the refused one in `linkAgain`. A request about a book that the refused link had shown the reader still gets `upstream_key_rejected`, never `book_not_found`. What an app sends from its queue [gets `reader_unavailable`](offline.md#when-something-waiting-may-leave-the-queue) |
 | Administration isn't open, or was opened from another sign-in | 403 `owner_required`. The app then asks the admin to confirm |
 | An API key without the scope | 403 `api_key_scope` |
 | A switch is off, or it isn't theirs | 403 `permission_denied` |

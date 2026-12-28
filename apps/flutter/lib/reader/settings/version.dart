@@ -74,9 +74,7 @@ class _VersionDetailsState extends State<VersionDetails> {
         ? UpdateDevice.tv
         : kIsWeb
         ? UpdateDevice.web
-        : d.mobile
-        ? UpdateDevice.phone
-        : UpdateDevice.tablet;
+        : UpdateDevice.phone;
     if (d.mobile) {
       return FutureBuilder<int?>(
         future: _server,
@@ -128,13 +126,6 @@ class _VersionDetailsState extends State<VersionDetails> {
             );
           },
         ),
-        if (!d.couch && !widget.api.isDisplay)
-          ListTile(
-            title: Text(w.settingsReleaseNotes),
-            subtitle: Text(w.settingsReleaseNotesNote),
-            trailing: const WpGlyph(Icons.open_in_new),
-            onTap: _notes,
-          ),
         ListTile(
           title: Text(w.settingsConnectedTo),
           subtitle: Text(widget.api.server.authority),

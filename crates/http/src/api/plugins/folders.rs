@@ -3,6 +3,7 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse as _, Response};
 use wordperch_contract::types::{PluginFolder, PluginFolderChoice, PluginFolders};
+use wordperch_core::language::Language;
 use wordperch_plugins_api::folders::{Folder, Overview};
 use wordperch_plugins_api::host::{Host as _, HostError};
 use wordperch_store::Error;
@@ -11,7 +12,7 @@ use super::admin::host_failure;
 use super::{Plugins, source_request};
 use crate::Services;
 use crate::api::account::{Call, Stop, sent_from_here};
-use crate::api::support::{error, private_json};
+use crate::api::support::{error, language, private_json};
 use crate::api::{Api, screen};
 
 #[derive(Debug, Clone)]
@@ -55,16 +56,20 @@ async fn asked<S: Services, T: Send + 'static>(
         .map_err(host_failure)
 }
 
-pub(in crate::api) async fn of<S: Services>(plugins: &Plugins<S>, id: &str) -> Result<Option<PluginFolders>, Stop> {
+pub(in crate::api) async fn of<S: Services>(
+    plugins: &Plugins<S>,
+    id: &str,
+    language: Language,
+) -> Result<Option<PluginFolders>, Stop> {
     let id = id.to_owned();
-    let overview = asked(plugins, move |host| host.folders(&id)).await?;
+    let overview = asked(plugins, move |host| host.folders(&id, language)).await?;
     Ok(overview.map(shown))
 }
 
 pub(in crate::api) async fn look_again<S: Services>(plugins: &Plugins<S>, ids: Vec<String>) -> Result<(), Stop> {
     asked(plugins, move |host| {
         for id in ids {
-            if host.folders(&id)?.is_some() {
+            if host.folders(&id, Language::default())?.is_some() {
                 host.look_again(&id)?;
             }
         }
@@ -97,7 +102,7 @@ pub(super) async fn serve<S: Services>(
             return Ok(StatusCode::ACCEPTED.into_response());
         }
     }
-    let Some(folders) = of(plugins, &id).await? else {
+    let Some(folders) = of(plugins, &id, language(&call.parts)).await? else {
         return Err(Stop::Reply(error(StatusCode::NOT_FOUND, "plugin_not_found")));
     };
     Ok(private_json(StatusCode::OK, &folders))

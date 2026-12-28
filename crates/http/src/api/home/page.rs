@@ -2,6 +2,7 @@ use wordperch_accounts_api::display::Display as _;
 mod excerpt;
 mod facts;
 mod highlight;
+mod link_again;
 mod progress;
 mod rows;
 mod when_offline;
@@ -434,6 +435,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         arriving: ask.first.arriving,
         arriving_from: ask.first.from.clone(),
         silent_for_a_while: ask.first.silent_for_a_while,
+        link_again: link_again::libraries::<S>(tx, &ask.reader.grant, now)?,
     })
 }
 

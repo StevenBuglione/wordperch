@@ -30,7 +30,10 @@ def named():
 
 
 def unused(catalog):
-    return sorted(set(catalog["strings"]()) - named())
+    """Texts neither the app nor the page and phone around it use."""
+    outside = {*catalog["PAGE"], *catalog["WORKER"], *catalog["PERMISSIONS"].values(), *catalog["SHORTCUTS"],
+               *catalog["PHRASES"]}
+    return sorted(set(catalog["strings"]()) - named() - outside)
 
 
 def without(source, gone, name):

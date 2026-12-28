@@ -184,6 +184,7 @@ class PreviewSteps {
     'think-steps': 'Thinking, only steps',
     'think-stopped': 'Thinking, stopped',
     'think-failed': 'Thinking, then a problem',
+    'think-card': 'Thinking, then words and a picture',
     'think-thinking:lead': 'Thinking, later in a chat',
     'think-voice': 'Thinking, by voice',
     'think-picture': 'Thinking, by voice with a picture',

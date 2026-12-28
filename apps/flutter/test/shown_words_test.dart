@@ -27,6 +27,14 @@ void main() {
     expect(humanError(lost), const ReaderStrings('en').problemUnreachable);
   });
 
+  testWidgets('a paused loan says only that the book is away', (t) async {
+    const paused = ApiFailure(503, 'loan_paused');
+    for (final language in ['es', 'en']) {
+      await open(t, language);
+      expect(humanError(paused), ReaderStrings(language).problemLoanPaused);
+    }
+  });
+
   List<String> said(String code) => [for (final w in wordsIn(code)) w.text];
 
   test('words written into a page are noticed', () {

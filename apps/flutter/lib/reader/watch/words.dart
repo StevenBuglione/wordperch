@@ -1,5 +1,6 @@
 import '../../data/films.dart';
 import '../../domain/film_kind.dart';
+import '../devices/words.dart';
 import '../i18n/language.dart';
 import '../reading_time.dart';
 import '../returning/words.dart';
@@ -30,14 +31,14 @@ extension FilmPlaces on VideoCard {
   String? left(ReaderStrings words) {
     final whole = lengthMs;
     if (!started || whole == null || whole <= place!.positionMs) return null;
-    return words.libraryTimeLeft(filmTime(words, whole - place!.positionMs));
+    return timeLeft(words, filmTime(words, whole - place!.positionMs));
   }
 
   String? note(ReaderStrings words) =>
       left(words) ?? (seen ? words.watchWatched : length(words));
 
   String? stopped(ReaderStrings words, {DateTime? now}) {
-    final place = this.place, device = place?.device;
+    final place = this.place, device = deviceSaid(words, place?.device);
     if (!started || device == null) return null;
     final away = (now ?? DateTime.now()).difference(
       DateTime.fromMillisecondsSinceEpoch(place!.changedAt * 1000),

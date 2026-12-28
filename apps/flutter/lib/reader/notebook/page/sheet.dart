@@ -152,7 +152,7 @@ class SheetField extends StatelessWidget {
             color: tone.ink.withValues(alpha: tone == Tones.paper ? .07 : .09),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: EdgeInsets.only(left: search ? 14 : 0),
             child: Row(
               children: [
                 if (search) ...[
@@ -187,10 +187,19 @@ class SheetField extends StatelessWidget {
                       autocorrect: !search,
                       cursorColor: tone.accent,
                       style: type(17, height: 1.35, color: tone.ink),
-                      decoration: InputDecoration.collapsed(
-                        hintText: search ? plain : hint,
-                        hintStyle: faint,
-                      ).copyWith(hint: search ? whole : null),
+                      decoration:
+                          InputDecoration.collapsed(
+                            hintText: search ? plain : hint,
+                            hintStyle: faint,
+                          ).copyWith(
+                            hint: search ? whole : null,
+                            contentPadding: EdgeInsets.fromLTRB(
+                              search ? 0 : 14,
+                              12,
+                              14,
+                              12,
+                            ),
+                          ),
                     ),
                   ),
                 ),

@@ -1,5 +1,5 @@
 import '../../domain/ai_problems.dart';
-import '../../domain/model_usage.dart';
+import '../../domain/figures.dart';
 import '../i18n/language.dart';
 
 String get tooLong => shownWords.aiProblemTooLong(
@@ -113,6 +113,8 @@ String? _told(ReaderStrings w, String code) => switch (code) {
   'intelligence_conflict' => w.aiToldMovedOn,
   'ai_provider_not_found' => w.aiToldNoProvider,
   'no_library' => w.aiToldNoLibrary,
+  'upstream_key_rejected' => w.aiToldLibraryKey,
+  'loan_paused' => w.problemLoanPaused,
   'sign_in_required' => w.aiToldSignIn,
   'codex_voice_off' => w.aiToldVoiceOff,
   'codex_voice_unavailable' => w.aiToldVoiceUnavailable,

@@ -41,7 +41,7 @@ class _QuietWaitingState extends State<QuietWaiting> {
         child: QuietTalk(
           widget.desk,
           line,
-          widget.chapter.number ?? widget.chapter.filed,
+          widget.chapter.asked ?? widget.chapter.filed,
           ink: Tones.of(context).ink,
           go: widget.go,
         ),

@@ -3,6 +3,7 @@ from io import BytesIO
 import json
 import re
 from zipfile import ZipFile
+from answers import answered
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, account_page, button, click, signed_out, open_reader, reading_server
@@ -28,24 +29,10 @@ def verify(engine, width, height):
         def restore(payload, name, ok=True):
             with page.expect_file_chooser() as picker:
                 choose("Import a WordPerch")
-            replies = []
-
-            def keep(route):
-                """The reader may move on before the answer's body is read, so it is kept on the way through."""
-                response = route.fetch()
-                replies.append((response.ok, response.status, response.json()))
-                route.fulfill(response=response)
-
-            page.route("**/me/import", keep)
-            with page.expect_response(lambda r: r.url.endswith("/me/import")) as heard:
+            with answered(page, lambda r: r.url.endswith("/me/import")) as report:
                 picker.value.set_files(dict(name=name, mimeType="application/octet-stream", buffer=payload))
-            page.unroute("**/me/import", keep)
-            if not replies:
-                # WebKit sends an upload past the page's routes, and keeps the answer's body.
-                replies.append((heard.value.ok, heard.value.status, heard.value.json()))
-            (succeeded, status, report), = replies
-            assert succeeded == ok, status
-            return report
+            assert report.value.ok == ok, report.value.status
+            return report.value.json()
 
         try:
             page.goto("about:blank")

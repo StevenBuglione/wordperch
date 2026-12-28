@@ -2,7 +2,7 @@ use axum::http::Method;
 use serde_json::{Value, json};
 
 use super::script::{Step, keep, say};
-use super::world::{ANN, BOOK, OTHER_BOOK, World, citations, text_of};
+use super::world::{ANN, BOB, BOOK, OTHER_BOOK, World, citations, text_of};
 
 const STONES: &str = "Who walked past the stones?";
 
@@ -274,6 +274,22 @@ async fn the_list_finds_what_was_said_and_shows_the_line() {
     assert!(found.len() == 1 && found[0].get("match").is_none(), "{found:?}");
     let all = world.get(ANN, "me/ai/threads").await;
     assert!(all["threads"][0].get("match").is_none(), "only a search fills it");
+}
+
+#[tokio::test]
+async fn a_search_looks_only_in_the_readers_own_chats() {
+    let world = World::new();
+    earlier(&world).await;
+    let found = async |who: &str, q: &str| {
+        let (status, list) = world
+            .send(who, Method::GET, &format!("me/ai/threads?q={q}"), None)
+            .await;
+        assert_eq!(status, 200, "{list}");
+        list["threads"].as_array().unwrap().len()
+    };
+    for q in ["stones", "no"] {
+        assert_eq!((found(ANN, q).await, found(BOB, q).await), (1, 0), "{q}");
+    }
 }
 
 #[tokio::test]

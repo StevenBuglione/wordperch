@@ -6,8 +6,7 @@ use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::study::cache::Cache as _;
 use wordperch_intelligence_api::study::operations::Operations as _;
 
-use wordperch_intelligence_api::rules::ask::study_sources;
-use wordperch_intelligence_api::rules::scope::Scope;
+use wordperch_intelligence_api::rules::scope::{Scope, unprinted};
 use wordperch_intelligence_api::rules::study::{
     Progress, StudyHistory, StudyPage, StudyRequest, StudySource, build_study_page, source_only_question,
 };
@@ -33,11 +32,14 @@ pub(super) async fn plan_page<S: Services>(
 ) -> Result<Planned<S>, Stop> {
     let Studied { reader, book } = studied;
     let (r, b, e) = (reader.clone(), book.to_owned(), edition.to_owned());
-    let reading = api
+    let asked = input.sources();
+    let (reading, sources) = api
         .db(move |store| {
             store.read(|db| {
                 current::<S>(db, &r, &b, &e)?;
-                S::AiScope::read_scope::<Ports<S>>(db, &r.grant.id, &e, &b)
+                let reading = S::AiScope::read_scope::<Ports<S>>(db, &r.grant.id, &e, &b)?;
+                let sources = S::AiScope::sources::<Ports<S>>(db, &e, &reading, &asked)?;
+                Ok((reading, sources))
             })
         })
         .await?;
@@ -47,7 +49,6 @@ pub(super) async fn plan_page<S: Services>(
     if input.resume_only {
         return Err(stale());
     }
-    let sources = study_sources(&reading, &input.sources());
     let preview = build_study_page(
         input,
         reading.up_to,
@@ -94,6 +95,7 @@ pub(super) fn resumed(input: &StudyRequest, history: &StudyHistory, reading: &Sc
         mode: if different { "resume" } else { "quiz" }.into(),
         record: history.summary(),
         cached: true,
+        numbered: unprinted(reading.numbered),
         ..active.clone()
     })
 }
