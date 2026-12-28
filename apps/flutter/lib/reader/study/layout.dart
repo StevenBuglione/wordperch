@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/whole_label.dart';
 import '../i18n/language.dart';
 import 'phone_page.dart';
@@ -63,30 +65,105 @@ class Options extends StatelessWidget {
   final Map<String, String> labels, semantics;
   final String? selected;
   final ValueChanged<String> pick;
+  Widget _chip(MapEntry<String, String> e) => ChoiceChip(
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    visualDensity: VisualDensity.standard,
+    label: FitLine(
+      Text(
+        e.value,
+        semanticsLabel: semantics[e.key],
+        style: const TextStyle(fontSize: 15),
+      ),
+    ),
+    selected: selected == e.key,
+    showCheckmark: false,
+    onSelected: (_) {
+      if (selected != e.key) pick(e.key);
+    },
+  );
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 6,
+    children: [for (final e in labels.entries) _chip(e)],
+  );
+}
+
+class OptionsRow extends StatefulWidget {
+  const OptionsRow(this.options, {required this.edge, super.key});
+  final Options options;
+  final double edge;
+
+  static bool fits(BuildContext context) {
+    final d = displayOf(context);
+    return d.mobile &&
+        !d.roomy &&
+        MediaQuery.textScalerOf(context).scale(16) <= 20;
+  }
+
+  @override
+  State<OptionsRow> createState() => _OptionsRowState();
+}
+
+class _OptionsRowState extends State<OptionsRow> {
+  final _chosen = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _show();
+  }
+
+  @override
+  void didUpdateWidget(OptionsRow old) {
+    super.didUpdateWidget(old);
+    if (old.options.selected != widget.options.selected) _show();
+  }
+
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final chip = _chosen.currentContext;
+    if (!mounted || chip == null) return;
+    final row = Scrollable.of(chip).position;
+    unawaited(
+      row.ensureVisible(
+        chip.findRenderObject()!,
+        alignment: .5,
+        duration: motion(context, 220),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  });
+
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 6,
-      children: [
-        for (final e in labels.entries)
-          ChoiceChip(
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            visualDensity: VisualDensity.standard,
-            label: FitLine(
-              Text(
-                e.value,
-                semanticsLabel: semantics[e.key],
-                style: const TextStyle(fontSize: 15),
+    final options = widget.options;
+    if (!OptionsRow.fits(context)) return options;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth + 2 * widget.edge;
+        return SizedBox(
+          height: 48,
+          child: OverflowBox(
+            minWidth: width,
+            maxWidth: width,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: widget.edge),
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final e in options.labels.entries)
+                    KeyedSubtree(
+                      key: e.key == options.selected ? _chosen : null,
+                      child: options._chip(e),
+                    ),
+                ],
               ),
             ),
-            selected: selected == e.key,
-            showCheckmark: false,
-            onSelected: (_) {
-              if (selected != e.key) pick(e.key);
-            },
           ),
-      ],
+        );
+      },
     );
   }
 }

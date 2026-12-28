@@ -134,7 +134,11 @@ class _PhoneMomentState extends State<PhoneMoment> {
                 duration: dragging ? Duration.zero : motion(context, 220),
                 curve: Curves.easeOutCubic,
                 constraints: BoxConstraints(
-                  minHeight: d.short ? 74 : 40 + fourLines,
+                  minHeight: count == 1
+                      ? 0
+                      : d.short
+                      ? 74
+                      : 40 + fourLines,
                 ),
                 alignment: AlignmentDirectional.centerStart,
                 padding: EdgeInsets.symmetric(vertical: d.short ? 7 : 20),

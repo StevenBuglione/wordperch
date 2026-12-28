@@ -7,6 +7,7 @@ import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/readable_text.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/small_title.dart';
 import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../answers/prose.dart';
@@ -206,7 +207,11 @@ class NoteDetail extends StatelessWidget {
                         if (split && note.note['bookId'] != null)
                           NoteCover(session, note, tv ? 48 : 42),
                         if (d.roomy)
-                          const Spacer()
+                          Expanded(
+                            child: Center(
+                              child: SettledTitle(SmallTitle(note.book)),
+                            ),
+                          )
                         else
                           Expanded(
                             child: MediaQuery.withClampedTextScaling(
@@ -230,25 +235,20 @@ class NoteDetail extends StatelessWidget {
               session,
               note.note,
               d.abreast ? StudyMotion(preview) : preview,
-              heading: d.roomy && !tiny
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        heading,
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(pad, 12, pad, 14),
-                          child: Row(
-                            spacing: 14,
-                            children: [
-                              if (note.note['bookId'] != null)
-                                NoteCover(session, note, 42),
-                              Expanded(child: named),
-                            ],
-                          ),
-                        ),
-                      ],
+              heading: heading,
+              leaving: d.roomy && !tiny
+                  ? Padding(
+                      padding: EdgeInsets.fromLTRB(pad, 12, pad, 14),
+                      child: Row(
+                        spacing: 14,
+                        children: [
+                          if (note.note['bookId'] != null)
+                            NoteCover(session, note, 42),
+                          Expanded(child: named),
+                        ],
+                      ),
                     )
-                  : heading,
+                  : null,
               inset: pad,
               reading: true,
               key: tabs,

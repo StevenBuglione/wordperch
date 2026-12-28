@@ -4,7 +4,9 @@ import '../../data/api.dart';
 import '../../domain/study_entry.dart';
 import '../../domain/study_shortcuts.dart';
 import '../../kit.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/reader_segments.dart';
+import '../../ui/riding_title.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -21,6 +23,7 @@ class NoteTabs extends StatefulWidget {
     this.child, {
     this.inset,
     this.heading,
+    this.leaving,
     this.reading = false,
     super.key,
   });
@@ -28,7 +31,7 @@ class NoteTabs extends StatefulWidget {
   final Json item;
   final Widget child;
   final double? inset;
-  final Widget? heading;
+  final Widget? heading, leaving;
   final bool reading;
   @override
   State<NoteTabs> createState() => _NoteTabsState();
@@ -38,6 +41,40 @@ enum _NoteTab { note, explain, practice }
 
 class _NoteTabsState extends State<NoteTabs> {
   _NoteTab tab = _NoteTab.note;
+  final _pages = GlobalKey();
+
+  void _headingFollows() {
+    final pages = _pages.currentContext;
+    if (!mounted || pages == null) return;
+    ScrollPosition? shown;
+    void look(Element part) {
+      if (shown != null) return;
+      if (part.widget case Offstage(offstage: true)) return;
+      if (part case StatefulElement(state: final ScrollableState scroll)
+          when axisDirectionToAxis(scroll.axisDirection) == Axis.vertical &&
+              scroll.position.hasContentDimensions) {
+        shown = scroll.position;
+        return;
+      }
+      part.visitChildElements(look);
+    }
+
+    pages.visitChildElements(look);
+    ScrollMetricsNotification(
+      metrics:
+          shown?.copyWith() ??
+          FixedScrollMetrics(
+            minScrollExtent: 0,
+            maxScrollExtent: 0,
+            pixels: 0,
+            viewportDimension: 0,
+            axisDirection: AxisDirection.down,
+            devicePixelRatio: MediaQuery.devicePixelRatioOf(pages),
+          ),
+      context: pages,
+    ).dispatch(pages);
+  }
+
   @override
   Widget build(BuildContext context) {
     final n = widget.item;
@@ -52,6 +89,7 @@ class _NoteTabsState extends State<NoteTabs> {
     void choose(_NoteTab name) {
       FocusManager.instance.primaryFocus?.unfocus();
       setState(() => tab = name);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _headingFollows());
     }
 
     final w = context.words;
@@ -89,6 +127,7 @@ class _NoteTabsState extends State<NoteTabs> {
             ),
     );
     final pages = Stack(
+      key: _pages,
       fit: StackFit.expand,
       children: [
         Offstage(
@@ -115,7 +154,13 @@ class _NoteTabsState extends State<NoteTabs> {
       Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [?widget.heading, strip],
+        children: [
+          ?widget.heading,
+          if (widget.leaving case final leaving?)
+            RidingBar(leaving: BesideGlass(leaving), held: strip)
+          else
+            strip,
+        ],
       ),
       pages,
       floats: widget.heading != null,
