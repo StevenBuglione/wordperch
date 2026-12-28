@@ -5,6 +5,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 target=${1:-}
 usage() {
   echo "Usage: $0 {android|tv-household} [armeabi-v7a|arm64-v8a|x86_64]" >&2
+  echo "       $0 android-store" >&2
   echo "       $0 emulator|emulator-profile|emulator-release-id|tv-preview|simulator|iphone" >&2
   exit 2
 }
@@ -21,6 +22,7 @@ case "$target" in
         *) usage ;;
       esac
     fi ;;
+  android-store) (( $# == 1 )) || usage; export WORDPERCH_STORE_BUILD=true ;;
   emulator|emulator-profile|emulator-release-id|tv-preview|simulator|iphone) (( $# == 1 )) || usage ;;
   *) usage ;;
 esac
@@ -32,7 +34,7 @@ version="$(cat "$root/VERSION")"
 build=${WORDPERCH_BUILD_NUMBER:-201}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $build =~ ^[1-9][0-9]{0,8}$ ]] || exit 2
 case "$target" in
-  android|tv-household|emulator*|tv-preview)
+  android|android-store|tv-household|emulator*|tv-preview)
     if [[ -f /etc/NIXOS && -z ${WP_FLUTTER_JDK:-} ]]; then
       if ! ANDROID_HOME="$PWD/build/android-sdk/libexec/android-sdk" \
           python3 "$root/tools/dev/builder-setup" --check-android 2>/dev/null; then
@@ -66,6 +68,14 @@ if [[ $platform == android ]]; then
   # its unit finishes. Each temporary host must finish its own build.
   args+=(--no-android-gradle-daemon)
   unset ORG_GRADLE_PROJECT_wordperchReleasedId ORG_GRADLE_PROJECT_wordperchAbi
+  if [[ $target == android-store ]]; then
+    flutter build appbundle --release "${args[@]}"
+    bundle=build/app/outputs/bundle/release/app-release.aab
+    test -s "$bundle"
+    cp "$bundle" "$out/reader.tmp"
+    mv "$out/reader.tmp" "$out/reader.aab"
+    exit 0
+  fi
   if [[ $target == tv-household ]]; then
     # Apply the existing loopback-only network rule to this staged release only.
     # Leave every debug source out of the release.
