@@ -60,7 +60,7 @@ async fn settled(home: &Home, ready: u64) {
 async fn settled_of(home: &Home, id: &str, ready: u64) {
     let done = async {
         loop {
-            let folders = home.lab.host.folders(id).unwrap().unwrap().folders;
+            let folders = home.lab.host.folders(id, Language::English).unwrap().unwrap().folders;
             if folders.iter().all(|folder| u64::from(folder.ready) == ready) {
                 return;
             }
@@ -71,7 +71,7 @@ async fn settled_of(home: &Home, id: &str, ready: u64) {
     assert!(
         waited.is_ok(),
         "{:?} {:?}",
-        home.lab.host.folders(id),
+        home.lab.host.folders(id, Language::English),
         home.lab.logged()
     );
 }

@@ -282,7 +282,7 @@ class _GuideState extends State<_Guide> {
         ),
         ButtonSegment(
           value: 'book',
-          label: Text(context.words.readerLayoutBook),
+          label: Text(context.words.libraryKindBook),
         ),
       ],
       showSelectedIcon: false,

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/unbroken.dart';
 import '../perch/look.dart';
 import '../settings/pane.dart';
 import '../settings/route.dart';
@@ -207,10 +208,13 @@ class CardLater extends StatelessWidget {
       child: Center(
         widthFactor: 1,
         heightFactor: 1,
-        child: Text(
-          words,
-          textAlign: align,
-          style: type(17, tracking: -.3, color: Tones.of(context).accent),
+        child: Unbroken.of(
+          context,
+          Text(
+            words,
+            textAlign: align,
+            style: type(17, tracking: -.3, color: Tones.of(context).accent),
+          ),
         ),
       ),
     ),
@@ -236,16 +240,19 @@ class CardButton extends StatelessWidget {
           color: tones.accent,
           borderRadius: BorderRadius.circular(25),
         ),
-        child: Text(
-          words,
-          textAlign: TextAlign.center,
-          style: type(
-            17,
-            weight: FontWeight.w600,
-            tracking: -.3,
-            color: tones.accent.computeLuminance() > .3
-                ? const Color(0xff051320)
-                : Colors.white,
+        child: Unbroken.of(
+          context,
+          Text(
+            words,
+            textAlign: TextAlign.center,
+            style: type(
+              17,
+              weight: FontWeight.w600,
+              tracking: -.3,
+              color: tones.accent.computeLuminance() > .3
+                  ? const Color(0xff051320)
+                  : Colors.white,
+            ),
           ),
         ),
       ),

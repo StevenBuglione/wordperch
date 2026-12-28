@@ -7,3 +7,9 @@ String spelledTime(ReaderStrings words, int minutes, {bool rounded = false}) =>
       _ when minutes % 60 == 0 => words.libraryHoursShort(minutes ~/ 60),
       _ => words.libraryHoursMinutesShort(minutes ~/ 60, minutes % 60),
     };
+
+int leadingCount(String time) =>
+    int.parse(RegExp(r'^\d+').stringMatch(time) ?? '0');
+
+String timeLeft(ReaderStrings words, String time) =>
+    words.libraryTimeLeft(leadingCount(time), time);

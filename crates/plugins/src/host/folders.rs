@@ -1,9 +1,11 @@
+use wordperch_core::language::Language;
 use wordperch_plugins_api::folders::Overview;
 use wordperch_store::{Error, Result};
 
 use super::Host;
 use crate::folders;
 use crate::manifest::FoldersSpec;
+use crate::shelf::said;
 
 const NOT_FOUND: Error = Error::Failure("plugin_folder_not_found");
 
@@ -26,7 +28,7 @@ impl Host {
         Ok(changed)
     }
 
-    pub fn folders(&self, id: &str) -> Result<Option<Overview>> {
+    pub fn folders(&self, id: &str, language: Language) -> Result<Option<Overview>> {
         let Some(spec) = self.folders_spec(id) else {
             return Ok(None);
         };
@@ -34,6 +36,11 @@ impl Host {
         services
             .store
             .read(|db| folders::overview(db, id, &spec, &services.folders))
+            .map(|found| Overview {
+                label: said(found.label, language),
+                help: said(found.help, language),
+                ..found
+            })
             .map(Some)
     }
 

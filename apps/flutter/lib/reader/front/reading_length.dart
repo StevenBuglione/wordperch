@@ -48,17 +48,17 @@ String? readingLength(BuildContext context, CatalogBook book) =>
 
 String? placeStanding(BuildContext context, CatalogBook book) =>
     switch (book.status) {
-      'finished' => context.words.libraryFilterFinished,
+      'finished' => context.words.libraryStatusFinished,
       _ when book.heard?.percent != null => switch (spellMinutes(
         context,
         minutesLeft(context, book),
       )) {
-        final time? => context.words.libraryTimeLeft(time),
+        final time? => timeLeft(context.words, time),
         null => null,
       },
       'reading' when book.startedIn != null => context.words.readSoFar(book),
       'reading' => switch (spellMinutes(context, minutesLeft(context, book))) {
-        final time? => context.words.libraryTimeLeft(time),
+        final time? => timeLeft(context.words, time),
         null => context.words.readSoFar(book),
       },
       _ => readingLength(context, book),
@@ -81,7 +81,7 @@ String? ratingName(BuildContext context, CatalogBook book) =>
     };
 
 String finishedOn(BuildContext context, int? seconds) {
-  if (seconds == null) return context.words.libraryFilterFinished;
+  if (seconds == null) return context.words.libraryStatusFinished;
   final ended = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
   final locale = MaterialLocalizations.of(context);
   return context.words.libraryFinishedOn(

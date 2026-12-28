@@ -55,7 +55,7 @@ host::trait Host< D : Db >::fn choose_folder (& self , id : & str , directory : 
 host::trait Host< D : Db >::fn close (& self) -> impl Future < Output = () > + Send
 host::trait Host< D : Db >::fn configure (& self , id : & str , values : & [(String , String)] ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn developer (& self) -> Result < PluginDeveloper , HostError < D :: Failure > >
-host::trait Host< D : Db >::fn folders (& self , id : & str) -> Result < Option < Overview > , HostError < D :: Failure > >
+host::trait Host< D : Db >::fn folders (& self , id : & str , language : Language) -> Result < Option < Overview > , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn info (& self , id : & str) -> Result < Option < PluginInfo > , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn inspect (& self , bytes : Arc < [u8] >) -> impl Future < Output = Result < Inspected , InvalidPlugin > > + Send
 host::trait Host< D : Db >::fn install (& self , bytes : Arc < [u8] >) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send

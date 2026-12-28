@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/reader_grants.dart';
+import '../../ui/unbroken.dart';
 import '../../ui/whole_label.dart';
 import '../account_controls.dart';
 import '../components.dart';
@@ -125,82 +126,87 @@ class _GrantFormState extends State<GrantForm> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      AccountGroup(kind.creation(context.words), [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: TextField(
-            controller: label,
-            maxLength: 60,
-            decoration: InputDecoration(
-              labelText: context.words.settingsName,
-              hintText: kind.placeholder(context.words),
-              counterText: '',
-            ),
-            onSubmitted: (_) => create(),
+  Widget build(BuildContext context) => AccountGroup(
+    kind.creation(context.words),
+    [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: TextField(
+          controller: label,
+          maxLength: 60,
+          decoration: InputDecoration(
+            labelText: context.words.settingsName,
+            hintText: kind.placeholder(context.words),
+            counterText: '',
+          ),
+          onSubmitted: (_) => create(),
+        ),
+      ),
+      if (kind == ReaderGrant.agent)
+        SwitchListTile.adaptive(
+          value: allow,
+          onChanged: (v) => setState(() => allow = v),
+          title: Unbroken.of(context, Text(context.words.settingsAllowChanges)),
+          subtitle: Unbroken.of(
+            context,
+            Text(context.words.clientLetsTheAgentMakeChanges),
           ),
         ),
-        if (kind == ReaderGrant.agent)
-          SwitchListTile.adaptive(
-            value: allow,
-            onChanged: (v) => setState(() => allow = v),
-            title: Text(context.words.settingsAllowChanges),
-            subtitle: Text(context.words.clientLetsTheAgentMakeChanges),
-          ),
-        if (kind == ReaderGrant.script) ...[
-          for (final entry in scopeNames(context.words).entries)
-            _choice(entry, scopes),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(context.words.settingsExpires),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final entry in <int?, String>{
-                      30: context.words.settingsApiKeyDays_30,
-                      90: context.words.settingsApiKeyDays_90,
-                      365: context.words.settingsApiKeyYear,
-                      null: context.words.settingsApiKeyNoExpiry,
-                    }.entries)
-                      ChoiceChip(
-                        label: FitLine(Text(entry.value)),
-                        selected: days == entry.key,
-                        onSelected: (_) => setState(() => days = entry.key),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          if (widget.snapshot.libraries.length > 1) ...[
-            SwitchListTile.adaptive(
-              title: Text(context.words.settingsAllLibraries),
-              subtitle: Text(context.words.settingsApiKeyLibrariesNote),
-              value: all,
-              onChanged: (v) => setState(() => all = v),
-            ),
-            if (!all)
-              for (final entry in widget.snapshot.libraries.entries)
-                _choice(entry, libraries),
-          ],
-        ],
+      if (kind == ReaderGrant.script) ...[
+        for (final entry in scopeNames(context.words).entries)
+          _choice(entry, scopes),
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: OutlinedButton(
-              onPressed: create,
-              child: Text(kind.make(context.words)),
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(context.words.settingsExpires),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final entry in <int?, String>{
+                    30: context.words.settingsApiKeyDays_30,
+                    90: context.words.settingsApiKeyDays_90,
+                    365: context.words.settingsApiKeyYear,
+                    null: context.words.settingsApiKeyNoExpiry,
+                  }.entries)
+                    ChoiceChip(
+                      label: FitLine(Text(entry.value)),
+                      selected: days == entry.key,
+                      onSelected: (_) => setState(() => days = entry.key),
+                    ),
+                ],
+              ),
+            ],
           ),
         ),
-      ]);
+        if (widget.snapshot.libraries.length > 1) ...[
+          SwitchListTile.adaptive(
+            title: Text(context.words.settingsAllLibraries),
+            subtitle: Text(context.words.settingsApiKeyLibrariesNote),
+            value: all,
+            onChanged: (v) => setState(() => all = v),
+          ),
+          if (!all)
+            for (final entry in widget.snapshot.libraries.entries)
+              _choice(entry, libraries),
+        ],
+      ],
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: OutlinedButton(
+            onPressed: create,
+            child: Text(kind.make(context.words)),
+          ),
+        ),
+      ),
+    ],
+  );
   Widget _choice(MapEntry<String, String> entry, Set<String> selected) =>
       SwitchListTile.adaptive(
-        title: Text(entry.value),
+        title: Unbroken.of(context, Text(entry.value)),
         value: selected.contains(entry.key),
         onChanged: (on) => setState(() {
           if (on) {

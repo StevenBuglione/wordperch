@@ -354,7 +354,7 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
           lead: chapter,
           left: minutes == null
               ? book.bookLeft(words) ?? ''
-              : words.readerMinutesLeftInChapter(minutes),
+              : words.readerMinutesLeftInChapter(minutes, minutes),
           right: ends(),
         ),
       ],

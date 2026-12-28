@@ -82,7 +82,7 @@ class TvListen extends StatelessWidget {
       share: _source.share(_source.here),
       left: left == null || !countsDown(player.r)
           ? ''
-          : words.readerListeningLeft(minutes),
+          : words.readerListeningLeft(minutes, minutes),
       right: player.preparing
           ? words.tvListenGettingReady
           : player.canPause && left == null

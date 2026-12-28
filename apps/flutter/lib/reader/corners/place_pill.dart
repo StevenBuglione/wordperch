@@ -89,9 +89,10 @@ class _PlacePillState extends State<PlacePill> {
 
   String? _left(ReaderStrings words) {
     if (!countsDown(r)) return null;
-    if (_listens) return words.readerListeningLeft(_minutes);
+    final minutes = _minutes ?? 0;
+    if (_listens) return words.readerListeningLeft(minutes, minutes);
     if (widget.way == ReadingWay.focus) {
-      return words.readerHoldMinutesLeft(_minutes);
+      return words.readerHoldMinutesLeft(minutes, minutes);
     }
     final pages = r.numbered;
     return switch (pages.leftInChapter) {
@@ -125,8 +126,8 @@ class _PlacePillState extends State<PlacePill> {
             : words.libraryPercentRead(share),
         if (minutes != null && !last && countsDown(r))
           _listens
-              ? words.readerListeningLeft(minutes)
-              : words.readerMinutesLeftInChapter(minutes),
+              ? words.readerListeningLeft(minutes, minutes)
+              : words.readerMinutesLeftInChapter(minutes, minutes),
       ],
       if (rest != null) [_bookLeft(words, rest)],
     ];
@@ -135,8 +136,8 @@ class _PlacePillState extends State<PlacePill> {
   String _bookLeft(ReaderStrings words, int minutes) {
     final time = spelledTime(words, math.max(1, minutes));
     return _listens
-        ? words.readerPillBookListening(time)
-        : words.readerPillBook(time);
+        ? words.readerPillBookListening(leadingCount(time), time)
+        : words.readerPillBook(leadingCount(time), time);
   }
 
   Rect? get _place => switch (_face.currentContext?.findRenderObject()) {

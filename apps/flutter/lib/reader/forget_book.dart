@@ -5,6 +5,7 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/hint_ink.dart';
+import '../ui/worded_end.dart';
 import 'account_controls.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -46,7 +47,9 @@ class _ForgetBook extends State<ForgetBook> {
             MediaQuery.withClampedTextScaling(
               maxScaleFactor: 1.4,
               child: CupertinoSearchTextField(
-                placeholder: w.settingsFindStartedBook,
+                placeholder: stacksRows(context)
+                    ? w.notesFindBook
+                    : w.settingsFindStartedBook,
                 style: type(20, color: tone.ink, tracking: -.25),
                 placeholderStyle: type(
                   20,

@@ -215,7 +215,7 @@
     <string name="ai_model_tools">Herramientas</string>
     <string name="ai_model_vision">Imágenes</string>
     <string name="ai_chats_search">Buscar en los chats</string>
-    <string name="ai_chats_none_found">Ningún chat coincide con “%1$s”</string>
+    <string name="ai_chats_none_found">Ningún chat coincide con «%1$s»</string>
     <string name="ai_chats_none_found_body">Prueba con un nombre, un lugar o una palabra de la respuesta.</string>
     <string name="ai_chats_writing">Escribiendo una respuesta</string>
     <string name="ai_chats_unread">Respuesta nueva</string>
@@ -493,7 +493,7 @@
     <string name="ai_act_back">Ir hacia atrás</string>
     <string name="ai_act_forward">Avanzar</string>
     <string name="ai_act_chapter">Ir a un capítulo</string>
-    <string name="ai_act_return">Volver al lugar anterior</string>
+    <string name="ai_act_return">Volver a tu posición</string>
     <string name="ai_act_pause">Pausar la lectura en voz alta</string>
     <string name="ai_act_aloud">Leer en voz alta</string>
     <string name="ai_act_bookmark">Marcar este pasaje</string>
@@ -541,8 +541,8 @@
     <string name="ai_do_forward_done">Avanzó</string>
     <string name="ai_do_chapter_doing">Yendo a un capítulo</string>
     <string name="ai_do_chapter_done">Fue a un capítulo</string>
-    <string name="ai_do_place_doing">Volviendo a tu lugar</string>
-    <string name="ai_do_place_done">Volvió a tu lugar</string>
+    <string name="ai_do_place_doing">Volviendo a tu posición</string>
+    <string name="ai_do_place_done">Volvió a tu posición</string>
     <string name="ai_do_pause_doing">Pausando la lectura</string>
     <string name="ai_do_pause_done">Pausó la lectura</string>
     <string name="ai_do_aloud_doing">Empezando a leer en voz alta</string>
