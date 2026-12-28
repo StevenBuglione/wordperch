@@ -12,6 +12,7 @@ use zeroize::Zeroizing;
 use super::{Api, Reader, Services, Stop, Upstream};
 use crate::api::access::{Asking, granted};
 use crate::api::audiobooks::scanning;
+use crate::api::changes::Change;
 use crate::api::prepare::require_current;
 
 mod held;
@@ -166,8 +167,8 @@ pub(in crate::api) async fn arrived<S: Services>(api: &Arc<Api<S>>) {
         unfinished = true;
         Vec::new()
     });
-    for reader in readers {
-        if let Err(error) = list(api, &reader).await {
+    for reader in &readers {
+        if let Err(error) = list(api, reader).await {
             tracing::warn!(%error, "new books could not be listed ahead of time");
             unfinished = true;
         }
@@ -175,6 +176,9 @@ pub(in crate::api) async fn arrived<S: Services>(api: &Arc<Api<S>>) {
     api.folders.set_unfinished(unfinished);
     api.folders.forget_outdated();
     api.home.libraries_changed();
+    for reader in &readers {
+        let _nobody_waits = api.live.changed(reader, Change::Shelf);
+    }
 }
 
 fn readers<S: Services>(db: &rusqlite::Connection) -> Result<Vec<String>> {

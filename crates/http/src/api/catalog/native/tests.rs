@@ -98,6 +98,49 @@ async fn the_scan_an_owner_asks_for_answers_before_its_books_are_stored() {
     assert_eq!(asking.await, 2, "a reader waits for the new book rather than miss it");
 }
 
+async fn mark(shelves: &Shelves, who: &str) -> Value {
+    let now = shelves.house.call("GET", "devices/now", who, Value::Null).await;
+    assert_eq!(now.status, 200, "{}", now.body);
+    now.body["changed"].clone()
+}
+
+#[tokio::test]
+async fn a_book_put_in_a_folder_is_told_to_open_pages_once_it_can_be_listed() {
+    let shelves = Shelves::new();
+    shelves.library("Attic", "A Fennel Morning", None);
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    assert_eq!(listed(&shelves, &ada).await, 1);
+    scan(&shelves.house.server).await;
+    let before = mark(&shelves, &ada).await;
+    scan(&shelves.house.server).await;
+    assert_eq!(mark(&shelves, &ada).await, before, "nothing came");
+    let folder = shelves.house.server.library_files().root.join("Attic");
+    let about = "<dc:title>Harbour Lights</dc:title><dc:creator>Mara Ellison</dc:creator>";
+    std::fs::write(folder.join("new.epub"), book::epub(about, "The lamp is lit.")).unwrap();
+    scan(&shelves.house.server).await;
+    let came = mark(&shelves, &ada).await;
+    assert_ne!(came, before);
+    assert_eq!(listed(&shelves, &ada).await, 2);
+    std::fs::rename(folder.join("new.epub"), shelves.house.state().join("away.epub")).unwrap();
+    scan(&shelves.house.server).await;
+    assert_ne!(mark(&shelves, &ada).await, came);
+    assert_eq!(listed(&shelves, &ada).await, 1);
+}
+
+#[tokio::test]
+async fn a_library_taken_away_is_told_to_everyone() {
+    let shelves = Shelves::new();
+    let attic = shelves.library("Attic", "A Fennel Morning", None);
+    shelves.library("Cellar", "Harbour Lights", None);
+    let ada = shelves.house.enroll("ada", PHONE).await;
+    let before = mark(&shelves, &ada).await;
+    let path = format!("admin/libraries/{attic}");
+    let owner = &shelves.house.owner;
+    let removed = shelves.house.call("DELETE", &path, owner, Value::Null).await;
+    assert_eq!(removed.status, 200, "{}", removed.body);
+    assert_ne!(mark(&shelves, &ada).await, before);
+}
+
 #[tokio::test]
 async fn a_place_is_saved_between_the_parts_of_a_long_store() {
     let shelves = Shelves::new();

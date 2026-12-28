@@ -17,6 +17,7 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
+use super::changes::Change;
 use super::support::{failure, language};
 use crate::Services;
 
@@ -300,6 +301,7 @@ async fn change_members<S: Services>(
     })
     .await?;
     api.home.libraries_changed();
+    api.live.changed_for_all_but(None, Change::Shelf);
     if !served
         && let Some(first) = api
             .db(|store| store.read(|db| Ok(S::LibrarySource::active(db)?)))

@@ -119,7 +119,11 @@ async fn check<S: Services>(
         .await;
     drop(one);
     match checked {
-        Ok(item) if item.state == State::Added => settle(api, &person, seen, item).await,
+        Ok(item) if item.state == State::Added => {
+            let audience = item.audience;
+            settle(api, &person, seen, item).await;
+            api.tell_who_sees_it(&person, audience);
+        }
         Ok(_) | Err(wordperch_store::Error::Failure("added_book_not_found")) => {}
         Err(error) => {
             tracing::warn!(%error, "An added book could not be checked");

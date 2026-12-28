@@ -168,6 +168,17 @@ impl Live {
         Some(mark)
     }
 
+    pub(in crate::api) fn changed_for_all_but(&self, reader: Option<&str>, change: Change) {
+        let others: Vec<String> = lock(&self.readers)
+            .keys()
+            .filter(|id| Some(id.as_str()) != reader)
+            .cloned()
+            .collect();
+        for id in others {
+            let _nobody_waits = self.changed(&id, change);
+        }
+    }
+
     fn next(&self) -> u64 {
         self.count.fetch_add(1, Ordering::Relaxed)
     }
