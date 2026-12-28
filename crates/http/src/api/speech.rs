@@ -1,5 +1,6 @@
 mod owner;
 mod reading;
+pub(super) mod receipts;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
@@ -171,7 +172,7 @@ async fn allowed<S: Services>(api: &Arc<Api<S>>, reader: &str, found: &[Found]) 
         store.read(|db| {
             asked
                 .iter()
-                .map(|(id, to)| Ok(to.is_empty() || S::SpeechChoices::allowed(db, &reader, id, to)?))
+                .map(|(id, to)| Ok(!receipts::leaves(to) || S::SpeechChoices::allowed(db, &reader, id, to)?))
                 .collect::<wordperch_store::Result<Vec<bool>>>()
         })
     });

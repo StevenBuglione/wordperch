@@ -38,6 +38,7 @@ gate=$root/build/gate-${WORDPERCH_RUST_GATE_KEY:-$(pwd | sha256sum | cut -c1-12)
 . tools/dev/rust-claim
 claim "$root" "$gate" "$PWD"
 (RUST_BUILD_MAX_GB=${RUST_BUILD_MAX_GB:-} RUST_BUILD_IDLE_HOURS=${RUST_BUILD_IDLE_HOURS:-} \
+  RUST_BUNDLE_IDLE_HOURS=${RUST_BUNDLE_IDLE_HOURS:-} \
   tools/dev/rust-prune "$root" 9>&- &) >/dev/null 2>&1
 export CARGO_BUILD_BUILD_DIR=$gate CARGO_TARGET_DIR=$gate/target CARGO_TERM_COLOR=never
 export CARGO_INCREMENTAL=${WORDPERCH_RUST_INCREMENTAL:-0}
@@ -90,7 +91,8 @@ ship() {
   if [[ ${WORDPERCH_RUST:-} == rustup ]]; then
     step release-build; cargo build --release --locked --package wordperch-server
   else
-    step release-build; nix build --no-link --print-out-paths "$(tools/dev/rust-flake source)#wordperch-server"
+    # flutter-gate limits it: no lane waits for it, and what a Nix daemon builds doesn't give way as the lanes do (`nice`).
+    step release-build; nix build --no-link --print-out-paths ${WORDPERCH_SHIP_CORES:+--cores "$WORDPERCH_SHIP_CORES"} "$(tools/dev/rust-flake source)#wordperch-server"
   fi
 }
 if [[ ${1:-} == ship ]]; then

@@ -64,6 +64,22 @@ fn films(db: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+fn read_aloud(db: &Connection, who: &str, book: &str) -> rusqlite::Result<()> {
+    db.execute(
+        "INSERT INTO speech_receipt(principal_id, id, book_id, speaker, name, destination, paid_by, passages, characters, started_at, last_at)
+         VALUES(?, ?, ?, 'server', 'voices.home', 'voices.home', 'owner', 1, 40, 1, 1)",
+        params![who, format!("{who}-{book}"), book],
+    )?;
+    Ok(())
+}
+
+fn read_aloud_kept(db: &Connection) {
+    for who in ["ann", "bob"] {
+        let left = format!("SELECT count(*) FROM speech_receipt WHERE principal_id='{who}'");
+        assert_eq!(count(db, &left), 1, "{who}");
+    }
+}
+
 fn seed(db: &Connection) -> rusqlite::Result<()> {
     films(db)?;
     for (who, book) in [("ann", "lantern"), ("ann", "harbour"), ("bob", "lantern")] {
@@ -73,6 +89,7 @@ fn seed(db: &Connection) -> rusqlite::Result<()> {
              VALUES(?, ?, ?, 'ask', 'm', 'local', 'completed', 1)",
             params![who, n, book],
         )?;
+        read_aloud(db, who, book)?;
         db.execute(
             "INSERT INTO reader_book_mark(principal_id, book_id, mark, at) VALUES(?, ?, 'next', 1)",
             params![who, book],
@@ -344,6 +361,7 @@ fn forgetting_a_book_keeps_the_rest() {
             forget::forget_book::<wordperch_library::Library>(db, "ann", "lantern")?;
             assert_eq!(count(db, "SELECT count(*) FROM ai_operation WHERE principal_id='ann'"), 1);
             assert_eq!(count(db, "SELECT count(*) FROM ai_operation WHERE principal_id='bob'"), 1);
+            read_aloud_kept(db);
             assert_eq!(count(db, "SELECT count(*) FROM ai_message WHERE principal_id='ann'"), 1);
             for rows in ["ai_memory", "ai_memory_source", "ai_place"] {
                 let column = if rows == "ai_memory_source" { "memory_id" } else { "id" };
@@ -413,6 +431,7 @@ fn deleting_a_profile_takes_every_personal_row() {
             forget::delete_profile(db, "ann")?;
             for table in [
                 "ai_operation",
+                "speech_receipt",
                 "ai_thread",
                 "ai_message",
                 "ai_memory",

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/navigation_mark.dart';
+import '../../ui/top_middle.dart';
 import '../../ui/wp_glyph.dart';
 import '../destinations.dart';
 import '../i18n/language.dart';
@@ -20,7 +21,8 @@ class WideTabs extends StatelessWidget {
   final bool foldable;
 
   static const height = 48.0;
-  static const _most = 1.35, _narrow = 760.0, _tools = 146.0;
+  static const _most = 1.35, _narrow = 820.0;
+  static const _tools = 142.0 + TopMiddle.apart;
   static const _talk = 250.0;
 
   static bool settled(BuildContext context) =>
@@ -71,11 +73,12 @@ class WideTabs extends StatelessWidget {
     final held = scale.clamp(maxScaleFactor: _most);
     final marks = (foldable ? 1 : 0) + (nav.search == null ? 0 : 1);
     var bar = 8 + marks * (21 + 2 * _pad(context, mark: true));
-    var title = switch (nav.selected) {
-      Destination.ask => _talk,
-      Destination.notebook when !ListBeside.fits(context) => _talk,
+    final own = switch (nav.selected) {
+      Destination.ask => _talk * .94,
+      Destination.notebook when !ListBeside.fits(context) => _talk * .94,
       _ => _tools,
     };
+    var title = 0.0;
     for (final name in names) {
       bar +=
           _long(name, PhoneText.body.size, held) +
@@ -87,7 +90,8 @@ class WideTabs extends StatelessWidget {
     }
     return (
       bar: bar,
-      crowded: (width - bar) / 2 - WideRoom.side(width) < title * .94,
+      crowded:
+          (width - bar) / 2 - WideRoom.side(width) < math.max(own, title * .94),
     );
   }
 

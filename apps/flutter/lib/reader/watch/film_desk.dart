@@ -73,7 +73,7 @@ class FilmDesk extends ChangeNotifier {
     if (told == null || book == null) {
       return (book: bookOfFilm(one), line: null);
     }
-    final line = book.percent >= 100
+    final line = book.finished
         ? words.watchReadAll
         : book.percent > 0 && told.current >= 0
         ? words.watchReadPlace(told.current + 1, told.chapters.length)

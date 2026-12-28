@@ -37,6 +37,7 @@ CouchGrid shelvedGrid(
   required CouchCell cell,
   required ValueChanged<int> open,
   CouchHold? hold,
+  Object? Function(int index)? id,
   ValueChanged<int>? reached,
   bool first = false,
   CouchGridHandle? handle,
@@ -56,6 +57,7 @@ CouchGrid shelvedGrid(
   name: name,
   open: open,
   hold: hold,
+  id: id,
   cell: cell,
 );
 
@@ -113,9 +115,11 @@ class FeedShelf extends StatelessWidget {
           child: SizedBox(height: 420, child: CouchWaiting()),
         );
       }
+      final shown = feed.shown;
       return shelvedGrid(
         context,
         ShelvedLook.books,
+        id: (i) => shown(i)?.id,
         memory: memory,
         count: feed.count,
         handle: handle,
@@ -199,6 +203,7 @@ class GroupShelf extends StatelessWidget {
     _look,
     memory: memory,
     count: groups.length,
+    id: (i) => (groups[i].type, groups[i].id),
     first: first,
     handle: handle,
     letters: letters,
@@ -239,6 +244,7 @@ class CollectionShelf extends StatelessWidget {
     ShelvedLook.groups,
     memory: 'collections',
     count: shelves.length,
+    id: (i) => (shelves[i].list, shelves[i].id),
     handle: handle,
     name: (i) => [shelves[i].name, ?_books(context, i)].join(', '),
     open: (i) => openCouchShelf(

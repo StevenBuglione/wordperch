@@ -223,6 +223,7 @@ mod scheduled;
 #[cfg(test)]
 pub(super) use scheduled::tests;
 pub(super) use scheduled::{for_agent, on_behalf, scheduled};
+#[derive(Clone)]
 pub(super) struct Upstream<K> {
     pub(super) source: Reader,
     pub(super) others: Vec<query::Scope>,

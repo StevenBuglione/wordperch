@@ -179,6 +179,7 @@ class _SearchFoundState extends State<SearchFound> {
         FrontHeading(words.libraryAlsoMatching),
         for (final book in shown)
           ShelfRow(
+            key: ValueKey(book.id),
             widget.session,
             book,
             widget.open,
@@ -198,6 +199,7 @@ class _SearchFoundState extends State<SearchFound> {
           _SeriesFound(widget.session, one, () => widget.group(one)),
         for (final one in authors)
           WriterRow(
+            key: ValueKey((one.type, one.id)),
             widget.session,
             one,
             () => widget.group(one),
@@ -218,6 +220,7 @@ class _SearchFoundState extends State<SearchFound> {
             _part(words.libraryBooks, shown.length, [
               for (final book in shown)
                 ShelfRow(
+                  key: ValueKey(book.id),
                   widget.session,
                   book,
                   widget.open,
@@ -234,6 +237,7 @@ class _SearchFoundState extends State<SearchFound> {
             _part(words.libraryAuthors, authors.length, [
               for (final one in authors)
                 WriterRow(
+                  key: ValueKey((one.type, one.id)),
                   widget.session,
                   one,
                   () => widget.group(one),

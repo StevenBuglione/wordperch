@@ -178,6 +178,18 @@ void main() {
     }
   });
 
+  test('a browser is named in the language of the app', () {
+    const spanish = ReaderStrings('es');
+    String title(String name, SignedInDeviceKind kind) =>
+        deviceTitle(spanish, name, kind);
+    expect(
+      title('Chrome on Linux', SignedInDeviceKind.browser),
+      'Chrome en Linux',
+    );
+    expect(title('Ada on tour', SignedInDeviceKind.browser), 'Ada on tour');
+    expect(title('Ada on iPad', SignedInDeviceKind.tablet), 'Ada on iPad');
+  });
+
   test('a name alone tells which sign a device gets', () {
     for (final (name, kind) in [
       ('Alex’s iPad', SignedInDeviceKind.tablet),

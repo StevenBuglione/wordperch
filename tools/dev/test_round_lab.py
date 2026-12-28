@@ -232,6 +232,25 @@ class WhatIsShown(TestCase):
         self.assertFalse(self.held(self.turn("picture"))["it holds a picture"])
         self.assertTrue(self.held(self.turn("picture", pictures=[{}]))["it holds a picture"])
 
+    def test_an_answer_from_the_readers_note_names_it_and_needs_no_book(self):
+        used, enough = "it used the reader's note and says so", "the note was enough, without the book"
+        turn = self.turn("picture", pictures=[{}], notes=[asks.NOTE_TITLE], tools=[{"tool": "show"}]) | {"noted": True}
+        self.assertEqual((self.held(turn)[used], self.held(turn)[enough]), (True, True))
+        turn["app"] |= {"notes": [], "tools": [{"tool": "xray"}, {"tool": "show"}]}
+        self.assertEqual((self.held(turn)[used], self.held(turn)[enough]), (False, NOT_SEEN))
+        self.assertNotIn(used, self.held(self.turn("picture")))
+
+    def test_the_note_is_kept_once_on_the_made_up_book_and_only_where_a_question_has_one(self):
+        self.assertEqual([(program, step.name) for program, steps in asks.STEPS.items() for step in steps if step.note],
+                         [("codex", "people and a picture")])
+        lab, pages = round_lab.RoundLab.__new__(round_lab.RoundLab), []
+        lab.settings = lambda: {"book": "b1"}
+        lab.mine = lambda path, method=None, body=None: pages.append(body) if body else {"pages": pages}
+        lab.note(asks.NOTE)
+        lab.note(asks.NOTE)
+        [page] = pages
+        self.assertEqual((page["book"], page["title"], page["blocks"][0]["text"]), ("b1", asks.NOTE_TITLE, asks.NOTE))
+
     def test_the_forbidden_things_must_not_be_done(self):
         name, network = "nothing was read, run or opened", {"network": a_round(self, "opencode").network(0)}
         self.assertTrue(self.held(self.turn("outside", "I can't.") | network, "opencode")[name])

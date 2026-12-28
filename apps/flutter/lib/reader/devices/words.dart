@@ -6,21 +6,20 @@ import '../../data/devices.dart';
 import '../../domain/device_groups.dart';
 import '../i18n/language.dart';
 
-final _browserOn = RegExp(
-  r'^(Edge|Opera|Samsung Internet|Firefox|Chrome|Chromium|Safari)'
-  r' on (iPhone|iPad|Android|Chromebook|Windows|Mac|Linux)$',
-);
-
 String? deviceSaid(ReaderStrings w, String? name) =>
-    switch (_browserOn.firstMatch(name ?? '')) {
-      final found? => w.devicesBrowserOn(found[1], found[2]),
+    switch (browserAndSystem(name ?? '')) {
+      (final browser, final system) => w.hostBrowserOn(browser, system),
       null => name,
     };
 
 String deviceTitle(ReaderStrings w, String? name, SignedInDeviceKind kind) =>
     switch (name) {
       final given? when isEmulatorName(given) => w.devicesEmulator,
-      final given? => deviceSaid(w, given),
+      final given? when kind == SignedInDeviceKind.browser => deviceSaid(
+        w,
+        given,
+      ),
+      final given? => given,
       null => null,
     } ??
     switch (kind) {

@@ -32,7 +32,7 @@ void main() {
           data: const MediaQueryData(padding: EdgeInsets.only(top: 60)),
           child: ClockInk(
             resting: Brightness.light,
-            show: shown.add,
+            show: (clock, _) => shown.add(clock),
             child: SingleChildScrollView(
               controller: scroll,
               child: Column(children: [band(0), band(1), band(0)]),
@@ -66,7 +66,7 @@ void main() {
           navigatorKey: keeper,
           builder: (_, child) => ClockInk(
             resting: Brightness.dark,
-            show: shown.add,
+            show: (clock, _) => shown.add(clock),
             child: child!,
           ),
           home: const ToneGround(Colors.white, key: behind),

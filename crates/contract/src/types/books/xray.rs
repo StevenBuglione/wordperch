@@ -82,6 +82,12 @@ pub struct XrayIndex {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub behind: Option<bool>,
+    #[wire(
+        description = "False when the book prints no chapter numbers. The numbers here then only tell its chapters apart and are never shown."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub numbered: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

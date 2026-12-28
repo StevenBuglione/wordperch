@@ -111,6 +111,11 @@
     <string name="options_task_chapter_summary">Resumen del capítulo</string>
     <string name="options_task_study_prompt">Pregunta de estudio</string>
     <string name="options_task_conversation">Conversación por voz</string>
+    <string name="options_task_read_aloud">Lectura en voz alta</string>
+    <!-- %1$s is a number of characters, already written for the language. -->
+    <string name="options_read_aloud_characters">%1$s caracteres</string>
+    <string name="options_read_aloud_paid_owner">Lo paga el propietario del servidor</string>
+    <string name="options_read_aloud_paid_you">Lo pagas tú</string>
     <string name="options_task_reading">Lectura</string>
     <string name="options_sources_only">Solo fuentes</string>
     <string name="options_automatic">Automático</string>
@@ -140,8 +145,8 @@
 
     <!-- Settings → About's version line. %1$d is a build number. -->
     <string name="options_version_development">Una compilación de desarrollo</string>
-    <string name="options_version_up_to_date">%1$d · Actualizada</string>
-    <string name="options_version_newer">Hay una versión más reciente en tu servidor (compilación %1$d). %2$s</string>
+    <string name="options_version_up_to_date">%1$s · Actualizada</string>
+    <string name="options_version_newer">Hay una versión más reciente en tu servidor (compilación %1$s). %2$s</string>
     <string name="options_update_web">Vuelve a cargar esta página para obtenerla.</string>
     <string name="options_update_tv">Pide al administrador de tu servidor que la instale en este televisor.</string>
     <string name="options_update_phone">Pide al administrador de tu servidor que la instale en este teléfono.</string>

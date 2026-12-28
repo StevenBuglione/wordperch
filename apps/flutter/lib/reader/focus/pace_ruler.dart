@@ -91,6 +91,7 @@ class _PaceRulerState extends State<PaceRuler> {
       },
       selected: grade,
       choose: choose,
+      flat: true,
     );
     final readout = _Readout(
       current,

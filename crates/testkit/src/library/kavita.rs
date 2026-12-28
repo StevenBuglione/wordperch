@@ -30,6 +30,8 @@ struct Holdings {
     whole_only: AtomicBool,
     download_answer: AtomicU16,
     downloads_asked: AtomicU64,
+    downloads_running: AtomicU64,
+    most_downloads: AtomicU64,
     sent: AtomicU64,
 }
 
@@ -58,6 +60,8 @@ impl FakeKavita {
             whole_only: AtomicBool::new(false),
             download_answer: AtomicU16::new(200),
             downloads_asked: AtomicU64::new(0),
+            downloads_running: AtomicU64::new(0),
+            most_downloads: AtomicU64::new(0),
             sent: AtomicU64::new(0),
         });
         let (flag, shared) = (Arc::clone(&stopped), Arc::clone(&holdings));
@@ -134,6 +138,8 @@ fn serve(stream: TcpStream, holdings: &Holdings) {
     holdings.asked.fetch_add(1, Ordering::SeqCst);
     if request.route == "Download/chapter" {
         holdings.downloads_asked.fetch_add(1, Ordering::SeqCst);
+        let running = holdings.downloads_running.fetch_add(1, Ordering::SeqCst) + 1;
+        holdings.most_downloads.fetch_max(running, Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(holdings.download_wait.load(Ordering::SeqCst)));
     }
     if matches!(request.route.as_str(), "Image/series-cover" | "Image/chapter-cover") {
@@ -146,6 +152,7 @@ fn serve(stream: TcpStream, holdings: &Holdings) {
     }
     let span = request.span.filter(|_| !holdings.whole_only.load(Ordering::SeqCst));
     let (answer, placed) = part_of(answer, span.as_deref());
+    holdings.downloads_running.fetch_sub(1, Ordering::SeqCst);
     holdings
         .sent
         .fetch_add(u64::try_from(answer.2.len()).unwrap_or(u64::MAX), Ordering::SeqCst);

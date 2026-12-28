@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../../ui/couch/standing.dart';
 import '../components.dart';
 import '../front/couch/search.dart' show VisitPassage;
+import '../front/parts.dart' show grouped;
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook/doors.dart';
@@ -226,7 +227,7 @@ class CouchNotesState extends State<CouchNotes> {
           row(
             _all,
             words.couchAllNotes,
-            value: '${shelf.cards.catalog.entries.length}',
+            value: grouped(context, shelf.cards.catalog.entries.length),
           ),
         if (books.isNotEmpty) couchLabel(words.couchByBook),
         for (final book in books)

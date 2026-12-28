@@ -14,7 +14,7 @@ class PastChapter {
 
   String name(ReaderStrings words) =>
       shortChapter(words, saidNumber(number, title), title) ??
-      words.studyChapter(filed);
+      words.studyRecapScopeChapter;
 
   ReaderLocation location(String book, ReaderStrings words) {
     final name = this.name(words);

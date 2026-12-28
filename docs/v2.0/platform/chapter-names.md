@@ -56,7 +56,8 @@ Three kinds of name are left out because they say nothing: a name without a lett
 | The notebook | `chapterTitle` beside `chapter` on a page's card, a question and a scrap. An opened page has `chapterTitles`, the names by the block they belong to. In a book's journal, notes of a chapter without a number stand under its name, in the book's order: `unnumbered` says after which number each comes. |
 | "Where You Stopped" | `lastLinesTitle` in the book's `catch-up` |
 | Automations | `chapter.name` and `highlight.chapterName` for a webhook, and above the notes in a Markdown export. A plugin's hook [hears it](automations.md) through `event-chapters`. |
-| Recaps | The `title` of `recap-scopes`. Without a name it is still taken from the chapter's heading, as before. |
+| Recaps | The `title` of `recap-scopes`. In a book with printed numbers it is the title of the chapter with that number, not of the file with that count. Without a name it is still taken from the chapter's heading, as before. |
+| Study pages | `chapterTitle` beside a source's `chapter`, only where the book prints no number for it. |
 
 All of these fields are optional, so an older app or plugin ignores them. The name of a chapter the reader hasn't reached can give the story away, so it is never sent to a model or shown in an answer. What WordPerch Intelligence is told about a book's sections, and a notebook page it reads, have the [printed number](#printed-numbers) only. The headings it knows are those in the text the reader has read.
 
@@ -86,6 +87,8 @@ Notes, highlights, bookmarks and notebook sources keep the number they were stor
 
 In what WordPerch Intelligence reads, a part without a number has a key of its own: 0 before chapter 1, and -3 after chapter 3. The key only tells parts apart in the tools. It is never sent to an app as a chapter. In a book without any printed numbers the files are counted, and the tools tell the model never to say those numbers. X-Ray and Search then say only how often someone is mentioned: the server sends 0 as their first chapter, and the app leaves it out.
 
+A study page, `recap-scopes` and the X-Ray say `numbered: false` for such a book. Their chapters are then counted files, which an app uses to ask again and never shows. The field is left out for every other book, so an older app reads the same answer as before. The app asks one function whether a number may be shown, `printedChapter` in `apps/flutter/lib/domain/study_page.dart`. Without a number a study page shows the chapter's name, and without a name it says "This chapter", "Passage" or "So far". Exports, webhooks and the Inbox don't count files either: a place in a book whose contents haven't been read has no chapter there.
+
 ## Books prepared earlier
 
 Names are read from the kept original, not stored with the text, so an earlier book gains them without being prepared again. The text, the reader's places and the coverage don't change. The database only gains the [printed numbers](#printed-numbers).
@@ -96,7 +99,7 @@ The result is kept as `staging/pages/<digest>/contents-1.json`, and stays when t
 - Opening a book or its page reads the names if they aren't kept, and waits at most two seconds. After that it answers without them, and the reading goes on for next time.
 - Lists never wait. They use the names already kept, and the server reads the others afterwards.
 - A book whose original was evicted before its names were read has none until it is opened and downloaded again.
-- Books saved on a phone keep the detail they were saved with.
+- A book saved on a phone gets new names when it is opened with a connection. Only the names and the rest of the book's detail are replaced, and no text is fetched again (`renameChapters` in `lib/data/offline/saved_books.dart`). An answer without names never removes the ones the phone has, and a copy of another edition stays as it is.
 
 ## Untrusted input
 

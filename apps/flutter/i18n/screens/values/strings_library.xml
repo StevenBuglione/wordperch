@@ -407,7 +407,7 @@
     <string name="library_lived">Lived</string>
     <string name="library_born">Born</string>
     <string name="library_died">Died</string>
-    <string name="library_year_bc">%1$d BC</string>
+    <string name="library_year_bc">%1$s BC</string>
     <string name="library_biography">Biography</string>
     <string name="library_picture">Picture</string>
     <string name="library_picture_of">Picture of %1$s</string>

@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
+import '../../domain/book_outline.dart';
+import '../../domain/study_page.dart';
 import '../../kit.dart';
+import '../chapter_name.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'book_intro.dart';
@@ -42,17 +45,31 @@ class _RecapSetupState extends State<RecapSetup> {
     _ => 'quick',
   };
   String name = '';
-  String boundary(ReaderStrings w) {
-    final title = current?['title'];
-    final label = title == null
-        ? w.studyChapter(end)
-        : w.studyChapterTitled(end, title);
-    if (scope == 'chapter') {
-      return chapter == null || chapter == end
-          ? label
-          : w.studyChapter(chapter);
+  int? printed(int? number) =>
+      printedChapter(number, numbered: data['numbered'] as bool? ?? true);
+
+  String here(ReaderStrings w) {
+    final title = (current?['title'] as String?)?.trim() ?? '';
+    final number = printed(end);
+    if (number == null || title.isEmpty || chapterHeading(title) != null) {
+      return namedChapter(w, number, title) ?? w.studyRecapScopeChapter;
     }
-    final from = scope == 'since' ? (since?['from']) : 1;
+    return w.studyChapterTitled(number, title);
+  }
+
+  String other(ReaderStrings w) => switch (printed(chapter)) {
+    final number? => w.studyChapter(number),
+    null => w.studyRecapScopeChapter,
+  };
+
+  String boundary(ReaderStrings w) {
+    if (scope == 'chapter') {
+      return chapter == null || chapter == end ? here(w) : other(w);
+    }
+    final from = scope == 'since' ? printed(since?['from'] as int?) : 1;
+    if (from == null || printed(end) == null) {
+      return scope == 'since' ? w.studyRecapScopeSince : w.readerXraySoFar;
+    }
     return from == end
         ? w.tvReaderUpToChapter(end)
         : w.studyChaptersRange(from, end);
@@ -88,7 +105,7 @@ class _RecapSetupState extends State<RecapSetup> {
       choose(
         {
           'chapter': chapter != null && chapter != end
-              ? w.studyChapter(chapter)
+              ? other(w)
               : w.studyRecapScopeChapter,
           if (since != null) 'since': w.studyRecapScopeSince,
           'all': w.studyRecapScopeAll,

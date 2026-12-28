@@ -17,7 +17,8 @@ import time
 from uuid import uuid4
 
 from browser import BrowserTimeout, ENGINE, PROGRAMS, expect, sync_playwright
-from flutter_reader import NOTE, accessible, button, click, older_notes
+from flutter_dictation import MODELS
+from flutter_reader import NOTE, accessible, button, click, focus_field, older_notes
 from flutter_study_apart import KEPT, PHONE, WELCOMED, keep_book, opened, sign_in, tree
 from secure_origin import secure_study
 from silent import silenced
@@ -25,6 +26,14 @@ from silent import silenced
 FURTHER = tuple(f"On the {day}. day of the walk Mara wrote down the weather, counted the boats in the bay and slept in a barn."
                 for day in range(1, 121))
 ADDED = "Written just before the phone closed me. "
+ASKED = "Who hid the key before the ferry left?"
+# A message box needs an AI account. This one exists only in the page, and nothing is ever sent to it.
+ACCOUNT = """(models => { const ask = window.fetch;
+  window.fetch = (what, how) => String(what?.url ?? what).split('?')[0].endsWith('/api/v2/me/ai/models')
+    ? Promise.resolve(new Response(models, {headers: {'Content-Type': 'application/json'}})) : ask(what, how);
+})(%s)""" % json.dumps(json.dumps(MODELS))
+DRAFTS = """words => Object.entries(localStorage).some(([key, value]) =>
+  key.startsWith('wordperch.chat.drafts.') && value.includes(words))"""
 WAITING = """() => Object.entries(localStorage).filter(([key]) => key.includes('notes.waiting'))
   .flatMap(([, value]) => JSON.parse(value))"""
 COPIES = """() => Object.fromEntries(Object.entries(localStorage).filter(([key]) =>
@@ -76,6 +85,7 @@ class App:
             viewport=PHONE, ignore_https_errors=True, reduced_motion="reduce")
         self.context.set_default_timeout(30000)
         self.context.add_init_script(WELCOMED)
+        self.context.add_init_script(ACCOUNT)
 
     def start(self):
         self._launch()
@@ -144,6 +154,14 @@ def turned(page):
     page.wait_for_timeout(700)
 
 
+def message_box(page, app):
+    """The box where a question for the AI is written, on the page of all chats."""
+    page.goto(f"{app.wp.origin}/reader/#/ask")
+    page.reload()
+    accessible(page)
+    return page.locator("flt-semantics-host").locator("textarea").last
+
+
 def run(engines):
     with sync_playwright() as pw:
         for name in engines:
@@ -163,9 +181,6 @@ def run(engines):
                 page = app.start()
                 sign_in(page, "reader")
                 still_signed_in(page)
-                keep_book(page)
-                page.goto(f"{wp.origin}/reader/")
-                accessible(page)
                 opened(page)
                 turned(page)
                 here = until("saved the place", lambda: place() != before and place())
@@ -177,13 +192,24 @@ def run(engines):
                 page = app.start()
                 still_signed_in(page)
                 assert place() == here, (place(), here)
-                assert page.evaluate(KEPT), "the list of kept books was lost"
                 opened(page)
                 page.wait_for_timeout(2500)
                 assert place() == here, (place(), here)
                 say("signed in and at the same place after the browser ended")
 
+                page.goto(f"{wp.origin}/reader/")
+                accessible(page)
+                assert not page.evaluate(KEPT)
+                keep_book(page)
+                app.end()
+                page = app.start()
+                still_signed_in(page)
+                # Chromium loses what page storage took last. The database makes it good soon after the start.
+                until("listed the kept book", lambda: page.evaluate(KEPT))
                 door.shut()
+                opened(page)
+                say("a book kept just before the browser was killed is still listed and opens without the server")
+
                 turned(page)
                 until("kept the place", lambda: page.evaluate(UNSENT))
                 app.end()
@@ -195,6 +221,19 @@ def run(engines):
                 further = place()
                 assert further > here, (further, here)
                 say("a place turned to without a connection is sent after the browser was killed")
+
+                box = message_box(page, app)
+                focus_field(page, box)
+                page.keyboard.type(ASKED, delay=30)
+                expect(box).to_have_value(ASKED)
+                until("kept the draft", lambda: page.evaluate(DRAFTS, ASKED))
+                app.end()
+                page = app.start()
+                still_signed_in(page)
+                box = message_box(page, app)
+                focus_field(page, box)
+                expect(box).to_have_value(ASKED)
+                say("a question typed in a chat and not sent is still in its box after the browser was killed")
 
                 page.goto(f"{wp.origin}/reader/#/notebook")
                 page.wait_for_timeout(1500)

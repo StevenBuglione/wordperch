@@ -1,5 +1,6 @@
 import '../data/api.dart' show Json;
 import '../domain/book_outline.dart';
+import '../domain/study_page.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
@@ -64,9 +65,32 @@ String? shortChapter(ReaderStrings words, int? number, String? title) {
 String chapterOfPassage(ReaderStrings words, ReadingSession r, Json passage) {
   final section = r.edition.chapters.indexOf(passage['href'] as String);
   final place = (section, passage['start'] as int);
-  return (section < 0 ? null : chapterShort(words, r, place)) ??
-      words.libraryChapter(passage['chapter']);
+  if (section >= 0) return chapterShort(words, r, place) ?? words.studyPassage;
+  final numbered = r.printed?.all.any((one) => one.number != null) ?? true;
+  return switch (printedChapter(passage['chapter'], numbered: numbered)) {
+    final number? => words.libraryChapter(number),
+    null => words.studyPassage,
+  };
 }
+
+String? chapterOfSource(ReaderStrings words, StudyPage page, Json source) =>
+    shortChapter(
+      words,
+      page.printed(source['chapter']),
+      source['chapterTitle'] as String?,
+    );
+
+String chapterOfStudy(ReaderStrings words, StudyPage page, int chapter) =>
+    shortChapter(
+      words,
+      page.printed(chapter),
+      page.sources
+              .where((source) => source['chapter'] == chapter)
+              .map((source) => source['chapterTitle'])
+              .firstOrNull
+          as String?,
+    ) ??
+    words.studyRecapScopeChapter;
 
 bool countsDown(ReadingSession r) {
   if (r.edition.chapters.length == 1) return true;

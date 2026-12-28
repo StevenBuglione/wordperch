@@ -4,6 +4,7 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../data/reader_lookup.dart';
+import '../domain/study_page.dart';
 import '../kit.dart';
 import '../ui/expand_mark.dart';
 import '../ui/reader_sheet.dart';
@@ -205,13 +206,16 @@ class _GuideState extends State<_Guide> {
           child: Pending(
             index,
             (data) {
-              final through = data['upTo'];
+              final through = printedChapter(
+                data['upTo'],
+                numbered: data['numbered'] as bool? ?? true,
+              );
               return PhoneXrayPage(
                 label:
                     name ??
                     (scope == 'page'
                         ? w.readerXrayScopePage
-                        : through is int
+                        : through != null
                         ? w.studyThroughChapter(through)
                         : w.readerXraySoFar),
                 back: name == null ? null : () => select(null),

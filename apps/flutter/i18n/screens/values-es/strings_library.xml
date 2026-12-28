@@ -402,7 +402,7 @@
     <string name="library_lived">Vida</string>
     <string name="library_born">Nacimiento</string>
     <string name="library_died">Muerte</string>
-    <string name="library_year_bc">%1$d a. C.</string>
+    <string name="library_year_bc">%1$s a. C.</string>
     <string name="library_biography">Biografía</string>
     <string name="library_picture">Imagen</string>
     <string name="library_picture_of">Imagen de %1$s</string>

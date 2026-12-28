@@ -3284,8 +3284,8 @@
     "es": "Iniciar sesión"
   },
   "marketSignInLater": {
-    "en": "To sign in, open Settings, then Intelligence, with your own reading account.",
-    "es": "Para iniciar sesión, abre Ajustes y luego Inteligencia con tu propia cuenta de lectura."
+    "en": "To sign in, open Settings with your own reading account, then AI & voice.",
+    "es": "Para iniciar sesión, abre Ajustes con tu propia cuenta de lectura y luego IA y voz."
   },
   "marketRemoveTitle": {
     "en": "Remove %1$s?",
@@ -3474,10 +3474,6 @@
   "devicesBrowser": {
     "en": "Browser",
     "es": "Navegador"
-  },
-  "devicesBrowserOn": {
-    "en": "%1$s on %2$s",
-    "es": "%1$s en %2$s"
   },
   "devicesTv": {
     "en": "TV",
@@ -4031,9 +4027,13 @@
     "en": "We couldn’t confirm whether this was charged.",
     "es": "No pudimos confirmar si se cobró."
   },
+  "phoneReadAloudSent": {
+    "en": "What a voice service read to you",
+    "es": "Lo que te leyó un servicio de voz"
+  },
   "phoneRequestsNote": {
-    "en": "The last 20 requests from the past 30 days. Book text and answers aren’t kept here.",
-    "es": "Las últimas 20 solicitudes de los últimos 30 días. Aquí no se guardan el texto de los libros ni las respuestas."
+    "en": "The last 20 requests and 20 readings aloud from the past 30 days. Book text and answers aren’t kept here.",
+    "es": "Las últimas 20 solicitudes y 20 lecturas en voz alta de los últimos 30 días. Aquí no se guardan el texto de los libros ni las respuestas."
   },
   "phoneUsageNote": {
     "en": "Requests you sent to a model. Requests and costs has the details of each one.",

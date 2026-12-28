@@ -6,6 +6,9 @@ Removes a folder of ROOT/build when
   - nothing has built in it for two days (RUST_BUILD_IDLE_HOURS);
   - all of them together pass 150 GB (RUST_BUILD_MAX_GB): the longest unused go first.
 
+The main gate's folder (tools/dev/main-gate) is the last to go for its size, and not within twelve hours of its last build.
+It is the largest and rests between two rounds, so it was always the first, and the next gate compiled every crate again.
+
 A build holds its folder's .in-use lock (tools/dev/rust-claim), and a held folder is never removed. Neither is one used in
 the last hour, which protects builds started by an older checkout that takes no lock.
 
@@ -13,6 +16,10 @@ It also deletes the server's compiled dependencies (<hash>-wordperch-server-deps
 half a gigabyte each. Every Nix build of the server with other dependencies leaves one, and nothing refers to it
 afterwards. The newest 3 stay, and so does any that another store path or a root still needs. It deletes them one by one
 by name and never collects other garbage.
+
+A bundle's parts (<hash>-wordperch-bundle-...) go the same way, about 300 MB for each build: the compiled dependencies as
+above, the newest 3 for each processor, and everything else 12 hours after it was built (RUST_BUNDLE_IDLE_HOURS) unless
+tools/dev/bundle-round keeps it for one of the last three rounds.
 
 Without --now it does nothing if it ran within the last hour. --dry-run says what would go and removes nothing.
 """
@@ -28,7 +35,11 @@ import time
 
 HOUR = 3600
 RECENT = HOUR
+GATE_RECENT = 12 * HOUR
 DEPS = re.compile(r"[0-9a-z]{32}-wordperch-server-deps-[0-9]+(\.[0-9]+)*")
+BUNDLE_DEPS = re.compile(r"[0-9a-z]{32}-wordperch-bundle-programs-(x86_64|aarch64)-deps-[0-9]+(\.[0-9]+)*")
+BUNDLE = re.compile(r"[0-9a-z]{32}-wordperch-bundle-((tree|licences|pdfium)-(x86_64|aarch64)|"
+                    r"programs-(x86_64|aarch64)-[0-9]+(\.[0-9]+)*)")
 DEPS_KEPT = 3
 MARKS = (".worktree", ".in-use", ".seed-lock", ".rustc_info.json", "*/.cargo-lock", "*/.cargo-build-lock",
          "*/*/.cargo-lock", "*/*/.cargo-build-lock")
@@ -51,6 +62,13 @@ def orphaned(folder):
     except FileNotFoundError:
         return False
     return not owner or not Path(owner).is_dir()
+
+
+def of_the_gate(folder):
+    try:
+        return folder.name.startswith("gate-") and Path((folder / ".worktree").read_text().strip()).name == "main-gate"
+    except FileNotFoundError:
+        return False
 
 
 def size(folder):
@@ -89,14 +107,26 @@ def unneeded(path):
     return not set(referrers.stdout.split()) - {str(path)} and not roots.stdout.strip()
 
 
-def prune_deps(store, dry):
-    """The server's old compiled dependencies. Nix itself refuses one that a running build uses."""
+def prune_store(store, idle, dry):
+    """Old compiled dependencies and bundles. Nix itself refuses one that a running build uses."""
     if not store.is_dir() or not shutil.which("nix-store"):
         return []
     # Nix sets every modification time to 1970. The time of the last change to the folder itself is when it was added.
-    found = [path for path in store.iterdir() if DEPS.fullmatch(path.name) and path.is_dir() and not path.is_symlink()]
-    found.sort(key=lambda path: path.stat().st_ctime, reverse=True)
-    old = [path for path in found[DEPS_KEPT:] if unneeded(path)]
+    added = {path: path.stat().st_ctime for path in store.iterdir()
+             if (DEPS.fullmatch(path.name) or BUNDLE_DEPS.fullmatch(path.name) or BUNDLE.fullmatch(path.name))
+             and path.is_dir() and not path.is_symlink()}
+    old, kinds, now = [], {}, time.time()
+    for path in sorted(added, key=added.get, reverse=True):
+        if BUNDLE.fullmatch(path.name):
+            if now - added[path] > idle:
+                old.append(path)
+            continue
+        match = BUNDLE_DEPS.fullmatch(path.name)
+        kind = kinds.setdefault(match and match[1], [])
+        kind.append(path)
+        if len(kind) > DEPS_KEPT:
+            old.append(path)
+    old = [path for path in old if unneeded(path)]
     return [path for path in old if dry or nix_store("--delete", str(path)).returncode == 0]
 
 
@@ -105,12 +135,15 @@ def prune(root, idle, most, dry=False):
     folders = [f for f in (root / "build").iterdir() if f.is_dir() and not f.is_symlink()]
     used = {f: last_used(f) for f in folders}
     gone = [f for f in folders if orphaned(f) or now - used[f] > idle]
-    kept = sorted((f for f in folders if f not in gone), key=used.get)
+    gates = {f for f in folders if of_the_gate(f)}
+    kept = sorted((f for f in folders if f not in gone), key=lambda f: (f in gates, used[f]))
     sizes = {f: size(f) for f in kept}
     total = sum(sizes.values())
     for folder in kept:
-        if total <= most or now - used[folder] < RECENT:
+        if total <= most:
             break
+        if now - used[folder] < (GATE_RECENT if folder in gates else RECENT):
+            continue
         gone.append(folder)
         total -= sizes[folder]
     if dry:
@@ -141,7 +174,8 @@ def main():
     did = "would remove" if dry else "removed"
     for name in prune(root, idle, most, dry):
         print(f"rust-prune: {did} build/{name}")
-    for path in prune_deps(Path(os.environ.get("NIX_STORE_DIR") or "/nix/store"), dry):
+    bundles = float(os.environ.get("RUST_BUNDLE_IDLE_HOURS") or 12) * HOUR
+    for path in prune_store(Path(os.environ.get("NIX_STORE_DIR") or "/nix/store"), bundles, dry):
         print(f"rust-prune: {did} {path}")
 
 

@@ -33,7 +33,7 @@ int? readingMinutes(BuildContext context, CatalogBook book) =>
     };
 
 int? minutesLeft(BuildContext context, CatalogBook book, [ReadingPace? told]) {
-  if (book.status == 'finished') return 0;
+  if (book.finished) return 0;
   if (book.heard case RecordedCopy(:final left)) {
     return left == null ? null : heardMinutes(context, left);
   }
@@ -92,7 +92,7 @@ String finishedOn(BuildContext context, int? seconds) {
 }
 
 String? stepStanding(BuildContext context, CatalogBook book) {
-  if (book.status != 'finished') return placeStanding(context, book);
+  if (!book.finished) return placeStanding(context, book);
   return [
     finishedOn(context, book.finishedAt),
     ?ratingName(context, book),

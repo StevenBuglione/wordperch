@@ -13,6 +13,7 @@ const SPEAKER: &str = "/api/v2/me/speech/server";
 const VOICES: &str = "/api/v2/me/speech/server/voices";
 const READINGS: &str = "/api/v2/me/speech/server/readings";
 const TIMED: &str = "/api/v2/me/speech/server/readings/timed";
+const USAGE: &str = "/api/v2/me/intelligence/usage";
 const PASSAGE: usize = 12;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -84,6 +85,16 @@ impl Desk<'_> {
     fn speaker(&self) -> anyhow::Result<Value> {
         let listed = self.client.get(self.cx.reader(), SPEAKERS)?.expect(200)?;
         Ok(listed.json()?.at("speakers").at(0).clone())
+    }
+
+    fn receipts(&self) -> anyhow::Result<Vec<Value>> {
+        let listed = self.client.get(self.cx.reader(), USAGE)?.expect(200)?;
+        let all = listed.json()?.as_array().context("no list of receipts")?;
+        Ok(all
+            .iter()
+            .filter(|one| one.at("task") == "read_aloud")
+            .cloned()
+            .collect())
     }
 
     fn agree(&self, destination: &str) -> anyhow::Result<Reply> {
@@ -178,6 +189,7 @@ fn agreed(desk: &Desk<'_>) -> anyhow::Result<()> {
         desk.service.asked().is_empty(),
         "text was sent before the reader agreed"
     );
+    ensure!(desk.receipts()?.is_empty(), "a refused passage has a receipt");
     Ok(())
 }
 
@@ -221,6 +233,35 @@ fn heard(desk: &Desk<'_>) -> anyhow::Result<()> {
     let words = text(&sent, "input")?;
     ensure!(words.encode_utf16().count() == PASSAGE, "{sent}");
     ensure!(sent.at("speed") == 1.25 && sent.at("model") == "small", "{sent}");
+    told(desk, &asked)
+}
+
+fn told(desk: &Desk<'_>, asked: &[String]) -> anyhow::Result<()> {
+    let mut characters = 0;
+    for one in asked {
+        let words = text(&serde_json::from_str(one)?, "input")?;
+        characters += words.chars().count();
+    }
+    let receipts = desk.receipts()?;
+    ensure!(receipts.len() == 1, "{receipts:?}");
+    let receipt = receipts.first().context("no receipt")?;
+    let aloud = receipt.at("aloud");
+    ensure!(*aloud.at("characters") == json!(characters), "{receipt}");
+    ensure!(
+        aloud.at("paidBy") == "OWNER" && receipt.at("charge") == "unknown",
+        "{receipt}"
+    );
+    let destination = text(receipt, "destination")?;
+    ensure!(desk.service.address().ends_with(&destination), "{receipt}");
+    ensure!(!text(aloud, "book")?.is_empty(), "{receipt}");
+    let sent: Value = serde_json::from_str(asked.first().context("nothing was sent")?)?;
+    let words = text(&sent, "input")?;
+    ensure!(
+        !receipt.to_string().contains(words.trim()),
+        "the receipt has the book's text"
+    );
+    let theirs = desk.client.get(As::Cookie(&desk.owner), USAGE)?;
+    ensure!(theirs.status >= 401, "a reader's receipts were shown to the owner");
     Ok(())
 }
 
@@ -270,6 +311,7 @@ fn kept_private(desk: &Desk<'_>) -> anyhow::Result<()> {
     change(revision + 1, false)?.expect(200)?;
     refused(&refusal, 403, "book_private")?;
     ensure!(desk.service.asked().len() == sent, "a private book was sent");
+    told(desk, &desk.service.asked())?;
     Ok(())
 }
 

@@ -6,6 +6,7 @@ import '../../data/api.dart';
 import '../../domain/study_page.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../chapter_name.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'evidence_people.dart';
@@ -139,6 +140,15 @@ class EvidenceState extends State<Evidence> {
       index.people.keys.firstOrNull ??
       '';
   Map<(String, int), int> get offsets => widget.place.offsets;
+
+  String _from(ReaderStrings w, Json source) {
+    final page = widget.page, number = page.printed(source['chapter']);
+    final name = chapterOfSource(w, page, source);
+    if (source['highlighted'] != true) return name ?? w.studyFromYourReading;
+    if (number != null) return w.studyChapterYourHighlight(number);
+    return [?name, w.librarySearchYourHighlight].join('  ·  ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
@@ -219,9 +229,7 @@ class EvidenceState extends State<Evidence> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     text(
-                      source['highlighted'] == true
-                          ? w.studyChapterYourHighlight(source['chapter'])
-                          : w.studyChapter(source['chapter']),
+                      _from(w, source),
                       tv ? 23 : 15,
                       color: muted,
                       bold: true,

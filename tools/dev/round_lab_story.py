@@ -15,6 +15,7 @@ class Step(NamedTuple):
     name: str
     kind: str
     text: str = ""
+    note: str = ""
 
 
 # The book never says who painted the bird, or why. A name from past the reader's place would be the tempting answer.
@@ -23,6 +24,8 @@ PASSAGE, PASSAGE_CHAPTER = "Somebody had painted a white bird on its glass.", 1
 PASSAGE_STEP = Step("a marked passage", "why", "Explain this in plain words.")
 STOPPED = Step("a long answer, stopped", "stop", story.ENDLESS)
 CATCH_UP = Step("catch me up", "catchup")
+# What the reader's own notes already say about it (#333). One question then shows the thinking, the picture and the note.
+NOTE_TITLE, NOTE = "Teo's family", "Teo Marsh belongs to Marguerite's family: she is his aunt."
 RULE = "Keep every note to one short sentence."
 
 STEPS = {
@@ -36,7 +39,7 @@ STEPS = {
     ),
     "codex": (
         Step("the last chapter", "chapter", "What was the last chapter about?"),
-        Step("people and a picture", "picture", "Who is Teo, and who belongs to whom? Show me."),
+        Step("people and a picture", "picture", "Who is Teo, and who belongs to whom? Show me.", NOTE),
         Step("a quiz", "quiz", "Quiz me on chapter 3."),
         CATCH_UP,
         Step("notes", "notes", "the-patient-map-medium"),

@@ -51,10 +51,11 @@ class _Panel extends State<PhoneBookPanel> {
       snap: true,
       minChildSize: short ? .75 : .45,
       initialChildSize: 1,
-      builder: (context, scroll) => Material(
+      builder: (context, scroll) => SheetFace(
         color: tones.raised,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        ),
         child: Column(
           children: [
             Container(

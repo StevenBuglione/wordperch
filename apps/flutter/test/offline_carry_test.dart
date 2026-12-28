@@ -107,9 +107,10 @@ class _Phone {
         }
       }
       if (path.endsWith('/notes')) return json({'notes': <Json>[]});
-      return json({'book': _entry});
+      return json(detail);
     }),
   );
+  Json detail = {'book': _entry};
   late final books = SavedBooks(store, files, 'ann');
   late final downloads = Downloads(books, api, 'ann', allowed: true);
 
@@ -199,5 +200,73 @@ void main() {
     final opened = await phone.away();
     expect(opened.edition.placeNotice, isNull);
     expect((opened.href, opened.offset), ('b', 7));
+  });
+
+  test(
+    'opening a saved book brings its chapter names and nothing else',
+    () async {
+      Json named(String title) => {
+        'book': _entry,
+        'sections': [
+          {'href': 'a', 'chapter': null, 'title': title},
+        ],
+        'printedChapters': [
+          {'href': 'a', 'offset': 0, 'title': title, 'number': null},
+        ],
+      };
+      final phone = _Phone();
+      await phone.downloads.save(_book, 400, (_) {});
+      final edition = await Editions(phone.api).prepare('harbor');
+      final before = (await phone.books.open('harbor'))!.data;
+      final size = (await phone.books.list()).single.bytes;
+      Future<Json> openWith(Json detail) async {
+        phone.asked = 0;
+        await phone.downloads.keepCurrent(
+          _book,
+          edition,
+          _later,
+          source: _texts['b'],
+          details: Future.value(detail),
+        );
+        expect(phone.asked, 0, reason: 'no text is fetched');
+        return (await phone.books.open('harbor'))!.data;
+      }
+
+      final after = await openWith(named('The Quay'));
+      expect(after['detail'], named('The Quay'));
+      expect({...after}..remove('detail'), {...before}..remove('detail'));
+      expect((await phone.books.list()).single.bytes, greaterThan(size));
+
+      final unread = await openWith({'book': _entry});
+      expect(unread['detail'], named('The Quay'), reason: 'names are not lost');
+      final lent = await openWith({
+        ...named('Lent'),
+        'book': {..._entry, 'loan': <String, Object>{}},
+      });
+      expect(lent['detail'], named('The Quay'));
+
+      final offline = await phone.away();
+      await offline.chapters.read();
+      expect(offline.chapters.told!.single['title'], 'The Quay');
+    },
+  );
+
+  test('the copy kept while reading takes new chapter names too', () async {
+    final phone = _Phone();
+    await phone.readOnline();
+    phone.detail = {
+      'book': _entry,
+      'contents': [
+        {'href': 'b', 'offset': 0, 'title': 'The Ferry', 'depth': 0},
+      ],
+    };
+    await phone.downloads.keepCurrent(
+      _book,
+      await Editions(phone.api).prepare('harbor'),
+      _carried,
+      details: Future.value(phone.detail),
+    );
+    final copy = await phone.books.open('harbor');
+    expect(copy!.data['detail'], phone.detail);
   });
 }

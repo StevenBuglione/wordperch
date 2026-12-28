@@ -112,6 +112,7 @@ fn came_back(back: ComesBack) -> ChapterQuestionBack {
             quote: back.quote,
             names: None,
             highlighted: None,
+            chapter_title: None,
         },
     }
 }

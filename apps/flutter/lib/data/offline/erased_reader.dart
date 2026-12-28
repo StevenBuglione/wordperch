@@ -3,6 +3,7 @@ import '../note_drafts.dart';
 import '../note_pins.dart';
 import '../notebook/page_store.dart';
 import '../unread_chats.dart';
+import '../unsent_words.dart';
 import 'left_places.dart';
 import 'storage.dart';
 import 'watched_store.dart';
@@ -16,6 +17,7 @@ Future<void> eraseReader(QueueStore store, String owner) async {
     ...ChatDrafts.keysFor(owner),
     UnreadChats.keyFor(owner),
     NoteDrafts.keyFor(owner),
+    UnsentWords.keyFor(owner),
     'notes.waiting.$owner',
     'cards.waiting.$owner',
     LeftPlaces.keyFor(owner),

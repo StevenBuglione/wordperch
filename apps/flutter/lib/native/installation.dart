@@ -222,11 +222,10 @@ Future<ServerState> serverState(Uri address, http.Client transport) async {
 class Vault implements CookieVault {
   Vault({this.careful = false});
   final bool careful;
+  static const _host = MethodChannel('wordperch/installation');
   late final Future<String> _prefix =
       defaultTargetPlatform == TargetPlatform.iOS
-      ? const MethodChannel(
-          'wordperch/installation',
-        ).invokeMethod<String>('namespace').then((v) => v!)
+      ? _host.invokeMethod<String>('namespace').then((v) => v!)
       : Future.value('');
   late final _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(resetOnError: !careful),
@@ -237,10 +236,26 @@ class Vault implements CookieVault {
   Future<String?> read(String origin) async =>
       _storage.read(key: await _key(origin));
   @override
-  Future<void> write(String origin, String? value) async => value == null
-      ? _storage.delete(key: await _key(origin))
-      : _storage.write(key: await _key(origin), value: value);
-  Future<void> clear() => _storage.deleteAll();
+  Future<void> write(String origin, String? value) async {
+    final key = await _key(origin);
+    await (value == null
+        ? _storage.delete(key: key)
+        : _storage.write(key: key, value: value));
+    await _reachTheDisk();
+  }
+
+  Future<void> clear() async {
+    await _storage.deleteAll();
+    await _reachTheDisk();
+  }
+
+  Future<void> _reachTheDisk() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _host.invokeMethod<void>('settleSecrets');
+    } on PlatformException catch (_) {
+    } on MissingPluginException catch (_) {}
+  }
 }
 
 class DeviceVault implements FragileVault {

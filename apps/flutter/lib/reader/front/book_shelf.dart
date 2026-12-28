@@ -36,24 +36,23 @@ class ShelfGrid extends StatelessWidget {
             giantText(context) || coversShown(context) != CoversShown.grid;
         final columns = fewer ? 2 : across;
         final cell = (box.maxWidth - 18 * (columns - 1)) / columns;
-        return Column(
-          spacing: named ? 28 : 22,
-          children: [
-            for (var row = 0; row < books.length; row += columns)
-              Row(
-                crossAxisAlignment: named
-                    ? CrossAxisAlignment.start
-                    : CrossAxisAlignment.end,
-                spacing: 18,
-                children: [
-                  for (final book in books.skip(row).take(columns))
-                    SizedBox(
-                      width: cell,
-                      child: _GridBook(session, book, open, cell, named: named),
-                    ),
-                ],
-              ),
-          ],
+        return SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            spacing: 18,
+            runSpacing: named ? 28 : 22,
+            crossAxisAlignment: named
+                ? WrapCrossAlignment.start
+                : WrapCrossAlignment.end,
+            children: [
+              for (final book in books)
+                SizedBox(
+                  key: ValueKey(book.id),
+                  width: cell,
+                  child: _GridBook(session, book, open, cell, named: named),
+                ),
+            ],
+          ),
         );
       },
     ),

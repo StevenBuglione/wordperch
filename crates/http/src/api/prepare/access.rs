@@ -13,6 +13,7 @@ use crate::api::account::Stop;
 use crate::api::book::{Order, Own, Pick, forget, own_copy, permitted_copy, refused, remember};
 use crate::api::catalog::{Reader, Upstream, combined, current, library_failed, scheduled};
 
+#[derive(Clone)]
 pub(in crate::api) struct Readable<K> {
     pub(in crate::api) copy: String,
     pub(in crate::api) upstream: Upstream<K>,
@@ -65,7 +66,7 @@ pub(in crate::api) async fn open<S: Services>(
         let readable = if let Some(loan) = super::super::book::open_loan(api, reader, book).await? {
             with_loan(api, reader, loan).await?
         } else {
-            let (own, order) = permitted_copy(api, reader, book, !super::verified_lately(api, book), pick).await?;
+            let (own, order) = permitted_copy(api, reader, book, !api.prepare.known.lately(reader, book), pick).await?;
             readable(own, order, true, None)
         };
         if !readable.upstream.can_download {

@@ -44,6 +44,11 @@ pub(super) const KINDS: &[Kind] = &[
         ..kind("Intelligence use", "ai_operation", &["principal_id", "id"])
     },
     Kind {
+        newer: &["last_at", "characters"],
+        removable: true,
+        ..kind("receipts for reading aloud", "speech_receipt", &["principal_id", "id"])
+    },
+    Kind {
         removable: true,
         ..kind("spoken questions", "assistant_turn", &["id"])
     },

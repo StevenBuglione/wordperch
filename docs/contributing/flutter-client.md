@@ -96,6 +96,10 @@ Checks run at any hour on computers people use. Playwright starts Chromium with 
 
 `python3 tests/integration/browser_silence.py webkit chromium firefox` tries it for real, without using the computer's sound. It plays a clip in each browser with a stand-in for the sound server that must hear from none of them, then starts WebKit without the silence to show that the stand-in would notice.
 
+### A full graphics card
+
+With the card's memory full, WebKit's page crashes while it sets up WebGL. One phone emulator can hold 5.6 of 8 GB. Before its first Chromium or WebKit, a check therefore asks `nvidia-smi` for the free memory and waits up to 5 minutes for 2 GB ([`tools/dev/graphics_room.py`](../../tools/dev/graphics_room.py)). If the card stays full, the check says so, names the program that holds the most, and ends with code 77: it tested nothing, so it is named as not run, and the main gate fails. Without `nvidia-smi` nothing changes.
+
 ### WebKit on Linux without a graphics card
 
 With a screen reader's tree on, which every browser check turns on, Flutter covers the window with an invisible layer and hides it with `filter: opacity(0%)`. WebKit works that filter out again for each change on the page. With a graphics card that can't be noticed. Without one, one blink of the text cursor held the page for 1.9 to 2.6 seconds at 1280 by 800 and double density, against 0.06 to 0.16 seconds with the same layer made transparent instead. **Continue** on "Create your account" shows a turning ring while it waits, so each frame asked for the next slow one, and the button could stay grey for 45 seconds after the server had answered. No frame was lost: the page had asked for 33 frames in 215 seconds and all 33 were drawn.
@@ -267,7 +271,7 @@ Run `lib/chat_preview.dart` to review it. The `heavy` states hold 65 chats, 47 o
 flutter run -d web-server --target=lib/chat_preview.dart
 ```
 
-The states that start with Thinking replay a scripted model from `lib/studio/chat_preview/thinking` through the same events a server sends, so they show the real chat and call screens. A capture can name a moment: `wpPreview('think-thinking:7600:open')` stops at 7.6 seconds with the thinking open. The states are `think-thinking`, `think-refused`, `think-summary`, `think-steps`, `think-stopped`, `think-failed`, `think-voice` and `think-picture`. Add `:wait` to send the question yourself and `:lead` for a chat that already has an answer. The preview opens as a phone. Add `view=tablet`, `view=web` or `view=tv` for the other layouts. A TV names each step in one line and shows no thinking.
+The states that start with Thinking replay a scripted model from `lib/studio/chat_preview/thinking` through the same events a server sends, so they show the real chat and call screens. A capture can name a moment: `wpPreview('think-thinking:7600:open')` stops at 7.6 seconds with the thinking open. The states are `think-thinking`, `think-refused`, `think-summary`, `think-steps`, `think-stopped`, `think-failed`, `think-card`, `think-voice` and `think-picture`. `think-card` is a typed answer with its steps, words and a picture. Add `:wait` to send the question yourself and `:lead` for a chat that already has an answer. The preview opens as a phone. Add `view=tablet`, `view=web` or `view=tv` for the other layouts. A TV names each step in one line and shows no thinking.
 
 Three things need work outside the app before they are real. Photos and files need an upload in the chat API, so the app doesn't offer them. The thinking level needs a field in the AI model choice, so it stays hidden. The server keeps no voice conversation, so ending a call only adds it to the chat in the preview.
 
@@ -531,7 +535,7 @@ On a paired TV the Page view keeps the title, chapter and a short hint above the
 
 On Android TV, Focus opens paused on Play. Down during playback restores controls. Down again selects the chapter rail and briefly shows the chapter and book progress. Left or Right previews a 2.5% step. Select commits and Back cancels without moving the saved position. Down from the rail reaches Focus, Listen and Page. The remote can open More and Display, change speed and return to the previous control. During playback, the fixed word and bottom progress line remain. A changed speed appears for 1.5 seconds.
 
-Run `python3 tests/integration/flutter_native.py tv` under the TV emulator lock with the emulator APK. The test follows the remote from Page into Focus and back. It checks paired server state, the slider’s reported percentage before, during and after cancellation, the options menu and return to Page. Synthetic captures stay under the ignored native build directory.
+Run `python3 tests/integration/flutter_native.py tv` under the TV emulator lock with the emulator APK. The test pairs the TV and drives it with the remote only. In Focus it plays, pauses, looks one sentence ahead and goes back, then opens the printed page, and does the same in Listen. After each step it checks what the TV reports to the server. It also opens books from the Library and from Search, opens a highlight from the Notebook and ends by revoking the TV. Synthetic captures stay under the ignored native build directory.
 
 When Focus reaches the end of a numbered chapter with another section ahead, Continue or ten seconds on the countdown opens the next section. Pause, Back, Look back and app interruption cancel the countdown. Only the server decides whether a chapter is complete. `tests/integration/flutter_focus.py` uses a temporary copy of the fixture book with numbered chapters to exercise this in Chromium and WebKit. The widget tests cover the countdown and interruptions on all twelve presets.
 
@@ -705,7 +709,7 @@ Run `python3 tests/integration/queue_visibility.py` after assembling this revisi
 - with site data blocked, the reader opens and says that a review wasn't kept. Without a database it is kept in page storage, and with no room there it is kept in the database
 - the next person in the same browser sees nothing of the one before, online or offline
 
-`flutter_closed_app.py` kills the browser with the reader open, as a crash does and as iOS does with an app that waits in the background, and starts it again with the same profile. It serves the same made-up library over HTTPS under `/private`, at iPhone size, in Chromium and WebKit. It checks that the reader is still signed in and at the same place, that a page turned without a connection in a kept book is sent afterwards, and that a note whose saving was cut off is sent once with all its words. It then saves a note as an older build did and checks that the reader takes it over and sends it. After that note is deleted, its unsent copy is put back, as a crash and an older build would, and the note must stay deleted. The kills come one second after the change. Only the first ending is a proper one in Chromium, which needs up to half a minute to write a new sign-in to the disk. WebKit on Linux isn't Safari, so an iPhone still has to be tried ([#6](https://github.com/StevenBuglione/wordperch/issues/6)).
+`flutter_closed_app.py` kills the browser with the reader open, as a crash does and as iOS does with an app that waits in the background, and starts it again with the same profile. It serves the same made-up library over HTTPS under `/private`, at iPhone size, in Chromium and WebKit. It checks that the reader is still signed in and at the same place, that a book kept just before is still listed and opens without the server, that a page turned without a connection in it is sent afterwards, that a question typed in a chat and not sent is still in its box, and that a note whose saving was cut off is sent once with all its words. It then saves a note as an older build did and checks that the reader takes it over and sends it. After that note is deleted, its unsent copy is put back, as a crash and an older build would, and the note must stay deleted. The kills come one second after the change. Only the first ending is a proper one in Chromium, which needs up to half a minute to write a new sign-in to the disk. WebKit on Linux isn't Safari, so an iPhone still has to be tried ([#6](https://github.com/StevenBuglione/wordperch/issues/6)).
 
 Signing out removes the books kept on the device from the browser's storage at once. A reading place not sent yet waits there, without its book, until that reader returns.
 
@@ -805,6 +809,8 @@ tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_focus
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
+The emulator uses the computer's graphics card where the account may use one, and software otherwise. The first line it prints says which. Software drawing in emulator 37.2.12 crashes when the TV app opens a book. A check stops with `EmulatorCrashed` and the signal when the emulator itself ends, so that isn't mistaken for a fault of the app. When a check fails for another reason, the app's threads and Android's own report go to `apps/flutter/build/native/threads.txt` before the emulator is deleted. The check says so when they show [the emulator's freeze](phone-screens.md#when-the-app-freezes).
+
 Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the language choice, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The focus check presses Tab on the welcome page of the emulator build and fails if most of the screen changes: Android lays a light highlight over a focused view, and here that view is the whole app, so `MainActivity` turns it off. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
 
 ### Android TV compatibility
@@ -824,6 +830,17 @@ On the API 36 x86-64 TV emulator, the release at 65934cf6 passed pairing and rev
 The Android editor checks use disposable API 36 Pixel 6 and Pixel Tablet profiles, a loopback server, synthetic passages and the preview APK. Type two lines across a rotation using both the accessible field and AppFlowy. Verify the displayed paragraphs, stored text and UTF-16 quote length. Reopen the note and replace both paragraphs with Ctrl+A and Backspace. The test uses a virtual USB keyboard because the ADB key combination lost the Ctrl modifier on API 36. The widget test separately forces an active composing word. Disconnect the fixture before saving and check the reader-scoped queue and waiting status. Stop the app, reconnect and verify exactly one revision with unchanged passage anchors. Synthetic screenshots stay in the ignored `apps/flutter/build/native/editor` directory. ADB input and Flutter key events cannot qualify a physical keyboard or a screen reader.
 
 On the web, `tests/integration/flutter_queues.py` also checks the saved edit, sync count and comparison prompt after a competing change. Keep the last loaded entries visible through a temporary connection failure. Reconcile the server copy when the queue shrinks, and clear remote rows on an authorization failure.
+
+### A call in the Android app
+
+`tests/integration/flutter_android_voice.py` starts, mutes, unmutes and ends a voice call in the preview APK of `tools/dev/flutter-native emulator`. The voice service is a stand-in on loopback, so no AI is asked. The microphone hears silence and the emulator plays nothing.
+
+```sh
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_voice.py
+ANDROID_ADB_SERVER_PORT=… ANDROID_SERIAL=… python3 tests/integration/flutter_android_voice.py --talkback CONSOLE_PORT
+```
+
+The second line uses a running emulator that has TalkBack, and works only by swiping and double-tapping. It installs the app there, and removes it and turns TalkBack off at the end.
 
 ### Android release startup
 

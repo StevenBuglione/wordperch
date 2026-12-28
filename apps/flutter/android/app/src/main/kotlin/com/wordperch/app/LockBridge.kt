@@ -64,7 +64,8 @@ class LockBridge(private val activity: Activity, messenger: BinaryMessenger) {
             "erase" -> {
                 val editor = settings.edit()
                 settings.all.keys.filter { PERSONAL.containsMatchIn(it) }.forEach(editor::remove)
-                if (editor.commit()) reply.success(null) else reply.error("unavailable", null, null)
+                editor.apply()
+                SettledWrites.settle(reply, settings)
             }
             else -> reply.notImplemented()
         }
@@ -125,7 +126,7 @@ class LockBridge(private val activity: Activity, messenger: BinaryMessenger) {
 
     private companion object {
         const val OPAQUE = 0xff shl 24
-        val UNSENT = Regex("(notes|cards)[.]waiting([.].+)?|notes[.]drafts[.].+|places[.]left[.].+|notebook[.]unsent[.].+|chat[.]drafts[.].+|saved[.](books|recordings)")
+        val UNSENT = Regex("(notes|cards)[.]waiting([.].+)?|notes[.](drafts|words)[.].+|places[.]left[.].+|notebook[.]unsent[.].+|chat[.]drafts[.].+|saved[.](books|recordings)")
         val PERSONAL = Regex("^(adding|alerts|push|search|chat|notebook|ask|home|films|fonts|saved|notes|cards|places|reader|listen|comic)[.]")
     }
 }

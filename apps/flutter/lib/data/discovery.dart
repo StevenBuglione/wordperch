@@ -52,8 +52,7 @@ class Discovery {
     final hero = result.featured;
     featured = hero == null ? null : CatalogBook.home(hero);
     returning = homeReturn(hero?.returning);
-    final percent = featured?.percent ?? 0;
-    askBook = percent > 0 && percent < 100 ? featured : reading.firstOrNull;
+    askBook = (featured?.begun ?? false) ? featured : reading.firstOrNull;
     final shelves = result.shelves ?? const <wire.HomeShelf>[];
     void add(
       String id,

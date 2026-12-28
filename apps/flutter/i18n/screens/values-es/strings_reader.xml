@@ -235,9 +235,9 @@
     <string name="reader_word_define_needs_account">Para definir palabras se necesita una cuenta de IA.</string>
     <string name="reader_word_translate_needs_account">Para traducir se necesita una cuenta de IA.</string>
     <!-- The issues of a comic series that reading on skips (#136). %1$s in the list form is the others, such as "4, 6". -->
-    <string name="reader_comic_skipped_one">El número %1$d no está en tu biblioteca</string>
-    <string name="reader_comic_skipped_run">Los números %1$d a %2$d no están en tu biblioteca</string>
-    <string name="reader_comic_skipped_list">Los números %1$s y %2$d no están en tu biblioteca</string>
+    <string name="reader_comic_skipped_one">El número %1$s no está en tu biblioteca</string>
+    <string name="reader_comic_skipped_run">Los números %1$s a %2$s no están en tu biblioteca</string>
+    <string name="reader_comic_skipped_list">Los números %1$s y %2$s no están en tu biblioteca</string>
     <string name="reader_chapter_line">Capítulo %1$d %</string>
     <plurals name="reader_chapter_line_minutes_left">
         <item quantity="one">Capítulo %1$d % · Queda %2$d min</item>

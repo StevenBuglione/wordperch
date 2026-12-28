@@ -138,7 +138,7 @@ class _FinishedBook extends State<FinishedBook> {
         final series = booksIn(details.series, 'books');
         final next = series
             .skip(series.indexWhere((b) => b.id == widget.id) + 1)
-            .where((b) => b.status != 'finished')
+            .where((b) => !b.finished)
             .firstOrNull;
         final kept = details.notes.where((n) => n['kind'] != 'study').toList()
           ..sort(

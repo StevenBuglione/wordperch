@@ -4,6 +4,7 @@ use super::super::ask::quiz::{Standing, computed, pick};
 use super::super::ask::search::{echoes_instructions, ends_in_fragment, grounded, loosely_grounded};
 use super::super::ask::{ask_subjects, ask_terms};
 use super::super::pattern::{Regex, contains_ignoring_case, index_ignoring_case, same_ignoring_case};
+use super::super::scope::unprinted;
 use super::super::text::{index_of, lower, string, take, trim, trim_by, trim_end_by, u, unit_is_control};
 use super::patterns::{
     custody, direction, explicit_cause, name_token, negative, purpose, quantity, reasoning, sentence_break,
@@ -538,6 +539,7 @@ fn compose_study_page(
         record: record.clone(),
         from: request.from,
         person: request.person.clone(),
+        numbered: unprinted(numbered),
         ..StudyPage::of(&request.mode)
     };
     if sources.is_empty() {
