@@ -56,7 +56,7 @@
     <string name="care_backup_failed">La última copia no terminó</string>
     <string name="care_backup_failed_note">Si el servidor fallara hoy, se perderían las notas y posiciones de lectura más recientes de todos.</string>
     <string name="care_backup_missing">Tres días sin copia</string>
-    <string name="care_disk_full">Tu servidor está al %1$s</string>
+    <string name="care_disk_full">Tu servidor está lleno al %1$s</string>
     <string name="care_disk_full_note">Cuando se llene, los lectores no podrán guardar su posición y no habrá más copias. Eliminar copias antiguas puede ayudar.</string>
     <string name="care_library_silent">%1$s no responde</string>
     <string name="care_library_silent_note">Los lectores no pueden abrir sus libros si no los han descargado. Comprueba que esté en marcha.</string>

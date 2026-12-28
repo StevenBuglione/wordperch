@@ -149,7 +149,7 @@ fn alert(kind: &str, name: &str) -> Option<Words> {
             "Antes estaba ahí. WordPerch envía otra.",
         ),
         "disk_full" => (
-            format!("Tu servidor está al {name}"),
+            format!("Tu servidor está lleno al {name}"),
             "Cuando se llene, los lectores no podrán guardar su posición y no habrá más copias. Eliminar copias antiguas puede ayudar.",
         ),
         "library_silent" => (
