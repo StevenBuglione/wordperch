@@ -40,7 +40,8 @@ pub struct Entry {
     pub off_by_default: bool,
 }
 
-pub(crate) fn said(text: String, language: Language) -> String {
+#[must_use]
+pub fn said(text: String, language: Language) -> String {
     match language {
         Language::English => text,
         Language::Spanish => spanish::said_or_kept(text),

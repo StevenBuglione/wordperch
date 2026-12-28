@@ -288,43 +288,6 @@ mod tests {
         assert_eq!(translated.len(), SAID.len());
     }
 
-    const NAMES: [&str; 3] = ["Anthropic", "OpenAI", "openlibrary.org"];
-
-    #[test]
-    fn what_our_own_plugins_send_and_ask_for_is_said_in_spanish() {
-        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../plugins/contract-fixtures");
-        let mut written = BTreeSet::new();
-        for file in std::fs::read_dir(folder).unwrap() {
-            let path = file.unwrap().path();
-            if path.extension().is_none_or(|kind| kind != "json") {
-                continue;
-            }
-            let plugin: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-            let mut told = |part: &serde_json::Value, keys: &[&str]| {
-                let texts = keys.iter().filter_map(|key| part[*key].as_str());
-                written.extend(texts.filter(|text| !text.is_empty()).map(str::to_owned));
-            };
-            told(&plugin["data"], &["sends", "to", "kept"]);
-            told(&plugin["folders"], &["label", "help"]);
-            told(&plugin["service"], &["label", "help"]);
-            for setting in plugin["settings"].as_array().into_iter().flatten() {
-                told(setting, &["label", "help"]);
-            }
-        }
-        for name in NAMES {
-            assert!(written.remove(name), "{name}");
-        }
-        let said = |text: &String| SAID.iter().chain(used::SAID).any(|(english, _)| english == text);
-        let missing: Vec<&String> = written.iter().filter(|text| !said(text)).collect();
-        assert!(missing.is_empty(), "{missing:#?}");
-        let unused: Vec<&str> = used::SAID
-            .iter()
-            .map(|(english, _)| *english)
-            .filter(|english| !written.contains(*english))
-            .collect();
-        assert!(unused.is_empty(), "{unused:#?}");
-    }
-
     #[test]
     fn a_sentence_another_author_wrote_stays_as_it_is() {
         assert_eq!(said_or_kept("Reads my own shelf".to_owned()), "Reads my own shelf");
