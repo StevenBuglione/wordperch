@@ -11,6 +11,7 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use serde::Serialize;
 use serde_json::json;
+use wordperch_core::names::filed_title;
 use wordperch_core::utf16;
 use wordperch_kavita_api::catalog::{ReadingList, ReadingListItem};
 use wordperch_library_api::catalog::query::View;
@@ -45,7 +46,7 @@ async fn lists<S: Services>(
     lists.sort_by(|a, b| {
         a.promoted
             .cmp(&b.promoted)
-            .then_with(|| utf16::compare(&a.title.to_lowercase(), &b.title.to_lowercase()))
+            .then_with(|| filed_title(&a.title).order().cmp(&filed_title(&b.title).order()))
     });
     lists.truncate(100);
     Ok(lists)
@@ -275,7 +276,7 @@ pub(super) async fn my_shelves<S: Services>(api: &Arc<Api<S>>, parts: &Parts, di
     let reader = reader(api, token, display).await?;
     let upstream = super::catalog::combined(api, &reader).await?;
     let mut libraries = upstream.libraries.clone();
-    libraries.sort_by(|a, b| utf16::compare(&a.1.to_lowercase(), &b.1.to_lowercase()));
+    libraries.sort_by_cached_key(|(_, name)| (filed_title(name).sortable(), name.clone()));
     let mut covers = match asked {
         Some(many) => covered(api, &reader, &listed, many).await?,
         None => HashMap::new(),

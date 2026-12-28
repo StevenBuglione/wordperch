@@ -117,6 +117,7 @@ impl World {
         let state = tempfile::tempdir().unwrap();
         wordperch_store::migrate(state.path(), &state.path().join("assets")).unwrap();
         let db = Connection::open(state.path().join(wordperch_store::DATABASE_FILE)).unwrap();
+        wordperch_store::filing::register(&db).unwrap();
         let kavita = FakeKavita::start().unwrap();
         let keyset = wordperch_crypto::tink::Keyset::generate().unwrap();
         let sealed = |reader: &str, id: i64, secret: &str| {

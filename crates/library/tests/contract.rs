@@ -44,6 +44,7 @@ INSERT INTO reading_resource(edition_id, href, text, sha256) VALUES
 
 fn fresh() -> Connection {
     let db = Connection::open_in_memory().unwrap();
+    wordperch_store::filing::register(&db).unwrap();
     for migration in migrations() {
         db.execute_batch(migration.sql).unwrap();
     }

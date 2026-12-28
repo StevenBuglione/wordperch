@@ -13,6 +13,8 @@ const PARTICLES: [&str; 22] = [
 const SUFFIXES: [&str; 7] = ["jr", "sr", "ii", "iii", "iv", "phd", "esq"];
 const LONGEST_SUFFIX: usize = 3;
 pub const OTHER_LETTER: char = '#';
+const AFTER_Z: &str = "~";
+const LETTERS_COMPARED: usize = 60;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Given {
@@ -226,6 +228,11 @@ pub fn letter_of(key: &str) -> char {
 impl Filed {
     pub const fn order(&self) -> (bool, &String) {
         (self.letter == OTHER_LETTER, &self.key)
+    }
+
+    pub fn sortable(&self) -> String {
+        let group = if self.letter == OTHER_LETTER { AFTER_Z } else { "" };
+        group.chars().chain(self.key.chars().take(LETTERS_COMPARED)).collect()
     }
 }
 

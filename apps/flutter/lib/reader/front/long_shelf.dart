@@ -45,7 +45,7 @@ class _LongShelfState extends State<LongShelf> {
 
   List<CatalogBook> _arranged() {
     int byTitle(CatalogBook a, CatalogBook b) =>
-        filedTitle(a.title).compareTo(filedTitle(b.title));
+        titlesInOrder(a.title, b.title);
     int done(CatalogBook book) => book.finished ? 1 : 0;
     return [...widget.books]..sort(
       (a, b) => switch (order) {

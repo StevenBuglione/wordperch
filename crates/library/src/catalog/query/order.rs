@@ -4,14 +4,15 @@ use wordperch_library_api::catalog::query::{Key, Query};
 pub(super) const COPY: &str = "b.copy_id";
 pub(super) const ON_AN_AUTHORS_PAGE: [&str; 7] = [
     "(s.book_count <= 1)",
-    "CASE WHEN s.book_count > 1 THEN s.sort_name ELSE '' END",
+    "CASE WHEN s.book_count > 1 THEN filed(s.sort_name) ELSE '' END",
     "(s.book_count > 1 AND b.number IS NULL)",
     "CASE WHEN s.book_count > 1 THEN COALESCE(b.number, 0) ELSE 0 END",
     "CASE WHEN s.book_count > 1 THEN b.position ELSE 0 END",
-    "b.sort_title",
+    TITLE,
     "b.book_id",
 ];
 const PLACE: &str = "b.position";
+pub(super) const TITLE: &str = "filed(b.sort_title)";
 const NOW_AT: &str = "COALESCE((SELECT l.position FROM catalog_book l WHERE l.copy_id=? AND l.connection_id=b.connection_id AND l.upstream_series=b.upstream_series), ?-1)";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,6 +108,17 @@ fn part(sql: &str) -> Part {
     }
 }
 
+fn author() -> String {
+    format!(
+        "COALESCE((SELECT filed(CASE d.outcome WHEN 'value' THEN d.text END) FROM catalog_writer w
+             JOIN person_detail d ON d.connection_id=w.connection_id AND d.person_id=w.person_id
+             WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
+               AND w.upstream_chapter=b.upstream_chapter AND w.position=0 AND d.field='sort_name' AND d.outcome<>'nothing'
+             ORDER BY {} LIMIT 1), filed_person(b.author_key), '')",
+        crate::people::PREFERRED
+    )
+}
+
 fn down(sql: &str) -> Part {
     Part {
         direction: Direction::Down,
@@ -124,12 +136,12 @@ pub(super) fn order_of(query: &Query, rank: Option<Part>) -> Vec<Part> {
         ]
     };
     let parts = match query.sort.as_str() {
-        "title" => [vec![part("b.sort_title")], place()].concat(),
+        "title" => [vec![part(TITLE)], place()].concat(),
         "author" => [
             vec![
                 part("(b.author_key IS NULL)"),
-                part("COALESCE(b.author_key, '')"),
-                part("b.sort_title"),
+                part(&author()),
+                part(TITLE),
             ],
             place(),
         ]
@@ -148,7 +160,7 @@ pub(super) fn order_of(query: &Query, rank: Option<Part>) -> Vec<Part> {
             part("b.upstream_series"),
         ],
         "length" => [
-            vec![part("(b.word_count <= 0)"), part("b.word_count"), part("b.sort_title")],
+            vec![part("(b.word_count <= 0)"), part("b.word_count"), part(TITLE)],
             place(),
         ]
         .concat(),

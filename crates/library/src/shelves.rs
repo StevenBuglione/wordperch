@@ -195,7 +195,7 @@ pub fn list(db: &Connection, principal: &str, connection: &str, book: Option<&st
         .prepare_cached(&format!(
             "SELECT {COLUMNS}, r.name FROM reader_shelf s JOIN library_reader r ON r.id = s.principal_id
              WHERE s.shared = 1 AND s.principal_id <> ? AND {CURRENT}
-             ORDER BY r.name COLLATE NOCASE, s.name COLLATE NOCASE, s.id"
+             ORDER BY filed(r.name), filed_title(s.name), s.id"
         ))?
         .query_map(params![principal, connection], |r| {
             shelf(r, principal, r.get(11)?, &holding, false)

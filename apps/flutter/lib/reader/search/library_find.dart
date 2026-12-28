@@ -7,6 +7,7 @@ import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../data/films.dart';
+import '../../domain/filing.dart';
 import '../../domain/search_words.dart';
 import '../front/library_shelf.dart' show LibraryShelf, NamedShelf;
 import '../i18n/language.dart';
@@ -435,7 +436,7 @@ class LibraryFind extends ChangeNotifier {
             book.series,
           ]))
             book,
-    ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    ]..sort((a, b) => titlesInOrder(a.title, b.title));
     return LibraryFound(asked, books: books, count: books.length, kept: away);
   }
 
