@@ -13,6 +13,7 @@ import '../../ui/small_title.dart';
 import '../../ui/spoken_turn.dart';
 import '../../ui/top_middle.dart';
 import '../../ui/top_row.dart';
+import '../collection_chrome.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
@@ -32,10 +33,14 @@ Future<T?> openPreference<T>(
     return showPage<T>(context, page, location: location);
   }
   final route = ModalRoute.of(context);
+  final sheet = route is SettingsDetail && route.sheet;
+  final shown = sheet || SettingsPane.of(context) != null
+      ? page
+      : CollectionDock.beside(context, page);
   return Navigator.of(context).push<T>(
     SettingsDetail<T>(
-      builder: (_) => page,
-      sheet: route is SettingsDetail && route.sheet,
+      builder: (_) => shown,
+      sheet: sheet,
       reduced: MediaQuery.disableAnimationsOf(context),
       settings: RouteSettings(arguments: location),
     ),
