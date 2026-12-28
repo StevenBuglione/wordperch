@@ -176,7 +176,8 @@ def verify_pull(engine, width, height):
                 scroll_instead(page)
                 page.wait_for_timeout(1200)
                 click(page, WORDS.readerContents)
-                page.get_by_role("button", name=re.compile("^2 of 3")).first.click()
+                # A chapter without a title is listed by its first words.
+                page.get_by_role("button", name=re.compile("In part 2 ")).first.click()
                 on.top = 0
                 rested, started = 0, monotonic()
                 while (on.kept() or [0])[0] != 2:
@@ -192,6 +193,9 @@ def verify_pull(engine, width, height):
                 assert rested, "The chapter before was ready at once, so this run proves nothing"
                 assert not errors, errors
                 print(engine.name, width, f"{rested} pulls at a chapter's start left the book open", flush=True)
+            except Exception:
+                print(page.locator("body").aria_snapshot()[-1450:], flush=True)
+                raise
             finally:
                 page.context.close()
 
