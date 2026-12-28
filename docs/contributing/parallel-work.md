@@ -116,7 +116,7 @@ A single test that never stops asking for memory once made a builder unreachable
 
 On a builder with plenty of memory, set `memory_tmp = true`. Each job then keeps its temporary files in memory, where they count towards its limit, and tests that create databases don't wait for the disk. On a busy builder, creating one database took 15 to 21 seconds on disk and 0.1 seconds in memory.
 
-With `--first`, a job gets ten times the share of any other WordPerch job while both want the processors, and leaves them alone otherwise. Only the main gate uses it. Without it, one large build beside the gate took a fifth of the machine from it.
+With `--first`, a job gets ten times the share of any other WordPerch job while both want the processors, and leaves them alone otherwise. Only the main gate uses it. It counts only among WordPerch jobs: your own programs on the machine keep their share. Without it, one large build beside the gate took a fifth of the machine from it.
 
 With `--no-wait`, `tools/dev/remote run` exits with 75 when every place on that machine is taken, so a script can try another machine.
 

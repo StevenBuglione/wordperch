@@ -55,15 +55,30 @@ class Limits(unittest.TestCase):
         self.assertEqual(done.returncode, 98)
         self.assertIn("doesn't count as a pass", done.stderr)
 
-    def test_a_job_that_goes_first_has_most_of_a_busy_processor(self):
+    def beside_each_other(self, *commands):
+        """How long each command, made from one that keeps a certain core busy for four seconds, had that core."""
         core = min(os.sched_getaffinity(0))
         work = ("import os, sys, time; os.sched_setaffinity(0, {int(sys.argv[1])}); end = time.monotonic() + 4\n"
                 "while time.monotonic() < end: pass\nprint(time.process_time())")
         busy = f"{sys.executable} -c {shlex.quote(work)} {core}"
-        jobs = [subprocess.Popen(["bash", "-c", limited({}, f"nice -n {nice} {busy}", first=first)], env=SESSION, text=True,
-                                 stdout=subprocess.PIPE) for nice, first in ((10, True), (0, False))]
-        first, other = (float(each.communicate(timeout=60)[0]) for each in jobs)
+        jobs = [subprocess.Popen(["bash", "-c", command(busy)], env=SESSION, text=True, stdout=subprocess.PIPE)
+                for command in commands]
+        return [float(each.communicate(timeout=60)[0]) for each in jobs]
+
+    def test_a_job_that_goes_first_has_most_of_a_busy_processor(self):
+        first, other = self.beside_each_other(lambda busy: limited({}, f"nice -n 10 {busy}", first=True),
+                                              lambda busy: limited({}, busy))
         self.assertGreater(first, other * 3)
+
+    def test_a_job_that_goes_first_takes_nothing_more_from_the_owners_programs(self):
+        def owners(busy):
+            return f"systemd-run --user --scope --quiet --collect --slice=wordperchtestowner.slice -p CPUWeight=100 {busy}"
+        subprocess.run(["systemctl", "--user", "set-property", "--runtime", "wordperchtest.slice", "CPUWeight=100"], env=SESSION,
+                       check=True, timeout=20)
+        for first in (False, True):
+            with self.subTest(first=first):
+                job, own = self.beside_each_other(lambda busy: limited({}, busy, first=first), owners)
+                self.assertGreater(own, job * .7)
 
     def test_a_job_that_lost_a_process_keeps_its_own_failure(self):
         done = job(f"{sys.executable} -c {shlex.quote(EAT)}; exit 7", job_memory="200M")
